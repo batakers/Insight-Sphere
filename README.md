@@ -113,8 +113,8 @@ Catatan:
   cd frontend && node --experimental-strip-types --test --test-isolation=none tests/integration/*.test.mjs tests/ui/*.test.mjs tests/*.test.mjs
   ```
 
-  Flag `--test-isolation=none` tidak dikenal Node 22; di Node 22 pakai
-  `--experimental-test-isolation=none`.
+  Perintah ini butuh Node 24 (versi yang dipakai CI). Node 20 dan 22 belum mengenal
+  `--test-isolation=none`; di Node 22 pakai `--experimental-test-isolation=none`.
 - Test end-to-end Playwright: `cd frontend && npm run test:e2e`.
 
 ## Git hook (opsional)
