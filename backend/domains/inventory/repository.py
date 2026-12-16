@@ -138,26 +138,39 @@ def update_stock(db: Session, inventory: Inventory, new_stock: int):
     inventory.current_stock = new_stock
 
 
-def deduct_stock_atomic(db: Session, product_id: str, store_nbr: int, quantity: int, expected_version: int):
+def deduct_stock_atomic(db: Session, product_id: str, store_nbr: int, quantity: int, expected_version: int) -> bool:
     """
-    Mengurangi stok menggunakan Optimistic Locking.
-    Return True jika sukses, False jika versi tidak cocok (conflict).
+    Mengurangi stok menggunakan Optimistic Locking dalam satu UPDATE.
+    Return True jika sukses. False jika baris tidak ada, versi tidak cocok,
+    atau stok kurang dari `quantity` (stok tidak pernah dibuat minus).
+    Pemanggil membedakan penyebabnya lewat `get_stock_snapshot`.
     """
     product_uuid = _coerce_uuid(product_id)
     if product_uuid is None:
         return False
 
-    # Menggunakan update statement dengan filter versi untuk atomicity
     result = db.query(Inventory).filter(
         Inventory.product_id == product_uuid,
         Inventory.store_nbr == store_nbr,
-        Inventory.version == expected_version
+        Inventory.version == expected_version,
+        Inventory.current_stock >= quantity,
     ).update({
         "current_stock": Inventory.current_stock - quantity,
         "version": Inventory.version + 1
     }, synchronize_session=False)
-    
+
     return result > 0
+
+
+def get_stock_snapshot(db: Session, product_id: str, store_nbr: int):
+    """Ambil (current_stock, version) terbaru langsung dari database, tanpa identity map."""
+    product_uuid = _coerce_uuid(product_id)
+    if product_uuid is None:
+        return None
+    return db.query(Inventory.current_stock, Inventory.version).filter(
+        Inventory.product_id == product_uuid,
+        Inventory.store_nbr == store_nbr,
+    ).first()
 
 
 def get_all_inventory_with_products(db: Session, store_nbr: Optional[int] = None):

@@ -33,6 +33,11 @@ class Product(AbstractBase):
         Index('idx_product_family_category', 'family', 'category'),
     )
 
+    @property
+    def pos_price(self) -> float:
+        """Harga jual di POS: `default_price` kalau diisi, selain itu `base_price`."""
+        return self.default_price or self.base_price
+
 
 class Inventory(AbstractBase):
     """

@@ -99,10 +99,11 @@ def _summary_bucket(value: date, group_by: str) -> str:
     return value.isoformat()
 
 
-def create_transaction(db: Session, transaction_data, total_amount: float):
+def create_transaction(db: Session, transaction_data, total_amount: float, priced_items):
     """
     Menyimpan transaksi + items + audit event secara atomic.
-    total_amount sudah dihitung oleh service layer.
+    total_amount dan harga per item (`priced_items`: product_id, quantity,
+    unit_price) sudah ditetapkan service layer dari database.
     """
     try:
         db_transaction = Transaction(
@@ -123,10 +124,10 @@ def create_transaction(db: Session, transaction_data, total_amount: float):
                 transaction_id=db_transaction.id,
                 product_id=item.product_id,
                 quantity=item.quantity,
-                unit_price_at_time=item.unit_price_at_time,
-                subtotal=item.quantity * item.unit_price_at_time
+                unit_price_at_time=item.unit_price,
+                subtotal=item.quantity * item.unit_price
             )
-            for item in transaction_data.items
+            for item in priced_items
         ]
         db.add_all(db_items)
         
@@ -135,7 +136,7 @@ def create_transaction(db: Session, transaction_data, total_amount: float):
             event_data={
                 "branch_id": str(transaction_data.branch_id),
                 "total_amount": total_amount,
-                "items_count": len(transaction_data.items),
+                "items_count": len(priced_items),
                 "payment_method": transaction_data.payment_method,
                 "client_txn_id": getattr(transaction_data, "client_txn_id", None)
             }
