@@ -44,9 +44,11 @@ def price_items(db: Session, items: Iterable[TransactionItemCreate]) -> list[Pri
     Tetapkan harga tiap item dari database. `unit_price_at_time` kiriman client
     diabaikan, jadi harga tidak bisa dimanipulasi dari kasir.
     """
+    items = list(items)
+    products = inv_repo.get_active_products_by_ids(db, [item.product_id for item in items])
     priced = []
     for item in items:
-        product = inv_repo.get_product_by_id(db, str(item.product_id))
+        product = products.get(item.product_id)
         if product is None:
             raise ProductUnavailableError(
                 f"Product {item.product_id} is not available for sale.",
@@ -153,6 +155,10 @@ def sync_offline_transactions(db: Session, batch: TransactionBatchCreate) -> dic
                 "id": str(saved.id),
             })
         except Exception as e:
+            # Error DB di luar blok try create_single_transaction (cek idempotency,
+            # lookup toko) membuat transaksi Postgres "aborted"; rollback supaya
+            # transaksi offline berikutnya di batch tetap bisa diproses.
+            db.rollback()
             results["failed"] += 1
             results["details"].append({
                 "status": "failed",

@@ -8,14 +8,16 @@ import uuid
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from core.database import Base, get_db
 from domains.dataset.models import Store
 from domains.inventory.models import Inventory, Product
+from domains.sales import service as sales_service
 from domains.sales.models import Transaction, TransactionItem
+from domains.sales.schemas import TransactionItemCreate
 from main import app
 
 STORE_NBR = 1
@@ -248,3 +250,27 @@ def test_batch_sync_applies_stock_and_price_rules(checkout_client, session_facto
         transaction = db.query(Transaction).one()
         assert transaction.client_txn_id == "offline-4"
         assert transaction.total_amount == 15_000.0
+
+
+def test_price_items_loads_all_products_in_one_query(session_factory):
+    product_ids = [_add_product(session_factory, sku=f"NQ-{n}", base_price=1_000.0 + n) for n in range(3)]
+    engine = session_factory.kw["bind"]
+    product_queries = []
+
+    def record(conn, cursor, statement, parameters, context, executemany):
+        if "FROM products" in statement:
+            product_queries.append(statement)
+
+    event.listen(engine, "before_cursor_execute", record)
+    try:
+        with session_factory() as db:
+            items = [
+                TransactionItemCreate(product_id=pid, quantity=1, unit_price_at_time=1.0, version_at_transaction=1)
+                for pid in product_ids
+            ]
+            priced = sales_service.price_items(db, items)
+    finally:
+        event.remove(engine, "before_cursor_execute", record)
+
+    assert [item.unit_price for item in priced] == [1_000.0, 1_001.0, 1_002.0]
+    assert len(product_queries) == 1

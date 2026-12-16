@@ -61,6 +61,19 @@ def get_product_by_id(db: Session, product_id: str) -> Optional[Product]:
     ).first()
 
 
+def get_active_products_by_ids(db: Session, product_ids) -> dict[UUID, Product]:
+    """Ambil banyak produk aktif (tidak dihapus) sekaligus dalam satu query, dipetakan per id."""
+    uuids = {uuid for uuid in (_coerce_uuid(pid) for pid in product_ids) if uuid is not None}
+    if not uuids:
+        return {}
+    products = db.query(Product).filter(
+        Product.id.in_(uuids),
+        Product.is_active.is_(True),
+        Product.deleted_at.is_(None),
+    ).all()
+    return {product.id: product for product in products}
+
+
 def get_product_by_sku(db: Session, sku: str) -> Optional[Product]:
     return db.query(Product).filter(Product.sku == sku).first()
 
