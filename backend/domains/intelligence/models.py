@@ -3,7 +3,6 @@ Domain Intelligence — MLOps & AI Models.
 Tabel-tabel pendukung pipeline Machine Learning.
 """
 from sqlalchemy import Column, Integer, String, Float, Boolean, Date, DateTime, ForeignKey, Index, UniqueConstraint
-from sqlalchemy.orm import relationship
 from sqlalchemy.dialects.postgresql import UUID
 from core.base_model import AbstractBase, get_utc_now
 

@@ -1,4 +1,3 @@
-import pytest
 from uuid import UUID
 
 from core.security import get_current_user_payload

@@ -1,0 +1,18 @@
+# Lint backend. Gate verifikasi: `cd backend && ruff check . --select E,F`
+# (pre-commit menjalankan `ruff check backend` dengan config ini).
+line-length = 120
+# Skrip manual juga dikecualikan dari pytest (`--ignore=tests/manual`).
+extend-exclude = ["tests/manual"]
+
+[lint]
+select = ["E", "F"]
+
+[lint.per-file-ignores]
+# Import setelah setup sys.path/logging memang disengaja di entrypoint dan skrip.
+"main.py" = ["E402"]
+"alembic/env.py" = ["E402"]
+"scripts/**/*.py" = ["E402"]
+# Migrasi hasil autogenerate dan data seed berisi literal panjang.
+"alembic/versions/*.py" = ["E501"]
+"domains/inventory/seed.py" = ["E501"]
+"scripts/seed.py" = ["E501"]

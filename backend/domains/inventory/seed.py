@@ -72,7 +72,7 @@ def seed_products_and_inventory():
                 print(f"  SKIP {p['sku']} - sudah ada")
             product_map[p["sku"]] = db_product.id
         
-        print(f"\n[inventory] Memastikan stok awal tersedia di Store #1...")
+        print("\n[inventory] Memastikan stok awal tersedia di Store #1...")
         created_inventory = 0
         for inv in INVENTORY_STORE_1:
             product_id = product_map.get(inv["sku"])

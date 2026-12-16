@@ -26,8 +26,16 @@ class Notification(AbstractBase):
     __tablename__ = "notifications"
 
     recipient_id = Column(PGUUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
-    category = Column(SQLAlchemyEnum(NotificationCategory, name="notification_category", native_enum=False), nullable=False, default=NotificationCategory.SYSTEM)
-    priority = Column(SQLAlchemyEnum(NotificationPriority, name="notification_priority", native_enum=False), nullable=False, default=NotificationPriority.MEDIUM)
+    category = Column(
+        SQLAlchemyEnum(NotificationCategory, name="notification_category", native_enum=False),
+        nullable=False,
+        default=NotificationCategory.SYSTEM,
+    )
+    priority = Column(
+        SQLAlchemyEnum(NotificationPriority, name="notification_priority", native_enum=False),
+        nullable=False,
+        default=NotificationPriority.MEDIUM,
+    )
     title = Column(String(255), nullable=False)
     message = Column(Text, nullable=False)
     action_link = Column(String(512), nullable=True)

@@ -1,5 +1,3 @@
-import os
-import sys
 from sqlalchemy import text
 from database import engine
 
@@ -16,7 +14,8 @@ with engine.connect() as conn:
     print("="*55)
     for r in rows:
         scope = "Global" if r.store_nbr is None else f"Cabang {r.store_nbr}"
-        print(f"[{r.evaluated_at.strftime('%Y-%m-%d %H:%M:%S')}] | Scope: {scope:6s} | {r.metric_name:4s} : {r.metric_value:.4f}")
+        evaluated_at = r.evaluated_at.strftime('%Y-%m-%d %H:%M:%S')
+        print(f"[{evaluated_at}] | Scope: {scope:6s} | {r.metric_name:4s} : {r.metric_value:.4f}")
     
     if not rows:
         print("Tabel masih kosong!")

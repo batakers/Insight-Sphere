@@ -1,4 +1,3 @@
-import pytest
 
 def test_get_predictions_public(client):
     response = client.get("/api/analytics/predictions")

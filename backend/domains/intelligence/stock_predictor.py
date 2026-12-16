@@ -240,7 +240,9 @@ class StockPredictor:
         self.segment_error_buffers[horizon] = {}
         for (store_nbr, family), group in evaluated_df.groupby(['store_nbr', 'family']):
             if len(group) >= MIN_ERROR_BUFFER_SEGMENT_SIZE:
-                self.segment_error_buffers[horizon][(int(store_nbr), str(family))] = self._error_buffer(group['under_forecast_error'])
+                self.segment_error_buffers[horizon][(int(store_nbr), str(family))] = self._error_buffer(
+                    group['under_forecast_error']
+                )
 
     # ========================
     # TRAINING — ENSEMBLE + CALIBRATION
@@ -337,8 +339,14 @@ class StockPredictor:
             metrics_raw = self._regression_metrics(y_test_arr, raw_ensemble)
             metrics_cal = self._regression_metrics(y_test_arr, calibrated_preds)
 
-            print(f"  📊 RAW Ensemble : MAE={metrics_raw['mae']:.2f} | RMSE={metrics_raw['rmse']:.2f} | R²={metrics_raw['r2']:.4f} | WAPE={metrics_raw['wape']:.4f} | Bias={metrics_raw['bias']:+.2f}")
-            print(f"  ✅ CALIBRATED   : MAE={metrics_cal['mae']:.2f} | RMSE={metrics_cal['rmse']:.2f} | R²={metrics_cal['r2']:.4f} | WAPE={metrics_cal['wape']:.4f} | Bias={metrics_cal['bias']:+.2f}")
+            print(
+                f"  📊 RAW Ensemble : MAE={metrics_raw['mae']:.2f} | RMSE={metrics_raw['rmse']:.2f} "
+                f"| R²={metrics_raw['r2']:.4f} | WAPE={metrics_raw['wape']:.4f} | Bias={metrics_raw['bias']:+.2f}"
+            )
+            print(
+                f"  ✅ CALIBRATED   : MAE={metrics_cal['mae']:.2f} | RMSE={metrics_cal['rmse']:.2f} "
+                f"| R²={metrics_cal['r2']:.4f} | WAPE={metrics_cal['wape']:.4f} | Bias={metrics_cal['bias']:+.2f}"
+            )
 
             # Save metrics to DB
             try:
@@ -377,7 +385,10 @@ class StockPredictor:
             if h in self.explainers:
                 joblib.dump(self.explainers[h], os.path.join(MODEL_ARTIFACTS_DIR, f"explainer_v10_{h}d.joblib"))
 
-        print(f"\n[MLOps] Persistensi v10 Berhasil: {len(self.models_huber)} ensemble × 2 + calibrators tersimpan di {MODEL_ARTIFACTS_DIR}")
+        print(
+            f"\n[MLOps] Persistensi v10 Berhasil: {len(self.models_huber)} ensemble × 2 "
+            f"+ calibrators tersimpan di {MODEL_ARTIFACTS_DIR}"
+        )
 
     # ========================
     # INFERENCE
@@ -423,13 +434,22 @@ class StockPredictor:
         recommended_stock = int(np.ceil(total_demand + max(buffer_value * horizon, 0.0)))
         return recommended_stock, float(buffer_value), buffer_source
 
-    def generate_human_story(self, row, shap_values, predicted_val, horizon, recommended_stock=None, safety_stock_buffer=None):
+    def generate_human_story(
+        self, row, shap_values, predicted_val, horizon, recommended_stock=None, safety_stock_buffer=None
+    ):
         predicted_val = max(float(predicted_val), 0.0)
         total_demand = predicted_val * horizon
-        stock_text = f" Rekomendasi stok {horizon} hari: {int(recommended_stock)} qty." if recommended_stock is not None else ""
+        stock_text = (
+            f" Rekomendasi stok {horizon} hari: {int(recommended_stock)} qty."
+            if recommended_stock is not None
+            else ""
+        )
 
         if shap_values is None:
-            return f"Prediksi rata-rata demand harian ({horizon}d): {predicted_val:.1f} qty. Total demand: {total_demand:.0f}.{stock_text}"
+            return (
+                f"Prediksi rata-rata demand harian ({horizon}d): {predicted_val:.1f} qty. "
+                f"Total demand: {total_demand:.0f}.{stock_text}"
+            )
 
         shap_contributions = np.asarray(getattr(shap_values, "values", shap_values), dtype=float).reshape(-1)
         feature_contributions = dict(zip(self.features_order, shap_contributions))
@@ -499,5 +519,8 @@ class StockPredictor:
                     "prediction_level": "family",
                 })
 
-        print(f"[StockPredictor] {len(predictions)} prediksi multi-horizon siap ({len(STOCK_PREDICTOR_HORIZONS)} horizons x {len(df_latest)} segments).")
+        print(
+            f"[StockPredictor] {len(predictions)} prediksi multi-horizon siap "
+            f"({len(STOCK_PREDICTOR_HORIZONS)} horizons x {len(df_latest)} segments)."
+        )
         return predictions

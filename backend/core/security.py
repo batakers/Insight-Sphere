@@ -1,7 +1,6 @@
-import os
-from typing import List, Callable
+from typing import List
 from jose import jwt, JWTError
-from fastapi import Request, HTTPException, Security, status, Depends
+from fastapi import HTTPException, Security, status, Depends
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
 from core.database import get_db

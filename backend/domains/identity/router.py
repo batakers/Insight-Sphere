@@ -497,7 +497,9 @@ def list_users_endpoint(
     is_active: Optional[bool] = Query(None, description="Filter status aktif"),
     role: Optional[schemas.RoleEnum] = Query(None, description="Filter by role"),
     store_nbr: Optional[int] = Query(None, description="Filter by store number"),
-    search: Optional[str] = Query(None, min_length=1, max_length=100, description="Cari username atau full_name (case-insensitive)"),
+    search: Optional[str] = Query(
+        None, min_length=1, max_length=100, description="Cari username atau full_name (case-insensitive)"
+    ),
     skip: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=500),
     db: Session = Depends(get_db),

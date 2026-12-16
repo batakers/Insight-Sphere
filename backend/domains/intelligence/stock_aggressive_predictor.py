@@ -13,8 +13,7 @@ import os
 import joblib
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from typing import List, Dict, Any, Optional
-from datetime import datetime
+from typing import List, Dict, Any
 
 from domains.intelligence.models import MLFeatureStore
 
@@ -133,7 +132,10 @@ class StockAggressivePredictor:
         )
 
         if not all_exist:
-            print("[AggressivePredictor] Missing some aggressive artifacts! Ensure local_training_aggressive.py is run.")
+            print(
+                "[AggressivePredictor] Missing some aggressive artifacts! "
+                "Ensure local_training_aggressive.py is run."
+            )
             return False
 
         print("\n[AggressivePredictor] Loading offline trained aggressive models (Huber+Tweedie+Quantile+Isotonic)...")
@@ -141,7 +143,9 @@ class StockAggressivePredictor:
             self.encoders[h] = joblib.load(os.path.join(MODEL_ARTIFACTS_DIR, f"encoder_aggressive_{h}d.joblib"))
             self.models_huber[h] = joblib.load(os.path.join(MODEL_ARTIFACTS_DIR, f"huber_aggressive_{h}d.joblib"))
             self.models_tweedie[h] = joblib.load(os.path.join(MODEL_ARTIFACTS_DIR, f"tweedie_aggressive_{h}d.joblib"))
-            self.models_quantile[h] = joblib.load(os.path.join(MODEL_ARTIFACTS_DIR, f"quantile_p85_aggressive_{h}d.joblib"))
+            self.models_quantile[h] = joblib.load(
+                os.path.join(MODEL_ARTIFACTS_DIR, f"quantile_p85_aggressive_{h}d.joblib")
+            )
             self.calibrators[h] = joblib.load(os.path.join(MODEL_ARTIFACTS_DIR, f"isotonic_aggressive_{h}d.joblib"))
         
         self.is_loaded = True
@@ -194,7 +198,6 @@ class StockAggressivePredictor:
                 mean_val = max(mean_val, 0.0)
                 p85_val = max(mean_val, p85_val)
                 
-                total_mean_demand = mean_val * horizon
                 total_p85_demand = p85_val * horizon
                 
                 recommended_stock = int(np.ceil(total_p85_demand))

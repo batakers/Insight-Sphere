@@ -1,4 +1,3 @@
-import os
 import sys
 from logging.config import fileConfig
 from sqlalchemy import engine_from_config, pool
@@ -16,16 +15,16 @@ from core.database import Base
 from core.config import settings
 
 # 3. Import ALL domain models to ensure they are registered in metadata
-from domains.dataset import models as _dataset
-from domains.observability import models as _observability
-from domains.identity import models as _identity
-from domains.sales import models as _sales
-from domains.finance import models as _finance
-from domains.intelligence import models as _intelligence
-from domains.inventory import models as _inventory
-from domains.notification import models as _notification
-from domains.reporting import models as _reporting
-from domains.branches import models as _branches
+from domains.dataset import models as _dataset  # noqa: F401
+from domains.observability import models as _observability  # noqa: F401
+from domains.identity import models as _identity  # noqa: F401
+from domains.sales import models as _sales  # noqa: F401
+from domains.finance import models as _finance  # noqa: F401
+from domains.intelligence import models as _intelligence  # noqa: F401
+from domains.inventory import models as _inventory  # noqa: F401
+from domains.notification import models as _notification  # noqa: F401
+from domains.reporting import models as _reporting  # noqa: F401
+from domains.branches import models as _branches  # noqa: F401
 
 # 4. Set target metadata
 target_metadata = Base.metadata

@@ -3,12 +3,10 @@ DemandDisaggregator — Top-Down Disaggregation.
 Pecah prediksi family-level menjadi per produk individual
 berdasarkan proporsi penjualan POS terakhir 30 hari.
 """
-import pandas as pd
 from sqlalchemy.orm import Session
-from sqlalchemy import func, select
+from sqlalchemy import func
 from datetime import datetime, timezone, timedelta
 from typing import Dict, List, Any, Optional
-from uuid import UUID
 
 from domains.sales.models import Transaction, TransactionItem
 from domains.inventory.models import Product
@@ -25,7 +23,7 @@ class DemandDisaggregator:
             Product.id, Product.sku, Product.name, Product.family
         ).filter(
             Product.family == family,
-            Product.is_active == True
+            Product.is_active.is_(True)
         )
         
         return [
@@ -155,7 +153,10 @@ class DemandDisaggregator:
                 }
                 product_predictions.append(product_pred)
         
-        print(f"[Disaggregator] {len(product_predictions)} prediksi per-item dari {len(family_predictions)} prediksi family.")
+        print(
+            f"[Disaggregator] {len(product_predictions)} prediksi per-item "
+            f"dari {len(family_predictions)} prediksi family."
+        )
         return product_predictions
 
     def _generate_item_story(self, family_pred: dict, product_id: str, share: float, 

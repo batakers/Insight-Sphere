@@ -4,12 +4,11 @@ Logika bisnis: status stok, sisa hari, deduct dari penjualan, validasi.
 """
 from sqlalchemy.orm import Session
 from typing import Optional
-from datetime import date, datetime, timezone
+from datetime import datetime, timezone
 
 from domains.inventory import repository as inv_repo
 from domains.inventory.schemas import (
-    ProductCreate, ProductUpdate, StockMovementCreate, InventoryCreate,
-    InventoryResponse, StockSummaryResponse
+    ProductCreate, ProductUpdate, StockMovementCreate, InventoryResponse, StockSummaryResponse
 )
 
 
@@ -77,7 +76,9 @@ def delete_product(db: Session, product_id: str):
     return {"detail": "Product deactivated."}
 
 
-def get_products(db: Session, family=None, category=None, is_active=None, search=None, skip=0, limit=100, updated_since=None):
+def get_products(
+    db: Session, family=None, category=None, is_active=None, search=None, skip=0, limit=100, updated_since=None
+):
     return inv_repo.get_products(db, family, category, is_active, search, skip, limit, updated_since)
 
 

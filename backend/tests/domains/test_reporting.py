@@ -1,4 +1,3 @@
-import pytest
 
 def test_list_templates_unauthorized(client):
     response = client.get("/reporting/templates")

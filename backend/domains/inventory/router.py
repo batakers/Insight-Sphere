@@ -8,11 +8,11 @@ from typing import List, Optional
 from datetime import datetime
 
 from core.database import get_db
-from core.security import require_owner_or_admin, require_roles, require_store_access, get_current_user_payload
+from core.security import require_owner_or_admin, require_store_access, get_current_user_payload
 from domains.identity.constants import STORE_SCOPED_ROLES
 from domains.inventory.schemas import (
     ProductCreate, ProductUpdate, ProductResponse,
-    InventoryCreate, InventoryResponse, StockSummaryResponse,
+    InventoryResponse, StockSummaryResponse,
     StockMovementCreate, StockMovementResponse
 )
 from domains.inventory import service as inv_service
@@ -37,7 +37,10 @@ def list_products(
     search: Optional[str] = Query(None, description="Cari nama atau SKU"),
     updated_since: Optional[datetime] = Query(
         None,
-        description="ISO-8601 timestamp. Hanya return produk yang di-update setelah waktu ini. Untuk incremental sync di PWA offline cache.",
+        description=(
+            "ISO-8601 timestamp. Hanya return produk yang di-update setelah waktu ini. "
+            "Untuk incremental sync di PWA offline cache."
+        ),
     ),
     skip: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=500),
@@ -66,7 +69,12 @@ def get_product(product_id: str, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail=str(e))
 
 
-@router.post("/products", response_model=ProductResponse, status_code=201, dependencies=[Depends(require_owner_or_admin)])
+@router.post(
+    "/products",
+    response_model=ProductResponse,
+    status_code=201,
+    dependencies=[Depends(require_owner_or_admin)],
+)
 def create_product(product: ProductCreate, db: Session = Depends(get_db)):
     """Tambah produk baru ke katalog."""
     try:

@@ -1,9 +1,8 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 from typing import List
 
 from core.database import get_db
-from core.security import get_current_user_payload
 from domains.dataset.models import Store
 from domains.dataset.schemas import StoreResponse
 

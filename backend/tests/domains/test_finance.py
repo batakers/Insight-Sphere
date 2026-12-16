@@ -1,6 +1,4 @@
-import pytest
 import uuid
-from datetime import date
 
 def test_open_cash_session_unauthorized(client):
     payload = {
