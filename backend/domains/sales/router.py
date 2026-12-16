@@ -19,6 +19,7 @@ from domains.sales.schemas import (
 )
 from domains.sales import service as sales_service
 from domains.sales import repository as sales_repo
+from domains.sales.exceptions import CheckoutError
 
 router = APIRouter(
     prefix="/transactions",
@@ -34,12 +35,10 @@ def create_transaction(transaction: TransactionCreate, db: Session = Depends(get
     """
     try:
         return sales_service.create_single_transaction(db, transaction)
+    except CheckoutError as e:
+        # 409 untuk STOK_TIDAK_CUKUP dan STOK_CONFLICT; `detail.code` membedakan keduanya.
+        raise HTTPException(status_code=e.status_code, detail=e.to_detail())
     except ValueError as e:
-        if str(e) == "STOK_CONFLICT":
-            raise HTTPException(
-                status_code=409,
-                detail="Stock version conflict. Another transaction updated this stock.",
-            )
         raise HTTPException(status_code=400, detail=str(e))
     except Exception:
         raise HTTPException(status_code=500, detail="Internal Server Error during checkout.")

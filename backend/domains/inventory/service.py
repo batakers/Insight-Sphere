@@ -130,7 +130,7 @@ def get_stock_list(db: Session, store_nbr: Optional[int] = None, skip: int = 0, 
             product_category=inv.product.category if inv.product else None,
             product_family=inv.product.family if inv.product else None,
             product_unit=inv.product.unit if inv.product else None,
-            product_price=(inv.product.default_price or inv.product.base_price) if inv.product else None,
+            product_price=inv.product.pos_price if inv.product else None,
             product_image_url=inv.product.image_url if inv.product else None,
         )
         enriched.append(response)

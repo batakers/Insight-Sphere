@@ -109,6 +109,12 @@ export function KasirPage() {
   const { products, isInitialLoading, categories, searchInCache } = useProducts(user?.storeNbr || undefined);
   const cart = useCart();
   const checkout = useCheckout();
+  const { syncWithProducts } = cart;
+
+  // Harga dan versi stok di keranjang mengikuti data produk terbaru (lihat lib/cart-sync.ts).
+  useEffect(() => {
+    if (products.length > 0) syncWithProducts(products);
+  }, [products, syncWithProducts]);
 
   // State UI
   const [activeTab, setActiveTab] = useState<"pos" | "stock" | "service" | "queue">("pos");

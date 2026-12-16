@@ -1,0 +1,99 @@
+/**
+ * Terjemahkan error checkout dari backend menjadi jenis pesan untuk kasir.
+ *
+ * Backend mengirim `detail.code`:
+ * - `STOK_TIDAK_CUKUP` (409) — jumlah melebihi stok, dengan `available`/`requested`.
+ * - `STOK_CONFLICT` (409) — versi stok di keranjang usang karena transaksi lain.
+ * - `PRODUK_TIDAK_TERSEDIA` (400) — produk tidak aktif atau sudah dihapus.
+ *
+ * Modul ini sengaja tanpa import supaya bisa dites langsung dengan node:test.
+ */
+
+export type CheckoutErrorKind = "insufficient_stock" | "stock_conflict" | "product_unavailable" | "unknown";
+
+export interface CheckoutErrorView {
+  kind: CheckoutErrorKind;
+  params: Record<string, string | number>;
+  message: string;
+  refreshProducts: boolean;
+}
+
+interface CheckoutErrorDetail {
+  code?: string;
+  message?: string;
+  product_id?: string;
+  available?: number;
+  requested?: number;
+}
+
+interface HttpErrorLike {
+  status?: number;
+  message?: string;
+  raw?: { detail?: unknown };
+}
+
+function httpStatus(error: unknown): number | undefined {
+  if (typeof error !== "object" || error === null) return undefined;
+  const status = (error as HttpErrorLike).status;
+  return typeof status === "number" ? status : undefined;
+}
+
+function structuredDetail(error: unknown): CheckoutErrorDetail | undefined {
+  const detail = (error as HttpErrorLike | null)?.raw?.detail;
+  if (typeof detail === "object" && detail !== null && !Array.isArray(detail)) {
+    return detail as CheckoutErrorDetail;
+  }
+  return undefined;
+}
+
+/** Status dari proxy/gateway saat backend tidak terjangkau (`/api/backend` menjawab 503). */
+const BACKEND_UNAVAILABLE_STATUSES = new Set([502, 503, 504]);
+
+/**
+ * Mode demo boleh memalsukan transaksi hanya kalau backend tidak terjangkau
+ * (tanpa status HTTP, atau 502/503/504 dari proxy). Error yang dijawab backend
+ * sendiri (4xx, 500) selalu diteruskan ke kasir.
+ */
+export function shouldUseDemoCheckoutFallback(error: unknown, demoEnabled: boolean): boolean {
+  if (!demoEnabled) return false;
+  const status = httpStatus(error);
+  return status === undefined || BACKEND_UNAVAILABLE_STATUSES.has(status);
+}
+
+/**
+ * Pakai ulang `client_txn_id` kalau hasil percobaan sebelumnya tidak pasti
+ * (timeout, jaringan, 5xx, 408): transaksi mungkin sudah tercatat, dan id yang
+ * sama membuat backend mengembalikan transaksi itu, bukan mencatatnya dua kali.
+ * Penolakan 4xx lain pasti tidak tercatat, jadi percobaan berikutnya pakai id baru.
+ */
+export function shouldReuseClientTxnId(error: unknown): boolean {
+  const status = httpStatus(error);
+  return status === undefined || status === 408 || status >= 500;
+}
+
+export function resolveCheckoutError(
+  error: unknown,
+  productNames: Record<string, string>,
+  fallbackProduct: string,
+): CheckoutErrorView {
+  const status = httpStatus(error);
+  const detail = structuredDetail(error);
+  const message = detail?.message ?? (error instanceof Error ? error.message : String(error));
+  const product = (detail?.product_id && productNames[detail.product_id]) || fallbackProduct;
+
+  if (detail?.code === "STOK_TIDAK_CUKUP") {
+    return {
+      kind: "insufficient_stock",
+      params: { product, available: detail.available ?? 0, requested: detail.requested ?? 0 },
+      message,
+      refreshProducts: true,
+    };
+  }
+  if (detail?.code === "STOK_CONFLICT" || (status === 409 && !detail?.code)) {
+    return { kind: "stock_conflict", params: { product }, message, refreshProducts: true };
+  }
+  if (detail?.code === "PRODUK_TIDAK_TERSEDIA") {
+    return { kind: "product_unavailable", params: { product }, message, refreshProducts: true };
+  }
+  return { kind: "unknown", params: { message }, message, refreshProducts: false };
+}

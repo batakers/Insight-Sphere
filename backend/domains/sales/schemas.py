@@ -10,7 +10,10 @@ from uuid import UUID
 class TransactionItemCreate(BaseModel):
     product_id: UUID
     quantity: int
-    unit_price_at_time: float
+    unit_price_at_time: float = Field(
+        ...,
+        description="Harga yang dilihat kasir. Hanya informasi: server memakai harga dari tabel products.",
+    )
     version_at_transaction: int
 
     model_config = ConfigDict(
@@ -97,6 +100,7 @@ class BatchItemResult(BaseModel):
     client_txn_id: Optional[str] = None  # Echo untuk korelasi di frontend
     id: Optional[str] = None  # Server-generated ID kalau sukses
     error: Optional[str] = None  # Error message kalau gagal
+    error_code: Optional[str] = None  # Kode error checkout (mis. STOK_TIDAK_CUKUP) kalau ada
 
 
 class BatchSyncResponse(BaseModel):

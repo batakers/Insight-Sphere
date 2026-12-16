@@ -1,5 +1,6 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
 import { Product, CartItem, CartSummary } from "../types/pos";
+import { syncCartItems } from "../lib/cart-sync";
 
 const STORAGE_KEY = "pos_cart_v1";
 
@@ -69,6 +70,11 @@ export function useCart() {
       return prev; // at min_qty — blocked; user must delete via X
     });
   };
+
+  /** Ikuti harga dan versi stok terbaru (mis. keranjang tersimpan dari kemarin atau setelah 409). */
+  const syncWithProducts = useCallback((products: Product[]) => {
+    setItems((prev) => syncCartItems(prev, products));
+  }, []);
 
   const deleteItem = (productId: string) => {
     setItems((prev) => prev.filter((i) => i.product_id !== productId));
@@ -147,6 +153,7 @@ export function useCart() {
     removeItem,
     deleteItem,
     updatePrice,
+    syncWithProducts,
     clearCart,
     itemDiscountPcts,
     setItemDiscount,
