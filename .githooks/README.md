@@ -33,7 +33,7 @@ menjalankan check yang relevan supaya commit kecil tetap cepat.
 | --- | --- |
 | `frontend/**/*.{ts,tsx,mts,cts}` | `npm --prefix frontend run typecheck` (`tsc --noEmit`). |
 | `frontend/{src,app,tests}/**/*.{ts,tsx,mjs}` | `node --test tests/integration/*.test.mjs` (audit hardcode/i18n). |
-| `backend/**/*.py` | `.venv/Scripts/ruff.exe check backend` (kalau ada) + pytest smoke (`test_p0_config_hardening`, `test_p2_logging_and_migrations`, `test_p6_redis_dev_guard`, `domains/test_identity_mirror`). |
+| `backend/**/*.py` | `ruff check backend` + pytest smoke (`test_p0_config_hardening`, `test_p2_logging_and_migrations`, `test_p6_redis_dev_guard`, `domains/test_identity_mirror`). `ruff` dan Python dicari di `.venv/Scripts` (Windows), lalu `.venv/bin`, lalu `ruff`/`python3`/`python` di PATH. |
 
 Hook tidak melakukan auto-format. Filosofi: gate, bukan fixer.
 
@@ -56,7 +56,7 @@ Skip jangan jadi default. Kalau hook bikin loop merah berulang, fix root cause-n
 
 ## Troubleshooting
 
-- **`ruff not installed` di output:** jalankan `& .venv/Scripts/python.exe -m pip install -r backend/requirements-dev.txt` (sudah include `ruff>=0.6.9`).
+- **`ruff not installed` di output:** jalankan `pip install -r backend/requirements-dev.txt -c backend/constraints.txt` (Windows: `& .venv/Scripts/python.exe -m pip ...`). Paket itu sudah include `ruff`.
 - **`tsc --noEmit` lambat di laptop kecil:** sementara skip dengan `--no-verify`,
   tapi rapikan dependency tsconfig di follow-up commit.
 - **Hook tidak jalan di Windows non-Git Bash:** pastikan `git --version` ≥ 2.30 dan
