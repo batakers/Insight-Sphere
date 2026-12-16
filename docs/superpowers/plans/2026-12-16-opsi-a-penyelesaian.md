@@ -51,16 +51,16 @@ Aturan:
 
 Tujuan: sesi berikutnya bisa langsung kerja tanpa setup ulang, dan install bersih tidak rusak.
 
-- [ ] `AGENTS.md` §6: hapus path Codex (`C:/Users/FAIZ/.codex/...`); ganti dengan catatan bahwa skill Superpowers dipakai kalau tersedia di sesi. Tandai rujukan `SKILL/` sebagai opsional (hanya ada di mesin lokal).
-- [ ] Driver Postgres: SQLAlchemy 2.1 memakai psycopg 3 sebagai default untuk URL `postgresql://`, sedangkan `requirements.txt` hanya punya psycopg2. Pilih satu dan konsisten:
+- [x] `AGENTS.md` §6: hapus path Codex (`C:/Users/FAIZ/.codex/...`); ganti dengan catatan bahwa skill Superpowers dipakai kalau tersedia di sesi. Tandai rujukan `SKILL/` sebagai opsional (hanya ada di mesin lokal).
+- [x] Driver Postgres: SQLAlchemy 2.1 memakai psycopg 3 sebagai default untuk URL `postgresql://`, sedangkan `requirements.txt` hanya punya psycopg2. Pilih satu dan konsisten:
   - ubah default URL di `core/config.py`, `.env.example`, `docker-compose.yml`, dan CI ke `postgresql+psycopg2://`, **atau**
   - tambahkan `psycopg[binary]` dan pakai `postgresql+psycopg://`.
-- [ ] Kunci versi: tambahkan batas atas di `requirements.txt` (misalnya `sqlalchemy>=2.0.27,<2.2`) atau buat `backend/constraints.txt` dari `pip freeze` yang lulus test, dan pakai di CI + Dockerfile.
-- [ ] Port DB konsisten: `docker-compose.yml` memetakan `5434`, sementara `.env.example`, `core/config.py`, dan CI memakai `5433`. Samakan ke `5433`.
-- [ ] Encoding dan line ending (repo dikerjakan dari Windows dan Linux): tambahkan `.gitattributes` (`* text=auto eol=lf`, plus `*.ps1`/`*.bat` `eol=crlf`, dan `*.joblib`/`*.png` `binary`). Perbaiki karakter rusak (mojibake seperti `â€”`) di `AGENTS.md`, `backend/AGENTS.md`, dan `frontend/AGENTS.md`, simpan sebagai UTF-8 tanpa BOM.
-- [ ] `.githooks/pre-commit` saat ini hanya mencari `.venv/Scripts` (Windows) dan `.venv/bin`; pastikan tetap jalan di Linux dengan `ruff`/`python3` dari PATH sebagai fallback.
-- [ ] Tambahkan SessionStart hook untuk cloud: `.claude/settings.json` + `.claude/hooks/session-start.sh` yang (hanya kalau `CLAUDE_CODE_REMOTE=true`) menyalakan PostgreSQL dan Redis, menjalankan `alembic upgrade head`, dan `npm ci` di `frontend/` kalau `node_modules` belum ada. Script harus selalu `exit 0`.
-- [ ] Tambahkan `README.md` di root: ringkasan proyek, cara menjalankan lokal (Docker Compose) dan di cloud session, perintah test.
+- [x] Kunci versi: tambahkan batas atas di `requirements.txt` (misalnya `sqlalchemy>=2.0.27,<2.2`) atau buat `backend/constraints.txt` dari `pip freeze` yang lulus test, dan pakai di CI + Dockerfile.
+- [x] Port DB konsisten: `docker-compose.yml` memetakan `5434`, sementara `.env.example`, `core/config.py`, dan CI memakai `5433`. Samakan ke `5433`.
+- [x] Encoding dan line ending (repo dikerjakan dari Windows dan Linux): tambahkan `.gitattributes` (`* text=auto eol=lf`, plus `*.ps1`/`*.bat` `eol=crlf`, dan `*.joblib`/`*.png` `binary`). Perbaiki karakter rusak (mojibake seperti `â€”`) di `AGENTS.md`, `backend/AGENTS.md`, dan `frontend/AGENTS.md`, simpan sebagai UTF-8 tanpa BOM.
+- [x] `.githooks/pre-commit` saat ini hanya mencari `.venv/Scripts` (Windows) dan `.venv/bin`; pastikan tetap jalan di Linux dengan `ruff`/`python3` dari PATH sebagai fallback.
+- [x] Tambahkan SessionStart hook untuk cloud: `.claude/settings.json` + `.claude/hooks/session-start.sh` yang (hanya kalau `CLAUDE_CODE_REMOTE=true`) menyalakan PostgreSQL dan Redis, menjalankan `alembic upgrade head`, dan `npm ci` di `frontend/` kalau `node_modules` belum ada. Script harus selalu `exit 0`.
+- [x] Tambahkan `README.md` di root: ringkasan proyek, cara menjalankan lokal (Docker Compose) dan di cloud session, perintah test.
 
 Acceptance: semua perintah verifikasi hijau di sesi cloud yang baru.
 
