@@ -2,7 +2,6 @@
 Model Runner v2 — Orchestrasi ML Pipeline.
 Urutan: StockPredictor (family×4H) → Disaggregator (per-item) → AnomalyDetector → Save all.
 """
-import logging
 from typing import Any
 from sqlalchemy.orm import Session
 

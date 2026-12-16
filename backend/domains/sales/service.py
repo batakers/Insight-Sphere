@@ -83,11 +83,9 @@ def sync_offline_transactions(db: Session, batch: TransactionBatchCreate) -> dic
     for tx in batch.transactions:
         try:
             # Cek idempotency dulu sebelum create
-            is_duplicate = False
             if tx.client_txn_id:
                 existing = sales_repo.get_transaction_by_client_id(db, tx.client_txn_id)
                 if existing:
-                    is_duplicate = True
                     results["duplicate"] += 1
                     results["details"].append({
                         "status": "duplicate",

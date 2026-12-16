@@ -1,4 +1,3 @@
-import pytest
 import uuid
 
 def test_get_notifications_unauthorized(client):

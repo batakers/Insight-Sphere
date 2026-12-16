@@ -16,7 +16,9 @@ def _make_user(session: Session, role: str = "admin") -> uuid.UUID:
     session.execute(
         text(
             """
-            INSERT INTO users (id, username, pin_hash, role, full_name, is_active, two_factor_enabled, created_at, updated_at)
+            INSERT INTO users (
+                id, username, pin_hash, role, full_name, is_active, two_factor_enabled, created_at, updated_at
+            )
             VALUES (:id, :username, :pin_hash, :role, :full_name, true, false, now(), now())
             """
         ),

@@ -1,4 +1,4 @@
-﻿# AGENTS.md â€” Frontend Scope (InsightSphere)
+# AGENTS.md — Frontend Scope (InsightSphere)
 
 Scope: seluruh file di `frontend/`. Pedoman di `AGENTS.md` root tetap berlaku;
 file ini menambahkan konteks spesifik frontend.
@@ -10,15 +10,18 @@ file ini menambahkan konteks spesifik frontend.
 - Styling: ikut konvensi yang sudah ada (Tailwind / CSS modules / token system).
 - Test: Playwright (`*.test.mjs`) di `frontend/tests/`.
 
-## 2. Skill Pack yang Wajib Dirujuk
+## 2. Skill Pack yang Dirujuk (opsional)
 
-- Komponen UI generik â†’ `SKILL/The FullStack Developer Pack/frontend-developer/SKILL.md`.
-- Sistem desain & token â†’ `SKILL/The Web Designer Pack/frontend-design/`.
-- Halaman, layout, micro-interaction â†’ `SKILL/The Web Designer Pack/ui-ux-pro-max/`.
-- Layar mobile (POS kasir, POS mobile cart) â†’ `SKILL/The Web Designer Pack/mobile-design/`.
-- Animasi scroll / parallax (landing, marketing) â†’ `SKILL/The Web Designer Pack/scroll-experience/`.
-- Chart / dashboard kanvas â†’ `SKILL/The Web Designer Pack/canvas-design/`.
-- Experience 3D (jika ada modul 3D) â†’ `SKILL/The Web Designer Pack/3d-web-experience/`.
+> **Opsional:** folder `SKILL/` di-gitignore dan hanya ada di mesin lokal maintainer.
+> Kalau tidak ada, lewati rujukan di bawah dan ikuti konvensi kode yang sudah ada.
+
+- Komponen UI generik → `SKILL/The FullStack Developer Pack/frontend-developer/SKILL.md`.
+- Sistem desain & token → `SKILL/The Web Designer Pack/frontend-design/`.
+- Halaman, layout, micro-interaction → `SKILL/The Web Designer Pack/ui-ux-pro-max/`.
+- Layar mobile (POS kasir, POS mobile cart) → `SKILL/The Web Designer Pack/mobile-design/`.
+- Animasi scroll / parallax (landing, marketing) → `SKILL/The Web Designer Pack/scroll-experience/`.
+- Chart / dashboard kanvas → `SKILL/The Web Designer Pack/canvas-design/`.
+- Experience 3D (jika ada modul 3D) → `SKILL/The Web Designer Pack/3d-web-experience/`.
 
 ## 3. Konvensi Kode
 
@@ -30,12 +33,12 @@ file ini menambahkan konteks spesifik frontend.
 ## 4. Routing & Akses
 
 - Aturan policy route ada di test `frontend/tests/integration/route-policy.test.mjs`. Tambah test kalau menambah route baru.
-- Halaman yang butuh auth / role tertentu â†’ ikut pola guard yang sudah ada (cek `src/app/` existing).
+- Halaman yang butuh auth / role tertentu → ikut pola guard yang sudah ada (cek `src/app/` existing).
 
 ## 5. Testing
 
-- Test integrasi (logika lintas-modul, kontrak API mock) â†’ `frontend/tests/integration/`.
-- Test UI (visual, interaksi DOM, keyboard) â†’ `frontend/tests/ui/`.
+- Test integrasi (logika lintas-modul, kontrak API mock) → `frontend/tests/integration/`.
+- Test UI (visual, interaksi DOM, keyboard) → `frontend/tests/ui/`.
 - Saat menambah feature baru, minimal tambah satu test di folder yang sesuai.
 - Test lama bernama `hardcode-*` adalah audit untuk mendeteksi nilai hardcoded; jangan hapus tanpa konfirmasi.
 

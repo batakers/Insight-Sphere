@@ -9,6 +9,7 @@ from pathlib import Path
 sys.path.append(str(Path(__file__).parent.parent))
 
 from core.database import Base, get_db
+from core.security import get_current_user_payload
 from main import app
 
 # --- SQLITE COMPATIBILITY OVERRIDE UNTUK POSTGRES JSONB ---
@@ -58,8 +59,6 @@ def client(db_session):
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()
-
-from core.security import get_current_user_payload
 
 @pytest.fixture(scope="function")
 def admin_client(client, db_session):

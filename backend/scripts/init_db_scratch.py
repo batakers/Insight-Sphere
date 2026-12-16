@@ -6,8 +6,8 @@ sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
 from core.database import engine, Base
 # Import semua model agar terdaftar di Base.metadata
-from domains.identity.models import User
-from domains.dataset.models import Store, HolidayEvent, OilPrice, SalesTransaction
+from domains.identity.models import User  # noqa: F401
+from domains.dataset.models import Store, HolidayEvent, OilPrice, SalesTransaction  # noqa: F401
 
 def init_db():
     print("Membuat ulang tabel database...")

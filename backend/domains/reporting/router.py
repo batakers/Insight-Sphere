@@ -15,7 +15,7 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
 from core.database import get_db
-from core.security import get_current_user, get_current_user_payload, require_owner_or_admin
+from core.security import get_current_user, get_current_user_payload
 from domains.identity.constants import ADMIN_OWNER_ROLES, ROLE_CASHIER
 from domains.identity.models import User
 from domains.reporting.schemas import (

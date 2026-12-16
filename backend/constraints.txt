@@ -1,0 +1,90 @@
+# Versi terkunci yang lulus test backend (Python 3.12 dan 3.13, 16 Des 2026).
+# Dipakai sebagai constraints, bukan daftar dependency: tambah dependency baru
+# di requirements.txt / requirements-dev.txt, lalu regenerasi file ini.
+#
+#   pip install -r requirements.txt -r requirements-dev.txt -c constraints.txt
+#
+# Regenerasi (di venv bersih, setelah test lulus):
+#   pip install -r requirements.txt -r requirements-dev.txt
+#   python -m pytest tests --ignore=tests/manual -q
+#   pip freeze --exclude-editable > constraints.txt   # lalu kembalikan header ini
+alembic==1.20.1
+amqp==5.4.2
+annotated-doc==0.0.7
+annotated-types==0.8.0
+anyio==4.15.1
+apscheduler==3.11.3
+bcrypt==5.1.0
+billiard==4.3.2
+category-encoders==2.13.0
+celery==5.7.0
+certifi==2026.10.18
+cffi==2.1.1
+click==8.5.0
+click-didyoumean==0.3.1
+click-plugins==1.1.1.2
+click-repl==0.4.1
+cloudpickle==3.1.3
+colorlog==6.12.0
+cryptography==50.0.1
+deprecated==3.0.1
+dnspython==2.9.2
+ecdsa==0.19.2
+email-validator==2.4.0
+fastapi==0.168.1
+h11==0.16.0
+httpcore==1.0.9
+httpx==0.29.0
+idna==3.20
+iniconfig==2.3.0
+joblib==1.6.0
+kombu==5.7.0
+lightgbm==4.7.0
+limits==5.8.0
+mako==1.4.3
+markupsafe==3.0.3
+narwhals==2.31.0
+numpy==2.5.3
+opentelemetry-api==1.45.0
+optuna==5.1.0
+packaging==26.3
+pandas==3.0.5
+pillow==13.0.0
+pluggy==1.6.0
+prompt-toolkit==3.0.53
+psycopg2-binary==2.9.13
+pyasn1==0.6.5
+pycparser==3.0
+pydantic==2.13.5
+pydantic-core==2.46.5
+pydantic-settings==2.16.4
+pygments==2.21.0
+pyotp==2.12.5
+pytest==9.1.1
+python-dateutil==2.9.0.post0
+python-dotenv==1.2.3
+python-jose==3.5.0
+python-multipart==0.0.32
+pyyaml==6.0.3
+qrcode==8.3
+redis==8.2.1
+rsa==4.9.1
+ruff==0.17.7
+scikit-learn==1.10.0
+scipy==1.18.1
+shap==0.54.1
+six==1.17.0
+slicer==0.0.8
+slowapi==0.1.10
+sqlalchemy==2.1.10
+starlette==1.7.0
+threadpoolctl==3.8.0
+tqdm==4.70.2
+typing-extensions==4.16.0
+typing-inspection==0.4.4
+tzlocal==5.4.5
+uvicorn==0.54.0
+vine==5.1.0
+wcwidth==0.9.6
+wrapt==2.5.2
+xgboost==2.0.3

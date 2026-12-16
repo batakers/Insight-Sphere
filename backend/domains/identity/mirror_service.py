@@ -21,7 +21,6 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 from typing import Optional
-from uuid import UUID as UUIDType
 
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session

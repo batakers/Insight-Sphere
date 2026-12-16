@@ -40,7 +40,8 @@ class AnomalyDetector:
         anomalies_log = []
         for _, row in df_latest.iterrows():
             is_anomaly = int(row['anomaly_score'])
-            story = f"Aktivitas Cabang: {row['trx_count']} trx, Amt: {row['total_amount']}. {'NORMAL' if is_anomaly==1 else 'ANOMALI'}"
+            status = 'NORMAL' if is_anomaly == 1 else 'ANOMALI'
+            story = f"Aktivitas Cabang: {row['trx_count']} trx, Amt: {row['total_amount']}. {status}"
             
             anomalies_log.append({
                 "branch_id": str(row['branch_id']),

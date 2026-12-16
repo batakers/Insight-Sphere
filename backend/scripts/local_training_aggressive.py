@@ -187,7 +187,7 @@ def _make_target_encoder(cols: list[str], smoothing: float = 10.0, require_porta
         import category_encoders as ce
 
         return ce.TargetEncoder(cols=cols, smoothing=smoothing)
-    except ModuleNotFoundError as exc:
+    except ModuleNotFoundError:
         try:
             from sklearn.compose import ColumnTransformer
             from sklearn.preprocessing import TargetEncoder
