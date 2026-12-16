@@ -14,8 +14,8 @@ from core.security import (
     get_current_user_payload,
     require_owner_or_admin,
     require_store_access,
+    resolve_store_scope,
 )
-from domains.identity.constants import STORE_SCOPED_ROLES
 from domains.identity.models import User
 from domains.sales.schemas import (
     TransactionCreate,
@@ -108,19 +108,6 @@ def read_transactions(
     )
 
 
-def _scope_store_nbr(store_nbr: Optional[int], payload: dict) -> Optional[int]:
-    """
-    Aturan toko untuk endpoint baca, sama dengan `list_stock`: admin/owner bebas memilih toko
-    (None = semua toko); role cabang dipaksa ke `store_nbr` di JWT bila query kosong, dan
-    toko lain ditolak 403 oleh `require_store_access`.
-    """
-    if payload.get("role") in STORE_SCOPED_ROLES and store_nbr is None:
-        own_store_nbr = payload.get("store_nbr")
-        store_nbr = int(own_store_nbr) if own_store_nbr is not None else None
-    require_store_access(store_nbr, payload)
-    return store_nbr
-
-
 @router.get("/summary", response_model=TransactionSummaryResponse)
 def transaction_summary(
     date_from: date = Query(...),
@@ -132,9 +119,9 @@ def transaction_summary(
 ):
     """
     Ringkasan transaksi untuk halaman laporan: total, payment mix, dan time series.
-    Role cabang hanya melihat tokonya sendiri (lihat `_scope_store_nbr`).
+    Role cabang hanya melihat tokonya sendiri (lihat `resolve_store_scope`).
     """
-    store_nbr = _scope_store_nbr(store_nbr, payload)
+    store_nbr = resolve_store_scope(store_nbr, payload)
     try:
         return sales_service.get_transaction_summary(
             db,
@@ -159,7 +146,7 @@ def get_today_summary(
     Menghitung total omzet hari ini menggunakan agregasi langsung tingkat DB.
     Wajib login. Role cabang hanya melihat tokonya sendiri; `branch_id` milik toko lain 403.
     """
-    store_nbr = _scope_store_nbr(store_nbr, payload)
+    store_nbr = resolve_store_scope(store_nbr, payload)
     if branch_id is not None:
         require_store_access(sales_repo.get_store_nbr_by_branch_id(db, branch_id), payload)
     return sales_service.get_today_summary(db, branch_id, store_nbr)

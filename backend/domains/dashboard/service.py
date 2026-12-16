@@ -17,15 +17,15 @@ from domains.sales.models import Transaction, TransactionItem
 from domains.sales.service import get_today_summary
 
 
-def _get_today_items_sold(db: Session, branch_id=None) -> int:
+def _get_today_items_sold(db: Session, store_nbr: int | None = None) -> int:
     today_date = datetime.now(timezone.utc).date()
     query = (
         db.query(func.sum(TransactionItem.quantity))
         .join(Transaction, TransactionItem.transaction_id == Transaction.id)
         .filter(Transaction.date == today_date)
     )
-    if branch_id is not None:
-        query = query.filter(Transaction.branch_id == branch_id)
+    if store_nbr is not None:
+        query = query.join(Store, Transaction.branch_id == Store.id).filter(Store.store_nbr == store_nbr)
     total = query.scalar()
     return int(total or 0)
 
@@ -34,13 +34,6 @@ def _stock_health_percent(safe_count: int, total_products: int) -> int:
     if total_products <= 0:
         return 0
     return round((safe_count / total_products) * 100)
-
-
-def _get_store_branch_id(db: Session, store_nbr: int | None):
-    if store_nbr is None:
-        return None
-    store = db.query(Store).filter(Store.store_nbr == store_nbr).first()
-    return store.id if store else None
 
 
 def _get_branch_comparison(db: Session, stock_health: int, store_nbr: int | None = None):
@@ -77,8 +70,7 @@ def _get_branch_comparison(db: Session, stock_health: int, store_nbr: int | None
 
 
 def get_dashboard_overview(db: Session, store_nbr: int | None = None) -> DashboardOverviewResponse:
-    branch_id = _get_store_branch_id(db, store_nbr)
-    today_raw = get_today_summary(db, branch_id=branch_id)
+    today_raw = get_today_summary(db, store_nbr=store_nbr)
     stock_raw = get_stock_summary(db, store_nbr=store_nbr)
 
     today_revenue = float(today_raw.get("total_revenue", 0) or 0)
@@ -89,7 +81,7 @@ def get_dashboard_overview(db: Session, store_nbr: int | None = None) -> Dashboa
         today=DashboardToday(
             revenue=today_revenue,
             transactions=today_transactions,
-            items_sold=_get_today_items_sold(db, branch_id=branch_id),
+            items_sold=_get_today_items_sold(db, store_nbr=store_nbr),
         ),
         inventory=DashboardInventory(
             total_products=stock_raw.total_products,

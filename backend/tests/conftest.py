@@ -115,3 +115,37 @@ def regular_client(client, db_session):
     app.dependency_overrides[get_current_user_payload] = override_get_current_user_payload
     yield client
     app.dependency_overrides.pop(get_current_user_payload, None)
+
+
+@pytest.fixture(scope="function")
+def login_as(client, db_session):
+    """Login sebagai user dengan role dan store_nbr tertentu (payload JWT di-override).
+
+    Pakai role asli dari `domains.identity.constants` (mis. "cashier"), bukan "user"
+    seperti `regular_client`.
+    """
+    from domains.identity.models import User
+
+    def _login(role, store_nbr=None):
+        username = f"{role}_{store_nbr}_reader"
+        db_session.add(
+            User(
+                username=username,
+                email=f"{username}@test.com",
+                full_name=f"{role} reader",
+                role=role,
+                store_nbr=store_nbr,
+                pin_hash="hashed_pass",
+            )
+        )
+        db_session.commit()
+        app.dependency_overrides[get_current_user_payload] = lambda: {
+            "sub": username,
+            "username": username,
+            "role": role,
+            "store_nbr": store_nbr,
+        }
+        return client
+
+    yield _login
+    app.dependency_overrides.pop(get_current_user_payload, None)

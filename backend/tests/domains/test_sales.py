@@ -3,12 +3,9 @@ from datetime import date, datetime, time, timezone
 
 import pytest
 
-from core.security import get_current_user_payload
 from domains.dataset.models import Store
-from domains.identity.models import User
 from domains.inventory.models import Inventory
 from domains.sales.models import Transaction
-from main import app
 
 STORE_SCOPED_ROLE_CASES = ["cashier", "inventory_manager"]
 
@@ -163,35 +160,6 @@ def test_create_transaction_validation_errors(admin_client):
 # ---------------------------------------------------------------------------
 # Akses baca per toko: admin/owner semua toko, role cabang hanya tokonya sendiri.
 # ---------------------------------------------------------------------------
-
-
-@pytest.fixture
-def login_as(client, db_session):
-    """Login sebagai user dengan role dan store_nbr tertentu (payload JWT di-override)."""
-
-    def _login(role, store_nbr=None):
-        username = f"{role}_{store_nbr}_reader"
-        db_session.add(
-            User(
-                username=username,
-                email=f"{username}@test.com",
-                full_name=f"{role} reader",
-                role=role,
-                store_nbr=store_nbr,
-                pin_hash="hashed_pass",
-            )
-        )
-        db_session.commit()
-        app.dependency_overrides[get_current_user_payload] = lambda: {
-            "sub": username,
-            "username": username,
-            "role": role,
-            "store_nbr": store_nbr,
-        }
-        return client
-
-    yield _login
-    app.dependency_overrides.pop(get_current_user_payload, None)
 
 
 @pytest.fixture

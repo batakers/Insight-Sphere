@@ -1,11 +1,11 @@
-from typing import List
+from typing import List, Optional
 from jose import jwt, JWTError
 from fastapi import HTTPException, Security, status, Depends
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
 from core.database import get_db
 from core.config import settings
-from domains.identity.constants import ADMIN_OWNER_ROLES
+from domains.identity.constants import ADMIN_OWNER_ROLES, STORE_SCOPED_ROLES
 
 oauth2_scheme = HTTPBearer()
 SECRET_KEY = settings.SECRET_KEY
@@ -59,6 +59,19 @@ def require_store_access(store_nbr: int, payload: dict):
         status_code=status.HTTP_403_FORBIDDEN,
         detail="Akses Ditolak. Anda hanya bisa mengakses data untuk cabang (store) Anda sendiri."
     )
+
+
+def resolve_store_scope(store_nbr: Optional[int], payload: dict) -> Optional[int]:
+    """
+    Aturan toko untuk endpoint baca (pola `list_stock`): admin/owner bebas memilih toko
+    (None = semua toko); role cabang memakai `store_nbr` di JWT bila query kosong;
+    toko lain ditolak 403 oleh `require_store_access`. Mengembalikan store_nbr efektif.
+    """
+    if payload.get("role") in STORE_SCOPED_ROLES and store_nbr is None:
+        own_store_nbr = payload.get("store_nbr")
+        store_nbr = int(own_store_nbr) if own_store_nbr is not None else None
+    require_store_access(store_nbr, payload)
+    return store_nbr
 
 def get_current_user(payload: dict = Depends(get_current_user_payload), db: Session = Depends(get_db)):
     from domains.identity import service
