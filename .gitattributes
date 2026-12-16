@@ -1,0 +1,21 @@
+# Repo dikerjakan dari Windows dan Linux: simpan teks sebagai LF di repo dan working tree.
+* text=auto eol=lf
+
+# Skrip Windows butuh CRLF.
+*.ps1 text eol=crlf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Biner: jangan dinormalisasi atau di-diff sebagai teks.
+*.joblib binary
+*.pkl binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.webp binary
+*.pdf binary
+*.woff binary
+*.woff2 binary
+*.zip binary

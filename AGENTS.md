@@ -1,6 +1,6 @@
-﻿# AGENTS.md â€” Pedoman untuk AI Coding Agent
+# AGENTS.md — Pedoman untuk AI Coding Agent
 
-File ini adalah sumber kebenaran untuk AI agent (Codex CLI / Kiro) saat bekerja di repo InsightSphere.
+File ini adalah sumber kebenaran untuk AI agent (Claude Code, Codex CLI, Kiro) saat bekerja di repo InsightSphere.
 Setiap agent yang membaca file ini WAJIB mematuhi pedoman di bawah selama scope-nya berlaku
 (seluruh pohon direktori dari folder yang memuat AGENTS.md ini).
 
@@ -9,9 +9,9 @@ Setiap agent yang membaca file ini WAJIB mematuhi pedoman di bawah selama scope-
 Urutan prioritas (yang lebih tinggi menang saat konflik):
 
 1. Instruksi langsung dari user di prompt.
-2. `PROJECT_RULES.md` di root â€” aturan teknis & arsitektur InsightSphere.
-3. `AGENTS.md` (file ini) â€” auto-routing ke skill packs sesuai konteks.
-4. Skill packs di `SKILL/` â€” pedoman domain-specific yang detail.
+2. `PROJECT_RULES.md` di root — aturan teknis & arsitektur InsightSphere.
+3. `AGENTS.md` (file ini) — auto-routing ke skill packs sesuai konteks.
+4. Skill packs di `SKILL/` — pedoman domain-specific yang detail (opsional, lihat §2).
 5. Konvensi yang ada di kode existing.
 
 ## 2. Auto-Routing Skill Packs
@@ -19,32 +19,36 @@ Urutan prioritas (yang lebih tinggi menang saat konflik):
 Gunakan pedoman berikut secara otomatis sesuai file yang sedang Anda sentuh.
 Baca file SKILL terkait sebelum menulis kode di area tersebut.
 
+> **Opsional:** folder `SKILL/` di-gitignore dan hanya ada di mesin lokal maintainer.
+> Kalau folder itu tidak ada (misalnya di cloud session atau clone baru), lewati rujukan
+> `SKILL/` di bawah dan ikuti konvensi kode yang sudah ada.
+
 ### Backend (Python/FastAPI di `backend/`)
 
-- Saat menulis route/endpoint baru â†’ ikuti `SKILL/The FullStack Developer Pack/api-patterns/SKILL.md` dan `rest.md`.
-- Saat menulis logika auth/2FA â†’ ikuti `SKILL/The FullStack Developer Pack/api-patterns/auth.md`.
-- Saat menambah/mengubah model database â†’ ikuti `SKILL/The FullStack Developer Pack/database-design/schema-design.md` dan `migrations.md`.
-- Saat menulis query SQLAlchemy â†’ ikuti `SKILL/The FullStack Developer Pack/database-design/optimization.md` (Anti N+1, gunakan `selectinload`/`joinedload`).
-- Saat menambah index baru â†’ ikuti `SKILL/The FullStack Developer Pack/database-design/indexing.md`.
-- Saat refactor lintas-domain â†’ ikuti `SKILL/The FullStack Developer Pack/senior-fullstack/SKILL.md`.
-- Saat menulis backend test â†’ ikuti pola `tests/conftest.py` (SQLite in-memory + override `get_db`).
+- Saat menulis route/endpoint baru → ikuti `SKILL/The FullStack Developer Pack/api-patterns/SKILL.md` dan `rest.md`.
+- Saat menulis logika auth/2FA → ikuti `SKILL/The FullStack Developer Pack/api-patterns/auth.md`.
+- Saat menambah/mengubah model database → ikuti `SKILL/The FullStack Developer Pack/database-design/schema-design.md` dan `migrations.md`.
+- Saat menulis query SQLAlchemy → ikuti `SKILL/The FullStack Developer Pack/database-design/optimization.md` (Anti N+1, gunakan `selectinload`/`joinedload`).
+- Saat menambah index baru → ikuti `SKILL/The FullStack Developer Pack/database-design/indexing.md`.
+- Saat refactor lintas-domain → ikuti `SKILL/The FullStack Developer Pack/senior-fullstack/SKILL.md`.
+- Saat menulis backend test → ikuti pola `tests/conftest.py` (SQLite in-memory + override `get_db`).
 
 ### Frontend (Next.js di `frontend/`)
 
-- Saat membuat komponen UI â†’ ikuti `SKILL/The FullStack Developer Pack/frontend-developer/SKILL.md` dan `SKILL/The Web Designer Pack/frontend-design/`.
-- Saat membuat halaman/layout â†’ ikuti `SKILL/The Web Designer Pack/ui-ux-pro-max/`.
-- Saat membuat tampilan mobile (POS, kasir) â†’ ikuti `SKILL/The Web Designer Pack/mobile-design/`.
-- Saat membuat animasi scroll/parallax â†’ ikuti `SKILL/The Web Designer Pack/scroll-experience/`.
-- Saat membuat visual canvas (chart, dashboard) â†’ ikuti `SKILL/The Web Designer Pack/canvas-design/`.
-- Saat membuat experience 3D (jika ada) â†’ ikuti `SKILL/The Web Designer Pack/3d-web-experience/`.
+- Saat membuat komponen UI → ikuti `SKILL/The FullStack Developer Pack/frontend-developer/SKILL.md` dan `SKILL/The Web Designer Pack/frontend-design/`.
+- Saat membuat halaman/layout → ikuti `SKILL/The Web Designer Pack/ui-ux-pro-max/`.
+- Saat membuat tampilan mobile (POS, kasir) → ikuti `SKILL/The Web Designer Pack/mobile-design/`.
+- Saat membuat animasi scroll/parallax → ikuti `SKILL/The Web Designer Pack/scroll-experience/`.
+- Saat membuat visual canvas (chart, dashboard) → ikuti `SKILL/The Web Designer Pack/canvas-design/`.
+- Saat membuat experience 3D (jika ada) → ikuti `SKILL/The Web Designer Pack/3d-web-experience/`.
 
 ### Lintas-cutting
 
-- Dokumentasi API â†’ `SKILL/The FullStack Developer Pack/api-patterns/documentation.md`.
-- Versioning API â†’ `SKILL/The FullStack Developer Pack/api-patterns/versioning.md`.
-- Rate limiting â†’ `SKILL/The FullStack Developer Pack/api-patterns/rate-limiting.md`.
-- Security testing â†’ `SKILL/The FullStack Developer Pack/api-patterns/security-testing.md`.
-- Integrasi pembayaran (Stripe-like) â†’ `SKILL/The FullStack Developer Pack/stripe-integration/SKILL.md`.
+- Dokumentasi API → `SKILL/The FullStack Developer Pack/api-patterns/documentation.md`.
+- Versioning API → `SKILL/The FullStack Developer Pack/api-patterns/versioning.md`.
+- Rate limiting → `SKILL/The FullStack Developer Pack/api-patterns/rate-limiting.md`.
+- Security testing → `SKILL/The FullStack Developer Pack/api-patterns/security-testing.md`.
+- Integrasi pembayaran (Stripe-like) → `SKILL/The FullStack Developer Pack/stripe-integration/SKILL.md`.
 
 ## 3. Aturan Operasional Repo
 
@@ -57,12 +61,12 @@ Baca file SKILL terkait sebelum menulis kode di area tersebut.
 ### Konfigurasi & Secrets
 
 - WAJIB pakai `pydantic-settings` (lihat `backend/core/config.py`). Jangan hardcode credential di luar block dev guard.
-- Production env (`APP_ENV=production`) menolak dev defaultsâ€”pastikan `.env` runtime sudah lengkap.
+- Production env (`APP_ENV=production`) menolak dev defaults—pastikan `.env` runtime sudah lengkap.
 - Jangan commit file `.env` (hanya `.env.example`).
 
 ### Database & Migrasi
 
-- Setiap perubahan schema â†’ buat revisi Alembic baru, jangan ALTER TABLE manual.
+- Setiap perubahan schema → buat revisi Alembic baru, jangan ALTER TABLE manual.
 - Operasi DDL di Alembic harus idempotent jika memungkinkan (`ADD COLUMN IF NOT EXISTS`).
 - Soft delete only untuk master data (`deleted_at` timezone aware).
 
@@ -89,8 +93,8 @@ lalu sebut trade-off itu di final message ke user.
 
 ## 6. Superpowers Integration
 
-- If the Codex runtime exposes a `skill`/`Skill`/`activate_skill` tool, invoke relevant Superpowers skills before planning, debugging, implementing, or finishing work.
-- If the skill tool is not available, manually read only the relevant Superpowers skill file from `C:/Users/FAIZ/.codex/plugins/cache/openai-curated/superpowers/1141b764/skills/` and follow its workflow.
+- Skill Superpowers dipakai kalau tersedia di sesi (misalnya tool `Skill` di Claude Code, atau `skill`/`activate_skill` di runtime lain). Invoke skill yang relevan sebelum planning, debugging, implementasi, atau klaim selesai.
+- Kalau skill tidak tersedia di sesi, ikuti alurnya secara manual: tulis test dulu (TDD), debug secara sistematis, dan jalankan perintah verifikasi sebelum klaim selesai. Jangan bergantung pada path plugin di mesin tertentu.
 - For integration/backend work, inspect the newest plan in `docs/superpowers/plans/` before making implementation decisions.
 - Treat `docs/superpowers/plans/*.md` as planning context, not as automatically executable truth; reconcile it with current code before editing.
 - Do not commit `.superpowers/` runtime artifacts. They are local brainstorm/session state and already ignored.

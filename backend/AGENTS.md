@@ -1,4 +1,4 @@
-﻿# AGENTS.md â€” Backend Scope (InsightSphere)
+# AGENTS.md — Backend Scope (InsightSphere)
 
 Scope: seluruh file di `backend/`. Pedoman di `AGENTS.md` root tetap berlaku;
 file ini menambahkan konteks spesifik backend.
@@ -7,20 +7,23 @@ file ini menambahkan konteks spesifik backend.
 
 - Logika bisnis hidup di `backend/domains/<domain>/` (e.g. `identity`, `inventory`, `sales`).
 - Setiap domain idealnya punya:
-  - `models.py` â€” SQLAlchemy ORM models.
-  - `schemas.py` â€” Pydantic schemas (request/response).
-  - `service.py` atau `repository.py` â€” logika bisnis & query DB.
-  - `router.py` â€” FastAPI route, tipis, hanya orkestrasi.
+  - `models.py` — SQLAlchemy ORM models.
+  - `schemas.py` — Pydantic schemas (request/response).
+  - `service.py` atau `repository.py` — logika bisnis & query DB.
+  - `router.py` — FastAPI route, tipis, hanya orkestrasi.
 - Routing tidak menyentuh ORM langsung. Logic database lewat service/repository.
 
-## 2. Skill Pack yang Wajib Dirujuk
+## 2. Skill Pack yang Dirujuk (opsional)
 
-- API design â†’ `SKILL/The FullStack Developer Pack/api-patterns/rest.md`, `response.md`, `versioning.md`.
-- Auth & 2FA â†’ `SKILL/The FullStack Developer Pack/api-patterns/auth.md`.
-- Schema & migrations â†’ `SKILL/The FullStack Developer Pack/database-design/schema-design.md`, `migrations.md`.
-- Optimisasi query â†’ `SKILL/The FullStack Developer Pack/database-design/optimization.md` (Anti N+1).
-- Indexing â†’ `SKILL/The FullStack Developer Pack/database-design/indexing.md`.
-- Senior-level cross-cutting â†’ `SKILL/The FullStack Developer Pack/senior-fullstack/SKILL.md`.
+> **Opsional:** folder `SKILL/` di-gitignore dan hanya ada di mesin lokal maintainer.
+> Kalau tidak ada, lewati rujukan di bawah dan ikuti konvensi kode yang sudah ada.
+
+- API design → `SKILL/The FullStack Developer Pack/api-patterns/rest.md`, `response.md`, `versioning.md`.
+- Auth & 2FA → `SKILL/The FullStack Developer Pack/api-patterns/auth.md`.
+- Schema & migrations → `SKILL/The FullStack Developer Pack/database-design/schema-design.md`, `migrations.md`.
+- Optimisasi query → `SKILL/The FullStack Developer Pack/database-design/optimization.md` (Anti N+1).
+- Indexing → `SKILL/The FullStack Developer Pack/database-design/indexing.md`.
+- Senior-level cross-cutting → `SKILL/The FullStack Developer Pack/senior-fullstack/SKILL.md`.
 
 ## 3. Pola Wajib
 
@@ -71,4 +74,4 @@ file ini menambahkan konteks spesifik backend.
 
 - Before backend integration work, read the newest file in `docs/superpowers/plans/` and extract only backend-relevant action items.
 - If a Superpowers skill tool is available, use `superpowers:systematic-debugging` for failing tests and `superpowers:verification-before-completion` before final status.
-- If no skill tool is available, manually consult the corresponding skill markdown under the installed Superpowers plugin cache.
+- If no skill tool is available, follow the same workflow manually (test first, then verify before claiming completion).
