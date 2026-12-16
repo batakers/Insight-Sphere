@@ -24,8 +24,8 @@ jobs:
           --health-timeout 3s
           --health-retries 10
     env:
-      DATABASE_URL: postgresql://postgres:postgres@localhost:5433/postgres
-      INTEGRATION_DATABASE_URL: postgresql://postgres:postgres@localhost:5433/postgres
+      DATABASE_URL: postgresql+psycopg2://postgres:postgres@localhost:5433/postgres
+      INTEGRATION_DATABASE_URL: postgresql+psycopg2://postgres:postgres@localhost:5433/postgres
       INTEGRATION_DATABASE_NAME: insightsphere_test_pytest
       INTEGRATION_ALEMBIC_DATABASE_NAME: insightsphere_test_alembic
       RATE_LIMIT_ENABLED: "1"
