@@ -1015,6 +1015,17 @@ const translations: Record<string, Record<string, string>> = {
     // POS — Payment
     "pos.pay.success": "Bayar Berhasil!",
     "pos.pay.success_desc": "Transaksi telah dicatat dan stok diperbarui.",
+
+    // POS — Checkout errors (detail.code dari backend)
+    "pos.checkout.error.this_product": "produk ini",
+    "pos.checkout.error.insufficient_stock.title": "Stok Tidak Cukup",
+    "pos.checkout.error.insufficient_stock.desc": "Stok {product} tinggal {available}, di keranjang {requested}. Kurangi jumlahnya lalu bayar lagi.",
+    "pos.checkout.error.stock_conflict.title": "Stok Berubah",
+    "pos.checkout.error.stock_conflict.desc": "Stok {product} baru saja diubah transaksi lain. Data produk sudah dimuat ulang; hapus produk ini dari keranjang, tambahkan lagi, lalu bayar.",
+    "pos.checkout.error.product_unavailable.title": "Produk Tidak Tersedia",
+    "pos.checkout.error.product_unavailable.desc": "Salah satu produk sudah tidak dijual: {product}. Hapus dari keranjang lalu bayar lagi.",
+    "pos.checkout.error.unknown.title": "Transaksi Gagal",
+    "pos.checkout.error.unknown.desc": "{message}",
     "pos.pay.txn_id": "ID Transaksi",
     "pos.pay.total": "Total",
     "pos.pay.close_f5": "Tutup (F5)",
@@ -2693,6 +2704,17 @@ const translations: Record<string, Record<string, string>> = {
     // POS — Payment
     "pos.pay.success": "Payment Successful!",
     "pos.pay.success_desc": "Transaction recorded and stock updated.",
+
+    // POS — Checkout errors (detail.code from the backend)
+    "pos.checkout.error.this_product": "this product",
+    "pos.checkout.error.insufficient_stock.title": "Not Enough Stock",
+    "pos.checkout.error.insufficient_stock.desc": "Only {available} of {product} left, the cart has {requested}. Reduce the quantity and pay again.",
+    "pos.checkout.error.stock_conflict.title": "Stock Changed",
+    "pos.checkout.error.stock_conflict.desc": "Stock of {product} was just changed by another transaction. Products have been reloaded; remove it from the cart, add it again, then pay.",
+    "pos.checkout.error.product_unavailable.title": "Product Unavailable",
+    "pos.checkout.error.product_unavailable.desc": "A product is no longer for sale: {product}. Remove it from the cart and pay again.",
+    "pos.checkout.error.unknown.title": "Transaction Failed",
+    "pos.checkout.error.unknown.desc": "{message}",
     "pos.pay.txn_id": "Transaction ID",
     "pos.pay.total": "Total",
     "pos.pay.close_f5": "Close (F5)",

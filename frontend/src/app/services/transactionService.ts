@@ -1,4 +1,4 @@
-import { api, ApiError, toQuery } from "../lib/api";
+import { api, toQuery } from "../lib/api";
 import { StoreTransactionCreate, TransactionCreate, TransactionResponse } from "../types/pos";
 
 export interface TransactionSummaryResponse {
@@ -24,28 +24,21 @@ export const fetchTransactionSummary = (params: {
  * 
  * Sesuai [HARDENED] plan:
  * 1. Mendukung Idempotency via client_txn_id.
- * 2. Menampung logika filter error 409 (Conflict/Race Condition).
+ * 2. Error 409 (stok tidak cukup / version conflict) diteruskan sebagai ApiError ke UI.
  */
 export const transactionService = {
   /**
    * Mengirim satu transaksi tunggal ke backend.
-   * 
-   * @throws {ApiError} Jika status 409, berarti ada race condition pada stok.
+   *
+   * @throws {ApiError} Status 409 membawa `detail.code` STOK_TIDAK_CUKUP atau
+   *   STOK_CONFLICT; 400 bisa membawa PRODUK_TIDAK_TERSEDIA. ApiError diteruskan
+   *   utuh supaya `resolveCheckoutError` bisa membaca detail-nya.
    */
   async createTransaction(payload: TransactionCreate | StoreTransactionCreate): Promise<TransactionResponse> {
-    try {
-      return await api<TransactionResponse>("/transactions/", {
-        method: "POST",
-        body: payload,
-      });
-    } catch (error) {
-      if (error instanceof ApiError && error.status === 409) {
-        // Normalisasi pesan error untuk race condition agar mudah ditangkap UI
-        console.error("Race condition detected: Stock version mismatch.");
-        throw new Error("STOK_CONFLICT");
-      }
-      throw error;
-    }
+    return await api<TransactionResponse>("/transactions/", {
+      method: "POST",
+      body: payload,
+    });
   },
 
   /**

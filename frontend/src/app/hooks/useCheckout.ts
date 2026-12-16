@@ -1,7 +1,11 @@
 import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useAuth } from "../context/AuthContext";
+import { useTranslation } from "@/app/i18n";
 import { formatRupiah } from "@/app/lib/format";
+import { isDemoDataEnabled } from "@/app/lib/demo-mode";
+import { resolveCheckoutError, shouldUseDemoCheckoutFallback } from "@/app/lib/checkout-errors";
 import { transactionService } from "../services/transactionService";
 import { CartItem, StoreTransactionCreate, TransactionResponse } from "../types/pos";
 import { inventoryStore } from "../stores/inventoryStore";
@@ -12,12 +16,19 @@ import { inventoryStore } from "../stores/inventoryStore";
  * Sesuai [HARDENED] plan:
  * 1. Mengelola state loading dan sukses transaksi.
  * 2. Mengubah format Keranjang (CartItem) menjadi format API (TransactionCreate).
- * 3. Menangani error khusus seperti STOK_CONFLICT (Optimistic Locking).
+ * 3. Menampilkan pesan berbeda untuk stok tidak cukup, version conflict
+ *    (Optimistic Locking), dan produk tidak tersedia, lalu memuat ulang produk POS.
+ * Harga dan total final dihitung backend dari tabel produk.
  */
 export function useCheckout() {
   const { user } = useAuth();
+  const { t } = useTranslation();
+  const queryClient = useQueryClient();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [lastTransaction, setLastTransaction] = useState<TransactionResponse | null>(null);
+
+  // Stok dan versi berubah setelah checkout; muat ulang supaya keranjang berikutnya memakai versi terbaru.
+  const refreshPosProducts = () => queryClient.invalidateQueries({ queryKey: ["pos", "products"] });
 
   /**
    * Eksekusi proses bayar.
@@ -55,11 +66,13 @@ export function useCheckout() {
         })),
       };
 
-      // 2. Submit Transaction (with mock fallback for demo mode)
+      // 2. Submit Transaction. Mode demo tanpa backend memakai transaksi tiruan;
+      //    error dari backend (mis. 409 stok) selalu diteruskan ke kasir.
       let result: TransactionResponse;
       try {
         result = await transactionService.createTransaction(payload);
-      } catch {
+      } catch (error) {
+        if (!shouldUseDemoCheckoutFallback(error, isDemoDataEnabled())) throw error;
         result = {
           id: payload.client_txn_id,
           total_amount: items.reduce((s, i) => s + i.price * i.quantity, 0),
@@ -81,21 +94,17 @@ export function useCheckout() {
 
       // 5. Cleanup
       clearCart();
+      void refreshPosProducts();
       return { success: true, data: result };
 
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Terjadi kesalahan pada server.";
-      if (message === "STOK_CONFLICT") {
-        toast.error("Gagal: Stok Berubah", {
-          description: "Stok produk telah diperbarui oleh kasir lain. Keranjang telah disesuaikan.",
-        });
-        // Logic: Kita bisa trigger refetch product di sini jika mau
-      } else {
-        toast.error("Transaksi Gagal", {
-          description: message,
-        });
-      }
-      return { success: false, error: message };
+      const productNames = Object.fromEntries(items.map((i) => [i.product_id, i.name]));
+      const view = resolveCheckoutError(error, productNames, t("pos.checkout.error.this_product"));
+      toast.error(t(`pos.checkout.error.${view.kind}.title`), {
+        description: t(`pos.checkout.error.${view.kind}.desc`, view.params),
+      });
+      if (view.refreshProducts) void refreshPosProducts();
+      return { success: false, error: view.message };
     } finally {
       setIsSubmitting(false);
     }
