@@ -3,8 +3,13 @@
 Test di file ini memakai engine SQLite sendiri dengan session biasa (commit dan
 rollback sungguhan), bukan session conftest yang dibungkus satu transaksi luar.
 Dengan begitu rollback di service benar-benar diuji seperti di produksi.
+
+`checkout_client` login sebagai kasir toko 1 dan `admin_checkout_client` sebagai
+admin (override payload JWT); `anonymous_client` tanpa login, untuk menguji
+endpoint checkout menolak 401.
 """
 import uuid
+from datetime import timedelta
 
 import pytest
 from fastapi.testclient import TestClient
@@ -13,7 +18,10 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from core.database import Base, get_db
+from core.security import get_current_user_payload
 from domains.dataset.models import Store
+from domains.identity import service as identity_service
+from domains.identity.models import User
 from domains.inventory.models import Inventory, Product
 from domains.sales import service as sales_service
 from domains.sales.models import Transaction, TransactionItem
@@ -21,6 +29,9 @@ from domains.sales.schemas import TransactionItemCreate
 from main import app
 
 STORE_NBR = 1
+OTHER_STORE_NBR = 2
+CASHIER_USERNAME = "kasir_toko_1"
+ADMIN_USERNAME = "admin_checkout"
 
 
 @pytest.fixture
@@ -34,6 +45,26 @@ def session_factory():
     factory = sessionmaker(autocommit=False, autoflush=False, bind=engine)
     with factory() as db:
         db.add(Store(store_nbr=STORE_NBR, city="Medan", state="Sumatera Utara", type="A", cluster=1))
+        db.add(Store(store_nbr=OTHER_STORE_NBR, city="Binjai", state="Sumatera Utara", type="B", cluster=2))
+        db.add(
+            User(
+                username=CASHIER_USERNAME,
+                email="kasir1@test.com",
+                full_name="Kasir Toko 1",
+                role="cashier",
+                store_nbr=STORE_NBR,
+                pin_hash="hashed_pin",
+            )
+        )
+        db.add(
+            User(
+                username=ADMIN_USERNAME,
+                email="admin.checkout@test.com",
+                full_name="Admin Checkout",
+                role="admin",
+                pin_hash="hashed_pin",
+            )
+        )
         db.commit()
     yield factory
     Base.metadata.drop_all(bind=engine)
@@ -41,7 +72,7 @@ def session_factory():
 
 
 @pytest.fixture
-def checkout_client(session_factory):
+def anonymous_client(session_factory):
     def override_get_db():
         db = session_factory()
         try:
@@ -55,7 +86,39 @@ def checkout_client(session_factory):
     app.dependency_overrides.pop(get_db, None)
 
 
-def _add_product(session_factory, *, sku, base_price, default_price=None, stock=10, version=1):
+@pytest.fixture
+def checkout_client(anonymous_client):
+    app.dependency_overrides[get_current_user_payload] = lambda: {
+        "sub": CASHIER_USERNAME,
+        "role": "cashier",
+        "store_nbr": STORE_NBR,
+    }
+    yield anonymous_client
+    app.dependency_overrides.pop(get_current_user_payload, None)
+
+
+@pytest.fixture
+def admin_checkout_client(anonymous_client):
+    app.dependency_overrides[get_current_user_payload] = lambda: {
+        "sub": ADMIN_USERNAME,
+        "role": "admin",
+        "store_nbr": None,
+    }
+    yield anonymous_client
+    app.dependency_overrides.pop(get_current_user_payload, None)
+
+
+def _user_id(session_factory, username):
+    with session_factory() as db:
+        return db.query(User.id).filter(User.username == username).scalar()
+
+
+def _store_id(session_factory, store_nbr):
+    with session_factory() as db:
+        return db.query(Store.id).filter(Store.store_nbr == store_nbr).scalar()
+
+
+def _add_product(session_factory, *, sku, base_price, default_price=None, stock=10, version=1, store_nbr=STORE_NBR):
     with session_factory() as db:
         product = Product(
             sku=sku,
@@ -73,7 +136,7 @@ def _add_product(session_factory, *, sku, base_price, default_price=None, stock=
         db.add(
             Inventory(
                 product_id=product.id,
-                store_nbr=STORE_NBR,
+                store_nbr=store_nbr,
                 current_stock=stock,
                 min_stock=1,
                 max_stock=100,
@@ -85,11 +148,11 @@ def _add_product(session_factory, *, sku, base_price, default_price=None, stock=
     return product_id
 
 
-def _stock(session_factory, product_id):
+def _stock(session_factory, product_id, store_nbr=STORE_NBR):
     with session_factory() as db:
         row = (
             db.query(Inventory.current_stock, Inventory.version)
-            .filter(Inventory.product_id == uuid.UUID(product_id), Inventory.store_nbr == STORE_NBR)
+            .filter(Inventory.product_id == uuid.UUID(product_id), Inventory.store_nbr == store_nbr)
             .one()
         )
     return row.current_stock, row.version
@@ -109,17 +172,161 @@ def _item(product_id, quantity, unit_price=10_000.0, version=1):
     }
 
 
-def _transaction(items, client_txn_id=None):
+def _transaction(items, client_txn_id=None, store_nbr=STORE_NBR, **extra):
     payload = {
-        "store_nbr": STORE_NBR,
         "date": "2026-12-16",
         "time": "10:00:00",
         "payment_method": "CASH",
         "items": items,
+        **extra,
     }
+    if store_nbr is not None:
+        payload["store_nbr"] = store_nbr
     if client_txn_id:
         payload["client_txn_id"] = client_txn_id
     return payload
+
+
+CHECKOUT_ENDPOINTS = [
+    pytest.param("/transactions/", lambda tx: tx, id="single"),
+    pytest.param("/transactions/batch", lambda tx: {"transactions": [tx]}, id="batch"),
+]
+
+
+@pytest.mark.parametrize(("path", "body"), CHECKOUT_ENDPOINTS)
+@pytest.mark.parametrize(
+    "headers",
+    [
+        pytest.param({}, id="no-token"),
+        pytest.param({"Authorization": "Bearer not-a-jwt"}, id="invalid-token"),
+    ],
+)
+def test_checkout_endpoints_reject_unauthenticated_request(
+    anonymous_client, session_factory, path, body, headers
+):
+    product_id = _add_product(session_factory, sku="AUTH-1", base_price=5_000.0, stock=10)
+
+    response = anonymous_client.post(path, json=body(_transaction([_item(product_id, 1)])), headers=headers)
+
+    assert response.status_code == 401, response.text
+    assert "available" not in response.text
+    assert _stock(session_factory, product_id) == (10, 1)
+    assert _transaction_count(session_factory) == 0
+
+
+def test_checkout_accepts_signed_cashier_token(anonymous_client, session_factory):
+    product_id = _add_product(session_factory, sku="AUTH-2", base_price=5_000.0, stock=10)
+    token = identity_service.create_access_token(
+        {"sub": CASHIER_USERNAME, "role": "cashier", "store_nbr": STORE_NBR},
+        expires_delta=timedelta(minutes=5),
+    )
+
+    response = anonymous_client.post(
+        "/transactions/",
+        json=_transaction([_item(product_id, 2)]),
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 201, response.text
+    assert _stock(session_factory, product_id) == (8, 2)
+
+
+@pytest.mark.parametrize(("path", "body"), CHECKOUT_ENDPOINTS)
+@pytest.mark.parametrize("payload_cashier", ["other-user", "omitted"])
+def test_checkout_records_logged_in_user_as_cashier(
+    checkout_client, session_factory, path, body, payload_cashier
+):
+    product_id = _add_product(session_factory, sku="CSH-1", base_price=5_000.0, stock=10)
+    extra = {}
+    if payload_cashier == "other-user":
+        extra["cashier_id"] = str(_user_id(session_factory, ADMIN_USERNAME))
+
+    response = checkout_client.post(path, json=body(_transaction([_item(product_id, 1)], **extra)))
+
+    assert response.status_code in (201, 207), response.text
+    with session_factory() as db:
+        transaction = db.query(Transaction).one()
+        assert transaction.cashier_id == _user_id(session_factory, CASHIER_USERNAME)
+
+
+def test_cashier_cannot_checkout_for_another_store(checkout_client, session_factory):
+    product_id = _add_product(session_factory, sku="SCP-1", base_price=5_000.0, stock=10, store_nbr=OTHER_STORE_NBR)
+
+    response = checkout_client.post(
+        "/transactions/",
+        json=_transaction([_item(product_id, 20)], store_nbr=OTHER_STORE_NBR),
+    )
+
+    assert response.status_code == 403, response.text
+    assert response.json()["detail"]["code"] == "AKSES_TOKO_DITOLAK"
+    assert "available" not in response.text
+    assert _stock(session_factory, product_id, OTHER_STORE_NBR) == (10, 1)
+    assert _transaction_count(session_factory) == 0
+
+
+def test_cashier_checkout_without_store_nbr_uses_own_store(checkout_client, session_factory):
+    product_id = _add_product(session_factory, sku="SCP-2", base_price=5_000.0, stock=10)
+
+    response = checkout_client.post("/transactions/", json=_transaction([_item(product_id, 1)], store_nbr=None))
+
+    assert response.status_code == 201, response.text
+    assert response.json()["branch_id"] == str(_store_id(session_factory, STORE_NBR))
+    assert _stock(session_factory, product_id) == (9, 2)
+
+
+def test_admin_can_checkout_for_any_store(admin_checkout_client, session_factory):
+    product_id = _add_product(session_factory, sku="SCP-3", base_price=5_000.0, stock=10, store_nbr=OTHER_STORE_NBR)
+
+    response = admin_checkout_client.post(
+        "/transactions/",
+        json=_transaction([_item(product_id, 1)], store_nbr=OTHER_STORE_NBR),
+    )
+
+    assert response.status_code == 201, response.text
+    assert response.json()["branch_id"] == str(_store_id(session_factory, OTHER_STORE_NBR))
+    assert response.json()["cashier_id"] == str(_user_id(session_factory, ADMIN_USERNAME))
+    assert _stock(session_factory, product_id, OTHER_STORE_NBR) == (9, 2)
+
+
+@pytest.mark.parametrize("client_fixture", ["checkout_client", "admin_checkout_client"])
+def test_checkout_rejects_branch_id_of_another_store(request, session_factory, client_fixture):
+    client = request.getfixturevalue(client_fixture)
+    product_id = _add_product(session_factory, sku="BRN-1", base_price=5_000.0, stock=10)
+    other_branch_id = str(_store_id(session_factory, OTHER_STORE_NBR))
+
+    response = client.post(
+        "/transactions/",
+        json=_transaction([_item(product_id, 1)], branch_id=other_branch_id),
+    )
+
+    assert response.status_code == 400, response.text
+    assert response.json()["detail"]["code"] == "CABANG_TIDAK_SESUAI"
+    assert _stock(session_factory, product_id) == (10, 1)
+    assert _transaction_count(session_factory) == 0
+
+
+def test_batch_sync_fails_only_transactions_for_another_store(checkout_client, session_factory):
+    foreign_id = _add_product(session_factory, sku="SCP-4", base_price=5_000.0, stock=10, store_nbr=OTHER_STORE_NBR)
+    own_id = _add_product(session_factory, sku="SCP-5", base_price=5_000.0, stock=10)
+
+    response = checkout_client.post(
+        "/transactions/batch",
+        json={
+            "transactions": [
+                _transaction([_item(foreign_id, 1)], client_txn_id="offline-foreign", store_nbr=OTHER_STORE_NBR),
+                _transaction([_item(own_id, 1)], client_txn_id="offline-own"),
+            ]
+        },
+    )
+
+    assert response.status_code == 207, response.text
+    data = response.json()
+    assert (data["synced"], data["failed"]) == (1, 1)
+    assert data["details"][0]["status"] == "failed"
+    assert data["details"][0]["error_code"] == "AKSES_TOKO_DITOLAK"
+    assert data["details"][1]["status"] == "success"
+    assert _stock(session_factory, foreign_id, OTHER_STORE_NBR) == (10, 1)
+    assert _stock(session_factory, own_id) == (9, 2)
 
 
 @pytest.mark.parametrize(

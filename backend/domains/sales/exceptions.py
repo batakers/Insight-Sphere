@@ -43,3 +43,16 @@ class StockVersionConflictError(CheckoutError):
 
     status_code = 409
     code = "STOK_CONFLICT"
+
+
+class StoreAccessDeniedError(CheckoutError):
+    """Pengguna toko (bukan admin/owner) mencatat transaksi untuk toko lain."""
+
+    status_code = 403
+    code = "AKSES_TOKO_DITOLAK"
+
+
+class BranchMismatchError(CheckoutError):
+    """`branch_id` kiriman client bukan cabang milik `store_nbr` transaksi."""
+
+    code = "CABANG_TIDAK_SESUAI"

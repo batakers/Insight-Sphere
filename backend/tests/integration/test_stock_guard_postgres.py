@@ -12,6 +12,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session, sessionmaker
 
 from domains.dataset.models import Store
+from domains.identity.models import User
 from domains.inventory import repository as inv_repo
 from domains.inventory.models import Inventory, Product
 from domains.sales import repository as sales_repo
@@ -109,6 +110,14 @@ def test_concurrent_checkout_waits_for_row_lock_and_cannot_oversell(pg_session: 
     assert _snapshot(pg_session, product_id, store_nbr) == (1, 2)
 
 
+def _seed_cashier(session: Session, store_nbr: int) -> sales_service.CheckoutActor:
+    suffix = uuid.uuid4().hex[:8]
+    user = User(username=f"pg-kasir-{suffix}", role="cashier", store_nbr=store_nbr, pin_hash="hashed_pin")
+    session.add(user)
+    session.commit()
+    return sales_service.CheckoutActor(user_id=user.id, role=user.role, store_nbr=store_nbr)
+
+
 def _offline_transaction(store_nbr: int, product_id: str, client_txn_id: str) -> TransactionCreate:
     return TransactionCreate(
         store_nbr=store_nbr,
@@ -129,6 +138,7 @@ def _offline_transaction(store_nbr: int, product_id: str, client_txn_id: str) ->
 
 def test_batch_sync_recovers_after_database_error(pg_session: Session, monkeypatch) -> None:
     product_id, store_nbr = _seed_inventory(pg_session, stock=5)
+    cashier = _seed_cashier(pg_session, store_nbr)
     broken_id = f"pg-broken-{uuid.uuid4().hex[:8]}"
     real_lookup = sales_repo.get_transaction_by_client_id
 
@@ -145,7 +155,7 @@ def test_batch_sync_recovers_after_database_error(pg_session: Session, monkeypat
         ]
     )
 
-    result = sales_service.sync_offline_transactions(pg_session, batch)
+    result = sales_service.sync_offline_transactions(pg_session, batch, cashier)
 
     assert (result["synced"], result["failed"]) == (1, 1), result
     assert _snapshot(pg_session, product_id, store_nbr) == (4, 2)
