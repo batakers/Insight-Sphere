@@ -27,16 +27,37 @@ router = APIRouter(
 )
 
 
+def get_checkout_actor(
+    payload: dict = Depends(get_current_user_payload),
+    current_user: User = Depends(get_current_user),
+) -> sales_service.CheckoutActor:
+    """
+    Pencatat transaksi checkout. Wajib login (401 tanpa token valid).
+    `user_id` dari tabel users; `role` dan `store_nbr` dari JWT, sama seperti `require_store_access`.
+    """
+    store_nbr = payload.get("store_nbr")
+    return sales_service.CheckoutActor(
+        user_id=current_user.id,
+        role=payload.get("role"),
+        store_nbr=int(store_nbr) if store_nbr is not None else None,
+    )
+
+
 @router.post("/", response_model=TransactionResponse, status_code=201)
-def create_transaction(transaction: TransactionCreate, db: Session = Depends(get_db)):
+def create_transaction(
+    transaction: TransactionCreate,
+    db: Session = Depends(get_db),
+    actor: sales_service.CheckoutActor = Depends(get_checkout_actor),
+):
     """
     Endpoint Kasir:
     Mencatat totalan keranjang transaksi baru. Memfilter input kotor via Pydantic Data Contracts.
+    `cashier_id` diambil dari user yang login; kasir hanya boleh mencatat untuk tokonya sendiri (403).
     """
     try:
-        return sales_service.create_single_transaction(db, transaction)
+        return sales_service.create_single_transaction(db, transaction, actor)
     except CheckoutError as e:
-        # 409 untuk STOK_TIDAK_CUKUP dan STOK_CONFLICT; `detail.code` membedakan keduanya.
+        # 409 STOK_TIDAK_CUKUP / STOK_CONFLICT, 403 AKSES_TOKO_DITOLAK, 400 lainnya; lihat `detail.code`.
         raise HTTPException(status_code=e.status_code, detail=e.to_detail())
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
@@ -45,12 +66,18 @@ def create_transaction(transaction: TransactionCreate, db: Session = Depends(get
 
 
 @router.post("/batch", status_code=207)
-def sync_offline_transactions(batch: TransactionBatchCreate, db: Session = Depends(get_db)):
+def sync_offline_transactions(
+    batch: TransactionBatchCreate,
+    db: Session = Depends(get_db),
+    actor: sales_service.CheckoutActor = Depends(get_checkout_actor),
+):
     """
     Offline Sync Endpoint:
     Menerima tumpukan keranjang transaksi dari browser kasir yang sempat mati internet.
+    Aturan login dan toko sama dengan `POST /transactions/`; transaksi untuk toko lain
+    gagal sendiri (`error_code` AKSES_TOKO_DITOLAK) tanpa menghentikan batch.
     """
-    return sales_service.sync_offline_transactions(db, batch)
+    return sales_service.sync_offline_transactions(db, batch, actor)
 
 
 @router.get("/mine", response_model=List[TransactionResponse])

@@ -12,11 +12,14 @@ from uuid import UUID
 
 from domains.sales.models import Transaction
 from domains.sales import repository as sales_repo
+from domains.identity.constants import ADMIN_OWNER_ROLES
 from domains.sales.exceptions import (
+    BranchMismatchError,
     CheckoutError,
     InsufficientStockError,
     ProductUnavailableError,
     StockVersionConflictError,
+    StoreAccessDeniedError,
 )
 from domains.sales.schemas import (
     TransactionCreate,
@@ -28,6 +31,53 @@ from domains.sales.schemas import (
 
 from domains.inventory import repository as inv_repo
 from domains.dataset.models import Store
+
+
+@dataclass(frozen=True)
+class CheckoutActor:
+    """Pengguna yang login dan mencatat transaksi: `user_id` dari tabel users, `role` dan `store_nbr` dari JWT."""
+
+    user_id: UUID
+    role: Optional[str]
+    store_nbr: Optional[int]
+
+
+def authorize_checkout(transaction_data: TransactionCreate, actor: CheckoutActor) -> TransactionCreate:
+    """
+    Terapkan identitas pengguna yang login ke transaksi (salinan, bukan mutasi):
+
+    - `cashier_id` selalu pengguna yang login; nilai kiriman client diabaikan.
+    - Selain admin/owner hanya boleh mencatat untuk tokonya sendiri, sama seperti
+      `require_store_access`. `store_nbr` yang kosong diisi toko pengguna.
+    """
+    store_nbr = transaction_data.store_nbr
+    if actor.role not in ADMIN_OWNER_ROLES:
+        if store_nbr is None:
+            store_nbr = actor.store_nbr
+        if actor.store_nbr is None or store_nbr != actor.store_nbr:
+            raise StoreAccessDeniedError(
+                "Akses Ditolak. Anda hanya bisa mencatat transaksi untuk cabang (store) Anda sendiri."
+            )
+    return transaction_data.model_copy(update={"cashier_id": actor.user_id, "store_nbr": store_nbr})
+
+
+def resolve_branch_id(db: Session, transaction_data: TransactionCreate) -> Optional[UUID]:
+    """
+    Cabang transaksi mengikuti `store_nbr` (toko tempat stok dikurangi). `branch_id`
+    kiriman client boleh ada hanya kalau sama dengan cabang toko itu, supaya omzet
+    tidak bisa dibukukan ke cabang lain.
+    """
+    branch_id = transaction_data.branch_id
+    if transaction_data.store_nbr is None:
+        return branch_id
+    store = db.query(Store).filter(Store.store_nbr == transaction_data.store_nbr).first()
+    if not store:
+        raise ValueError(f"Store number {transaction_data.store_nbr} not found.")
+    if branch_id is not None and branch_id != store.id:
+        raise BranchMismatchError(
+            f"branch_id {branch_id} is not the branch of store {transaction_data.store_nbr}."
+        )
+    return store.id
 
 
 @dataclass(frozen=True)
@@ -87,19 +137,19 @@ def deduct_item_stock(db: Session, item: TransactionItemCreate, store_nbr: Optio
     )
 
 
-def create_single_transaction(db: Session, transaction_data: TransactionCreate):
+def create_single_transaction(db: Session, transaction_data: TransactionCreate, actor: CheckoutActor):
     """
-    [HARDENED] Buat satu transaksi baru dengan atomic stock deduction.
+    [HARDENED] Buat satu transaksi baru atas nama `actor` dengan atomic stock deduction.
     Menggunakan Optimistic Locking untuk menangani Race Condition, harga dari
     database, dan rollback eksplisit kalau ada item yang gagal.
     """
-    # 1. Resolve branch_id if only store_nbr is provided
-    branch_id = transaction_data.branch_id
-    if not branch_id and transaction_data.store_nbr:
-        store = db.query(Store).filter(Store.store_nbr == transaction_data.store_nbr).first()
-        if not store:
-            raise ValueError(f"Store number {transaction_data.store_nbr} not found.")
-        branch_id = store.id
+    return _create_authorized_transaction(db, authorize_checkout(transaction_data, actor))
+
+
+def _create_authorized_transaction(db: Session, transaction_data: TransactionCreate):
+    """Buat transaksi yang sudah melewati `authorize_checkout`."""
+    # 1. Cabang transaksi dari store_nbr; tolak branch_id milik toko lain
+    branch_id = resolve_branch_id(db, transaction_data)
 
     # 2. Idempotency check 
     if transaction_data.client_txn_id:
@@ -125,16 +175,19 @@ def create_single_transaction(db: Session, transaction_data: TransactionCreate):
         raise
 
 
-def sync_offline_transactions(db: Session, batch: TransactionBatchCreate) -> dict:
+def sync_offline_transactions(db: Session, batch: TransactionBatchCreate, actor: CheckoutActor) -> dict:
     """
-    Proses batch transaksi dari kasir yang sempat offline.
-    Mengembalikan laporan sukses/gagal/duplicate per transaksi.
+    Proses batch transaksi dari kasir yang sempat offline, atas nama `actor`.
+    Mengembalikan laporan sukses/gagal/duplicate per transaksi; transaksi untuk
+    toko yang tidak boleh diakses `actor` gagal sendiri tanpa menghentikan batch.
     Idempotent via client_txn_id — retry aman tanpa duplikat.
     """
     results = {"synced": 0, "failed": 0, "duplicate": 0, "details": []}
     
     for tx in batch.transactions:
         try:
+            # Otorisasi dulu supaya cek duplikat tidak membuka id transaksi toko lain.
+            tx = authorize_checkout(tx, actor)
             # Cek idempotency dulu sebelum create
             if tx.client_txn_id:
                 existing = sales_repo.get_transaction_by_client_id(db, tx.client_txn_id)
@@ -147,7 +200,7 @@ def sync_offline_transactions(db: Session, batch: TransactionBatchCreate) -> dic
                     })
                     continue
             
-            saved = create_single_transaction(db, tx)
+            saved = _create_authorized_transaction(db, tx)
             results["synced"] += 1
             results["details"].append({
                 "status": "success",
