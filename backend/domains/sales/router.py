@@ -15,7 +15,6 @@ from domains.sales.schemas import (
     TransactionCreate,
     TransactionResponse,
     TransactionBatchCreate,
-    BatchSyncResponse,
     TransactionSummaryResponse,
 )
 from domains.sales import service as sales_service
@@ -37,9 +36,12 @@ def create_transaction(transaction: TransactionCreate, db: Session = Depends(get
         return sales_service.create_single_transaction(db, transaction)
     except ValueError as e:
         if str(e) == "STOK_CONFLICT":
-            raise HTTPException(status_code=409, detail="Stock version conflict. Another transaction updated this stock.")
+            raise HTTPException(
+                status_code=409,
+                detail="Stock version conflict. Another transaction updated this stock.",
+            )
         raise HTTPException(status_code=400, detail=str(e))
-    except Exception as e:
+    except Exception:
         raise HTTPException(status_code=500, detail="Internal Server Error during checkout.")
 
 

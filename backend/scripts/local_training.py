@@ -6,13 +6,11 @@
 """
 import gc
 import os
-import sys
 import time
 import pandas as pd
 import numpy as np
 import xgboost as xgb
 import joblib
-from datetime import datetime
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 
 # Path setup
@@ -39,26 +37,28 @@ def load_csv_data():
     print("  📂 TAHAP 1: LOAD DATA DARI CSV")
     print("=" * 60)
 
-    print(f"  ➜ Load train.csv...")
-    df_sales = pd.read_csv(os.path.join(CSV_DIR, "train.csv"), usecols=['date', 'store_nbr', 'family', 'sales', 'onpromotion'])
+    print("  ➜ Load train.csv...")
+    df_sales = pd.read_csv(
+        os.path.join(CSV_DIR, "train.csv"), usecols=['date', 'store_nbr', 'family', 'sales', 'onpromotion']
+    )
     df_sales['date'] = pd.to_datetime(df_sales['date'])
     df_sales['store_nbr'] = df_sales['store_nbr'].astype('int16')
     df_sales['family'] = df_sales['family'].astype('category')
     df_sales['sales'] = df_sales['sales'].astype('float32')
     print(f"     {len(df_sales):,} baris loaded")
 
-    print(f"  ➜ Load stores.csv...")
+    print("  ➜ Load stores.csv...")
     df_stores = pd.read_csv(os.path.join(CSV_DIR, "stores.csv"))
 
-    print(f"  ➜ Load oil.csv...")
+    print("  ➜ Load oil.csv...")
     df_oil = pd.read_csv(os.path.join(CSV_DIR, "oil.csv"))
     df_oil.rename(columns={'dcoilwtico': 'oil_price'}, inplace=True)
     df_oil['date'] = pd.to_datetime(df_oil['date'])
 
-    print(f"  ➜ Load holidays_events.csv...")
+    print("  ➜ Load holidays_events.csv...")
     df_holidays = pd.read_csv(os.path.join(CSV_DIR, "holidays_events.csv"))
     df_holidays['date'] = pd.to_datetime(df_holidays['date'])
-    df_holidays = df_holidays[df_holidays['transferred'] == False].drop_duplicates(subset=['date']).copy()
+    df_holidays = df_holidays[df_holidays['transferred'].eq(False)].drop_duplicates(subset=['date']).copy()
     df_holidays['is_holiday_or_event'] = True
     df_holidays = df_holidays[['date', 'is_holiday_or_event']]
 
@@ -85,18 +85,21 @@ def feature_engineering(df_sales, df_stores, df_oil, df_holidays):
     # Merge metadata
     print("  ➜ Merging stores metadata...")
     df_sales = df_sales.merge(df_stores[['store_nbr', 'city', 'state', 'cluster']], on='store_nbr', how='left')
-    del df_stores; gc.collect()
+    del df_stores
+    gc.collect()
 
     print("  ➜ Merging oil prices...")
     df_sales = df_sales.merge(df_oil, on='date', how='left')
     df_sales.sort_values(by='date', inplace=True)
     df_sales['oil_price'] = df_sales['oil_price'].ffill().astype('float32')
-    del df_oil; gc.collect()
+    del df_oil
+    gc.collect()
 
     print("  ➜ Merging holidays...")
     df_sales = df_sales.merge(df_holidays, on='date', how='left')
     df_sales['is_holiday_or_event'] = df_sales['is_holiday_or_event'].fillna(False).astype(bool)
-    del df_holidays; gc.collect()
+    del df_holidays
+    gc.collect()
 
     # Calendar features
     df_sales['is_weekend'] = df_sales['date'].dt.weekday >= 5
@@ -104,14 +107,20 @@ def feature_engineering(df_sales, df_stores, df_oil, df_holidays):
     df_sales['is_month_end'] = df_sales['date'].dt.is_month_end
 
     def calc_payday(d):
-        if d.day == 15 or d.is_month_end: return 0
-        elif d.day < 15: return d.day
-        else: return d.day - 15
+        if d.day == 15 or d.is_month_end:
+            return 0
+        elif d.day < 15:
+            return d.day
+        else:
+            return d.day - 15
 
     unique_dates = pd.Series(df_sales['date'].unique())
-    days_map = pd.DataFrame({'date': unique_dates, 'days_since_payday': unique_dates.apply(calc_payday).astype('int16')})
+    days_map = pd.DataFrame(
+        {'date': unique_dates, 'days_since_payday': unique_dates.apply(calc_payday).astype('int16')}
+    )
     df_sales = df_sales.merge(days_map, on='date', how='left')
-    del days_map; gc.collect()
+    del days_map
+    gc.collect()
 
     # Lag & Rolling
     print("  ➜ Menghitung Lags & Rolling...")
@@ -121,7 +130,9 @@ def feature_engineering(df_sales, df_stores, df_oil, df_holidays):
     df_sales['lag_2'] = grouped.shift(2).astype('float32')
     df_sales['lag_3'] = grouped.shift(3).astype('float32')
     df_sales['lag_7'] = grouped.shift(7).astype('float32')
-    df_sales['rolling_7d_sales'] = grouped.transform(lambda x: x.shift(1).rolling(7, min_periods=1).mean()).astype('float32')
+    df_sales['rolling_7d_sales'] = grouped.transform(
+        lambda x: x.shift(1).rolling(7, min_periods=1).mean()
+    ).astype('float32')
 
     # Multi-Horizon Targets
     print("  ➜ Menghitung Multi-Horizon Targets (7/14/21/28 hari)...")
@@ -163,7 +174,7 @@ def train_multi_horizon(df):
         labeled.sort_values(['date', 'store_nbr', 'family'], inplace=True)
 
         if labeled.empty:
-            print(f"  ⚠️ Tidak ada data target. Skip.")
+            print("  ⚠️ Tidak ada data target. Skip.")
             continue
 
         # Chronological split 80/20
@@ -221,14 +232,14 @@ def train_multi_horizon(df):
         all_metrics[h] = metrics
 
         print(f"  ⏱️  Training time: {train_time:.1f}s")
-        print(f"  ┌──────────────────────────────────┐")
+        print("  ┌──────────────────────────────────┐")
         print(f"  │  MAE       : {metrics['MAE']:>12.4f}       │")
         print(f"  │  RMSE      : {metrics['RMSE']:>12.4f}       │")
         print(f"  │  R²        : {metrics['R²']:>12.4f}       │")
         print(f"  │  WAPE      : {metrics['WAPE']:>12.4f}       │")
         print(f"  │  Bias      : {metrics['Bias']:>12.4f}       │")
         print(f"  │  P95 Error : {metrics['P95 Error']:>12.4f}       │")
-        print(f"  └──────────────────────────────────┘")
+        print("  └──────────────────────────────────┘")
 
     # Persist models
     print(f"\n💾 Menyimpan model ke {ARTIFACTS_DIR}...")
@@ -276,7 +287,8 @@ if __name__ == "__main__":
 
     # Step 2: Feature Engineering
     df = feature_engineering(df_sales, df_stores, df_oil, df_holidays)
-    del df_sales; gc.collect()
+    del df_sales
+    gc.collect()
 
     # Step 3: Train
     models, encoder, all_metrics = train_multi_horizon(df)

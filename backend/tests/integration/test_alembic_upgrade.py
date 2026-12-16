@@ -17,7 +17,7 @@ from sqlalchemy.engine import Engine
 BACKEND_ROOT = Path(__file__).resolve().parents[2]
 ADMIN_DB_URL = os.environ.get(
     "INTEGRATION_DATABASE_URL",
-    "postgresql://postgres:root@localhost:5433/postgres",
+    "postgresql+psycopg2://postgres:root@localhost:5433/postgres",
 )
 TEST_DB_NAME = os.environ.get(
     "INTEGRATION_ALEMBIC_DATABASE_NAME",

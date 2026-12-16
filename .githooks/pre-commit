@@ -29,31 +29,48 @@ if has_match "^frontend/.*\.(ts|tsx|mts|cts)$"; then
   fi
 fi
 
+# Cari tool di .venv (Windows atau Linux/macOS), lalu fallback ke PATH.
+first_executable() {
+  for candidate in "$@"; do
+    case "$candidate" in
+      */*) [ -x "$candidate" ] && { echo "$candidate"; return 0; } ;;
+      *) command -v "$candidate" >/dev/null 2>&1 && { command -v "$candidate"; return 0; } ;;
+    esac
+  done
+  return 1
+}
+
 if has_match "^backend/.*\.py$"; then
   echo "[pre-commit] backend changes detected"
-  if [ -x ".venv/Scripts/ruff.exe" ]; then
-    echo "[pre-commit] running ruff check (backend only)"
-    if ! .venv/Scripts/ruff.exe check backend; then
-      echo "[pre-commit] FAIL: ruff check"
-      FAIL=1
-    fi
-  elif [ -x ".venv/bin/ruff" ]; then
-    if ! .venv/bin/ruff check backend; then
+  RUFF=$(first_executable .venv/Scripts/ruff.exe .venv/bin/ruff ruff || true)
+  if [ -n "$RUFF" ]; then
+    echo "[pre-commit] running ruff check (backend only) via $RUFF"
+    if ! "$RUFF" check backend; then
       echo "[pre-commit] FAIL: ruff check"
       FAIL=1
     fi
   else
-    echo "[pre-commit] ruff not installed — skipping (run: .venv/Scripts/pip install -r backend/requirements-dev.txt)"
+    echo "[pre-commit] ruff not installed — skipping (run: pip install -r backend/requirements-dev.txt)"
   fi
 
-  if [ -x ".venv/Scripts/python.exe" ]; then
-    echo "[pre-commit] running pytest smoke (config + redis dev guard + mirror unit)"
-    if ! .venv/Scripts/python.exe -m pytest backend/tests/test_p0_config_hardening.py backend/tests/test_p2_logging_and_migrations.py backend/tests/test_p6_redis_dev_guard.py backend/tests/domains/test_identity_mirror.py -q --no-header; then
+  # Pakai Python pertama yang bisa import pytest. Di Windows, `python3` bisa berupa
+  # alias Microsoft Store yang tidak menjalankan apa pun.
+  PYTHON=""
+  for candidate in .venv/Scripts/python.exe .venv/bin/python python3 python; do
+    resolved=$(first_executable "$candidate" || true)
+    if [ -n "$resolved" ] && "$resolved" -c "import pytest" >/dev/null 2>&1; then
+      PYTHON=$resolved
+      break
+    fi
+  done
+  if [ -n "$PYTHON" ]; then
+    echo "[pre-commit] running pytest smoke (config + redis dev guard + mirror unit) via $PYTHON"
+    if ! "$PYTHON" -m pytest backend/tests/test_p0_config_hardening.py backend/tests/test_p2_logging_and_migrations.py backend/tests/test_p6_redis_dev_guard.py backend/tests/domains/test_identity_mirror.py -q --no-header; then
       echo "[pre-commit] FAIL: pytest smoke"
       FAIL=1
     fi
   else
-    echo "[pre-commit] .venv/Scripts/python.exe not found — skipping pytest"
+    echo "[pre-commit] python with pytest not found — skipping pytest (run: pip install -r backend/requirements-dev.txt)"
   fi
 fi
 
@@ -67,7 +84,7 @@ fi
 
 if [ "$FAIL" -ne 0 ]; then
   echo ""
-  echo "[pre-commit] commit BLOCKED. Skip dengan `git commit --no-verify` hanya jika sangat perlu."
+  echo '[pre-commit] commit BLOCKED. Skip dengan `git commit --no-verify` hanya jika sangat perlu.'
   exit 1
 fi
 

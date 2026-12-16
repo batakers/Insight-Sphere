@@ -2,7 +2,7 @@
 
 Strategi:
 - Konek ke Postgres existing di `INTEGRATION_DATABASE_URL` (default
-  `postgresql://postgres:root@localhost:5433/postgres`).
+  `postgresql+psycopg2://postgres:root@localhost:5433/postgres`).
 - Buat database test ephemeral `insightsphere_test_pytest` per session,
   buat schema via `Base.metadata.create_all` (semua model di-import dari
   alembic/env.py supaya konsisten), yield engine + session.
@@ -38,7 +38,7 @@ if str(BACKEND_ROOT) not in sys.path:
 
 ADMIN_DB_URL = os.environ.get(
     "INTEGRATION_DATABASE_URL",
-    "postgresql://postgres:root@localhost:5433/postgres",
+    "postgresql+psycopg2://postgres:root@localhost:5433/postgres",
 )
 TEST_DB_NAME = os.environ.get("INTEGRATION_DATABASE_NAME", "insightsphere_test_pytest")
 

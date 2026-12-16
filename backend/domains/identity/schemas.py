@@ -1,7 +1,8 @@
-from pydantic import BaseModel, Field, constr, ConfigDict
+from pydantic import BaseModel, Field, ConfigDict
 from typing import Optional
 from datetime import datetime
 from enum import Enum
+from uuid import UUID
 
 from domains.identity.constants import (
     ROLE_ADMIN,
@@ -41,7 +42,9 @@ class UserUpdate(BaseModel):
     """
     full_name: Optional[str] = None
     role: Optional[RoleEnum] = None
-    store_nbr: Optional[int] = Field(None, description="Set null untuk admin/owner, wajib untuk cashier/inventory_manager")
+    store_nbr: Optional[int] = Field(
+        None, description="Set null untuk admin/owner, wajib untuk cashier/inventory_manager"
+    )
     email: Optional[str] = None
     phone: Optional[str] = None
     position: Optional[str] = None
@@ -56,8 +59,6 @@ class SelfProfileUpdate(BaseModel):
     position: Optional[str] = None
     avatar_url: Optional[str] = None
 
-
-from uuid import UUID
 
 class UserResponse(UserBase):
     model_config = ConfigDict(from_attributes=True)

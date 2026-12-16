@@ -4,10 +4,7 @@ Penambahan: onpromotion, rolling_7d_std, lag_14, lag_30, rolling_14d/30d,
 days_to_next_holiday, store_type.
 """
 import gc
-import os
 import pandas as pd
-import numpy as np
-from datetime import datetime
 from io import StringIO
 from sqlalchemy import text
 

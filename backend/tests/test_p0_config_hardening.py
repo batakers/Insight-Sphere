@@ -103,3 +103,55 @@ def test_staging_config_requires_runtime_values(monkeypatch: pytest.MonkeyPatch)
     assert "SECRET_KEY" in message
     assert "REDIS_URL" in message
     assert "FRONTEND_URL" in message
+
+
+def test_bare_postgresql_url_is_pinned_to_psycopg2(monkeypatch: pytest.MonkeyPatch) -> None:
+    # SQLAlchemy 2.1 memakai psycopg 3 untuk `postgresql://`, padahal yang
+    # terpasang psycopg2. Connection string Neon/Render ditulis tanpa driver.
+    _clear_runtime_env(monkeypatch)
+
+    settings = Settings(
+        DATABASE_URL="postgresql://user:pass@db.example.com:5432/pos?sslmode=require",
+        _env_file=None,
+    )
+
+    assert settings.DATABASE_URL == (
+        "postgresql+psycopg2://user:pass@db.example.com:5432/pos?sslmode=require"
+    )
+
+
+def test_postgres_scheme_alias_is_pinned_to_psycopg2(monkeypatch: pytest.MonkeyPatch) -> None:
+    _clear_runtime_env(monkeypatch)
+
+    settings = Settings(DATABASE_URL="postgres://user:pass@db.example.com/pos", _env_file=None)
+
+    assert settings.DATABASE_URL == "postgresql+psycopg2://user:pass@db.example.com/pos"
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "postgresql+psycopg2://user:pass@db.example.com/pos",
+        "postgresql+psycopg://user:pass@db.example.com/pos",
+        "sqlite:///:memory:",
+    ],
+)
+def test_database_url_with_explicit_driver_is_kept(
+    monkeypatch: pytest.MonkeyPatch, url: str
+) -> None:
+    _clear_runtime_env(monkeypatch)
+
+    assert Settings(DATABASE_URL=url, _env_file=None).DATABASE_URL == url
+
+
+def test_development_default_database_url_uses_psycopg2_on_port_5433(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from sqlalchemy.engine import make_url
+
+    _clear_runtime_env(monkeypatch)
+
+    url = make_url(Settings(_env_file=None).DATABASE_URL)
+
+    assert url.drivername == "postgresql+psycopg2"
+    assert url.port == 5433

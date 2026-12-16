@@ -1,13 +1,12 @@
 import pandas as pd
-from sqlalchemy.orm import Session
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from io import StringIO
 import sys
 import os
 
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 from core.database import SessionLocal, engine, Base
-from domains.dataset.models import Store, HolidayEvent, OilPrice, SalesTransaction
+from domains.dataset.models import Store, HolidayEvent, OilPrice
 
 def get_utc_now():
     return datetime.now(timezone.utc)

@@ -1,7 +1,7 @@
 from secrets import token_urlsafe
 from typing import Optional
 
-from pydantic import model_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from core.runtime_constants import (
     ACCESS_TOKEN_EXPIRE_MINUTES as DEFAULT_ACCESS_TOKEN_EXPIRE_MINUTES,
@@ -12,10 +12,16 @@ from core.runtime_constants import (
 PRODUCTION_ENV_VALUES = {"prod", "production", "staging"}
 PRODUCTION_SECRET_KEY_MIN_LENGTH = 32
 
-DEV_DATABASE_URL = "postgresql://postgres:root@localhost:5433/pos_cerdas_db"
+DEV_DATABASE_URL = "postgresql+psycopg2://postgres:root@localhost:5433/pos_cerdas_db"
 DEV_SECRET_KEY = token_urlsafe(32)
 DEV_REDIS_URL = "redis://localhost:6379/0"
 DEV_FRONTEND_URL = "http://localhost:3000"
+
+# Driver Postgres yang terpasang (requirements.txt). SQLAlchemy 2.1 memakai
+# psycopg 3 untuk URL `postgresql://` tanpa driver, jadi URL seperti itu
+# (mis. connection string Neon/Render) dipaksa ke psycopg2.
+POSTGRES_DRIVER_SCHEME = "postgresql+psycopg2"
+BARE_POSTGRES_SCHEMES = ("postgresql://", "postgres://")
 
 PRODUCTION_FORBIDDEN_VALUES = {
     "DATABASE_URL": {DEV_DATABASE_URL},
@@ -54,6 +60,14 @@ class Settings(BaseSettings):
     # ---- Token expiry ----
     INVITE_TOKEN_EXPIRE_HOURS: int = DEFAULT_INVITE_TOKEN_EXPIRE_HOURS
     RESET_TOKEN_EXPIRE_HOURS: int = DEFAULT_RESET_TOKEN_EXPIRE_HOURS
+
+    @field_validator("DATABASE_URL")
+    @classmethod
+    def pin_postgres_driver(cls, value: str) -> str:
+        for scheme in BARE_POSTGRES_SCHEMES:
+            if value.startswith(scheme):
+                return f"{POSTGRES_DRIVER_SCHEME}://{value[len(scheme):]}"
+        return value
 
     @model_validator(mode="after")
     def apply_environment_guardrails(self):

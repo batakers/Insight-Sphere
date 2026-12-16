@@ -4,11 +4,9 @@ import sys
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-import pandas as pd
 from database import SessionLocal
 from mlops.feature_engineering import generate_big_data_features
 from mlops.stock_predictor import StockPredictor
-from mlops.anomaly_detector import AnomalyDetector
 
 def manual_test():
     print("\n" + "="*50)

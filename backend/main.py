@@ -8,19 +8,19 @@ from fastapi import FastAPI, Depends, BackgroundTasks, Request, Response
 from contextlib import asynccontextmanager
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 
-from core.database import engine, Base, get_db
+from core.database import get_db
 
 # Import SEMUA domain models agar SQLAlchemy mendaftarkan tabel-tabelnya
-from domains.dataset import models as _dataset
-from domains.observability import models as _observability
-from domains.identity import models as _identity
-from domains.sales import models as _sales
-from domains.finance import models as _finance
-from domains.intelligence import models as _intelligence
-from domains.inventory import models as _inventory
-from domains.notification import models as _notification
-from domains.reporting import models as _reporting
-from domains.branches import models as _branches
+from domains.dataset import models as _dataset  # noqa: F401
+from domains.observability import models as _observability  # noqa: F401
+from domains.identity import models as _identity  # noqa: F401
+from domains.sales import models as _sales  # noqa: F401
+from domains.finance import models as _finance  # noqa: F401
+from domains.intelligence import models as _intelligence  # noqa: F401
+from domains.inventory import models as _inventory  # noqa: F401
+from domains.notification import models as _notification  # noqa: F401
+from domains.reporting import models as _reporting  # noqa: F401
+from domains.branches import models as _branches  # noqa: F401
 
 # 1. Konfigurasi Sistem Logging
 is_vercel = os.getenv("VERCEL") == "1"
@@ -106,7 +106,10 @@ async def lifespan(app: FastAPI):
             misfire_grace_time=3600, 
             id='mlops_batch_prod'
         )
-        logger.info("[Job Scheduler] PROD MODE: MLOps Analytics terjadwal secara kronologis setiap pukul 00:00 (Tengah Malam).")
+        logger.info(
+            "[Job Scheduler] PROD MODE: MLOps Analytics terjadwal secara kronologis "
+            "setiap pukul 00:00 (Tengah Malam)."
+        )
         
     # DB healthcheck setiap 60 detik — catat audit DB_HEALTH_FAIL kalau gagal.
     from core.health_monitor import db_healthcheck_tick

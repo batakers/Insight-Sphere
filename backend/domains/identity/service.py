@@ -1,5 +1,5 @@
 from datetime import datetime, timedelta, timezone
-from typing import Optional, List, Tuple
+from typing import Optional, List
 from uuid import UUID as UUIDType
 import base64
 import io
@@ -13,7 +13,6 @@ from jose import JWTError, jwt
 import bcrypt
 from sqlalchemy.orm import Session
 from fastapi import HTTPException, status
-import os
 
 from domains.identity.models import (
     User, LoginActivity, LoginStatus, UserInvite, PasswordReset,
