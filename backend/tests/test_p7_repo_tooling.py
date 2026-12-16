@@ -124,6 +124,41 @@ def test_pre_commit_blocks_failed_check_without_running_git_commit(tmp_path: Pat
     assert head.returncode != 0, "hook must not create a commit"
 
 
+def test_pre_commit_skips_pytest_when_python_cannot_import_pytest(tmp_path: Path) -> None:
+    # Di Windows, `python3` bisa berupa alias Microsoft Store yang selalu exit 9009.
+    bin_dir = tmp_path / "bin"
+    _write_stubs(bin_dir, ["ruff", "python3", "python"])
+    for name in ("python3", "python"):
+        (bin_dir / name).write_text(
+            f'#!/bin/sh\necho "{name} $*" >> "$STUB_LOG"\nexit 9009\n', encoding="utf-8"
+        )
+    env = _stub_env(tmp_path, bin_dir)
+    repo = _git_repo_with_staged_backend_file(tmp_path, env)
+
+    result = _run_pre_commit(repo, env)
+
+    calls = _stub_calls(tmp_path)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "skipping pytest" in result.stdout
+    assert not any("-m pytest" in call for call in calls), calls
+
+
+@pytest.mark.parametrize(
+    "relative_path", [".githooks/pre-commit", ".claude/hooks/session-start.sh"]
+)
+def test_hook_scripts_are_committed_as_executable(relative_path: str) -> None:
+    # Git di Linux/macOS mengabaikan hook yang tidak executable (Windows tidak peduli).
+    entry = subprocess.run(
+        ["git", "ls-files", "-s", relative_path],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+
+    assert entry.startswith("100755 "), entry
+
+
 # --- .claude/hooks/session-start.sh ---------------------------------------
 
 SESSION_STUBS = ["pg_isready", "redis-cli", "service", "python3", "alembic", "npm"]
@@ -249,3 +284,11 @@ def test_claude_settings_register_session_start_hook() -> None:
     ]
     assert commands == ['"$CLAUDE_PROJECT_DIR"/.claude/hooks/session-start.sh']
     assert os.access(SESSION_START_HOOK, os.X_OK)
+
+
+def test_session_start_hook_only_runs_on_startup_and_resume() -> None:
+    # Bukan setelah /clear atau auto-compact: jangan menerapkan migrasi di tengah kerja.
+    settings = json.loads(CLAUDE_SETTINGS.read_text(encoding="utf-8"))
+
+    matchers = [entry.get("matcher") for entry in settings["hooks"]["SessionStart"]]
+    assert matchers == ["startup|resume"]

@@ -33,7 +33,7 @@ menjalankan check yang relevan supaya commit kecil tetap cepat.
 | --- | --- |
 | `frontend/**/*.{ts,tsx,mts,cts}` | `npm --prefix frontend run typecheck` (`tsc --noEmit`). |
 | `frontend/{src,app,tests}/**/*.{ts,tsx,mjs}` | `node --test tests/integration/*.test.mjs` (audit hardcode/i18n). |
-| `backend/**/*.py` | `ruff check backend` + pytest smoke (`test_p0_config_hardening`, `test_p2_logging_and_migrations`, `test_p6_redis_dev_guard`, `domains/test_identity_mirror`). `ruff` dan Python dicari di `.venv/Scripts` (Windows), lalu `.venv/bin`, lalu `ruff`/`python3`/`python` di PATH. |
+| `backend/**/*.py` | `ruff check backend` + pytest smoke (`test_p0_config_hardening`, `test_p2_logging_and_migrations`, `test_p6_redis_dev_guard`, `domains/test_identity_mirror`). `ruff` dan Python dicari di `.venv/Scripts` (Windows), lalu `.venv/bin`, lalu `ruff`/`python3`/`python` di PATH; Python yang dipakai adalah yang pertama bisa `import pytest`. |
 
 Hook tidak melakukan auto-format. Filosofi: gate, bukan fixer.
 
