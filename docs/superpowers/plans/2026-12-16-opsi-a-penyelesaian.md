@@ -70,12 +70,12 @@ Acceptance: semua perintah verifikasi hijau di sesi cloud yang baru.
 
 File utama: `backend/domains/sales/service.py`, `backend/domains/sales/repository.py`, `backend/domains/inventory/repository.py`, `backend/domains/sales/schemas.py`.
 
-- [ ] **Harga dari server.** Saat ini `calculate_total_amount` dan `create_transaction` memakai `unit_price_at_time` kiriman client, padahal docstring-nya bilang mencegah manipulasi harga. Ubah supaya harga diambil dari tabel `products` (cek dulu mana yang dipakai POS: `default_price` atau `base_price`, lihat juga kolom pajak/diskon yang sudah ada). Harga dari client diabaikan atau ditolak kalau beda; pilih salah satu dan tulis alasannya di PR.
-- [ ] **Stok tidak boleh minus.** `deduct_stock_atomic` hanya memfilter `version`. Tambahkan syarat `current_stock >= quantity`, dan bedakan error "stok tidak cukup" dari "version conflict" (keduanya 409, tapi `detail` berbeda supaya UI bisa menampilkan pesan yang tepat).
-- [ ] Terapkan aturan yang sama di jalur sinkronisasi offline (`sync_offline_transactions` / `POST /transactions/batch`).
-- [ ] Rollback eksplisit kalau salah satu item gagal, supaya stok item sebelumnya tidak ikut berkurang.
-- [ ] Test baru (tulis dulu, pastikan gagal, baru perbaiki): harga client dimanipulasi → total tetap pakai harga DB; stok 2 dibeli 3 → 409 stok tidak cukup dan stok tetap 2; checkout 2 item dengan item kedua gagal → stok item pertama tidak berubah; jalur batch offline.
-- [ ] Sesuaikan frontend kalau pesan error 409 berubah (`useCheckout.ts`, `KasirPage.tsx`).
+- [x] **Harga dari server.** Saat ini `calculate_total_amount` dan `create_transaction` memakai `unit_price_at_time` kiriman client, padahal docstring-nya bilang mencegah manipulasi harga. Ubah supaya harga diambil dari tabel `products` (cek dulu mana yang dipakai POS: `default_price` atau `base_price`, lihat juga kolom pajak/diskon yang sudah ada). Harga dari client diabaikan atau ditolak kalau beda; pilih salah satu dan tulis alasannya di PR.
+- [x] **Stok tidak boleh minus.** `deduct_stock_atomic` hanya memfilter `version`. Tambahkan syarat `current_stock >= quantity`, dan bedakan error "stok tidak cukup" dari "version conflict" (keduanya 409, tapi `detail` berbeda supaya UI bisa menampilkan pesan yang tepat).
+- [x] Terapkan aturan yang sama di jalur sinkronisasi offline (`sync_offline_transactions` / `POST /transactions/batch`).
+- [x] Rollback eksplisit kalau salah satu item gagal, supaya stok item sebelumnya tidak ikut berkurang.
+- [x] Test baru (tulis dulu, pastikan gagal, baru perbaiki): harga client dimanipulasi → total tetap pakai harga DB; stok 2 dibeli 3 → 409 stok tidak cukup dan stok tetap 2; checkout 2 item dengan item kedua gagal → stok item pertama tidak berubah; jalur batch offline.
+- [x] Sesuaikan frontend kalau pesan error 409 berubah (`useCheckout.ts`, `KasirPage.tsx`).
 
 ---
 
