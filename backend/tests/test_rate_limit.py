@@ -2,11 +2,18 @@ import importlib
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy.orm import sessionmaker
+
+from core.database import get_db
 
 
 @pytest.fixture(scope="module")
-def fresh_client(monkeypatch_module):
-    """Reload core.rate_limit and main with limiter enabled."""
+def fresh_client(monkeypatch_module, database):
+    """Reload core.rate_limit and main with limiter enabled.
+
+    The reloaded ``main.app`` is a new object without the conftest override,
+    so ``get_db`` is pointed at the in-memory SQLite engine here as well.
+    """
     monkeypatch_module.setenv("RATE_LIMIT_ENABLED", "1")
 
     import core.rate_limit as rl_module
@@ -15,6 +22,17 @@ def fresh_client(monkeypatch_module):
     import main as main_module
 
     importlib.reload(main_module)
+
+    session_factory = sessionmaker(autocommit=False, autoflush=False, bind=database)
+
+    def override_get_db():
+        db = session_factory()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    main_module.app.dependency_overrides[get_db] = override_get_db
     return TestClient(main_module.app)
 
 
