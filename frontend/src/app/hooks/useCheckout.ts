@@ -1,11 +1,16 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useAuth } from "../context/AuthContext";
 import { useTranslation } from "@/app/i18n";
 import { formatRupiah } from "@/app/lib/format";
 import { isDemoDataEnabled } from "@/app/lib/demo-mode";
-import { resolveCheckoutError, shouldUseDemoCheckoutFallback } from "@/app/lib/checkout-errors";
+import {
+  resolveCheckoutError,
+  shouldReuseClientTxnId,
+  shouldUseDemoCheckoutFallback,
+} from "@/app/lib/checkout-errors";
+import { cartSubtotal, hasTotalDrift } from "@/app/lib/cart-sync";
 import { transactionService } from "../services/transactionService";
 import { CartItem, StoreTransactionCreate, TransactionResponse } from "../types/pos";
 import { inventoryStore } from "../stores/inventoryStore";
@@ -19,6 +24,8 @@ import { inventoryStore } from "../stores/inventoryStore";
  * 3. Menampilkan pesan berbeda untuk stok tidak cukup, version conflict
  *    (Optimistic Locking), dan produk tidak tersedia, lalu memuat ulang produk POS.
  * Harga dan total final dihitung backend dari tabel produk.
+ * `client_txn_id` dipakai ulang kalau hasil percobaan sebelumnya tidak pasti
+ * (timeout/5xx), supaya retry tidak mencatat penjualan dua kali.
  */
 export function useCheckout() {
   const { user } = useAuth();
@@ -26,6 +33,7 @@ export function useCheckout() {
   const queryClient = useQueryClient();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [lastTransaction, setLastTransaction] = useState<TransactionResponse | null>(null);
+  const pendingTxnId = useRef<string | null>(null);
 
   // Stok dan versi berubah setelah checkout; muat ulang supaya keranjang berikutnya memakai versi terbaru.
   const refreshPosProducts = () => queryClient.invalidateQueries({ queryKey: ["pos", "products"] });
@@ -49,6 +57,8 @@ export function useCheckout() {
     try {
       // 1. Prepare Payload
       const now = new Date();
+      const clientTxnId = pendingTxnId.current ?? crypto.randomUUID();
+      pendingTxnId.current = clientTxnId;
       const payload: StoreTransactionCreate = {
         // Kita kirim store_nbr karena frontend biasanya punya ini dari Auth.
         // Backend akan menangani resolusi ke branch_id (UUID).
@@ -57,7 +67,7 @@ export function useCheckout() {
         time: now.toTimeString().split(" ")[0],
         payment_method: paymentMethod,
         cashier_id: user.id,
-        client_txn_id: crypto.randomUUID(),
+        client_txn_id: clientTxnId,
         items: items.map((i) => ({
           product_id: i.product_id,
           quantity: i.quantity,
@@ -81,10 +91,19 @@ export function useCheckout() {
       }
 
       // 3. Handle Success
+      pendingTxnId.current = null;
       setLastTransaction(result);
       toast.success("Transaksi Berhasil!", {
         description: `Total: ${formatRupiah(result.total_amount)}`,
       });
+      if (!result._mock && hasTotalDrift(result.total_amount, items)) {
+        toast.warning(t("pos.checkout.total_changed.title"), {
+          description: t("pos.checkout.total_changed.desc", {
+            recorded: formatRupiah(result.total_amount),
+            cart: formatRupiah(cartSubtotal(items)),
+          }),
+        });
+      }
       
       // 4. Deduct inventory stock
       inventoryStore.deductStock(
@@ -98,6 +117,7 @@ export function useCheckout() {
       return { success: true, data: result };
 
     } catch (error) {
+      if (!shouldReuseClientTxnId(error)) pendingTxnId.current = null;
       const productNames = Object.fromEntries(items.map((i) => [i.product_id, i.name]));
       const view = resolveCheckoutError(error, productNames, t("pos.checkout.error.this_product"));
       toast.error(t(`pos.checkout.error.${view.kind}.title`), {

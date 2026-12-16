@@ -46,12 +46,29 @@ function structuredDetail(error: unknown): CheckoutErrorDetail | undefined {
   return undefined;
 }
 
+/** Status dari proxy/gateway saat backend tidak terjangkau (`/api/backend` menjawab 503). */
+const BACKEND_UNAVAILABLE_STATUSES = new Set([502, 503, 504]);
+
 /**
  * Mode demo boleh memalsukan transaksi hanya kalau backend tidak terjangkau
- * (tidak ada status HTTP). Error dari backend selalu diteruskan ke kasir.
+ * (tanpa status HTTP, atau 502/503/504 dari proxy). Error yang dijawab backend
+ * sendiri (4xx, 500) selalu diteruskan ke kasir.
  */
 export function shouldUseDemoCheckoutFallback(error: unknown, demoEnabled: boolean): boolean {
-  return demoEnabled && httpStatus(error) === undefined;
+  if (!demoEnabled) return false;
+  const status = httpStatus(error);
+  return status === undefined || BACKEND_UNAVAILABLE_STATUSES.has(status);
+}
+
+/**
+ * Pakai ulang `client_txn_id` kalau hasil percobaan sebelumnya tidak pasti
+ * (timeout, jaringan, 5xx, 408): transaksi mungkin sudah tercatat, dan id yang
+ * sama membuat backend mengembalikan transaksi itu, bukan mencatatnya dua kali.
+ * Penolakan 4xx lain pasti tidak tercatat, jadi percobaan berikutnya pakai id baru.
+ */
+export function shouldReuseClientTxnId(error: unknown): boolean {
+  const status = httpStatus(error);
+  return status === undefined || status === 408 || status >= 500;
 }
 
 export function resolveCheckoutError(
