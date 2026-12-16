@@ -38,6 +38,11 @@ def get_transactions_with_items(
     return q.order_by(Transaction.created_at.desc()).offset(skip).limit(limit).all()
 
 
+def get_store_nbr_by_branch_id(db: Session, branch_id: UUID) -> Optional[int]:
+    """`store_nbr` pemilik `branch_id` (`transactions.branch_id` = `stores.id`), None bila tidak dikenal."""
+    return db.query(Store.store_nbr).filter(Store.id == branch_id).scalar()
+
+
 def get_transaction_by_client_id(db: Session, client_txn_id: str):
     """Ambil transaksi berdasarkan client_txn_id untuk cek idempotency."""
     return db.query(Transaction).filter(Transaction.client_txn_id == client_txn_id).first()

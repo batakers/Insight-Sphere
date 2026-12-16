@@ -21,7 +21,10 @@ export interface StockSummaryResponse {
 
 export interface TodaySummaryResponse {
   date: string;
+  /** Filter cabang; "GLOBAL" bila tanpa filter cabang. */
   branch_id: string;
+  /** Filter toko; role cabang selalu tokonya sendiri, null = semua toko (admin/owner). */
+  store_nbr: number | null;
   total_transactions: number;
   total_revenue: number;
 }
