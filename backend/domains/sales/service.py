@@ -223,26 +223,35 @@ def sync_offline_transactions(db: Session, batch: TransactionBatchCreate, actor:
     return results
 
 
-def get_today_summary(db: Session, branch_id: Optional[str] = None) -> dict:
+def get_today_summary(
+    db: Session,
+    branch_id: Optional[UUID] = None,
+    store_nbr: Optional[int] = None,
+) -> dict:
     """
     Hitung omzet hari ini menggunakan agregasi langsung tingkat DB.
     Memanfaatkan Index filter date untuk efisiensi query.
+    `branch_id` di response: filter cabang ("GLOBAL" = tanpa filter cabang);
+    `store_nbr`: filter toko (None = semua toko).
     """
     today_date = datetime.now(timezone.utc).date()
     
     query = db.query(
         func.count(Transaction.id).label("total_transactions"),
         func.sum(Transaction.total_amount).label("total_revenue")
-    ).filter(Transaction.date == today_date)
+    ).select_from(Transaction).filter(Transaction.date == today_date)
     
     if branch_id:
         query = query.filter(Transaction.branch_id == branch_id)
-        
+    if store_nbr is not None:
+        query = query.join(Store, Transaction.branch_id == Store.id).filter(Store.store_nbr == store_nbr)
+
     result = query.first()
     
     return {
         "date": today_date,
         "branch_id": branch_id or "GLOBAL",
+        "store_nbr": store_nbr,
         "total_transactions": result.total_transactions or 0,
         "total_revenue": result.total_revenue or 0.0
     }

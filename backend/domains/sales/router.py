@@ -9,7 +9,13 @@ from sqlalchemy.orm import Session
 from typing import List, Optional
 
 from core.database import get_db
-from core.security import get_current_user, get_current_user_payload
+from core.security import (
+    get_current_user,
+    get_current_user_payload,
+    require_owner_or_admin,
+    require_store_access,
+    resolve_store_scope,
+)
 from domains.identity.models import User
 from domains.sales.schemas import (
     TransactionCreate,
@@ -112,10 +118,12 @@ def read_transactions(
     date_to: Optional[date] = Query(None, description="Filter tanggal akhir (inklusif)"),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
+    _payload: dict = Depends(require_owner_or_admin),
 ):
     """
     Endpoint Dashboard Admin/Owner:
-    Mengambil list transaksi dengan filter opsional (cashier, tanggal) dan Eager Loading.
+    Mengambil list transaksi semua toko dengan filter opsional (cashier, tanggal) dan Eager Loading.
+    Role lain mendapat 403; kasir memakai `GET /transactions/mine`.
     """
     return sales_repo.get_transactions_with_items(
         db,
@@ -134,11 +142,13 @@ def transaction_summary(
     store_nbr: Optional[int] = Query(None, description="Filter by store number"),
     group_by: str = Query("day", pattern="^(day|week|month)$"),
     db: Session = Depends(get_db),
-    _user=Depends(get_current_user_payload),
+    payload: dict = Depends(get_current_user_payload),
 ):
     """
     Ringkasan transaksi untuk halaman laporan: total, payment mix, dan time series.
+    Role cabang hanya melihat tokonya sendiri (lihat `resolve_store_scope`).
     """
+    store_nbr = resolve_store_scope(store_nbr, payload)
     try:
         return sales_service.get_transaction_summary(
             db,
@@ -153,11 +163,17 @@ def transaction_summary(
 
 @router.get("/summary/today")
 def get_today_summary(
-    branch_id: Optional[str] = Query(None, description="Specific branch UUID"),
-    db: Session = Depends(get_db)
+    branch_id: Optional[UUID] = Query(None, description="Specific branch UUID (stores.id)"),
+    store_nbr: Optional[int] = Query(None, description="Filter by store number"),
+    db: Session = Depends(get_db),
+    payload: dict = Depends(get_current_user_payload),
 ):
     """
     Live Summary Dashboard:
     Menghitung total omzet hari ini menggunakan agregasi langsung tingkat DB.
+    Wajib login. Role cabang hanya melihat tokonya sendiri; `branch_id` milik toko lain 403.
     """
-    return sales_service.get_today_summary(db, branch_id)
+    store_nbr = resolve_store_scope(store_nbr, payload)
+    if branch_id is not None:
+        require_store_access(sales_repo.get_store_nbr_by_branch_id(db, branch_id), payload)
+    return sales_service.get_today_summary(db, branch_id, store_nbr)
