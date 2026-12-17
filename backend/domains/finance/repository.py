@@ -61,9 +61,15 @@ def create_session(db: Session, cashier_id, store_id, opening_balance) -> CashSe
     return db_session
 
 
-def list_cash_sessions(db: Session, limit: int = 50, offset: int = 0):
-    """Ambil daftar sesi kasir terbaru untuk histori finance."""
-    query = db.query(CashSession).order_by(CashSession.start_time.desc())
+def list_cash_sessions(db: Session, limit: int = 50, offset: int = 0, store_nbr: int | None = None):
+    """
+    Ambil daftar sesi kasir terbaru untuk histori finance. `store_nbr` membatasi ke sesi
+    yang kasirnya di toko itu (`users.store_nbr`); None = semua toko.
+    """
+    query = db.query(CashSession)
+    if store_nbr is not None:
+        query = query.join(User, User.id == CashSession.cashier_id).filter(User.store_nbr == store_nbr)
+    query = query.order_by(CashSession.start_time.desc())
     total = query.count()
     return query.offset(offset).limit(limit).all(), total
 

@@ -61,18 +61,26 @@ def list_cash_sessions(
     limit: int = Query(50, ge=1, le=200),
     offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
-    _user=Depends(get_current_user_payload),
+    payload: dict = Depends(get_current_user_payload),
 ):
-    return finance_service.list_cash_sessions(db, limit=limit, offset=offset)
+    """
+    Histori sesi kas. Wajib login. Admin/owner semua toko; role cabang hanya sesi kasir
+    tokonya sendiri (`users.store_nbr`), tanpa toko 403.
+    """
+    return finance_service.list_cash_sessions(db, payload, limit=limit, offset=offset)
 
 
 @router.get("/cash-sessions/{session_id}", response_model=CashSessionResponse)
 def get_cash_session(
     session_id: UUID,
     db: Session = Depends(get_db),
-    _user=Depends(get_current_user_payload),
+    payload: dict = Depends(get_current_user_payload),
 ):
-    return finance_service.get_cash_session_detail(db, session_id)
+    """
+    Detail sesi kas. Wajib login; 404 bila tidak ada, sesi milik toko lain ditolak
+    (403, lihat `require_session_store_access`).
+    """
+    return finance_service.get_cash_session_detail(db, session_id, payload)
 
 
 @router.put("/cash-sessions/{session_id}/close", response_model=CashSessionResponse)

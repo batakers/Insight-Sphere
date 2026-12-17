@@ -2,6 +2,7 @@ import uuid
 
 import pytest
 
+from domains.finance.models import CashSession
 from domains.identity.models import User
 
 STORE_SCOPED_ROLE_CASES = ["cashier", "inventory_manager"]
@@ -46,6 +47,31 @@ def _close(client, session_id, actual=450000.0):
         f"/finance/cash-sessions/{session_id}/close",
         json={"actual_closing_balance": actual},
     )
+
+
+def _seed_session(db_session, store_nbr):
+    """Sesi kas milik kasir baru di toko `store_nbr`.
+
+    Semua sesi memakai `STORE_ID` yang sama: toko sesi ditentukan oleh kasirnya
+    (`users.store_nbr`), bukan oleh `store_id`.
+    """
+    username = f"seed_cashier_{uuid.uuid4().hex[:8]}"
+    cashier = User(
+        username=username,
+        email=f"{username}@test.com",
+        full_name="Seed cashier",
+        role="cashier",
+        store_nbr=store_nbr,
+        pin_hash="hashed_pass",
+    )
+    db_session.add(cashier)
+    db_session.flush()
+    cash_session = CashSession(
+        cashier_id=cashier.id, store_id=uuid.UUID(STORE_ID), opening_balance=100000.0
+    )
+    db_session.add(cash_session)
+    db_session.commit()
+    return str(cash_session.id)
 
 
 @pytest.mark.parametrize("method,path,body", WRITE_ENDPOINTS)
@@ -150,5 +176,81 @@ def test_list_cash_sessions_authorized(admin_client):
 
 def test_get_cash_session_detail_not_found(admin_client):
     response = admin_client.get("/finance/cash-sessions/00000000-0000-0000-0000-000000000000")
+
+    assert response.status_code == 404
+
+
+@pytest.mark.parametrize("role", STORE_SCOPED_ROLE_CASES)
+def test_list_cash_sessions_only_own_store(login_as, db_session, role):
+    own_ids = {_seed_session(db_session, store_nbr=1) for _ in range(2)}
+    _seed_session(db_session, store_nbr=2)
+    client = login_as(role, store_nbr=1)
+
+    response = client.get("/finance/cash-sessions")
+
+    assert response.status_code == 200, response.text
+    data = response.json()
+    assert {item["id"] for item in data["items"]} == own_ids
+    assert data["total"] == len(own_ids)
+
+
+@pytest.mark.parametrize("role", STORE_SCOPED_ROLE_CASES)
+def test_list_cash_sessions_total_counts_own_store_beyond_page(login_as, db_session, role):
+    for _ in range(2):
+        _seed_session(db_session, store_nbr=1)
+    for _ in range(3):
+        _seed_session(db_session, store_nbr=2)
+    client = login_as(role, store_nbr=1)
+
+    response = client.get("/finance/cash-sessions", params={"limit": 1})
+
+    assert response.status_code == 200, response.text
+    data = response.json()
+    assert len(data["items"]) == 1
+    assert data["total"] == 2
+
+
+@pytest.mark.parametrize("role", STORE_SCOPED_ROLE_CASES)
+def test_list_cash_sessions_rejects_store_role_without_store(login_as, db_session, role):
+    _seed_session(db_session, store_nbr=1)
+    client = login_as(role, store_nbr=None)
+
+    response = client.get("/finance/cash-sessions")
+
+    assert response.status_code == 403
+
+
+@pytest.mark.parametrize("role", ["admin", "owner"])
+def test_admin_owner_list_cash_sessions_of_every_store(login_as, db_session, role):
+    all_ids = {_seed_session(db_session, store_nbr=1), _seed_session(db_session, store_nbr=2)}
+    client = login_as(role)
+
+    response = client.get("/finance/cash-sessions")
+
+    assert response.status_code == 200, response.text
+    data = response.json()
+    assert {item["id"] for item in data["items"]} == all_ids
+    assert data["total"] == len(all_ids)
+
+
+@pytest.mark.parametrize("role", STORE_SCOPED_ROLE_CASES)
+def test_get_cash_session_detail_only_own_store(login_as, db_session, role):
+    own_id = _seed_session(db_session, store_nbr=1)
+    other_id = _seed_session(db_session, store_nbr=2)
+    client = login_as(role, store_nbr=1)
+
+    own_response = client.get(f"/finance/cash-sessions/{own_id}")
+    other_response = client.get(f"/finance/cash-sessions/{other_id}")
+
+    assert own_response.status_code == 200, own_response.text
+    assert own_response.json()["id"] == own_id
+    assert other_response.status_code == 403
+
+
+@pytest.mark.parametrize("role", STORE_SCOPED_ROLE_CASES)
+def test_get_cash_session_detail_not_found_for_store_role(login_as, role):
+    client = login_as(role, store_nbr=1)
+
+    response = client.get(f"/finance/cash-sessions/{uuid.uuid4()}")
 
     assert response.status_code == 404

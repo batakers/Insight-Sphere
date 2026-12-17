@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from datetime import datetime, timezone
 from uuid import UUID
 
-from core.security import require_store_access
+from core.security import require_store_access, resolve_store_scope
 from domains.finance import repository as finance_repo
 from domains.finance.schemas import CashSessionCreate, CashSessionClose, PettyCashCreate
 from domains.identity.models import User
@@ -58,15 +58,22 @@ def open_shift(db: Session, session_data: CashSessionCreate, cashier: User, payl
     return session
 
 
-def list_cash_sessions(db: Session, limit: int = 50, offset: int = 0):
-    items, total = finance_repo.list_cash_sessions(db, limit=limit, offset=offset)
+def list_cash_sessions(db: Session, payload: dict, limit: int = 50, offset: int = 0):
+    """
+    Admin/owner melihat sesi semua toko; role cabang hanya sesi kasir tokonya sendiri,
+    tanpa toko ditolak 403 (lihat `resolve_store_scope`). `total` ikut terfilter.
+    """
+    store_nbr = resolve_store_scope(None, payload)
+    items, total = finance_repo.list_cash_sessions(db, limit=limit, offset=offset, store_nbr=store_nbr)
     return {"items": items, "total": total}
 
 
-def get_cash_session_detail(db: Session, session_id: UUID):
+def get_cash_session_detail(db: Session, session_id: UUID, payload: dict):
+    """Detail sesi kas: 404 bila tidak ada, 403 bila milik toko lain (`require_session_store_access`)."""
     session = finance_repo.get_cash_session_by_id(db, session_id)
     if not session:
         raise HTTPException(status_code=404, detail="Cash session not found")
+    require_session_store_access(db, session, payload)
     return session
 
 
