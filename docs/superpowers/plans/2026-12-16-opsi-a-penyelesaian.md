@@ -92,7 +92,11 @@ Masalah: ada tiga identitas cabang yang tumpang tindih.
 Langkah:
 
 - [x] **Sesi ini hanya audit + spec.** Petakan semua pemakaian, lalu tulis `docs/superpowers/specs/<tanggal>-satu-identitas-cabang-design.md` berisi 2–3 opsi (misalnya: `branches.id` jadi kunci tunggal dengan `store_nbr` hanya untuk ML; atau `store_nbr` jadi kunci bisnis resmi dan `branches` jadi tabel master-nya), dampak ke migrasi data, API, frontend, JWT, dan ML. **Berhenti dan minta user memilih.** Spec: `docs/superpowers/specs/2026-12-17-satu-identitas-cabang-design.md`.
-- [ ] Setelah user memilih: implementasi bertahap di PR terpisah (migrasi Alembic dengan backfill → backend → frontend), masing-masing dengan test.
+- [ ] Setelah user memilih: implementasi bertahap di PR terpisah (migrasi Alembic dengan backfill → backend → frontend), masing-masing dengan test. **User memilih Opsi A** (`store_nbr` jadi kunci resmi, `branches` jadi master); rincian di bagian 8 spec.
+  - [ ] PR 2a — Migrasi Alembic: backfill `branches` dan `ml_store_nbr`, kolom `transactions.store_nbr` dan `cash_sessions.store_nbr`, FK ke `branches.store_nbr`, test migrasi.
+  - [ ] PR 2b — Backend: `store_nbr` cabang tidak bisa diubah, checkout/dashboard/finance/identity memakai `branches`, ML memakai `ml_store_nbr`.
+  - [ ] PR 2c — Frontend: form cabang, dashboard, finance client, dropdown cabang di user dan undangan.
+  - [ ] PR 2d — Hapus `transactions.branch_id` dan `cash_sessions.store_id` setelah satu rilis.
 
 ---
 

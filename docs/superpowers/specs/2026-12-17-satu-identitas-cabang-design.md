@@ -2,8 +2,7 @@
 
 - **Tanggal:** 17 Desember 2026
 - **Rencana:** `docs/superpowers/plans/2026-12-16-opsi-a-penyelesaian.md`, PR 2
-- **Status:** menunggu keputusan user. Belum ada kode aplikasi yang diubah.
-- **Keputusan yang diminta:** pilih Opsi A, B, atau C (bagian 5), lalu jawab pertanyaan turunan di bagian 8.
+- **Status:** **diputuskan: Opsi A** (user, 17 Desember 2026). Implementasi belum dimulai; lihat bagian 8.
 
 ## 1. Ringkasan
 
@@ -340,14 +339,39 @@ Angka file dan PR adalah perkiraan kasar dari audit, bukan estimasi kerja.
 
 Opsi C hanya masuk akal kalau cabang baru harus bisa berjualan sangat cepat dan PR lanjutan ditunda.
 
-## 8. Pertanyaan untuk user
+## 8. Keputusan
 
-1. **Pilih opsi:** A, B, atau C?
-2. **Kalau A atau C:** setuju `store_nbr` cabang tidak bisa diubah setelah dibuat? Kalau salah ketik, solusinya menonaktifkan cabang lalu membuat yang baru.
+1. **Opsi:** **A** — `store_nbr` jadi kunci bisnis resmi, `branches` jadi master (dipilih user, 17 Desember 2026).
+2. **`store_nbr` tidak bisa diubah setelah cabang dibuat.** Mengikuti rancangan Opsi A. Kalau salah ketik, cabang dinonaktifkan lalu dibuat ulang.
 3. **Pemetaan ML:**
-   - Untuk cabang yang nomornya kebetulan sama dengan toko Kaggle (1–54), setuju dipetakan otomatis ke toko itu?
-   - Atau `ml_store_nbr` dibiarkan kosong sampai dipilih manual di form cabang?
-4. **Data nyata:** apakah ada database staging atau laptop dengan data yang harus dipertahankan? Kalau ada, jalankan query di lampiran supaya backfill bisa diuji dengan angka nyata.
+   - `ml_store_nbr` diisi otomatis saat backfill kalau nomornya ada di `stores` (Opsi A, langkah migrasi 2).
+   - Untuk cabang baru, defaultnya sama dan bisa diganti atau dikosongkan di form cabang.
+
+   Poin 2 dan 3 adalah default rancangan Opsi A dan belum dikonfirmasi terpisah oleh user. Ubah di sini kalau ingin berbeda sebelum PR 2a dimulai.
+4. **Data nyata:** belum diketahui. Sebelum migrasi PR 2a dijalankan di staging atau laptop dengan data, jalankan query di lampiran dan uji migrasinya pada salinan database.
+
+### Urutan implementasi
+
+Satu PR per sesi, masing-masing dengan test:
+
+- **PR 2a — Migrasi + backfill + FK.**
+  - Revisi Alembic: buat `branches` untuk setiap `store_nbr` operasional dan isi `ml_store_nbr`.
+  - Tambah `transactions.store_nbr` dan `cash_sessions.store_nbr`, lalu backfill.
+  - Pindahkan atau tambah FK ke `branches.store_nbr`.
+  - Test migrasi di `backend/tests/integration/test_alembic_upgrade.py` dengan data contoh per langkah backfill, termasuk data yang tidak bisa dipetakan.
+- **PR 2b — Backend.**
+  - `branches`: `store_nbr` tidak bisa diubah; cabang baru langsung bisa punya stok.
+  - Checkout menulis `transactions.store_nbr`.
+  - Dashboard membaca `branches`.
+  - Finance memakai `store_nbr` dan audit-nya memakai toko yang benar.
+  - User dan undangan divalidasi terhadap cabang aktif.
+  - `model_runner` dan anomaly detector memakai `store_nbr` cabang dan `ml_store_nbr`.
+- **PR 2c — Frontend.**
+  - `BranchFormModal`: `store_nbr` read-only saat edit, plus pilihan toko referensi ML.
+  - Filter dan pembanding cabang di dashboard memakai nama cabang.
+  - `finance-client.ts` memakai `store_nbr`.
+  - Dropdown cabang di form user dan undangan.
+- **PR 2d — Bersih-bersih (setelah satu rilis).** Hapus `transactions.branch_id` dan `cash_sessions.store_id`, serta field `branch_id` di request checkout.
 
 ## 9. Temuan sampingan (di luar keputusan ini)
 
