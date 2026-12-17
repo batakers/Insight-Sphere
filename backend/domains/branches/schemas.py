@@ -29,7 +29,10 @@ class BranchCreate(BaseModel):
     ml_store_nbr: Optional[int] = Field(
         default=None,
         gt=0,
-        description="Toko Kaggle referensi prediksi ML. Kalau tidak dikirim: sama dengan store_nbr bila ada di data Kaggle.",
+        description=(
+            "Toko Kaggle referensi prediksi ML. Kalau tidak dikirim: sama dengan store_nbr "
+            "bila ada di data Kaggle."
+        ),
     )
     branch_code: str = Field(..., min_length=1, max_length=50)
     name: str = Field(..., min_length=1, max_length=150)

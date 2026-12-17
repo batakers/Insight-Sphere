@@ -248,7 +248,8 @@ def test_create_branch_accepts_explicit_or_empty_ml_store(admin_client, db_sessi
 
 
 def test_branch_rejects_unknown_ml_store(admin_client):
-    created = admin_client.post("/branches", json={**_payload(store_nbr=134, branch_code="ML-134"), "ml_store_nbr": 999})
+    payload = {**_payload(store_nbr=134, branch_code="ML-134"), "ml_store_nbr": 999}
+    created = admin_client.post("/branches", json=payload)
 
     assert created.status_code == 400, created.text
     assert created.json()["detail"]["code"] == "ML_STORE_NOT_FOUND"
