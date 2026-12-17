@@ -97,6 +97,7 @@ def two_stores_with_sales_and_expenses(db_session):
         db_session.flush()
         transaction = Transaction(
             branch_id=store.id,
+            store_nbr=store.store_nbr,
             date=now.date(),
             time=time(9, 0),
             total_amount=amount,
