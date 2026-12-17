@@ -174,6 +174,7 @@ def two_stores_with_sales(db_session):
         db_session.add(
             Transaction(
                 branch_id=store.id,
+                store_nbr=store.store_nbr,
                 date=today,
                 time=time(9, 0),
                 total_amount=amount,

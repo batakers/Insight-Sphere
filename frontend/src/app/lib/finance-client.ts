@@ -1,7 +1,9 @@
 /**
  * Finance Client — Typed helpers untuk Cash Session API.
  *
- * Endpoints yang tersedia di backend:
+ * Endpoints yang tersedia di backend (semua wajib login; token dipasang oleh proxy
+ * `/api/backend`). Sesi kas milik toko kasirnya: petty-cash dan close untuk sesi toko
+ * lain ditolak 403 bagi kasir/inventory_manager; admin/owner semua toko.
  *   POST /finance/cash-sessions/open        → buka shift kasir
  *   GET  /finance/cash-sessions             → list histori sesi kas
  *   GET  /finance/cash-sessions/{id}        → detail sesi kas
@@ -52,17 +54,16 @@ export const storeIdFromNbr = (storeNbr: number | null): string =>
 // ─── API Calls ───────────────────────────────────────────────────────────────
 
 /**
- * Buka shift baru.
+ * Buka shift baru untuk user yang login (backend mengambil kasir dari token).
  * POST /finance/cash-sessions/open
  */
 export const openShift = (
-  cashierId: string,
   storeId: string,
   openingBalance: number
 ): Promise<CashSessionResponse> =>
   api<CashSessionResponse>("/finance/cash-sessions/open", {
     method: "POST",
-    body: { cashier_id: cashierId, store_id: storeId, opening_balance: openingBalance },
+    body: { store_id: storeId, opening_balance: openingBalance },
   });
 
 /**

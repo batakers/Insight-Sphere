@@ -18,11 +18,12 @@ from typing import List, Optional, Tuple
 from uuid import UUID as UUIDType
 
 import pandas as pd
-from sqlalchemy import func
+from sqlalchemy import Date, func
 from sqlalchemy.orm import Session
 
 from domains.dataset.models import Store
 from domains.finance.models import PettyCashTransaction, CashSession
+from domains.identity.models import User
 from domains.intelligence.models import AIPredictionLog
 from domains.inventory.models import Inventory, Product, StockMovement
 from domains.inventory.service import get_stock_summary
@@ -266,10 +267,8 @@ class ReportingService:
             .join(Product, Product.id == TransactionItem.product_id)
             .filter(Transaction.date >= start, Transaction.date <= end)
         )
-        # Filter store: branch_id adalah UUID di Transaction; store_nbr filter
-        # tidak applicable langsung. Skip filter jika user provide store_nbr.
-        # (Untuk MVP, branch filtering di sales akan dihandle di Phase berikut
-        # ketika branch_id <-> store_nbr mapping diperjelas via Store table.)
+        if store_nbr is not None:
+            q = _filter_transactions_by_store(q, store_nbr)
         rows = q.all()
         return pd.DataFrame(rows, columns=[
             "transaction_id", "date", "time", "branch_id", "payment_method",
@@ -308,7 +307,8 @@ class ReportingService:
     ) -> pd.DataFrame:
         """
         PROFIT_LOSS: revenue (transactions) - expenses (petty_cash type=expense),
-        di-aggregate per tanggal.
+        di-aggregate per tanggal. Filter toko: transaksi lewat `stores.id`, petty cash
+        lewat toko kasir pemilik sesi (`users.store_nbr`, sama dengan aturan finance).
         """
         # Revenue per hari
         rev_q = (
@@ -319,22 +319,29 @@ class ReportingService:
             .filter(Transaction.date >= start, Transaction.date <= end)
             .group_by(Transaction.date)
         )
+        if store_nbr is not None:
+            rev_q = _filter_transactions_by_store(rev_q, store_nbr)
         rev_df = pd.DataFrame(rev_q.all(), columns=["date", "revenue"])
 
-        # Expenses per hari (dari petty_cash JOIN cash_session utk dapet tanggal)
+        # Expenses per hari (dari petty_cash JOIN cash_session utk dapet tanggal).
+        # type_=Date: hasilnya `date` di semua dialect (SQLite mengembalikan string),
+        # supaya bisa di-merge dengan `Transaction.date`.
+        session_date = func.date(CashSession.start_time, type_=Date)
         exp_q = (
             self.db.query(
-                func.date(CashSession.start_time).label("date"),
+                session_date.label("date"),
                 func.sum(PettyCashTransaction.amount).label("expenses"),
             )
             .join(CashSession, CashSession.id == PettyCashTransaction.cash_session_id)
             .filter(
-                func.date(CashSession.start_time) >= start,
-                func.date(CashSession.start_time) <= end,
+                session_date >= start,
+                session_date <= end,
                 PettyCashTransaction.type == "expense",
             )
-            .group_by(func.date(CashSession.start_time))
+            .group_by(session_date)
         )
+        if store_nbr is not None:
+            exp_q = exp_q.join(User, User.id == CashSession.cashier_id).filter(User.store_nbr == store_nbr)
         exp_df = pd.DataFrame(exp_q.all(), columns=["date", "expenses"])
 
         # Merge & hitung net_profit
@@ -392,7 +399,7 @@ class ReportingService:
             .filter(Transaction.date >= start, Transaction.date <= end)
         )
         if store_nbr is not None:
-            query = query.join(Store, Transaction.branch_id == Store.id).filter(Store.store_nbr == store_nbr)
+            query = _filter_transactions_by_store(query, store_nbr)
 
         row = query.first()
         revenue = float(row.revenue or 0) if row else 0.0
@@ -400,6 +407,11 @@ class ReportingService:
         if revenue <= 0:
             return 0.0
         return round(((revenue - cost) / revenue) * 100, 2)
+
+
+def _filter_transactions_by_store(query, store_nbr: int):
+    """Batasi query `Transaction` ke satu toko (`transactions.branch_id` = `stores.id`)."""
+    return query.join(Store, Transaction.branch_id == Store.id).filter(Store.store_nbr == store_nbr)
 
 
 def _coerce_period(period: str) -> ExportPeriod:

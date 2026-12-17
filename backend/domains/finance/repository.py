@@ -7,6 +7,7 @@ from sqlalchemy import func
 from uuid import UUID
 
 from domains.finance.models import CashSession, PettyCashTransaction
+from domains.identity.models import User
 from domains.sales.models import Transaction
 from domains.observability.models import AuditEvent
 
@@ -44,6 +45,11 @@ def get_open_session_by_id(db: Session, session_id):
     ).first()
 
 
+def get_cashier_store_nbr(db: Session, cashier_id) -> int | None:
+    """`store_nbr` kasir pemilik sesi (`users.store_nbr`), None bila tidak punya toko."""
+    return db.query(User.store_nbr).filter(User.id == cashier_id).scalar()
+
+
 def create_session(db: Session, cashier_id, store_id, opening_balance) -> CashSession:
     """Buat sesi kasir baru."""
     db_session = CashSession(
@@ -55,9 +61,15 @@ def create_session(db: Session, cashier_id, store_id, opening_balance) -> CashSe
     return db_session
 
 
-def list_cash_sessions(db: Session, limit: int = 50, offset: int = 0):
-    """Ambil daftar sesi kasir terbaru untuk histori finance."""
-    query = db.query(CashSession).order_by(CashSession.start_time.desc())
+def list_cash_sessions(db: Session, limit: int = 50, offset: int = 0, store_nbr: int | None = None):
+    """
+    Ambil daftar sesi kasir terbaru untuk histori finance. `store_nbr` membatasi ke sesi
+    yang kasirnya di toko itu (`users.store_nbr`); None = semua toko.
+    """
+    query = db.query(CashSession)
+    if store_nbr is not None:
+        query = query.join(User, User.id == CashSession.cashier_id).filter(User.store_nbr == store_nbr)
+    query = query.order_by(CashSession.start_time.desc())
     total = query.count()
     return query.offset(offset).limit(limit).all(), total
 
