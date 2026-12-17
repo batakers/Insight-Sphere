@@ -8,6 +8,7 @@ import os
 sys.path.append(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 from core.database import SessionLocal, engine, Base
+from domains.branches.models import Branch
 from domains.dataset.models import Store
 from domains.inventory.models import Product, Inventory
 
@@ -58,7 +59,20 @@ def seed_products_and_inventory():
             )
             db.add(store)
             db.flush()
-        
+
+        # Stok merujuk branches.store_nbr, jadi cabang demo nomor 1 harus ada.
+        if not db.query(Branch).filter(Branch.store_nbr == 1).first():
+            db.add(
+                Branch(
+                    store_nbr=1,
+                    branch_code="DEMO-1",
+                    name="Cabang Demo",
+                    address="Demo City",
+                    ml_store_nbr=1,
+                )
+            )
+            db.flush()
+
         print("[products] Memastikan 12 produk demo tersedia di tabel 'products'...")
         product_map = {}
         for p in PRODUCTS:
