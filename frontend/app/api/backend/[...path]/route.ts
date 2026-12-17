@@ -19,10 +19,14 @@
  *   - Auth endpoints (/auth/login, /auth/me, dll) DIBLOK di sini —
  *     wajib pakai route khusus `/api/auth/*` yang handle Set-Cookie.
  *     Ini defensive: cegah token accidentally bocor via generic response.
+ *   - Next membuang garis miring di akhir path, lalu FastAPI menjawab 307.
+ *     `fetchBackend` mengikuti redirect garis miring itu sendiri, dengan body
+ *     yang sama (lihat `lib/backend-proxy.ts`).
  */
 
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthCookie, getBackendUrl } from "@/app/lib/auth-cookie";
+import { fetchBackend } from "@/app/lib/backend-proxy";
 
 // Headers dari request yang kita forward ke backend.
 // Filter out Next-internal headers + security-sensitive ones.
@@ -88,19 +92,14 @@ async function handle(request: NextRequest, method: string) {
   forwardHeaders.set("Authorization", `Bearer ${token}`);
 
   // Passthrough body untuk non-GET methods.
-  let body: BodyInit | undefined;
+  let body: ArrayBuffer | undefined;
   if (method !== "GET" && method !== "HEAD" && method !== "DELETE") {
     body = await request.arrayBuffer();
   }
 
   let backendResponse: Response;
   try {
-    backendResponse = await fetch(backendUrl, {
-      method,
-      headers: forwardHeaders,
-      body,
-      cache: "no-store",
-    });
+    backendResponse = await fetchBackend(backendUrl, { method, headers: forwardHeaders, body });
   } catch (err) {
     console.error(`[proxy ${method} /${pathSegments}] Backend unreachable:`, err);
     return NextResponse.json(
