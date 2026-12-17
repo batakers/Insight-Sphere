@@ -15,8 +15,8 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
 from core.database import get_db
-from core.security import get_current_user, get_current_user_payload
-from domains.identity.constants import ADMIN_OWNER_ROLES, ROLE_CASHIER
+from core.security import get_current_user, get_current_user_payload, resolve_store_scope
+from domains.identity.constants import ADMIN_OWNER_ROLES
 from domains.identity.models import User
 from domains.reporting.schemas import (
     ExportHistoryItem, ExportRequest, ReportingDashboardStatsResponse, TemplateInfo,
@@ -52,8 +52,10 @@ def dashboard_stats(
     period: str = Query("month", pattern="^(week|month|quarter|year)$"),
     store_nbr: Optional[int] = Query(None),
     service: ReportingService = Depends(get_reporting_service),
-    _user=Depends(get_current_user_payload),
+    user_payload: dict = Depends(get_current_user_payload),
 ):
+    """Role cabang hanya melihat tokonya sendiri (lihat `resolve_store_scope`)."""
+    store_nbr = resolve_store_scope(store_nbr, user_payload)
     return service.get_dashboard_stats(period=period, store_nbr=store_nbr)
 
 
@@ -65,19 +67,18 @@ def dashboard_stats(
 def generate_export(
     payload: ExportRequest,
     current_user: User = Depends(get_current_user),
+    user_payload: dict = Depends(get_current_user_payload),
     service: ReportingService = Depends(get_reporting_service),
 ):
     """
     Generate report on-demand dan stream file ke client.
 
-    **Aturan akses store_nbr**:
+    **Aturan akses store_nbr** (lihat `resolve_store_scope`, dari JWT):
     - admin / owner: boleh kosongkan (semua cabang) atau pilih spesifik.
-    - cashier: dipaksa ke `store_nbr` miliknya (override input).
+    - cashier / inventory_manager: kosong = tokonya sendiri; toko lain atau
+      tanpa toko di token ditolak 403.
     """
-    # Enforce branch scoping untuk cashier
-    effective_store_nbr: Optional[int] = payload.store_nbr
-    if current_user.role == ROLE_CASHIER:
-        effective_store_nbr = current_user.store_nbr
+    effective_store_nbr: Optional[int] = resolve_store_scope(payload.store_nbr, user_payload)
 
     buf, filename, row_count = service.generate_export(
         export_type=payload.export_type,

@@ -22,7 +22,7 @@ class ExportRequest(BaseModel):
     store_nbr: Optional[int] = Field(
         default=None,
         description="Filter cabang. Owner/admin boleh None (semua cabang). "
-                    "Cashier dipaksa ke store_nbr-nya sendiri di service layer.",
+                    "Cashier/inventory_manager: kosong = tokonya sendiri, toko lain 403.",
     )
 
 

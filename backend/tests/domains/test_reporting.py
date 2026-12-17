@@ -47,3 +47,162 @@ def test_export_unauthorized(client):
     }
     response = client.post("/reporting/export", json=payload)
     assert response.status_code == 401
+
+
+# ---------------------------------------------------------------------------
+# Akses per toko: admin/owner semua toko, role cabang hanya tokonya sendiri.
+# ---------------------------------------------------------------------------
+
+import csv  # noqa: E402
+import io  # noqa: E402
+import uuid  # noqa: E402
+from datetime import datetime, time, timezone  # noqa: E402
+
+import pytest  # noqa: E402
+
+from domains.dataset.models import Store  # noqa: E402
+from domains.finance.models import CashSession, PettyCashTransaction  # noqa: E402
+from domains.identity.models import User  # noqa: E402
+from domains.inventory.models import Product  # noqa: E402
+from domains.sales.models import Transaction, TransactionItem  # noqa: E402
+
+STORE_SCOPED_ROLE_CASES = ["cashier", "inventory_manager"]
+
+
+@pytest.fixture
+def two_stores_with_sales_and_expenses(db_session):
+    """Hari ini (UTC): toko 1 omzet 10.000 + petty cash 1.000; toko 2 omzet 70.000 + petty cash 5.000."""
+    now = datetime.now(timezone.utc)
+    product = Product(
+        sku="REP-SCOPE-SKU",
+        name="Report Scope Item",
+        family="G",
+        category="C",
+        unit="pcs",
+        base_price=1000.0,
+        cost_price=500.0,
+    )
+    db_session.add(product)
+    db_session.flush()
+    for store_nbr, amount, expense in ((1, 10000.0, 1000.0), (2, 70000.0, 5000.0)):
+        store = Store(store_nbr=store_nbr, city="Kota", state="Prov", type="A", cluster=1)
+        cashier = User(
+            username=f"report_cashier_{store_nbr}",
+            email=f"report_cashier_{store_nbr}@test.com",
+            role="cashier",
+            store_nbr=store_nbr,
+            pin_hash="hashed_pass",
+        )
+        db_session.add_all([store, cashier])
+        db_session.flush()
+        transaction = Transaction(
+            branch_id=store.id,
+            date=now.date(),
+            time=time(9, 0),
+            total_amount=amount,
+            payment_method="CASH",
+        )
+        cash_session = CashSession(
+            cashier_id=cashier.id,
+            store_id=uuid.uuid4(),
+            start_time=now,
+            opening_balance=0.0,
+        )
+        db_session.add_all([transaction, cash_session])
+        db_session.flush()
+        db_session.add_all([
+            TransactionItem(
+                transaction_id=transaction.id,
+                product_id=product.id,
+                quantity=1,
+                unit_price_at_time=amount,
+                subtotal=amount,
+            ),
+            PettyCashTransaction(
+                cash_session_id=cash_session.id,
+                amount=expense,
+                description="Lakban",
+                type="expense",
+            ),
+        ])
+    db_session.commit()
+
+
+def _export(client, export_type, **extra):
+    return client.post(
+        "/reporting/export",
+        json={"export_type": export_type, "period": "month", "export_format": "CSV", **extra},
+    )
+
+
+def _column_total(response, column):
+    return sum(float(row[column]) for row in csv.DictReader(io.StringIO(response.text)))
+
+
+@pytest.mark.parametrize("role", STORE_SCOPED_ROLE_CASES)
+def test_dashboard_stats_defaults_to_own_store(login_as, two_stores_with_sales_and_expenses, role):
+    response = login_as(role, store_nbr=1).get("/reporting/dashboard-stats")
+
+    assert response.status_code == 200, response.text
+    assert response.json()["revenue"] == 10000.0
+    assert response.json()["transactions"] == 1
+
+
+@pytest.mark.parametrize("role", STORE_SCOPED_ROLE_CASES)
+def test_dashboard_stats_rejects_other_store(login_as, two_stores_with_sales_and_expenses, role):
+    response = login_as(role, store_nbr=1).get("/reporting/dashboard-stats", params={"store_nbr": 2})
+
+    assert response.status_code == 403
+
+
+def test_dashboard_stats_admin_sees_all_stores(login_as, two_stores_with_sales_and_expenses):
+    response = login_as("admin").get("/reporting/dashboard-stats")
+
+    assert response.status_code == 200, response.text
+    assert response.json()["revenue"] == 80000.0
+
+
+@pytest.mark.parametrize("role", STORE_SCOPED_ROLE_CASES)
+def test_export_rejects_other_store(login_as, two_stores_with_sales_and_expenses, role):
+    response = _export(login_as(role, store_nbr=1), "SALES", store_nbr=2)
+
+    assert response.status_code == 403
+
+
+def test_export_rejects_store_role_without_store(login_as, two_stores_with_sales_and_expenses):
+    response = _export(login_as("cashier", store_nbr=None), "SALES")
+
+    assert response.status_code == 403
+
+
+@pytest.mark.parametrize("role", STORE_SCOPED_ROLE_CASES)
+def test_sales_export_defaults_to_own_store(login_as, two_stores_with_sales_and_expenses, role):
+    response = _export(login_as(role, store_nbr=1), "SALES")
+
+    assert response.status_code == 200, response.text
+    assert response.headers["X-Row-Count"] == "1"
+    assert _column_total(response, "subtotal") == 10000.0
+
+
+def test_sales_export_admin_filters_by_store(login_as, two_stores_with_sales_and_expenses):
+    response = _export(login_as("admin"), "SALES", store_nbr=2)
+
+    assert response.status_code == 200, response.text
+    assert _column_total(response, "subtotal") == 70000.0
+
+
+@pytest.mark.parametrize("role", STORE_SCOPED_ROLE_CASES)
+def test_profit_loss_export_defaults_to_own_store(login_as, two_stores_with_sales_and_expenses, role):
+    response = _export(login_as(role, store_nbr=1), "PROFIT_LOSS")
+
+    assert response.status_code == 200, response.text
+    assert _column_total(response, "revenue") == 10000.0
+    assert _column_total(response, "expenses") == 1000.0
+
+
+def test_profit_loss_export_admin_sees_all_stores(login_as, two_stores_with_sales_and_expenses):
+    response = _export(login_as("admin"), "PROFIT_LOSS")
+
+    assert response.status_code == 200, response.text
+    assert _column_total(response, "revenue") == 80000.0
+    assert _column_total(response, "expenses") == 6000.0
