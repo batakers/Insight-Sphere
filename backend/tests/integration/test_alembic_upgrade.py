@@ -204,6 +204,10 @@ def test_branch_identity_migration_backfills_existing_data(fresh_alembic_databas
             _inventory(conn, product_id, 5)
             admin_id = _user(conn, "admin_mig", None)
             cashier_id = _user(conn, "kasir_mig", 9)
+            _user(conn, "kasir_nol", 0)
+            _user(conn, "kasir_minus", -3)
+            _insert(conn, "report_exports", requested_by=admin_id, export_type="SALES", export_format="CSV",
+                    period="month", store_nbr=77, row_count=0, filename="laporan.csv")
             _insert(conn, "user_invites", email="baru@test.com", token="tok-mig", role="cashier",
                     store_nbr=3, invited_by=admin_id, accepted=False, expires_at="2027-01-01T00:00:00+00:00")
             transaction_id = _transaction(conn, store_ids[1])
@@ -216,9 +220,15 @@ def test_branch_identity_migration_backfills_existing_data(fresh_alembic_databas
         with engine.connect() as conn:
             branches = {
                 row.store_nbr: row
-                for row in conn.execute(text("SELECT store_nbr, branch_code, name, ml_store_nbr FROM branches"))
+                for row in conn.execute(
+                    text("SELECT store_nbr, branch_code, name, ml_store_nbr, is_active FROM branches")
+                )
             }
+            # 0, -3 (user) dan 77 (filter export) bukan cabang; 3 (undangan) dan 9 (user) dibuat nonaktif.
             assert set(branches) == {1, 2, 3, 5, 9}
+            assert {nbr: row.is_active for nbr, row in branches.items()} == {
+                1: True, 2: True, 3: False, 5: True, 9: False,
+            }
             assert (branches[2].name, branches[2].branch_code) == ("Cabang Utama", "AUTO-5")
             assert branches[1].name == "Cabang 1"
             assert len({row.branch_code for row in branches.values()}) == 5
@@ -269,6 +279,10 @@ def test_branch_identity_migration_stops_on_unmapped_transactions(fresh_alembic_
         assert "transactions.branch_id" in result.stdout + result.stderr
         with engine.connect() as conn:
             version = conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
+            transaction_columns = {col["name"] for col in inspect(conn).get_columns("transactions")}
+            branch_columns = {col["name"] for col in inspect(conn).get_columns("branches")}
         assert version == PRE_BRANCH_IDENTITY_REVISION
+        assert "store_nbr" not in transaction_columns
+        assert "ml_store_nbr" not in branch_columns
     finally:
         engine.dispose()
