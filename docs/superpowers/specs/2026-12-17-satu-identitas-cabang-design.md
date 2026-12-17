@@ -148,7 +148,7 @@ Database dev di sesi cloud kosong (hanya hasil migrasi). Jumlah data nyata perlu
 
 **Migrasi data (Alembic, satu revisi backfill)**
 
-1. Buat baris `branches` untuk setiap `store_nbr` yang dipakai di `inventory`, `users`, `user_invites`, `cash_sessions` (dari UUID palsu), dan `transactions` (lewat `stores.id`), kalau belum ada. Isi default: nama "Cabang {n}", kode "S{n}", alamat "-".
+1. Buat baris `branches` untuk setiap `store_nbr` yang dipakai di `inventory`, `users`, `user_invites`, `cash_sessions` (dari UUID palsu), dan `transactions` (lewat `stores.id`), kalau belum ada. Isi default: nama "Cabang {n}", kode "AUTO-{n}", alamat "-". Cabang yang hanya dipakai user atau undangan dibuat nonaktif supaya ditinjau admin, nomor ≤ 0 dilewati, dan filter export laporan tidak dianggap cabang.
 2. Isi `branches.ml_store_nbr = store_nbr` kalau nomor itu ada di `stores`.
 3. Isi `transactions.store_nbr` dari `stores.store_nbr` lewat `branch_id = stores.id`.
 4. Isi `cash_sessions.store_nbr` dari 12 digit terakhir UUID palsu. Kalau ternyata `stores.id`, ambil lewat join.
@@ -354,17 +354,29 @@ Opsi C hanya masuk akal kalau cabang baru harus bisa berjualan sangat cepat dan 
 
 Satu PR per sesi, masing-masing dengan test:
 
-- **PR 2a — Migrasi + backfill + FK.**
-  - Revisi Alembic: buat `branches` untuk setiap `store_nbr` operasional dan isi `ml_store_nbr`.
-  - Tambah `transactions.store_nbr` dan `cash_sessions.store_nbr`, lalu backfill.
-  - Pindahkan atau tambah FK ke `branches.store_nbr`.
-  - Test migrasi di `backend/tests/integration/test_alembic_upgrade.py` dengan data contoh per langkah backfill, termasuk data yang tidak bisa dipetakan.
+- **PR 2a — Migrasi + backfill + FK** (revisi Alembic `f6a7b8c9d0e1`).
+  - Baris `branches` dibuat untuk setiap `store_nbr` yang belum punya cabang:
+    - aktif kalau dipakai stok, transaksi, atau sesi kas;
+    - nonaktif (ditinjau admin) kalau hanya dipakai user atau undangan;
+    - nomor ≤ 0 dilewati, dan filter export laporan tidak dianggap cabang.
+
+    `ml_store_nbr` juga diisi.
+  - `transactions.store_nbr` (NOT NULL) diisi lewat `stores.id`; migrasi berhenti kalau ada transaksi yang tidak bisa dipetakan. Checkout langsung menulis kolom ini.
+  - `cash_sessions.store_nbr` (nullable) diisi dari UUID palsu atau `stores.id`.
+  - FK `inventory.store_nbr` dipindah ke `branches`. FK baru dari `transactions.store_nbr` dan `cash_sessions.store_nbr` ke `branches`, serta dari `branches.ml_store_nbr` ke `stores`.
+  - **`store_nbr` cabang tidak bisa diubah** (`PATCH /branches/{id}` menjawab 409 `BRANCH_STORE_NBR_IMMUTABLE`). Aturan ini dimajukan dari PR 2b, karena setelah FK dipasang perubahan nomor menghasilkan error 500.
+  - Test migrasi di `backend/tests/integration/test_alembic_upgrade.py`: upgrade → downgrade ke `e5f6a7b8c9d0` → isi data lama → upgrade, termasuk kasus transaksi yang tidak bisa dipetakan.
+  - **Digeser ke PR 2b:**
+    - FK `users`, `user_invites`, dan `report_exports` ke `branches`. Kode penulisnya belum memvalidasi `store_nbr`, jadi FK saja akan mengubah input salah menjadi error 500.
+    - Pemindahan FK `audit_events` ke `branches`, karena audit finance masih memakai toko 1.
+    - `cash_sessions.store_nbr` NOT NULL, karena API finance masih mengirim `store_id` palsu.
 - **PR 2b — Backend.**
-  - `branches`: `store_nbr` tidak bisa diubah; cabang baru langsung bisa punya stok.
-  - Checkout menulis `transactions.store_nbr`.
+  - Checkout tidak lagi bergantung pada baris `stores` (`resolve_branch_id`), dan respons memuat `store_nbr`.
   - Dashboard membaca `branches`.
-  - Finance memakai `store_nbr` dan audit-nya memakai toko yang benar.
-  - User dan undangan divalidasi terhadap cabang aktif.
+  - Finance memakai `store_nbr` (API dan audit), lalu `cash_sessions.store_nbr` dijadikan NOT NULL.
+  - User, undangan, dan export laporan divalidasi terhadap cabang aktif, lalu FK-nya dipasang. FK `audit_events` dipindah ke `branches`.
+  - Sebelum FK dan NOT NULL itu dipasang, backfill dijalankan ulang di revisi baru: baris yang ditulis setelah PR 2a (user dan undangan baru, sesi kas yang `store_nbr`-nya masih NULL) belum tercakup.
+  - Engine SQLite di `backend/tests/conftest.py` memakai `PRAGMA foreign_keys=ON`, dan fixture yang membuat stok ikut membuat baris `branches`.
   - `model_runner` dan anomaly detector memakai `store_nbr` cabang dan `ml_store_nbr`.
 - **PR 2c — Frontend.**
   - `BranchFormModal`: `store_nbr` read-only saat edit, plus pilihan toko referensi ML.
