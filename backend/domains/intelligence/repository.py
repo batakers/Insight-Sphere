@@ -14,8 +14,9 @@ def get_predictions(db: Session, store_nbr: Optional[int] = None,
                     predicted_for_date: Optional[date] = None,
                     limit: int = 100, offset: int = 0):
     """Tarik prediksi AI dengan filter opsional."""
-    query = db.query(AIPredictionLog)
-    
+    # Skor anomali cabang (branch_anomaly) bukan prediksi stok untuk halaman prediksi.
+    query = db.query(AIPredictionLog).filter(AIPredictionLog.prediction_type != "branch_anomaly")
+
     if store_nbr is not None:
         query = query.filter(AIPredictionLog.store_nbr == store_nbr)
     if predicted_for_date is not None:

@@ -11,7 +11,7 @@ from domains.dashboard.schemas import (
     DashboardPeriodKpi,
     DashboardToday,
 )
-from domains.dataset.models import Store
+from domains.branches.models import Branch
 from domains.inventory.service import get_stock_summary
 from domains.sales.models import Transaction, TransactionItem
 from domains.sales.service import get_today_summary
@@ -25,7 +25,7 @@ def _get_today_items_sold(db: Session, store_nbr: int | None = None) -> int:
         .filter(Transaction.date == today_date)
     )
     if store_nbr is not None:
-        query = query.join(Store, Transaction.branch_id == Store.id).filter(Store.store_nbr == store_nbr)
+        query = query.filter(Transaction.store_nbr == store_nbr)
     total = query.scalar()
     return int(total or 0)
 
@@ -40,27 +40,29 @@ def _get_branch_comparison(db: Session, stock_health: int, store_nbr: int | None
     today_date = datetime.now(timezone.utc).date()
     query = (
         db.query(
-            Store.store_nbr.label("store_nbr"),
+            Branch.store_nbr.label("store_nbr"),
+            Branch.name.label("name"),
             func.coalesce(func.count(Transaction.id), 0).label("transactions"),
             func.coalesce(func.sum(Transaction.total_amount), 0).label("revenue"),
         )
         .outerjoin(
             Transaction,
             and_(
-                Transaction.branch_id == Store.id,
+                Transaction.store_nbr == Branch.store_nbr,
                 Transaction.date == today_date,
             ),
         )
-        .group_by(Store.id, Store.store_nbr)
-        .order_by(Store.store_nbr.asc())
+        .filter(Branch.is_active.is_(True))
+        .group_by(Branch.id, Branch.store_nbr, Branch.name)
+        .order_by(Branch.store_nbr.asc())
     )
     if store_nbr is not None:
-        query = query.filter(Store.store_nbr == store_nbr)
+        query = query.filter(Branch.store_nbr == store_nbr)
 
     return [
         DashboardBranchComparisonItem(
             store_nbr=row.store_nbr,
-            name=f"Cabang {row.store_nbr}",
+            name=row.name,
             revenue=float(row.revenue or 0),
             transactions=int(row.transactions or 0),
             stock_health=stock_health,

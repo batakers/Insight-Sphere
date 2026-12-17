@@ -21,9 +21,7 @@ import pandas as pd
 from sqlalchemy import Date, func
 from sqlalchemy.orm import Session
 
-from domains.dataset.models import Store
 from domains.finance.models import PettyCashTransaction, CashSession
-from domains.identity.models import User
 from domains.intelligence.models import AIPredictionLog
 from domains.inventory.models import Inventory, Product, StockMovement
 from domains.inventory.service import get_stock_summary
@@ -97,7 +95,7 @@ TEMPLATES = [
         "label": "Laporan Penjualan",
         "description": "Detail transaksi POS per item dalam rentang waktu tertentu.",
         "columns": [
-            "transaction_id", "date", "time", "branch_id", "payment_method",
+            "transaction_id", "date", "time", "store_nbr", "branch_id", "payment_method",
             "product_sku", "product_name", "quantity", "unit_price", "subtotal",
         ],
     },
@@ -255,6 +253,7 @@ class ReportingService:
                 Transaction.id.label("transaction_id"),
                 Transaction.date.label("date"),
                 Transaction.time.label("time"),
+                Transaction.store_nbr.label("store_nbr"),
                 Transaction.branch_id.label("branch_id"),
                 Transaction.payment_method.label("payment_method"),
                 Product.sku.label("product_sku"),
@@ -271,7 +270,7 @@ class ReportingService:
             q = _filter_transactions_by_store(q, store_nbr)
         rows = q.all()
         return pd.DataFrame(rows, columns=[
-            "transaction_id", "date", "time", "branch_id", "payment_method",
+            "transaction_id", "date", "time", "store_nbr", "branch_id", "payment_method",
             "product_sku", "product_name", "quantity", "unit_price", "subtotal",
         ])
 
@@ -293,6 +292,8 @@ class ReportingService:
             AIPredictionLog.predicted_for_date >= start,
             AIPredictionLog.predicted_for_date <= end,
         )
+        # Skor anomali cabang bukan prediksi stok; jangan ikut di export prediksi.
+        q = q.filter(AIPredictionLog.prediction_type != "branch_anomaly")
         if store_nbr is not None:
             q = q.filter(AIPredictionLog.store_nbr == store_nbr)
         rows = q.all()
@@ -308,7 +309,7 @@ class ReportingService:
         """
         PROFIT_LOSS: revenue (transactions) - expenses (petty_cash type=expense),
         di-aggregate per tanggal. Filter toko: transaksi lewat `stores.id`, petty cash
-        lewat toko kasir pemilik sesi (`users.store_nbr`, sama dengan aturan finance).
+        lewat cabang sesi kas (`cash_sessions.store_nbr`, sama dengan aturan finance).
         """
         # Revenue per hari
         rev_q = (
@@ -341,7 +342,7 @@ class ReportingService:
             .group_by(session_date)
         )
         if store_nbr is not None:
-            exp_q = exp_q.join(User, User.id == CashSession.cashier_id).filter(User.store_nbr == store_nbr)
+            exp_q = exp_q.filter(CashSession.store_nbr == store_nbr)
         exp_df = pd.DataFrame(exp_q.all(), columns=["date", "expenses"])
 
         # Merge & hitung net_profit
@@ -410,8 +411,8 @@ class ReportingService:
 
 
 def _filter_transactions_by_store(query, store_nbr: int):
-    """Batasi query `Transaction` ke satu toko (`transactions.branch_id` = `stores.id`)."""
-    return query.join(Store, Transaction.branch_id == Store.id).filter(Store.store_nbr == store_nbr)
+    """Batasi query `Transaction` ke satu cabang (`transactions.store_nbr`)."""
+    return query.filter(Transaction.store_nbr == store_nbr)
 
 
 def _coerce_period(period: str) -> ExportPeriod:

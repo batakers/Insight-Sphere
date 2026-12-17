@@ -22,7 +22,11 @@ class User(AbstractBase):
     pin_hash = Column(String, nullable=False)
     role = Column(String, nullable=False, default="cashier")  # 'admin', 'owner', 'inventory_manager', 'cashier'
     full_name = Column(String, nullable=True)
-    store_nbr = Column(Integer, nullable=True)  # Using store_nbr for branch scoping
+    store_nbr = Column(
+        Integer,
+        ForeignKey("branches.store_nbr", name="fk_users_store_nbr_branches"),
+        nullable=True,
+    )  # Cabang user (store-scoped role)
     is_active = Column(Boolean, default=True)
     
     # New profile fields
@@ -119,7 +123,11 @@ class UserInvite(AbstractBase):
     email = Column(String(255), nullable=False, index=True)
     token = Column(String(128), nullable=False, unique=True, index=True)
     role = Column(String(50), nullable=False)             # 'admin'/'owner'/'inventory_manager'/'cashier'
-    store_nbr = Column(Integer, nullable=True)            # branch assignment (untuk cashier)
+    store_nbr = Column(
+        Integer,
+        ForeignKey("branches.store_nbr", name="fk_user_invites_store_nbr_branches"),
+        nullable=True,
+    )  # Cabang tujuan undangan (untuk cashier)
     full_name = Column(String(150), nullable=True)
     invited_by = Column(
         UUID(as_uuid=True),

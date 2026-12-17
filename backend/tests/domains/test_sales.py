@@ -6,6 +6,7 @@ import pytest
 from domains.dataset.models import Store
 from domains.inventory.models import Inventory
 from domains.sales.models import Transaction
+from tests.factories import add_branch, add_sale_today
 
 STORE_SCOPED_ROLE_CASES = ["cashier", "inventory_manager"]
 
@@ -19,6 +20,7 @@ def _create_store_inventory(db_session, product_id, store_nbr=1):
         cluster=1,
     )
     db_session.add(store)
+    add_branch(db_session, store.store_nbr)
     db_session.flush()
 
     inventory = Inventory(
@@ -170,6 +172,7 @@ def two_stores_with_sales(db_session):
     for store_nbr, amount in ((1, 10000.0), (2, 70000.0)):
         store = Store(store_nbr=store_nbr, city="Kota", state="Prov", type="A", cluster=1)
         db_session.add(store)
+        add_branch(db_session, store.store_nbr)
         db_session.flush()
         db_session.add(
             Transaction(
@@ -281,3 +284,16 @@ def test_summary_admin_owner_see_all_stores(login_as, two_stores_with_sales, rol
     response = login_as(role).get(_summary_url(two_stores_with_sales["today"]))
     assert response.status_code == 200, response.text
     assert response.json()["total_revenue"] == 80000.0
+
+
+
+def test_today_summary_counts_branch_without_stores_row(login_as, db_session):
+    add_branch(db_session, 150, name="Cabang Baru")
+    add_sale_today(db_session, 150, 5000.0)
+    db_session.commit()
+
+    response = login_as("admin").get("/transactions/summary/today?store_nbr=150")
+
+    assert response.status_code == 200, response.text
+    assert response.json()["total_transactions"] == 1
+    assert response.json()["total_revenue"] == 5000.0

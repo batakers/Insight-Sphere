@@ -30,24 +30,46 @@ def detect_fraud_type(difference: float) -> str:
 
 def require_session_store_access(db: Session, cash_session, payload: dict) -> None:
     """
-    Sesi kas milik toko kasirnya (`users.store_nbr`); `store_id` belum bisa dipakai karena
-    masih UUID palsu dari frontend. Admin/owner semua toko, role lain hanya tokonya (403).
+    Sesi kas milik cabangnya (`cash_sessions.store_nbr`). Admin/owner semua toko,
+    role lain hanya tokonya sendiri (403).
     """
-    require_store_access(finance_repo.get_cashier_store_nbr(db, cash_session.cashier_id), payload)
+    require_store_access(cash_session.store_nbr, payload)
+
+
+def resolve_session_store_nbr(db: Session, session_data: CashSessionCreate, cashier: User, payload: dict) -> int:
+    """
+    Cabang sesi kas: `store_nbr` kiriman, lalu `store_id` lama, lalu toko kasir yang login.
+    Role cabang hanya boleh tokonya sendiri (403, lihat `require_store_access`); cabang
+    harus ada dan aktif (400).
+    """
+    store_nbr = (
+        session_data.store_nbr
+        or finance_repo.get_store_nbr_by_legacy_store_id(db, session_data.store_id)
+        or cashier.store_nbr
+    )
+    require_store_access(store_nbr, payload)
+    if store_nbr is None:
+        raise ValueError("store_nbr is required to open a cash session.")
+    branch = finance_repo.get_branch(db, store_nbr)
+    if branch is None or not branch.is_active:
+        raise ValueError(f"Branch {store_nbr} not found or inactive.")
+    return store_nbr
 
 
 def open_shift(db: Session, session_data: CashSessionCreate, cashier: User, payload: dict):
     """
-    Buka shift kasir baru untuk `cashier` (user yang login). `session_data.cashier_id`
-    diabaikan. Role cabang tanpa toko ditolak (403). Tolak jika kasir masih punya sesi menggantung.
+    Buka shift kasir baru untuk `cashier` (user yang login) di cabang hasil
+    `resolve_session_store_nbr`. `session_data.cashier_id` diabaikan. Role cabang tanpa
+    toko ditolak (403). Tolak jika kasir masih punya sesi menggantung.
     """
     require_store_access(cashier.store_nbr, payload)
+    store_nbr = resolve_session_store_nbr(db, session_data, cashier, payload)
     existing = finance_repo.get_open_session_by_cashier(db, cashier.id)
     if existing:
         raise ValueError("Cannot open new session. Cashier has an active open session.")
-    
-    finance_repo.create_session(db, cashier.id, session_data.store_id, session_data.opening_balance)
-    finance_repo.create_audit_event(db, store_nbr=1, event_type="CASH_SESSION_OPENED", event_data={
+
+    finance_repo.create_session(db, cashier.id, store_nbr, session_data.store_id, session_data.opening_balance)
+    finance_repo.create_audit_event(db, store_nbr=store_nbr, event_type="CASH_SESSION_OPENED", event_data={
         "cashier_id": str(cashier.id),
         "opening_balance": session_data.opening_balance
     })
@@ -88,7 +110,7 @@ def record_petty_cash(db: Session, expense_data: PettyCashCreate, payload: dict)
         db, expense_data.cash_session_id, 
         expense_data.amount, expense_data.description, expense_data.type
     )
-    finance_repo.create_audit_event(db, store_nbr=1, event_type="PETTY_CASH_DEDUCTION", event_data={
+    finance_repo.create_audit_event(db, store_nbr=db_session.store_nbr, event_type="PETTY_CASH_DEDUCTION", event_data={
         "cash_session_id": str(expense_data.cash_session_id),
         "amount": expense_data.amount,
         "desc": expense_data.description
@@ -127,7 +149,7 @@ def close_shift(db: Session, session_id: str, close_data: CashSessionClose, payl
         difference=difference
     )
     
-    finance_repo.create_audit_event(db, store_nbr=1, event_type=fraud_type, event_data={
+    finance_repo.create_audit_event(db, store_nbr=db_session.store_nbr, event_type=fraud_type, event_data={
         "session_id": session_id,
         "expected": expected,
         "actual": close_data.actual_closing_balance,

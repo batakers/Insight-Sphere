@@ -65,6 +65,7 @@ from domains.finance.models import CashSession, PettyCashTransaction  # noqa: E4
 from domains.identity.models import User  # noqa: E402
 from domains.inventory.models import Product  # noqa: E402
 from domains.sales.models import Transaction, TransactionItem  # noqa: E402
+from tests.factories import add_branch, add_sale_today  # noqa: E402
 
 STORE_SCOPED_ROLE_CASES = ["cashier", "inventory_manager"]
 
@@ -93,7 +94,9 @@ def two_stores_with_sales_and_expenses(db_session):
             store_nbr=store_nbr,
             pin_hash="hashed_pass",
         )
-        db_session.add_all([store, cashier])
+        db_session.add(store)
+        add_branch(db_session, store.store_nbr)
+        db_session.add(cashier)
         db_session.flush()
         transaction = Transaction(
             branch_id=store.id,
@@ -106,6 +109,7 @@ def two_stores_with_sales_and_expenses(db_session):
         cash_session = CashSession(
             cashier_id=cashier.id,
             store_id=uuid.uuid4(),
+            store_nbr=store.store_nbr,
             start_time=now,
             opening_balance=0.0,
         )
@@ -207,3 +211,70 @@ def test_profit_loss_export_admin_sees_all_stores(login_as, two_stores_with_sale
     assert response.status_code == 200, response.text
     assert _column_total(response, "revenue") == 80000.0
     assert _column_total(response, "expenses") == 6000.0
+
+
+
+def test_sales_export_filters_branch_without_stores_row(login_as, db_session):
+    product = Product(
+        sku="NEW-EXP", name="Baru", family="G", category="C", unit="pcs", base_price=1000.0, cost_price=500.0,
+    )
+    db_session.add(product)
+    add_branch(db_session, 150, name="Cabang Baru")
+    add_sale_today(db_session, 150, 33000.0, product=product)
+    db_session.commit()
+
+    response = _export(login_as("admin"), "SALES", store_nbr=150)
+
+    assert response.status_code == 200, response.text
+    assert _column_total(response, "subtotal") == 33000.0
+    assert {row["store_nbr"] for row in csv.DictReader(io.StringIO(response.text))} == {"150"}
+
+
+
+def test_export_rejects_unknown_branch_filter(login_as):
+    response = _export(login_as("admin"), "SALES", store_nbr=404)
+
+    assert response.status_code == 400, response.text
+
+
+
+def test_profit_loss_expenses_follow_cash_session_branch(login_as, db_session):
+    add_branch(db_session, 1)
+    add_branch(db_session, 2)
+    cashier = User(username="kasir_pl_pindah", email="kasir_pl@test.com", role="cashier", store_nbr=1, pin_hash="x")
+    db_session.add(cashier)
+    db_session.flush()
+    session = CashSession(
+        cashier_id=cashier.id, store_nbr=2, start_time=datetime.now(timezone.utc), opening_balance=0.0,
+    )
+    db_session.add(session)
+    db_session.flush()
+    db_session.add(
+        PettyCashTransaction(cash_session_id=session.id, amount=5000.0, description="Lakban", type="expense")
+    )
+    db_session.commit()
+
+    response = _export(login_as("admin"), "PROFIT_LOSS", store_nbr=2)
+
+    assert response.status_code == 200, response.text
+    assert _column_total(response, "expenses") == 5000.0
+
+
+def test_prediction_export_leaves_out_branch_anomaly_rows(login_as, db_session):
+    from domains.intelligence.models import AIPredictionLog
+
+    add_branch(db_session, 1)
+    today = datetime.now(timezone.utc).date()
+    db_session.add_all([
+        AIPredictionLog(store_nbr=1, family="GROCERY I", predicted_for_date=today, prediction_type="stock_demand",
+                        predicted_value=12.0, reasoning_text="Prediksi"),
+        AIPredictionLog(store_nbr=1, predicted_for_date=today, prediction_type="branch_anomaly",
+                        predicted_value=-1.0, reasoning_text="ANOMALI"),
+    ])
+    db_session.commit()
+
+    response = _export(login_as("admin"), "PREDICTION", store_nbr=1)
+
+    assert response.status_code == 200, response.text
+    rows = list(csv.DictReader(io.StringIO(response.text)))
+    assert [row["family"] for row in rows] == ["GROCERY I"]

@@ -5,6 +5,7 @@ import pytest
 from domains.dataset.models import Store
 from domains.inventory.models import Product
 from domains.sales.models import Transaction, TransactionItem
+from tests.factories import add_branch, add_sale_today
 
 STORE_SCOPED_ROLE_CASES = ["cashier", "inventory_manager"]
 
@@ -24,6 +25,7 @@ def test_dashboard_overview_returns_expected_shape(admin_client):
 def test_dashboard_overview_aggregates_today_branch_comparison(admin_client, db_session):
     store = Store(store_nbr=101, city="Jakarta", state="DKI", type="A", cluster=1)
     db_session.add(store)
+    add_branch(db_session, store.store_nbr)
     db_session.flush()
 
     now = datetime.now(timezone.utc)
@@ -71,6 +73,7 @@ def two_stores_with_sales(db_session):
     for store_nbr, amount, quantity in ((1, 10000.0, 2), (2, 70000.0, 5)):
         store = Store(store_nbr=store_nbr, city="Kota", state="Prov", type="A", cluster=1)
         db_session.add(store)
+        add_branch(db_session, store.store_nbr)
         db_session.flush()
         transaction = Transaction(
             branch_id=store.id,
@@ -129,15 +132,46 @@ def test_dashboard_overview_admin_owner_see_all_stores(login_as, two_stores_with
 
 
 def test_dashboard_overview_unknown_own_store_is_not_global(login_as, two_stores_with_sales):
-    """store_nbr di JWT tanpa baris `stores` tidak boleh jatuh ke angka semua toko."""
+    """Toko tanpa baris `stores` dan tanpa penjualan tidak boleh jatuh ke angka semua toko.
+
+    Sejak FK `users.store_nbr` -> `branches`, cabang 3 pasti ada (dibuat `login_as`),
+    jadi pembanding cabang memuat cabang itu sendiri dengan angka nol.
+    """
     response = login_as("cashier", store_nbr=3).get("/dashboard/overview")
     assert response.status_code == 200, response.text
     data = response.json()
     assert data["today"] == {"revenue": 0.0, "transactions": 0, "items_sold": 0}
-    assert data["branch_comparison"] == []
+    assert [(row["store_nbr"], row["revenue"]) for row in data["branch_comparison"]] == [(3, 0.0)]
 
 
 def test_dashboard_overview_admin_unknown_store_is_not_global(login_as, two_stores_with_sales):
     response = login_as("admin").get("/dashboard/overview?store_nbr=99")
     assert response.status_code == 200, response.text
     assert response.json()["today"] == {"revenue": 0.0, "transactions": 0, "items_sold": 0}
+
+
+
+def test_dashboard_branch_comparison_lists_branches_by_name(admin_client, db_session):
+    add_branch(db_session, 150, name="Cabang Baru")
+    add_sale_today(db_session, 150, 42000.0)
+    db_session.commit()
+
+    response = admin_client.get("/dashboard/overview")
+
+    assert response.status_code == 200, response.text
+    rows = {row["store_nbr"]: row for row in response.json()["branch_comparison"]}
+    assert rows[150]["name"] == "Cabang Baru"
+    assert rows[150]["revenue"] == 42000.0
+    assert rows[150]["transactions"] == 1
+
+
+
+def test_dashboard_branch_comparison_leaves_out_inactive_branches(admin_client, db_session):
+    add_branch(db_session, 151, name="Cabang Tutup", is_active=False)
+    add_sale_today(db_session, 151, 9000.0)
+    db_session.commit()
+
+    response = admin_client.get("/dashboard/overview")
+
+    assert response.status_code == 200, response.text
+    assert 151 not in {row["store_nbr"] for row in response.json()["branch_comparison"]}

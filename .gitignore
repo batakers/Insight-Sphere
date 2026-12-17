@@ -76,3 +76,4 @@ frontend/.run-logs/
 
 # Claude Code: setting lokal per-mesin (settings.json di-commit)
 .claude/settings.local.json
+system_api.log.*

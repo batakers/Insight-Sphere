@@ -31,6 +31,12 @@ class ProductUnavailableError(CheckoutError):
     code = "PRODUK_TIDAK_TERSEDIA"
 
 
+class BranchInactiveError(CheckoutError):
+    """Cabang sudah dinonaktifkan, jadi tidak boleh berjualan."""
+
+    code = "CABANG_TIDAK_AKTIF"
+
+
 class InsufficientStockError(CheckoutError):
     """Jumlah yang dibeli melebihi stok toko."""
 

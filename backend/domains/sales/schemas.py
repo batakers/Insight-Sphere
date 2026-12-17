@@ -78,7 +78,8 @@ class TransactionCreate(BaseModel):
 
 class TransactionResponse(BaseModel):
     id: UUID
-    branch_id: UUID
+    store_nbr: int
+    branch_id: Optional[UUID] = None  # stores.id lama; NULL untuk cabang tanpa baris stores (dihapus di PR 2d)
     date: date
     time: time
     total_amount: float

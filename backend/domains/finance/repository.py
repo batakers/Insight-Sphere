@@ -2,14 +2,19 @@
 Finance Repository — Data Access Layer.
 Hanya query database. Tidak ada hitungan bisnis di sini.
 """
+import re
+
 from sqlalchemy.orm import Session
 from sqlalchemy import func
 from uuid import UUID
 
+from domains.branches.models import Branch
+from domains.dataset.models import Store
 from domains.finance.models import CashSession, PettyCashTransaction
-from domains.identity.models import User
 from domains.sales.models import Transaction
 from domains.observability.models import AuditEvent
+
+PSEUDO_STORE_ID_PATTERN = r"00000000-0000-0000-0000-[0-9]{12}"
 
 
 def _coerce_uuid(value):
@@ -45,15 +50,25 @@ def get_open_session_by_id(db: Session, session_id):
     ).first()
 
 
-def get_cashier_store_nbr(db: Session, cashier_id) -> int | None:
-    """`store_nbr` kasir pemilik sesi (`users.store_nbr`), None bila tidak punya toko."""
-    return db.query(User.store_nbr).filter(User.id == cashier_id).scalar()
+def get_store_nbr_by_legacy_store_id(db: Session, store_id) -> int | None:
+    """`store_nbr` dari `store_id` lama: UUID palsu frontend (`00000000-…-0000000000NN`) atau `stores.id`."""
+    if store_id is None:
+        return None
+    text_id = str(store_id)
+    if re.fullmatch(PSEUDO_STORE_ID_PATTERN, text_id):
+        return int(text_id[-12:]) or None
+    return db.query(Store.store_nbr).filter(Store.id == store_id).scalar()
 
 
-def create_session(db: Session, cashier_id, store_id, opening_balance) -> CashSession:
-    """Buat sesi kasir baru."""
+def get_branch(db: Session, store_nbr: int) -> Branch | None:
+    return db.query(Branch).filter(Branch.store_nbr == store_nbr).first()
+
+
+def create_session(db: Session, cashier_id, store_nbr, store_id, opening_balance) -> CashSession:
+    """Buat sesi kasir baru di cabang `store_nbr`."""
     db_session = CashSession(
         cashier_id=cashier_id,
+        store_nbr=store_nbr,
         store_id=store_id,
         opening_balance=opening_balance
     )
@@ -64,11 +79,11 @@ def create_session(db: Session, cashier_id, store_id, opening_balance) -> CashSe
 def list_cash_sessions(db: Session, limit: int = 50, offset: int = 0, store_nbr: int | None = None):
     """
     Ambil daftar sesi kasir terbaru untuk histori finance. `store_nbr` membatasi ke sesi
-    yang kasirnya di toko itu (`users.store_nbr`); None = semua toko.
+    cabang itu (`cash_sessions.store_nbr`); None = semua toko.
     """
     query = db.query(CashSession)
     if store_nbr is not None:
-        query = query.join(User, User.id == CashSession.cashier_id).filter(User.store_nbr == store_nbr)
+        query = query.filter(CashSession.store_nbr == store_nbr)
     query = query.order_by(CashSession.start_time.desc())
     total = query.count()
     return query.offset(offset).limit(limit).all(), total

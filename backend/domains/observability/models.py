@@ -11,7 +11,12 @@ from core.base_model import AbstractBase, get_utc_now
 class AuditEvent(AbstractBase):
     __tablename__ = "audit_events"
     
-    store_nbr = Column(Integer, ForeignKey("stores.store_nbr"), nullable=True, index=True)
+    store_nbr = Column(
+        Integer,
+        ForeignKey("branches.store_nbr", name="fk_audit_events_store_nbr_branches"),
+        nullable=True,
+        index=True,
+    )
     event_type = Column(String, nullable=False, index=True)
     event_data = Column(JSONB, nullable=True)
     timestamp = Column(DateTime(timezone=True), default=get_utc_now, nullable=False)

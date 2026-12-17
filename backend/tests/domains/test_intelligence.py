@@ -67,3 +67,22 @@ def test_analytics_rejects_other_store(login_as, two_stores_with_analytics, role
     response = client.get(path, params={"store_nbr": 2})
 
     assert response.status_code == 403
+
+
+
+def test_predictions_leave_out_branch_anomaly_rows(admin_client, two_stores_with_analytics, db_session):
+    db_session.add(
+        AIPredictionLog(
+            store_nbr=1,
+            predicted_for_date=date(2026, 12, 18),
+            prediction_type="branch_anomaly",
+            predicted_value=-1.0,
+            reasoning_text="ANOMALI",
+        )
+    )
+    db_session.commit()
+
+    response = admin_client.get("/api/analytics/predictions?store_nbr=1")
+
+    assert response.status_code == 200, response.text
+    assert [row["prediction_type"] for row in response.json()] == ["DEMAND"]

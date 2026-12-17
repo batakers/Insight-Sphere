@@ -8,6 +8,7 @@ from uuid import UUID
 from sqlalchemy.orm import Session, selectinload
 from domains.sales.models import Transaction, TransactionItem
 from domains.observability.models import AuditEvent
+from domains.branches.models import Branch
 from domains.dataset.models import Store
 
 
@@ -39,8 +40,11 @@ def get_transactions_with_items(
 
 
 def get_store_nbr_by_branch_id(db: Session, branch_id: UUID) -> Optional[int]:
-    """`store_nbr` pemilik `branch_id` (`transactions.branch_id` = `stores.id`), None bila tidak dikenal."""
-    return db.query(Store.store_nbr).filter(Store.id == branch_id).scalar()
+    """`store_nbr` cabang untuk `branch_id` (`branches.id`, atau `stores.id` lama); None bila tidak dikenal."""
+    store_nbr = db.query(Branch.store_nbr).filter(Branch.id == branch_id).scalar()
+    if store_nbr is None:
+        store_nbr = db.query(Store.store_nbr).filter(Store.id == branch_id).scalar()
+    return store_nbr
 
 
 def get_transaction_by_client_id(db: Session, client_txn_id: str):
@@ -62,7 +66,7 @@ def summarize_transactions(
         .filter(Transaction.date >= date_from, Transaction.date <= date_to)
     )
     if store_nbr is not None:
-        query = query.join(Store, Transaction.branch_id == Store.id).filter(Store.store_nbr == store_nbr)
+        query = query.filter(Transaction.store_nbr == store_nbr)
 
     transactions = query.order_by(Transaction.date.asc(), Transaction.time.asc()).all()
 
@@ -138,9 +142,11 @@ def create_transaction(db: Session, transaction_data, total_amount: float, price
         db.add_all(db_items)
         
         audit_event = AuditEvent(
+            store_nbr=transaction_data.store_nbr,
             event_type="TRANSACTION_CREATED",
             event_data={
-                "branch_id": str(transaction_data.branch_id),
+                "store_nbr": transaction_data.store_nbr,
+                "branch_id": str(transaction_data.branch_id) if transaction_data.branch_id else None,
                 "total_amount": total_amount,
                 "items_count": len(priced_items),
                 "payment_method": transaction_data.payment_method,

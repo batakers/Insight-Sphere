@@ -31,8 +31,9 @@ TEST_DB_NAME = os.environ.get(
     "INTEGRATION_ALEMBIC_DATABASE_NAME",
     "insightsphere_test_alembic",
 )
-HEAD_REVISION = "f6a7b8c9d0e1"
+HEAD_REVISION = "a7b8c9d0e1f2"
 PRE_BRANCH_IDENTITY_REVISION = "e5f6a7b8c9d0"
+BRANCH_IDENTITY_REVISION = "f6a7b8c9d0e1"
 
 
 def _replace_database(url: str, db_name: str) -> str:
@@ -130,10 +131,10 @@ def test_alembic_upgrade_head_succeeds_on_fresh_postgres(fresh_alembic_database:
     assert mirror_exists == "mirror_sessions"
 
 
-def _legacy_database(database_url: str) -> Engine:
-    """Database dengan skema sebelum PR 2a (satu identitas cabang)."""
+def _legacy_database(database_url: str, revision: str = PRE_BRANCH_IDENTITY_REVISION) -> Engine:
+    """Database dengan skema pada `revision` (default: sebelum PR 2a, satu identitas cabang)."""
     _assert_ok(_alembic(database_url, "upgrade", "head"))
-    _assert_ok(_alembic(database_url, "downgrade", PRE_BRANCH_IDENTITY_REVISION))
+    _assert_ok(_alembic(database_url, "downgrade", revision))
     return create_engine(database_url, pool_pre_ping=True)
 
 
@@ -215,7 +216,7 @@ def test_branch_identity_migration_backfills_existing_data(fresh_alembic_databas
             store_session = _cash_session(conn, cashier_id, str(store_ids[2]))
             unknown_session = _cash_session(conn, cashier_id, str(uuid.uuid4()))
 
-        _assert_ok(_alembic(fresh_alembic_database, "upgrade", "head"))
+        _assert_ok(_alembic(fresh_alembic_database, "upgrade", BRANCH_IDENTITY_REVISION))
 
         with engine.connect() as conn:
             branches = {
@@ -273,7 +274,7 @@ def test_branch_identity_migration_stops_on_unmapped_transactions(fresh_alembic_
             _store(conn, 1)
             _transaction(conn, uuid.uuid4())
 
-        result = _alembic(fresh_alembic_database, "upgrade", "head")
+        result = _alembic(fresh_alembic_database, "upgrade", BRANCH_IDENTITY_REVISION)
 
         assert result.returncode != 0
         assert "transactions.branch_id" in result.stdout + result.stderr
@@ -284,5 +285,117 @@ def test_branch_identity_migration_stops_on_unmapped_transactions(fresh_alembic_
         assert version == PRE_BRANCH_IDENTITY_REVISION
         assert "store_nbr" not in transaction_columns
         assert "ml_store_nbr" not in branch_columns
+    finally:
+        engine.dispose()
+
+
+def _audit_event(conn: Connection, store_nbr: int | None) -> uuid.UUID:
+    return _insert(conn, "audit_events", store_nbr=store_nbr, event_type="TEST", timestamp="2026-12-01T08:00:00+00:00")
+
+
+def test_branch_foreign_keys_migration_backfills_and_constrains(fresh_alembic_database: str) -> None:
+    engine = _legacy_database(fresh_alembic_database, BRANCH_IDENTITY_REVISION)
+    try:
+        with engine.begin() as conn:
+            store_1 = _store(conn, 1)
+            _store(conn, 6)
+            _insert(conn, "branches", store_nbr=1, branch_code="MDN-1", name="Cabang Medan",
+                    address="Jl. Medan", is_active=True, ml_store_nbr=1)
+            admin_id = _user(conn, "admin_2b", None)
+            zero_id = _user(conn, "kasir_nol_2b", 0)
+            kasir8_id = _user(conn, "kasir_delapan", 8)
+            _insert(conn, "user_invites", email="undang@test.com", token="tok-2b", role="cashier",
+                    store_nbr=4, invited_by=admin_id, accepted=False, expires_at="2027-01-01T00:00:00+00:00")
+            export_unknown = _insert(conn, "report_exports", requested_by=admin_id, export_type="SALES",
+                                     export_format="CSV", period="month", store_nbr=77, row_count=0,
+                                     filename="a.csv")
+            export_known = _insert(conn, "report_exports", requested_by=admin_id, export_type="SALES",
+                                   export_format="CSV", period="month", store_nbr=1, row_count=0,
+                                   filename="b.csv")
+            _audit_event(conn, 6)
+            _audit_event(conn, 1)
+            pseudo_session = _cash_session(conn, kasir8_id, "00000000-0000-0000-0000-000000000001")
+            cashier_session = _cash_session(conn, kasir8_id, str(uuid.uuid4()))
+            _insert(conn, "transactions", branch_id=store_1, store_nbr=1, date="2026-12-01", time="10:00:00",
+                    total_amount=1000.0, payment_method="CASH", tax_rate=0, tax_amount=0)
+
+        _assert_ok(_alembic(fresh_alembic_database, "upgrade", "head"))
+
+        with engine.connect() as conn:
+            branches = dict(conn.execute(text("SELECT store_nbr, is_active FROM branches")).all())
+            # 8: sesi kas (aktif); 4: undangan, 6: audit (nonaktif untuk ditinjau)
+            assert branches == {1: True, 4: False, 6: False, 8: True}
+
+            users = dict(conn.execute(text("SELECT id, store_nbr FROM users")).all())
+            assert users == {admin_id: None, zero_id: None, kasir8_id: 8}
+
+            exports = dict(conn.execute(text("SELECT id, store_nbr FROM report_exports")).all())
+            assert exports == {export_unknown: None, export_known: 1}
+
+            sessions = dict(conn.execute(text("SELECT id, store_nbr FROM cash_sessions")).all())
+            assert sessions == {pseudo_session: 1, cashier_session: 8}
+
+            nullability = dict(
+                conn.execute(
+                    text(
+                        "SELECT table_name || '.' || column_name, is_nullable FROM information_schema.columns "
+                        "WHERE (table_name, column_name) IN "
+                        "(('cash_sessions', 'store_nbr'), ('cash_sessions', 'store_id'), "
+                        "('transactions', 'branch_id'))"
+                    )
+                ).all()
+            )
+            assert nullability == {
+                "cash_sessions.store_nbr": "NO",
+                "cash_sessions.store_id": "YES",
+                "transactions.branch_id": "YES",
+            }
+
+            for table in ("users", "user_invites", "report_exports", "audit_events"):
+                assert _foreign_key_targets(conn, table, "store_nbr") == {"branches"}, table
+
+        with pytest.raises(IntegrityError):
+            with engine.begin() as conn:
+                _user(conn, "kasir_tanpa_cabang", 404)
+    finally:
+        engine.dispose()
+
+
+def test_branch_foreign_keys_migration_stops_on_unmapped_cash_sessions(fresh_alembic_database: str) -> None:
+    engine = _legacy_database(fresh_alembic_database, BRANCH_IDENTITY_REVISION)
+    try:
+        with engine.begin() as conn:
+            admin_id = _user(conn, "admin_tanpa_toko", None)
+            _cash_session(conn, admin_id, str(uuid.uuid4()))
+
+        result = _alembic(fresh_alembic_database, "upgrade", "head")
+
+        assert result.returncode != 0
+        assert "cash_sessions" in result.stdout + result.stderr
+        with engine.connect() as conn:
+            version = conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
+        assert version == BRANCH_IDENTITY_REVISION
+    finally:
+        engine.dispose()
+
+
+
+def test_branch_foreign_keys_downgrade_stops_when_sales_have_no_stores_row(fresh_alembic_database: str) -> None:
+    _assert_ok(_alembic(fresh_alembic_database, "upgrade", "head"))
+    engine = create_engine(fresh_alembic_database, pool_pre_ping=True)
+    try:
+        with engine.begin() as conn:
+            _insert(conn, "branches", store_nbr=101, branch_code="NEW-101", name="Cabang Baru",
+                    address="Jl. Baru", is_active=True)
+            _insert(conn, "transactions", branch_id=None, store_nbr=101, date="2026-12-01", time="10:00:00",
+                    total_amount=1000.0, payment_method="CASH", tax_rate=0, tax_amount=0)
+
+        result = _alembic(fresh_alembic_database, "downgrade", BRANCH_IDENTITY_REVISION)
+
+        assert result.returncode != 0
+        assert "transactions" in result.stdout + result.stderr
+        with engine.connect() as conn:
+            version = conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
+        assert version == HEAD_REVISION
     finally:
         engine.dispose()

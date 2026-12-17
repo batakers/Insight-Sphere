@@ -26,6 +26,14 @@ def _strip_optional(value: Optional[str]) -> Optional[str]:
 
 class BranchCreate(BaseModel):
     store_nbr: int = Field(..., gt=0)
+    ml_store_nbr: Optional[int] = Field(
+        default=None,
+        gt=0,
+        description=(
+            "Toko Kaggle referensi prediksi ML. Kalau tidak dikirim: sama dengan store_nbr "
+            "bila ada di data Kaggle."
+        ),
+    )
     branch_code: str = Field(..., min_length=1, max_length=50)
     name: str = Field(..., min_length=1, max_length=150)
     address: str = Field(..., min_length=1)
@@ -59,6 +67,7 @@ class BranchCreate(BaseModel):
 
 class BranchUpdate(BaseModel):
     store_nbr: Optional[int] = Field(default=None, gt=0)
+    ml_store_nbr: Optional[int] = Field(default=None, gt=0, description="null = tanpa referensi ML")
     branch_code: Optional[str] = Field(default=None, min_length=1, max_length=50)
     name: Optional[str] = Field(default=None, min_length=1, max_length=150)
     address: Optional[str] = Field(default=None, min_length=1)
@@ -98,6 +107,7 @@ class BranchUpdate(BaseModel):
 class BranchResponse(BaseModel):
     id: UUID
     store_nbr: int
+    ml_store_nbr: Optional[int] = None
     branch_code: str
     name: str
     address: str

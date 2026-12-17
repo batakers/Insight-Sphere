@@ -4,6 +4,8 @@ import pytest
 
 from domains.finance.models import CashSession
 from domains.identity.models import User
+from domains.observability.models import AuditEvent
+from tests.factories import add_branch
 
 STORE_SCOPED_ROLE_CASES = ["cashier", "inventory_manager"]
 # `store_id` belum dikaitkan ke toko (frontend mengirim UUID palsu dari `storeIdFromNbr`).
@@ -50,11 +52,12 @@ def _close(client, session_id, actual=450000.0):
 
 
 def _seed_session(db_session, store_nbr):
-    """Sesi kas milik kasir baru di toko `store_nbr`.
+    """Sesi kas milik kasir baru di cabang `store_nbr` (`cash_sessions.store_nbr`).
 
-    Semua sesi memakai `STORE_ID` yang sama: toko sesi ditentukan oleh kasirnya
-    (`users.store_nbr`), bukan oleh `store_id`.
+    Semua sesi memakai `STORE_ID` palsu yang sama: toko sesi ditentukan oleh
+    `store_nbr`, bukan oleh `store_id` lama.
     """
+    add_branch(db_session, store_nbr)
     username = f"seed_cashier_{uuid.uuid4().hex[:8]}"
     cashier = User(
         username=username,
@@ -67,7 +70,7 @@ def _seed_session(db_session, store_nbr):
     db_session.add(cashier)
     db_session.flush()
     cash_session = CashSession(
-        cashier_id=cashier.id, store_id=uuid.UUID(STORE_ID), opening_balance=100000.0
+        cashier_id=cashier.id, store_id=uuid.UUID(STORE_ID), store_nbr=store_nbr, opening_balance=100000.0
     )
     db_session.add(cash_session)
     db_session.commit()
@@ -254,3 +257,68 @@ def test_get_cash_session_detail_not_found_for_store_role(login_as, role):
     response = client.get(f"/finance/cash-sessions/{uuid.uuid4()}")
 
     assert response.status_code == 404
+
+
+
+def test_open_session_records_branch_of_cashier_and_audits_it(login_as, db_session):
+    response = _open_session(login_as("cashier", store_nbr=2))
+
+    assert response.status_code == 201, response.text
+    assert response.json()["store_nbr"] == 2
+    audit = db_session.query(AuditEvent).filter(AuditEvent.event_type == "CASH_SESSION_OPENED").one()
+    assert audit.store_nbr == 2
+
+
+def test_cashier_cannot_open_session_for_another_store(login_as, db_session):
+    add_branch(db_session, 2)
+
+    response = _open_session(login_as("cashier", store_nbr=1), store_nbr=2)
+
+    assert response.status_code == 403, response.text
+
+
+@pytest.mark.parametrize("role", ["admin", "owner"])
+def test_admin_owner_open_session_for_chosen_branch(login_as, db_session, role):
+    add_branch(db_session, 2)
+
+    response = _open_session(login_as(role), store_nbr=2)
+
+    assert response.status_code == 201, response.text
+    assert response.json()["store_nbr"] == 2
+
+
+def test_admin_open_session_without_store_is_rejected(login_as):
+    response = login_as("admin").post("/finance/cash-sessions/open", json={"opening_balance": 1000.0})
+
+    assert response.status_code == 400, response.text
+
+
+def test_open_session_rejects_unknown_or_inactive_branch(login_as, db_session):
+    add_branch(db_session, 7, is_active=False)
+    client = login_as("admin")
+
+    assert _open_session(client, store_nbr=404).status_code == 400
+    assert _open_session(client, store_nbr=7).status_code == 400
+
+
+def test_petty_cash_and_close_audit_the_session_branch(login_as, db_session):
+    client = login_as("cashier", store_nbr=2)
+    session_id = _open_session(client).json()["id"]
+
+    assert _petty_cash(client, session_id).status_code == 201
+    assert _close(client, session_id).status_code == 200
+
+    stores = {row.store_nbr for row in db_session.query(AuditEvent.store_nbr).all()}
+    assert stores == {2}
+
+
+
+def test_cashier_cannot_open_session_with_fake_store_id_of_other_store(login_as, db_session):
+    add_branch(db_session, 2)
+
+    response = login_as("cashier", store_nbr=1).post(
+        "/finance/cash-sessions/open",
+        json={"store_id": "00000000-0000-0000-0000-000000000002", "opening_balance": 1000.0},
+    )
+
+    assert response.status_code == 403, response.text

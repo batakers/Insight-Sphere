@@ -10,7 +10,13 @@ class CashSessionCreate(BaseModel):
     cashier_id: UUID | None = Field(
         None, description="Diabaikan: kasir selalu user yang login (dari JWT)."
     )
-    store_id: UUID
+    store_nbr: int | None = Field(
+        None,
+        description="Cabang sesi kas. Kasir/inventory manager: tokonya sendiri (boleh kosong); admin/owner wajib.",
+    )
+    store_id: UUID | None = Field(
+        None, description="Lama (UUID palsu dari frontend). Dipakai hanya kalau store_nbr kosong; dihapus di PR 2d."
+    )
     opening_balance: float = Field(..., ge=0)
 
 
@@ -21,7 +27,8 @@ class CashSessionClose(BaseModel):
 class CashSessionResponse(BaseModel):
     id: UUID
     cashier_id: UUID
-    store_id: UUID
+    store_nbr: int
+    store_id: UUID | None = None
     start_time: datetime
     end_time: datetime | None = None
     opening_balance: float

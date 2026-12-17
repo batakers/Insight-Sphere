@@ -10,12 +10,13 @@ from __future__ import annotations
 
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
 from core.database import get_db
 from core.security import get_current_user, get_current_user_payload, resolve_store_scope
+from domains.branches import repository as branch_repo
 from domains.identity.constants import ADMIN_OWNER_ROLES
 from domains.identity.models import User
 from domains.reporting.schemas import (
@@ -79,6 +80,11 @@ def generate_export(
       tanpa toko di token ditolak 403.
     """
     effective_store_nbr: Optional[int] = resolve_store_scope(payload.store_nbr, user_payload)
+    if effective_store_nbr is not None and branch_repo.get_branch_by_store_nbr(service.db, effective_store_nbr) is None:
+        raise HTTPException(
+            status_code=400,
+            detail={"code": "CABANG_TIDAK_DIKENAL", "message": f"Branch {effective_store_nbr} not found."},
+        )
 
     buf, filename, row_count = service.generate_export(
         export_type=payload.export_type,
