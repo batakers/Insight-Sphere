@@ -29,6 +29,7 @@ from domains.sales.schemas import (
 )
 
 
+from domains.branches import repository as branch_repo
 from domains.inventory import repository as inv_repo
 from domains.dataset.models import Store
 
@@ -61,23 +62,33 @@ def authorize_checkout(transaction_data: TransactionCreate, actor: CheckoutActor
     return transaction_data.model_copy(update={"cashier_id": actor.user_id, "store_nbr": store_nbr})
 
 
-def resolve_branch_id(db: Session, transaction_data: TransactionCreate) -> Optional[UUID]:
+def resolve_branch(db: Session, transaction_data: TransactionCreate) -> TransactionCreate:
     """
-    Cabang transaksi mengikuti `store_nbr` (toko tempat stok dikurangi). `branch_id`
-    kiriman client boleh ada hanya kalau sama dengan cabang toko itu, supaya omzet
-    tidak bisa dibukukan ke cabang lain.
+    Tetapkan cabang transaksi dari tabel `branches` (salinan, bukan mutasi).
+
+    - `store_nbr` adalah kunci cabang. Kalau kosong (admin), diambil dari `branch_id`,
+      yang boleh berupa `branches.id` atau `stores.id` lama.
+    - `branch_id` kiriman client harus milik cabang itu, supaya omzet tidak bisa
+      dibukukan ke cabang lain.
+    - Kolom lama `transactions.branch_id` diisi `stores.id` kalau baris `stores`-nya
+      ada (kompatibilitas sampai PR 2d), selain itu NULL.
     """
+    store_nbr = transaction_data.store_nbr
     branch_id = transaction_data.branch_id
-    if transaction_data.store_nbr is None:
-        return branch_id
-    store = db.query(Store).filter(Store.store_nbr == transaction_data.store_nbr).first()
-    if not store:
-        raise ValueError(f"Store number {transaction_data.store_nbr} not found.")
-    if branch_id is not None and branch_id != store.id:
-        raise BranchMismatchError(
-            f"branch_id {branch_id} is not the branch of store {transaction_data.store_nbr}."
-        )
-    return store.id
+    if store_nbr is None:
+        if branch_id is None:
+            raise ValueError("store_nbr is required.")
+        store_nbr = sales_repo.get_store_nbr_by_branch_id(db, branch_id)
+        if store_nbr is None:
+            raise ValueError(f"Branch {branch_id} not found.")
+
+    branch = branch_repo.get_branch_by_store_nbr(db, store_nbr)
+    if branch is None:
+        raise ValueError(f"Store number {store_nbr} not found.")
+    legacy_store_id = db.query(Store.id).filter(Store.store_nbr == store_nbr).scalar()
+    if branch_id is not None and branch_id not in {branch.id, legacy_store_id}:
+        raise BranchMismatchError(f"branch_id {branch_id} is not the branch of store {store_nbr}.")
+    return transaction_data.model_copy(update={"store_nbr": store_nbr, "branch_id": legacy_store_id})
 
 
 @dataclass(frozen=True)
@@ -148,8 +159,8 @@ def create_single_transaction(db: Session, transaction_data: TransactionCreate, 
 
 def _create_authorized_transaction(db: Session, transaction_data: TransactionCreate):
     """Buat transaksi yang sudah melewati `authorize_checkout`."""
-    # 1. Cabang transaksi dari store_nbr; tolak branch_id milik toko lain
-    branch_id = resolve_branch_id(db, transaction_data)
+    # 1. Cabang transaksi dari tabel branches; tolak branch_id milik toko lain
+    transaction_data = resolve_branch(db, transaction_data)
 
     # 2. Idempotency check 
     if transaction_data.client_txn_id:
@@ -167,7 +178,6 @@ def _create_authorized_transaction(db: Session, transaction_data: TransactionCre
             deduct_item_stock(db, item, transaction_data.store_nbr)
 
         total = calculate_total_amount(priced_items)
-        transaction_data.branch_id = branch_id
 
         return sales_repo.create_transaction(db, transaction_data, total, priced_items)
     except Exception:
@@ -242,9 +252,10 @@ def get_today_summary(
     ).select_from(Transaction).filter(Transaction.date == today_date)
     
     if branch_id:
-        query = query.filter(Transaction.branch_id == branch_id)
+        # branches.id atau stores.id lama; tidak dikenal -> tidak ada transaksi (bukan global)
+        query = query.filter(Transaction.store_nbr == sales_repo.get_store_nbr_by_branch_id(db, branch_id))
     if store_nbr is not None:
-        query = query.join(Store, Transaction.branch_id == Store.id).filter(Store.store_nbr == store_nbr)
+        query = query.filter(Transaction.store_nbr == store_nbr)
 
     result = query.first()
     

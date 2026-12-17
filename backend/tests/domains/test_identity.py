@@ -2,6 +2,8 @@ import uuid
 
 from domains.identity.schemas import RoleEnum, UserCreate
 from domains.identity.service import create_user
+from domains.identity.models import User
+from tests.factories import add_branch
 
 
 def test_get_me(admin_client):
@@ -93,7 +95,9 @@ def test_invite_user_unauthorized(regular_client):
     assert response.status_code == 403
 
 
-def test_invite_user_admin(admin_client):
+def test_invite_user_admin(admin_client, db_session):
+    add_branch(db_session, 1)
+    db_session.commit()
     payload = {
         "email": f"test-{uuid.uuid4()}@example.com",
         "role": "cashier",
@@ -134,3 +138,33 @@ def test_change_password_invalid_pin(admin_client):
     }
     response = admin_client.post("/auth/change-password", json=payload)
     assert response.status_code == 401
+
+
+
+def _invite(client, store_nbr):
+    return client.post(
+        "/auth/invite-user",
+        json={"email": f"test-{uuid.uuid4()}@example.com", "role": "cashier", "store_nbr": store_nbr},
+    )
+
+
+def test_invite_user_rejects_unknown_or_inactive_branch(admin_client, db_session):
+    add_branch(db_session, 7, is_active=False)
+    db_session.commit()
+
+    for store_nbr in (404, 7):
+        response = _invite(admin_client, store_nbr)
+        assert response.status_code == 400, response.text
+        assert response.json()["detail"]["code"] == "CABANG_TIDAK_VALID"
+
+
+def test_update_user_rejects_unknown_branch(admin_client, db_session):
+    add_branch(db_session, 1)
+    cashier = User(username="kasir_pindah", email="pindah@test.com", role="cashier", store_nbr=1, pin_hash="x")
+    db_session.add(cashier)
+    db_session.commit()
+
+    response = admin_client.patch(f"/auth/users/{cashier.id}", json={"store_nbr": 404})
+
+    assert response.status_code == 400, response.text
+    assert response.json()["detail"]["code"] == "CABANG_TIDAK_VALID"

@@ -68,7 +68,12 @@ class ReportExport(AbstractBase):
         SQLAlchemyEnum(ExportPeriod, name="export_period", native_enum=False),
         nullable=False,
     )
-    store_nbr = Column(Integer, nullable=True, index=True)
+    store_nbr = Column(
+        Integer,
+        ForeignKey("branches.store_nbr", name="fk_report_exports_store_nbr_branches"),
+        nullable=True,
+        index=True,
+    )
     row_count = Column(Integer, nullable=False, default=0)
     filename = Column(String(255), nullable=False)
 

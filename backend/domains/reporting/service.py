@@ -21,7 +21,6 @@ import pandas as pd
 from sqlalchemy import Date, func
 from sqlalchemy.orm import Session
 
-from domains.dataset.models import Store
 from domains.finance.models import PettyCashTransaction, CashSession
 from domains.identity.models import User
 from domains.intelligence.models import AIPredictionLog
@@ -410,8 +409,8 @@ class ReportingService:
 
 
 def _filter_transactions_by_store(query, store_nbr: int):
-    """Batasi query `Transaction` ke satu toko (`transactions.branch_id` = `stores.id`)."""
-    return query.join(Store, Transaction.branch_id == Store.id).filter(Store.store_nbr == store_nbr)
+    """Batasi query `Transaction` ke satu cabang (`transactions.store_nbr`)."""
+    return query.filter(Transaction.store_nbr == store_nbr)
 
 
 def _coerce_period(period: str) -> ExportPeriod:

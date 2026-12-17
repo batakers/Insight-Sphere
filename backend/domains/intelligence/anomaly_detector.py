@@ -14,17 +14,17 @@ class AnomalyDetector:
         
     def fetch_transaction_patterns(self) -> pd.DataFrame:
         query = select(
-            Transaction.branch_id,
+            Transaction.store_nbr,
             Transaction.date,
             func.count(Transaction.id).label('trx_count'),
             func.sum(Transaction.total_amount).label('total_amount')
-        ).group_by(Transaction.branch_id, Transaction.date)
-        
+        ).group_by(Transaction.store_nbr, Transaction.date)
+
         results = self.db.execute(query).fetchall()
         if not results:
             return pd.DataFrame()
-            
-        return pd.DataFrame(results, columns=['branch_id', 'date', 'trx_count', 'total_amount'])
+
+        return pd.DataFrame(results, columns=['store_nbr', 'date', 'trx_count', 'total_amount'])
 
     def detect_anomalies(self) -> List[Dict[str, Any]]:
         df = self.fetch_transaction_patterns()
@@ -44,7 +44,7 @@ class AnomalyDetector:
             story = f"Aktivitas Cabang: {row['trx_count']} trx, Amt: {row['total_amount']}. {status}"
             
             anomalies_log.append({
-                "branch_id": str(row['branch_id']),
+                "store_nbr": int(row['store_nbr']),
                 "predicted_for_date": pd.to_datetime(row['date']).date(),
                 "prediction_type": "branch_anomaly",
                 "predicted_value": float(is_anomaly), 

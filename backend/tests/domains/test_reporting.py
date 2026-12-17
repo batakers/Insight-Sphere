@@ -65,6 +65,7 @@ from domains.finance.models import CashSession, PettyCashTransaction  # noqa: E4
 from domains.identity.models import User  # noqa: E402
 from domains.inventory.models import Product  # noqa: E402
 from domains.sales.models import Transaction, TransactionItem  # noqa: E402
+from tests.factories import add_branch, add_sale_today  # noqa: E402
 
 STORE_SCOPED_ROLE_CASES = ["cashier", "inventory_manager"]
 
@@ -93,7 +94,9 @@ def two_stores_with_sales_and_expenses(db_session):
             store_nbr=store_nbr,
             pin_hash="hashed_pass",
         )
-        db_session.add_all([store, cashier])
+        db_session.add(store)
+        add_branch(db_session, store.store_nbr)
+        db_session.add(cashier)
         db_session.flush()
         transaction = Transaction(
             branch_id=store.id,
@@ -106,6 +109,7 @@ def two_stores_with_sales_and_expenses(db_session):
         cash_session = CashSession(
             cashier_id=cashier.id,
             store_id=uuid.uuid4(),
+            store_nbr=store.store_nbr,
             start_time=now,
             opening_balance=0.0,
         )
@@ -207,3 +211,26 @@ def test_profit_loss_export_admin_sees_all_stores(login_as, two_stores_with_sale
     assert response.status_code == 200, response.text
     assert _column_total(response, "revenue") == 80000.0
     assert _column_total(response, "expenses") == 6000.0
+
+
+
+def test_sales_export_filters_branch_without_stores_row(login_as, db_session):
+    product = Product(
+        sku="NEW-EXP", name="Baru", family="G", category="C", unit="pcs", base_price=1000.0, cost_price=500.0,
+    )
+    db_session.add(product)
+    add_branch(db_session, 150, name="Cabang Baru")
+    add_sale_today(db_session, 150, 33000.0, product=product)
+    db_session.commit()
+
+    response = _export(login_as("admin"), "SALES", store_nbr=150)
+
+    assert response.status_code == 200, response.text
+    assert _column_total(response, "subtotal") == 33000.0
+
+
+
+def test_export_rejects_unknown_branch_filter(login_as):
+    response = _export(login_as("admin"), "SALES", store_nbr=404)
+
+    assert response.status_code == 400, response.text

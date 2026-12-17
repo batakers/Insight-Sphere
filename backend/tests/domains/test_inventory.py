@@ -4,6 +4,7 @@ from core.security import get_current_user_payload
 from main import app
 from domains.dataset.models import Store
 from domains.inventory.models import Inventory
+from tests.factories import add_branch
 
 def test_list_products_unauthorized(client):
     response = client.get("/inventory/products")
@@ -107,6 +108,7 @@ def test_record_stock_movement_and_summary(admin_client):
 def test_stock_list_includes_pos_product_fields(admin_client, db_session):
     store = Store(store_nbr=1, city="Test City", state="Test State", type="D", cluster=1)
     db_session.add(store)
+    add_branch(db_session, store.store_nbr)
     db_session.commit()
 
     product_res = admin_client.post("/inventory/products", json={
@@ -145,6 +147,7 @@ def test_stock_list_includes_pos_product_fields(admin_client, db_session):
 def test_stock_list_defaults_cashier_to_own_store(client, db_session):
     store = Store(store_nbr=1, city="Test City", state="Test State", type="D", cluster=1)
     db_session.add(store)
+    add_branch(db_session, store.store_nbr)
     db_session.commit()
 
     product_res = client.post("/inventory/products", json={

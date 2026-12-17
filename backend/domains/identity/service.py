@@ -19,6 +19,7 @@ from domains.identity.models import (
 )
 from domains.identity.schemas import SelfProfileUpdate, UserCreate, UserUpdate
 from domains.identity.constants import STORE_SCOPED_ROLES
+from domains.branches import repository as branch_repo
 from core.config import settings
 from core.email import EmailService
 
@@ -41,7 +42,24 @@ def get_pin_hash(pin: str) -> str:
 def get_user_by_username(db: Session, username: str):
     return db.query(User).filter(User.username == username).first()
 
+def require_assignable_branch(db: Session, store_nbr: Optional[int]) -> None:
+    """User dan undangan hanya boleh ditugaskan ke cabang yang ada dan aktif (400)."""
+    if store_nbr is None:
+        return
+    branch = branch_repo.get_branch_by_store_nbr(db, store_nbr)
+    if branch is None or not branch.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={
+                "code": "CABANG_TIDAK_VALID",
+                "message": f"Branch {store_nbr} not found or inactive.",
+                "store_nbr": store_nbr,
+            },
+        )
+
+
 def create_user(db: Session, user: UserCreate):
+    require_assignable_branch(db, user.store_nbr)
     db_user = User(
         username=user.username,
         pin_hash=get_pin_hash(user.pin),
@@ -251,6 +269,8 @@ def update_user(
     if hasattr(effective_role, "value"):
         effective_role = effective_role.value
     effective_store_nbr = updates.get("store_nbr", user.store_nbr)
+    if "store_nbr" in updates and updates["store_nbr"] != user.store_nbr:
+        require_assignable_branch(db, updates["store_nbr"])
     if effective_role in STORE_SCOPED_ROLES and effective_store_nbr is None:
         raise HTTPException(
             status_code=400,
@@ -348,6 +368,7 @@ def create_invite(
         )
 
     expires_at = _utcnow() + timedelta(hours=settings.INVITE_TOKEN_EXPIRE_HOURS)
+    require_assignable_branch(db, store_nbr)
     invite = UserInvite(
         email=email,
         token=_generate_token(),

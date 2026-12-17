@@ -1,6 +1,6 @@
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -9,6 +9,7 @@ from pathlib import Path
 sys.path.append(str(Path(__file__).parent.parent))
 
 from core.database import Base, get_db
+from tests.factories import add_branch
 from core.security import get_current_user_payload
 from main import app
 
@@ -29,6 +30,8 @@ engine = create_engine(
     connect_args={"check_same_thread": False},
     poolclass=StaticPool,
 )
+# FK ikut diperiksa seperti di Postgres (mis. stok dan transaksi ke branches.store_nbr).
+event.listen(engine, "connect", lambda dbapi_connection, _: dbapi_connection.execute("PRAGMA foreign_keys=ON"))
 TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 @pytest.fixture(scope="session")
@@ -93,6 +96,7 @@ def regular_client(client, db_session):
     """Client who is mocked as a regular user for store 1"""
     # We must seed a user into the db
     from domains.identity.models import User
+    add_branch(db_session, 1)
     regular_user = User(
         username="user1",
         email="user1@test.com",
@@ -128,6 +132,8 @@ def login_as(client, db_session):
 
     def _login(role, store_nbr=None):
         username = f"{role}_{store_nbr}_reader"
+        if store_nbr is not None:
+            add_branch(db_session, store_nbr)
         db_session.add(
             User(
                 username=username,
