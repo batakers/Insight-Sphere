@@ -7,6 +7,7 @@ from sqlalchemy import func
 from uuid import UUID
 
 from domains.finance.models import CashSession, PettyCashTransaction
+from domains.identity.models import User
 from domains.sales.models import Transaction
 from domains.observability.models import AuditEvent
 
@@ -42,6 +43,11 @@ def get_open_session_by_id(db: Session, session_id):
         CashSession.id == session_uuid,
         CashSession.status == "open"
     ).first()
+
+
+def get_cashier_store_nbr(db: Session, cashier_id) -> int | None:
+    """`store_nbr` kasir pemilik sesi (`users.store_nbr`), None bila tidak punya toko."""
+    return db.query(User.store_nbr).filter(User.id == cashier_id).scalar()
 
 
 def create_session(db: Session, cashier_id, store_id, opening_balance) -> CashSession:

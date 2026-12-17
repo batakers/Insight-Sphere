@@ -8,8 +8,10 @@ from sqlalchemy.orm import Session
 from datetime import datetime, timezone
 from uuid import UUID
 
+from core.security import require_store_access
 from domains.finance import repository as finance_repo
 from domains.finance.schemas import CashSessionCreate, CashSessionClose, PettyCashCreate
+from domains.identity.models import User
 
 
 def calculate_expected_balance(opening: float, cash_sales: float, petty_expenses: float) -> float:
@@ -26,21 +28,33 @@ def detect_fraud_type(difference: float) -> str:
     return "CASH_SESSION_CLOSED_NORMAL"
 
 
-def open_shift(db: Session, session_data: CashSessionCreate):
-    """Buka shift kasir baru. Tolak jika ada sesi menggantung."""
-    existing = finance_repo.get_open_session_by_cashier(db, session_data.cashier_id)
+def require_session_store_access(db: Session, cash_session, payload: dict) -> None:
+    """
+    Sesi kas milik toko kasirnya (`users.store_nbr`); `store_id` belum bisa dipakai karena
+    masih UUID palsu dari frontend. Admin/owner semua toko, role lain hanya tokonya (403).
+    """
+    require_store_access(finance_repo.get_cashier_store_nbr(db, cash_session.cashier_id), payload)
+
+
+def open_shift(db: Session, session_data: CashSessionCreate, cashier: User, payload: dict):
+    """
+    Buka shift kasir baru untuk `cashier` (user yang login). `session_data.cashier_id`
+    diabaikan. Role cabang tanpa toko ditolak (403). Tolak jika kasir masih punya sesi menggantung.
+    """
+    require_store_access(cashier.store_nbr, payload)
+    existing = finance_repo.get_open_session_by_cashier(db, cashier.id)
     if existing:
         raise ValueError("Cannot open new session. Cashier has an active open session.")
     
-    finance_repo.create_session(db, session_data.cashier_id, session_data.store_id, session_data.opening_balance)
+    finance_repo.create_session(db, cashier.id, session_data.store_id, session_data.opening_balance)
     finance_repo.create_audit_event(db, store_nbr=1, event_type="CASH_SESSION_OPENED", event_data={
-        "cashier_id": str(session_data.cashier_id),
+        "cashier_id": str(cashier.id),
         "opening_balance": session_data.opening_balance
     })
     
     db.commit()
     # Re-query the session to return it fresh
-    session = finance_repo.get_open_session_by_cashier(db, session_data.cashier_id)
+    session = finance_repo.get_open_session_by_cashier(db, cashier.id)
     return session
 
 
@@ -56,11 +70,12 @@ def get_cash_session_detail(db: Session, session_id: UUID):
     return session
 
 
-def record_petty_cash(db: Session, expense_data: PettyCashCreate):
-    """Catat pengeluaran petty cash. Pastikan sesi masih aktif."""
+def record_petty_cash(db: Session, expense_data: PettyCashCreate, payload: dict):
+    """Catat pengeluaran petty cash. Pastikan sesi masih aktif dan milik toko user (403)."""
     db_session = finance_repo.get_open_session_by_id(db, expense_data.cash_session_id)
     if not db_session:
         raise ValueError("Active cash session not found.")
+    require_session_store_access(db, db_session, payload)
     
     finance_repo.create_petty_cash(
         db, expense_data.cash_session_id, 
@@ -79,15 +94,16 @@ def record_petty_cash(db: Session, expense_data: PettyCashCreate):
     ).order_by(finance_repo.PettyCashTransaction.created_at.desc()).first()
 
 
-def close_shift(db: Session, session_id: str, close_data: CashSessionClose):
+def close_shift(db: Session, session_id: str, close_data: CashSessionClose, payload: dict):
     """
-    Tutup shift kasir dengan hitungan audit kaku.
+    Tutup shift kasir dengan hitungan audit kaku. Sesi harus milik toko user (403).
     Expected = Opening + Cash Sales - Petty Cash Expenses
     Difference = Actual - Expected → detect fraud
     """
     db_session = finance_repo.get_open_session_by_id(db, session_id)
     if not db_session:
         raise ValueError("Cash session not found or already closed.")
+    require_session_store_access(db, db_session, payload)
     
     cash_sales = finance_repo.sum_cash_sales(db, db_session.id)
     petty_expenses = finance_repo.sum_petty_expenses(db, db_session.id)

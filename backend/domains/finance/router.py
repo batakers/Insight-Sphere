@@ -7,7 +7,8 @@ from sqlalchemy.orm import Session
 from uuid import UUID
 
 from core.database import get_db
-from core.security import get_current_user_payload
+from core.security import get_current_user, get_current_user_payload
+from domains.identity.models import User
 from domains.finance.schemas import (
     CashSessionCreate, CashSessionResponse, 
     CashSessionClose, PettyCashCreate, PettyCashResponse,
@@ -22,19 +23,35 @@ router = APIRouter(
 
 
 @router.post("/cash-sessions/open", response_model=CashSessionResponse, status_code=201)
-def open_cash_session(session_data: CashSessionCreate, db: Session = Depends(get_db)):
-    """AM-Shift Buka Kasir: Kasir declare saldo awal hari ini."""
+def open_cash_session(
+    session_data: CashSessionCreate,
+    db: Session = Depends(get_db),
+    payload: dict = Depends(get_current_user_payload),
+    current_user: User = Depends(get_current_user),
+):
+    """
+    AM-Shift Buka Kasir: Kasir declare saldo awal hari ini.
+    Wajib login; `cashier_id` selalu user yang login (nilai kiriman client diabaikan).
+    Role cabang tanpa toko ditolak (403).
+    """
     try:
-        return finance_service.open_shift(db, session_data)
+        return finance_service.open_shift(db, session_data, cashier=current_user, payload=payload)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
 
 
 @router.post("/cash-sessions/petty-cash", response_model=PettyCashResponse, status_code=201)
-def record_petty_cash(expense_data: PettyCashCreate, db: Session = Depends(get_db)):
-    """Petty Cash: Kasir ambil uang dari laci untuk kebutuhan mendesak."""
+def record_petty_cash(
+    expense_data: PettyCashCreate,
+    db: Session = Depends(get_db),
+    payload: dict = Depends(get_current_user_payload),
+):
+    """
+    Petty Cash: Kasir ambil uang dari laci untuk kebutuhan mendesak.
+    Wajib login; sesi milik toko lain ditolak (403, lihat `require_session_store_access`).
+    """
     try:
-        return finance_service.record_petty_cash(db, expense_data)
+        return finance_service.record_petty_cash(db, expense_data, payload)
     except ValueError as e:
         raise HTTPException(status_code=404, detail=str(e))
 
@@ -59,9 +76,17 @@ def get_cash_session(
 
 
 @router.put("/cash-sessions/{session_id}/close", response_model=CashSessionResponse)
-def close_cash_session(session_id: str, close_data: CashSessionClose, db: Session = Depends(get_db)):
-    """PM-Shift Tutup Kasir: Menghitung kaku kekurangan/kelebihan uang."""
+def close_cash_session(
+    session_id: str,
+    close_data: CashSessionClose,
+    db: Session = Depends(get_db),
+    payload: dict = Depends(get_current_user_payload),
+):
+    """
+    PM-Shift Tutup Kasir: Menghitung kaku kekurangan/kelebihan uang.
+    Wajib login; sesi milik toko lain ditolak (403, lihat `require_session_store_access`).
+    """
     try:
-        return finance_service.close_shift(db, session_id, close_data)
+        return finance_service.close_shift(db, session_id, close_data, payload)
     except ValueError as e:
         raise HTTPException(status_code=404, detail=str(e))

@@ -7,7 +7,9 @@ from uuid import UUID
 
 
 class CashSessionCreate(BaseModel):
-    cashier_id: UUID
+    cashier_id: UUID | None = Field(
+        None, description="Diabaikan: kasir selalu user yang login (dari JWT)."
+    )
     store_id: UUID
     opening_balance: float = Field(..., ge=0)
 
