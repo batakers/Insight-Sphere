@@ -176,6 +176,20 @@ def upgrade() -> None:
 def downgrade() -> None:
     bind = op.get_bind()
 
+    # Cek dulu sebelum mengubah apa pun: transaksi cabang tanpa baris stores akan kehilangan
+    # cabangnya di f6a7b8c9d0e1 (kolom store_nbr dihapus di sana).
+    unmapped = bind.execute(
+        sa.text(
+            "SELECT count(*) FROM transactions t WHERE t.branch_id IS NULL "
+            "AND NOT EXISTS (SELECT 1 FROM stores s WHERE s.store_nbr = t.store_nbr)"
+        )
+    ).scalar_one()
+    if unmapped:
+        raise RuntimeError(
+            f"{unmapped} transactions ada di cabang tanpa baris stores; downgrade akan menghapus "
+            "cabangnya. Tambahkan baris stores untuk cabang itu dulu, atau jangan downgrade."
+        )
+
     for table, _name in BRANCH_FOREIGN_KEYS:
         for fk in _foreign_keys(table):
             if fk["referred_table"] == "branches":
@@ -205,11 +219,5 @@ def downgrade() -> None:
             "FROM stores s WHERE t.branch_id IS NULL AND s.store_nbr = t.store_nbr"
         )
     )
-    missing = bind.execute(sa.text("SELECT count(*) FROM transactions WHERE branch_id IS NULL")).scalar_one()
-    if missing:
-        print(
-            f"[a7b8c9d0e1f2] {missing} transaksi cabang tanpa baris stores; "
-            "transactions.branch_id dibiarkan boleh NULL."
-        )
-    elif _is_nullable("transactions", "branch_id"):
+    if _is_nullable("transactions", "branch_id"):
         op.alter_column("transactions", "branch_id", existing_type=postgresql.UUID(as_uuid=True), nullable=False)

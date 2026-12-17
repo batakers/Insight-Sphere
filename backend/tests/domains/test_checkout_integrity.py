@@ -27,6 +27,7 @@ from domains.dataset.models import Store
 from domains.identity import service as identity_service
 from domains.identity.models import User
 from domains.inventory.models import Inventory, Product
+from domains.observability.models import AuditEvent
 from domains.sales import service as sales_service
 from domains.sales.models import Transaction, TransactionItem
 from domains.sales.schemas import TransactionItemCreate
@@ -555,3 +556,33 @@ def test_price_items_loads_all_products_in_one_query(session_factory):
 
     assert [item.unit_price for item in priced] == [1_000.0, 1_001.0, 1_002.0]
     assert len(product_queries) == 1
+
+
+
+def test_checkout_rejects_inactive_branch(admin_checkout_client, session_factory):
+    product_id = _add_product(session_factory, sku="INACT-1", base_price=5_000.0, stock=3, store_nbr=OTHER_STORE_NBR)
+    with session_factory() as db:
+        db.query(Branch).filter(Branch.store_nbr == OTHER_STORE_NBR).update({"is_active": False})
+        db.commit()
+
+    response = admin_checkout_client.post(
+        "/transactions/", json=_transaction([_item(product_id, 1)], store_nbr=OTHER_STORE_NBR)
+    )
+
+    assert response.status_code == 400, response.text
+    assert response.json()["detail"]["code"] == "CABANG_TIDAK_AKTIF"
+    assert _stock(session_factory, product_id, OTHER_STORE_NBR) == (3, 1)
+
+
+def test_checkout_audit_event_records_branch(admin_checkout_client, session_factory):
+    product_id = _add_product(session_factory, sku="AUD-1", base_price=5_000.0, stock=3, store_nbr=OTHER_STORE_NBR)
+
+    response = admin_checkout_client.post(
+        "/transactions/", json=_transaction([_item(product_id, 1)], store_nbr=OTHER_STORE_NBR)
+    )
+
+    assert response.status_code == 201, response.text
+    with session_factory() as db:
+        audit = db.query(AuditEvent).filter(AuditEvent.event_type == "TRANSACTION_CREATED").one()
+        assert audit.store_nbr == OTHER_STORE_NBR
+        assert audit.event_data["store_nbr"] == OTHER_STORE_NBR

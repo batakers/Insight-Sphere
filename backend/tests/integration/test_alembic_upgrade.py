@@ -377,3 +377,25 @@ def test_branch_foreign_keys_migration_stops_on_unmapped_cash_sessions(fresh_ale
         assert version == BRANCH_IDENTITY_REVISION
     finally:
         engine.dispose()
+
+
+
+def test_branch_foreign_keys_downgrade_stops_when_sales_have_no_stores_row(fresh_alembic_database: str) -> None:
+    _assert_ok(_alembic(fresh_alembic_database, "upgrade", "head"))
+    engine = create_engine(fresh_alembic_database, pool_pre_ping=True)
+    try:
+        with engine.begin() as conn:
+            _insert(conn, "branches", store_nbr=101, branch_code="NEW-101", name="Cabang Baru",
+                    address="Jl. Baru", is_active=True)
+            _insert(conn, "transactions", branch_id=None, store_nbr=101, date="2026-12-01", time="10:00:00",
+                    total_amount=1000.0, payment_method="CASH", tax_rate=0, tax_amount=0)
+
+        result = _alembic(fresh_alembic_database, "downgrade", BRANCH_IDENTITY_REVISION)
+
+        assert result.returncode != 0
+        assert "transactions" in result.stdout + result.stderr
+        with engine.connect() as conn:
+            version = conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
+        assert version == HEAD_REVISION
+    finally:
+        engine.dispose()

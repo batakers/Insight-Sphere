@@ -168,3 +168,38 @@ def test_update_user_rejects_unknown_branch(admin_client, db_session):
 
     assert response.status_code == 400, response.text
     assert response.json()["detail"]["code"] == "CABANG_TIDAK_VALID"
+
+
+
+def test_update_user_rejects_inactive_branch(admin_client, db_session):
+    add_branch(db_session, 1)
+    add_branch(db_session, 8, is_active=False)
+    cashier = User(username="kasir_nonaktif", email="nonaktif@test.com", role="cashier", store_nbr=1, pin_hash="x")
+    db_session.add(cashier)
+    db_session.commit()
+
+    response = admin_client.patch(f"/auth/users/{cashier.id}", json={"store_nbr": 8})
+
+    assert response.status_code == 400, response.text
+
+
+def test_accept_invite_rejects_branch_deactivated_after_invite(admin_client, client, db_session, monkeypatch):
+    from datetime import datetime, timezone
+
+    from domains.identity import service as identity_service
+    from domains.identity.models import UserInvite
+
+    # SQLite mengembalikan datetime tanpa zona waktu; samakan agar cek kedaluwarsa bisa jalan.
+    monkeypatch.setattr(identity_service, "_utcnow", lambda: datetime.now(timezone.utc).replace(tzinfo=None))
+
+    branch = add_branch(db_session, 5)
+    db_session.commit()
+    assert _invite(admin_client, 5).status_code == 201
+    token = db_session.query(UserInvite.token).filter(UserInvite.store_nbr == 5).scalar()
+    branch.is_active = False
+    db_session.commit()
+
+    response = client.post(f"/auth/accept-invite/{token}", json={"username": "kasir_baru5", "pin": "1234"})
+
+    assert response.status_code == 400, response.text
+    assert response.json()["detail"]["code"] == "CABANG_TIDAK_VALID"

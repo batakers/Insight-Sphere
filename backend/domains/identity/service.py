@@ -428,6 +428,8 @@ def accept_invite(
         raise HTTPException(status_code=400, detail="Invitation already accepted")
     if invite.expires_at < _utcnow():
         raise HTTPException(status_code=400, detail="Invitation has expired")
+    # Cabang bisa dinonaktifkan setelah undangan dibuat.
+    require_assignable_branch(db, invite.store_nbr)
 
     if get_user_by_username(db, username):
         raise HTTPException(status_code=409, detail="Username already taken")

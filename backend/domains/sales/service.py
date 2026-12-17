@@ -14,6 +14,7 @@ from domains.sales.models import Transaction
 from domains.sales import repository as sales_repo
 from domains.identity.constants import ADMIN_OWNER_ROLES
 from domains.sales.exceptions import (
+    BranchInactiveError,
     BranchMismatchError,
     CheckoutError,
     InsufficientStockError,
@@ -85,6 +86,8 @@ def resolve_branch(db: Session, transaction_data: TransactionCreate) -> Transact
     branch = branch_repo.get_branch_by_store_nbr(db, store_nbr)
     if branch is None:
         raise ValueError(f"Store number {store_nbr} not found.")
+    if not branch.is_active:
+        raise BranchInactiveError(f"Branch {store_nbr} is inactive.", store_nbr=store_nbr)
     legacy_store_id = db.query(Store.id).filter(Store.store_nbr == store_nbr).scalar()
     if branch_id is not None and branch_id not in {branch.id, legacy_store_id}:
         raise BranchMismatchError(f"branch_id {branch_id} is not the branch of store {store_nbr}.")

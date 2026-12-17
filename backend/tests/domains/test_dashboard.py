@@ -163,3 +163,15 @@ def test_dashboard_branch_comparison_lists_branches_by_name(admin_client, db_ses
     assert rows[150]["name"] == "Cabang Baru"
     assert rows[150]["revenue"] == 42000.0
     assert rows[150]["transactions"] == 1
+
+
+
+def test_dashboard_branch_comparison_leaves_out_inactive_branches(admin_client, db_session):
+    add_branch(db_session, 151, name="Cabang Tutup", is_active=False)
+    add_sale_today(db_session, 151, 9000.0)
+    db_session.commit()
+
+    response = admin_client.get("/dashboard/overview")
+
+    assert response.status_code == 200, response.text
+    assert 151 not in {row["store_nbr"] for row in response.json()["branch_comparison"]}

@@ -227,6 +227,7 @@ def test_sales_export_filters_branch_without_stores_row(login_as, db_session):
 
     assert response.status_code == 200, response.text
     assert _column_total(response, "subtotal") == 33000.0
+    assert {row["store_nbr"] for row in csv.DictReader(io.StringIO(response.text))} == {"150"}
 
 
 
@@ -234,3 +235,46 @@ def test_export_rejects_unknown_branch_filter(login_as):
     response = _export(login_as("admin"), "SALES", store_nbr=404)
 
     assert response.status_code == 400, response.text
+
+
+
+def test_profit_loss_expenses_follow_cash_session_branch(login_as, db_session):
+    add_branch(db_session, 1)
+    add_branch(db_session, 2)
+    cashier = User(username="kasir_pl_pindah", email="kasir_pl@test.com", role="cashier", store_nbr=1, pin_hash="x")
+    db_session.add(cashier)
+    db_session.flush()
+    session = CashSession(
+        cashier_id=cashier.id, store_nbr=2, start_time=datetime.now(timezone.utc), opening_balance=0.0,
+    )
+    db_session.add(session)
+    db_session.flush()
+    db_session.add(
+        PettyCashTransaction(cash_session_id=session.id, amount=5000.0, description="Lakban", type="expense")
+    )
+    db_session.commit()
+
+    response = _export(login_as("admin"), "PROFIT_LOSS", store_nbr=2)
+
+    assert response.status_code == 200, response.text
+    assert _column_total(response, "expenses") == 5000.0
+
+
+def test_prediction_export_leaves_out_branch_anomaly_rows(login_as, db_session):
+    from domains.intelligence.models import AIPredictionLog
+
+    add_branch(db_session, 1)
+    today = datetime.now(timezone.utc).date()
+    db_session.add_all([
+        AIPredictionLog(store_nbr=1, family="GROCERY I", predicted_for_date=today, prediction_type="stock_demand",
+                        predicted_value=12.0, reasoning_text="Prediksi"),
+        AIPredictionLog(store_nbr=1, predicted_for_date=today, prediction_type="branch_anomaly",
+                        predicted_value=-1.0, reasoning_text="ANOMALI"),
+    ])
+    db_session.commit()
+
+    response = _export(login_as("admin"), "PREDICTION", store_nbr=1)
+
+    assert response.status_code == 200, response.text
+    rows = list(csv.DictReader(io.StringIO(response.text)))
+    assert [row["family"] for row in rows] == ["GROCERY I"]

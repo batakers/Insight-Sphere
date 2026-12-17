@@ -142,9 +142,11 @@ def create_transaction(db: Session, transaction_data, total_amount: float, price
         db.add_all(db_items)
         
         audit_event = AuditEvent(
+            store_nbr=transaction_data.store_nbr,
             event_type="TRANSACTION_CREATED",
             event_data={
-                "branch_id": str(transaction_data.branch_id),
+                "store_nbr": transaction_data.store_nbr,
+                "branch_id": str(transaction_data.branch_id) if transaction_data.branch_id else None,
                 "total_amount": total_amount,
                 "items_count": len(priced_items),
                 "payment_method": transaction_data.payment_method,

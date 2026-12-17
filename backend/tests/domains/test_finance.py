@@ -310,3 +310,15 @@ def test_petty_cash_and_close_audit_the_session_branch(login_as, db_session):
 
     stores = {row.store_nbr for row in db_session.query(AuditEvent.store_nbr).all()}
     assert stores == {2}
+
+
+
+def test_cashier_cannot_open_session_with_fake_store_id_of_other_store(login_as, db_session):
+    add_branch(db_session, 2)
+
+    response = login_as("cashier", store_nbr=1).post(
+        "/finance/cash-sessions/open",
+        json={"store_id": "00000000-0000-0000-0000-000000000002", "opening_balance": 1000.0},
+    )
+
+    assert response.status_code == 403, response.text
