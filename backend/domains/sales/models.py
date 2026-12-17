@@ -11,7 +11,13 @@ from core.base_model import AbstractBase
 class Transaction(AbstractBase):
     __tablename__ = "transactions"
     
-    branch_id = Column(UUID(as_uuid=True), nullable=False, index=True)
+    branch_id = Column(UUID(as_uuid=True), nullable=False, index=True)  # stores.id (lama), dihapus di PR 2d
+    store_nbr = Column(
+        Integer,
+        ForeignKey("branches.store_nbr", name="fk_transactions_store_nbr_branches"),
+        nullable=False,
+        index=True,
+    )
     date = Column(Date, nullable=False, index=True)
     time = Column(Time, nullable=False)
     total_amount = Column(Float, nullable=False)

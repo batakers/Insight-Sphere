@@ -7,6 +7,9 @@ Dengan begitu rollback di service benar-benar diuji seperti di produksi.
 `checkout_client` login sebagai kasir toko 1 dan `admin_checkout_client` sebagai
 admin (override payload JWT); `anonymous_client` tanpa login, untuk menguji
 endpoint checkout menolak 401.
+
+SQLite dijalankan dengan `PRAGMA foreign_keys=ON` supaya FK (mis. stok dan
+transaksi ke `branches.store_nbr`) ikut diuji, seperti di Postgres.
 """
 import uuid
 from datetime import timedelta
@@ -19,6 +22,7 @@ from sqlalchemy.pool import StaticPool
 
 from core.database import Base, get_db
 from core.security import get_current_user_payload
+from domains.branches.models import Branch
 from domains.dataset.models import Store
 from domains.identity import service as identity_service
 from domains.identity.models import User
@@ -41,11 +45,14 @@ def session_factory():
         connect_args={"check_same_thread": False},
         poolclass=StaticPool,
     )
+    event.listen(engine, "connect", lambda conn, _: conn.execute("PRAGMA foreign_keys=ON"))
     Base.metadata.create_all(bind=engine)
     factory = sessionmaker(autocommit=False, autoflush=False, bind=engine)
     with factory() as db:
         db.add(Store(store_nbr=STORE_NBR, city="Medan", state="Sumatera Utara", type="A", cluster=1))
         db.add(Store(store_nbr=OTHER_STORE_NBR, city="Binjai", state="Sumatera Utara", type="B", cluster=2))
+        db.add(Branch(store_nbr=STORE_NBR, branch_code="MDN-01", name="Cabang Medan", address="Jl. Medan"))
+        db.add(Branch(store_nbr=OTHER_STORE_NBR, branch_code="BNJ-01", name="Cabang Binjai", address="Jl. Binjai"))
         db.add(
             User(
                 username=CASHIER_USERNAME,
@@ -287,6 +294,19 @@ def test_admin_can_checkout_for_any_store(admin_checkout_client, session_factory
     assert response.json()["cashier_id"] == str(_user_id(session_factory, ADMIN_USERNAME))
     assert _stock(session_factory, product_id, OTHER_STORE_NBR) == (9, 2)
 
+
+def test_checkout_records_store_nbr_on_transaction(admin_checkout_client, session_factory):
+    product_id = _add_product(session_factory, sku="SN-1", base_price=5_000.0, stock=10, store_nbr=OTHER_STORE_NBR)
+
+    response = admin_checkout_client.post(
+        "/transactions/",
+        json=_transaction([_item(product_id, 1)], store_nbr=OTHER_STORE_NBR),
+    )
+
+    assert response.status_code == 201, response.text
+    with session_factory() as db:
+        transaction = db.query(Transaction).one()
+        assert transaction.store_nbr == OTHER_STORE_NBR
 
 @pytest.mark.parametrize("client_fixture", ["checkout_client", "admin_checkout_client"])
 def test_checkout_rejects_branch_id_of_another_store(request, session_factory, client_fixture):

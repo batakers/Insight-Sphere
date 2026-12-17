@@ -30,6 +30,7 @@ def test_dashboard_overview_aggregates_today_branch_comparison(admin_client, db_
     db_session.add(
         Transaction(
             branch_id=store.id,
+            store_nbr=store.store_nbr,
             date=now.date(),
             time=now.time(),
             total_amount=125000,

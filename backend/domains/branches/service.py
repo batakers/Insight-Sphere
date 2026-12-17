@@ -219,11 +219,14 @@ def update_branch(
     if not values:
         return branch
 
-    if values.get("store_nbr") is not None:
-        _check_unique_store_nbr(
-            db,
-            store_nbr=values["store_nbr"],
-            exclude_branch_id=branch.id,
+    if values.get("store_nbr") is not None and values["store_nbr"] != branch.store_nbr:
+        # store_nbr adalah kunci cabang yang dirujuk stok, transaksi, dan sesi kas.
+        raise BranchConflictError(
+            {
+                "code": "BRANCH_STORE_NBR_IMMUTABLE",
+                "message": "store_nbr cannot be changed after the branch is created",
+                "store_nbr": branch.store_nbr,
+            }
         )
     if values.get("branch_code") is not None:
         _check_unique_branch_code(

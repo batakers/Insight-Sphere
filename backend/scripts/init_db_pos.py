@@ -16,6 +16,7 @@ from domains.intelligence import models as _intelligence  # noqa: F401
 from domains.inventory import models as _inventory  # noqa: F401
 from domains.notification import models as _notification  # noqa: F401
 from domains.reporting import models as _reporting  # noqa: F401
+from domains.branches import models as _branches  # noqa: F401
 
 def init_db():
     print("Initializing database tables...")

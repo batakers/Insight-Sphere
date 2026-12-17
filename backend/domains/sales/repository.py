@@ -113,6 +113,7 @@ def create_transaction(db: Session, transaction_data, total_amount: float, price
     try:
         db_transaction = Transaction(
             branch_id=transaction_data.branch_id,
+            store_nbr=transaction_data.store_nbr,
             date=transaction_data.date,
             time=transaction_data.time,
             total_amount=total_amount,

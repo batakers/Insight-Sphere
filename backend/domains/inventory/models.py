@@ -47,7 +47,12 @@ class Inventory(AbstractBase):
     __tablename__ = "inventory"
     
     product_id = Column(UUID(as_uuid=True), ForeignKey("products.id"), nullable=False, index=True)
-    store_nbr = Column(Integer, ForeignKey("stores.store_nbr"), nullable=False, index=True)
+    store_nbr = Column(
+        Integer,
+        ForeignKey("branches.store_nbr", name="fk_inventory_store_nbr_branches"),
+        nullable=False,
+        index=True,
+    )
     current_stock = Column(Integer, nullable=False, default=0)
     min_stock = Column(Integer, nullable=False, default=10)
     max_stock = Column(Integer, nullable=False, default=100)

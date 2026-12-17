@@ -1,6 +1,6 @@
 """Domain Branches - operational branch master data."""
 
-from sqlalchemy import Boolean, Column, Index, Integer, String, Text, Time, UniqueConstraint
+from sqlalchemy import Boolean, Column, ForeignKey, Index, Integer, String, Text, Time, UniqueConstraint
 
 from core.base_model import AbstractBase
 
@@ -8,8 +8,11 @@ from core.base_model import AbstractBase
 class Branch(AbstractBase):
     """Operational branch managed by InsightSphere users.
 
-    This is separate from dataset `stores`, which remains read-only legacy data.
-    `store_nbr` is kept as a compatibility key for existing branch-scoped flows.
+    Master data cabang operasional. `store_nbr` adalah kunci bisnis cabang: stok,
+    transaksi, dan sesi kas merujuk `branches.store_nbr` (lihat
+    docs/superpowers/specs/2026-12-17-satu-identitas-cabang-design.md, Opsi A).
+    `stores` tetap data Kaggle untuk ML; `ml_store_nbr` memetakan cabang ke toko
+    Kaggle yang polanya dipakai untuk prediksi.
     """
 
     __tablename__ = "branches"
@@ -23,6 +26,11 @@ class Branch(AbstractBase):
     opening_time = Column(Time, nullable=True)
     closing_time = Column(Time, nullable=True)
     is_active = Column(Boolean, nullable=False, default=True, index=True)
+    ml_store_nbr = Column(
+        Integer,
+        ForeignKey("stores.store_nbr", name="fk_branches_ml_store_nbr_stores", ondelete="SET NULL"),
+        nullable=True,
+    )
 
     __table_args__ = (
         UniqueConstraint("store_nbr", name="uq_branches_store_nbr"),
