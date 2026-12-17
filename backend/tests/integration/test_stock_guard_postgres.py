@@ -11,6 +11,7 @@ from datetime import date, time as clock_time
 from sqlalchemy import text
 from sqlalchemy.orm import Session, sessionmaker
 
+from domains.branches.models import Branch
 from domains.dataset.models import Store
 from domains.identity.models import User
 from domains.inventory import repository as inv_repo
@@ -23,6 +24,7 @@ from domains.sales.schemas import TransactionBatchCreate, TransactionCreate, Tra
 def _seed_inventory(session: Session, stock: int) -> tuple[str, int]:
     store_nbr = random.randint(100_000, 999_999)
     session.add(Store(store_nbr=store_nbr, city="Medan", state="Sumatera Utara", type="A", cluster=1))
+    session.add(Branch(store_nbr=store_nbr, branch_code=f"PG-{store_nbr}", name="Cabang Guard", address="Jl. Guard"))
     product = Product(
         sku=f"PG-GUARD-{uuid.uuid4().hex[:8]}",
         name="Produk Guard",

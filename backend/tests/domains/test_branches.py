@@ -154,6 +154,28 @@ def test_update_branch_records_changed_fields(admin_client, db_session):
     assert audit.event_data["changed_fields"]["name"]["new"] == "Jakarta Edit 01"
 
 
+def test_update_branch_rejects_store_nbr_change(admin_client):
+    created = admin_client.post("/branches", json=_payload(store_nbr=120, branch_code="JKT-IMM-01"))
+    assert created.status_code == 201, created.text
+    branch_id = created.json()["id"]
+
+    response = admin_client.patch(f"/branches/{branch_id}", json={"store_nbr": 121})
+
+    assert response.status_code == 409, response.text
+    assert response.json()["detail"]["code"] == "BRANCH_STORE_NBR_IMMUTABLE"
+    assert admin_client.get(f"/branches/{branch_id}").json()["store_nbr"] == 120
+
+
+def test_update_branch_accepts_unchanged_store_nbr(admin_client):
+    created = admin_client.post("/branches", json=_payload(store_nbr=122, branch_code="JKT-IMM-02"))
+    assert created.status_code == 201, created.text
+    branch_id = created.json()["id"]
+
+    response = admin_client.patch(f"/branches/{branch_id}", json={"store_nbr": 122, "name": "Jakarta Tetap"})
+
+    assert response.status_code == 200, response.text
+    assert response.json()["name"] == "Jakarta Tetap"
+
 def test_deactivate_branch_is_blocked_when_active_users_exist(admin_client, db_session):
     created = admin_client.post("/branches", json=_payload(store_nbr=111, branch_code="JKT-BLK-01"))
     assert created.status_code == 201, created.text
