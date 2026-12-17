@@ -19,6 +19,7 @@ import { R } from "@/app/lib/radii";
 import { E, Z } from "@/app/lib/elevation";
 import { formatRupiah } from "@/app/lib/format";
 import { useTranslation } from "@/app/i18n";
+import { buildCompletedSale, type CompletedSale } from "@/app/lib/pos-completed-sale";
 import { CartItem, CartSummary, TransactionResponse } from "@/app/types/pos";
 
 interface PaymentCart {
@@ -40,7 +41,6 @@ interface CheckoutController {
     clearCart: () => void
   ) => Promise<CheckoutResult | void>;
   isSubmitting: boolean;
-  lastTransaction: TransactionResponse | null;
 }
 
 interface PaymentModalProps {
@@ -60,16 +60,18 @@ const RECEIPT_PRINT = {
  * - Menangani visual feedback saat proses (Loading/Success/Error).
  * - Mendukung input nominal tunai (Cash) dan QRIS.
  * - Menampilkan kembalian.
+ * - Layar sukses dan struk memakai salinan penjualan (`buildCompletedSale`)
+ *   dengan total dari backend, karena keranjang sudah dikosongkan.
  */
 export function PaymentModal({ cart, checkout, onClose }: PaymentModalProps) {
   const { t, lang } = useTranslation();
   const { summary, items, clearCart } = cart;
-  const { processCheckout, isSubmitting, lastTransaction } = checkout;
+  const { processCheckout, isSubmitting } = checkout;
 
   const [method, setMethod] = useState<"CASH" | "QRIS" | "SPLIT">("CASH");
   const [cashReceived, setCashReceived] = useState<string>("");
   const [splitCash, setSplitCash] = useState<string>("");
-  const [isSuccess, setIsSuccess] = useState(false);
+  const [completedSale, setCompletedSale] = useState<CompletedSale | null>(null);
   const rupiahPrefix = t("common.currency.rupiah");
 
   const cashAmount = parseFloat(cashReceived) || 0;
@@ -78,18 +80,20 @@ export function PaymentModal({ cart, checkout, onClose }: PaymentModalProps) {
   const splitQrisAmt = Math.max(0, summary.total - splitCashAmt);
 
   const printReceipt = () => {
+    if (!completedSale) return;
     const now = new Date();
     const receiptLocale = lang === "ID" ? "id-ID" : "en-US";
     const dateStr = now.toLocaleDateString(receiptLocale, { day: "2-digit", month: "long", year: "numeric" });
     const timeStr = now.toLocaleTimeString(receiptLocale, { hour: "2-digit", minute: "2-digit" });
-    const itemRows = items.map((item) =>
+    const itemRows = completedSale.lines.map((line) =>
       `<tr>
-        <td style="padding:4px 8px">${item.name}</td>
-        <td style="padding:4px 8px;text-align:center">${item.quantity}</td>
-        <td style="padding:4px 8px;text-align:right">${formatRupiah(item.price)}</td>
-        <td style="padding:4px 8px;text-align:right">${formatRupiah(item.price * item.quantity)}</td>
+        <td style="padding:4px 8px">${line.name}</td>
+        <td style="padding:4px 8px;text-align:center">${line.quantity}</td>
+        <td style="padding:4px 8px;text-align:right">${formatRupiah(line.price)}</td>
+        <td style="padding:4px 8px;text-align:right">${formatRupiah(line.lineTotal)}</td>
       </tr>`
     ).join("");
+    const { cash } = completedSale;
     const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${t("pos.receipt.title")}</title>
       <style>
         body { font-family: 'Courier New', monospace; font-size: 12px; max-width: 300px; margin: 0 auto; padding: 16px; }
@@ -103,14 +107,14 @@ export function PaymentModal({ cart, checkout, onClose }: PaymentModalProps) {
       </style></head><body>
       <h2>${t("pos.receipt.title")}</h2>
       <p class="center" style="font-size:11px;margin:2px 0">${dateStr} &mdash; ${timeStr}</p>
-      <p class="center" style="font-size:10px;margin:2px 0">${t("pos.receipt.id")}: ${lastTransaction?.id ?? "-"}</p>
+      <p class="center" style="font-size:10px;margin:2px 0">${t("pos.receipt.id")}: ${completedSale.transactionId}</p>
       <div class="divider"></div>
       <table style="width:100%;border-collapse:collapse">
         <thead><tr><th style="text-align:left">${t("pos.receipt.product")}</th><th>${t("pos.receipt.qty")}</th><th style="text-align:right">${t("pos.receipt.price")}</th><th style="text-align:right">${t("pos.receipt.subtotal_short")}</th></tr></thead>
         <tbody>${itemRows}</tbody>
         <tfoot>
-          <tr class="total-row"><td colspan="3">${t("pos.cart.total")}</td><td style="text-align:right">${formatRupiah(summary.total)}</td></tr>
-          ${method === "CASH" ? `<tr><td colspan="3">${t("pos.receipt.cash")}</td><td style="text-align:right">${formatRupiah(cashAmount)}</td></tr><tr><td colspan="3">${t("pos.receipt.change")}</td><td style="text-align:right">${formatRupiah(cashAmount - summary.total)}</td></tr>` : `<tr><td colspan="3">QRIS</td><td style="text-align:right">${t("pos.receipt.paid")}</td></tr>`}
+          <tr class="total-row"><td colspan="3">${t("pos.cart.total")}</td><td style="text-align:right">${formatRupiah(completedSale.total)}</td></tr>
+          ${cash ? `<tr><td colspan="3">${t("pos.receipt.cash")}</td><td style="text-align:right">${formatRupiah(cash.received)}</td></tr><tr><td colspan="3">${t("pos.receipt.change")}</td><td style="text-align:right">${formatRupiah(cash.change)}</td></tr>` : `<tr><td colspan="3">QRIS</td><td style="text-align:right">${t("pos.receipt.paid")}</td></tr>`}
         </tfoot>
       </table>
       <div class="footer"><div class="divider"></div><p>${t("pos.receipt.thanks")}</p><p>InsightSphere &mdash; ${t("pos.receipt.brand_tagline")}</p></div>
@@ -123,13 +127,15 @@ export function PaymentModal({ cart, checkout, onClose }: PaymentModalProps) {
     if (method === "CASH" && cashAmount < summary.total) return;
     if (method === "SPLIT" && (splitCashAmt <= 0 || splitCashAmt >= summary.total)) return;
 
+    // Salin sebelum checkout: processCheckout mengosongkan keranjang setelah berhasil.
+    const sale = { items, method, cashReceived: cashAmount };
     const result = await processCheckout(items, method === "SPLIT" ? "CASH" : method, clearCart);
-    if (result && result.success) {
-      setIsSuccess(true);
+    if (result?.success && result.data) {
+      setCompletedSale(buildCompletedSale(sale, result.data));
     }
   };
 
-  if (isSuccess) {
+  if (completedSale) {
     return (
       <div className={cn(Z.modal, "fixed inset-0 flex items-center justify-center p-4 bg-slate-900/80 backdrop-blur-xl animate-in fade-in duration-300")}>
         <div className={cn(R.xl, E["2xl"], "bg-white dark:bg-slate-900 w-full max-w-md p-10 text-center border border-slate-200 dark:border-slate-700 animate-in zoom-in-95 slide-in-from-bottom-4 duration-200")}>
@@ -142,11 +148,11 @@ export function PaymentModal({ cart, checkout, onClose }: PaymentModalProps) {
            <div className="bg-slate-50 dark:bg-slate-800 rounded-3xl p-6 mb-8 text-left border border-slate-100 dark:border-slate-700 italic">
               <div className="flex justify-between items-center mb-1">
                  <span className={cn(T.label, "text-slate-400")}>{t("pos.pay.txn_id")}</span>
-                 <span className={cn(T.code, "text-slate-900 dark:text-slate-100")}>{lastTransaction?.id.slice(0,8)}...</span>
+                 <span className={cn(T.code, "text-slate-900 dark:text-slate-100")}>{completedSale.transactionId.slice(0,8)}...</span>
               </div>
               <div className="flex justify-between items-center">
                  <span className={cn(T.label, "text-slate-400")}>{t("pos.pay.total")}</span>
-                 <span className={cn(T.h2, "text-slate-900 dark:text-slate-100 font-data")}>{formatRupiah(summary.total)}</span>
+                 <span className={cn(T.h2, "text-slate-900 dark:text-slate-100 font-data")}>{formatRupiah(completedSale.total)}</span>
               </div>
            </div>
 
