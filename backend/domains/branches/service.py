@@ -28,6 +28,23 @@ class BranchForbiddenError(ValueError):
     pass
 
 
+class BranchValidationError(ValueError):
+    def __init__(self, detail: Any):
+        super().__init__(str(detail))
+        self.detail = detail
+
+
+def _check_ml_store(db: Session, ml_store_nbr: Optional[int]) -> None:
+    if ml_store_nbr is not None and not branch_repo.kaggle_store_exists(db, ml_store_nbr):
+        raise BranchValidationError(
+            {
+                "code": "ML_STORE_NOT_FOUND",
+                "message": "ml_store_nbr is not a store in the forecasting data",
+                "ml_store_nbr": ml_store_nbr,
+            }
+        )
+
+
 def _utc_now() -> datetime:
     return datetime.now(timezone.utc)
 
@@ -188,7 +205,13 @@ def create_branch(db: Session, *, payload: BranchCreate, actor: User) -> Branch:
     _check_unique_store_nbr(db, store_nbr=payload.store_nbr)
     _check_unique_branch_code(db, branch_code=payload.branch_code)
 
-    branch = Branch(**payload.model_dump())
+    values = payload.model_dump()
+    if "ml_store_nbr" not in payload.model_fields_set:
+        # Default keputusan Opsi A: cabang bernomor sama dengan toko Kaggle dipetakan ke toko itu.
+        values["ml_store_nbr"] = payload.store_nbr if branch_repo.kaggle_store_exists(db, payload.store_nbr) else None
+    _check_ml_store(db, values["ml_store_nbr"])
+
+    branch = Branch(**values)
     db.add(branch)
     db.flush()
     _record_audit(
@@ -228,6 +251,8 @@ def update_branch(
                 "store_nbr": branch.store_nbr,
             }
         )
+    if values.get("ml_store_nbr") is not None:
+        _check_ml_store(db, values["ml_store_nbr"])
     if values.get("branch_code") is not None:
         _check_unique_branch_code(
             db,

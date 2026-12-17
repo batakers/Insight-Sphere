@@ -1,6 +1,7 @@
 import uuid
 
 from core.security import get_current_user_payload
+from domains.dataset.models import Store
 from domains.identity.models import User
 from domains.observability.models import AuditEvent
 from main import app
@@ -213,3 +214,57 @@ def test_deactivate_and_reactivate_branch(admin_client):
     assert reactivated.status_code == 200, reactivated.text
     assert reactivated.json()["is_active"] is True
     assert reactivated.json()["deleted_at"] is None
+
+
+
+def _kaggle_store(db_session, store_nbr):
+    db_session.add(Store(store_nbr=store_nbr, city="Quito", state="Pichincha", type="A", cluster=1))
+    db_session.commit()
+
+
+def test_create_branch_maps_ml_store_automatically_when_number_exists(admin_client, db_session):
+    _kaggle_store(db_session, 130)
+
+    mapped = admin_client.post("/branches", json=_payload(store_nbr=130, branch_code="ML-130"))
+    unmapped = admin_client.post("/branches", json=_payload(store_nbr=131, branch_code="ML-131"))
+
+    assert mapped.status_code == 201, mapped.text
+    assert mapped.json()["ml_store_nbr"] == 130
+    assert unmapped.status_code == 201, unmapped.text
+    assert unmapped.json()["ml_store_nbr"] is None
+
+
+def test_create_branch_accepts_explicit_or_empty_ml_store(admin_client, db_session):
+    _kaggle_store(db_session, 5)
+    _kaggle_store(db_session, 132)
+
+    chosen = admin_client.post("/branches", json={**_payload(store_nbr=132, branch_code="ML-132"), "ml_store_nbr": 5})
+    empty = admin_client.post("/branches", json={**_payload(store_nbr=133, branch_code="ML-133"), "ml_store_nbr": None})
+
+    assert chosen.status_code == 201, chosen.text
+    assert chosen.json()["ml_store_nbr"] == 5
+    assert empty.status_code == 201, empty.text
+    assert empty.json()["ml_store_nbr"] is None
+
+
+def test_branch_rejects_unknown_ml_store(admin_client):
+    created = admin_client.post("/branches", json={**_payload(store_nbr=134, branch_code="ML-134"), "ml_store_nbr": 999})
+
+    assert created.status_code == 400, created.text
+    assert created.json()["detail"]["code"] == "ML_STORE_NOT_FOUND"
+
+
+def test_update_branch_changes_or_clears_ml_store(admin_client, db_session):
+    _kaggle_store(db_session, 6)
+    created = admin_client.post("/branches", json=_payload(store_nbr=135, branch_code="ML-135"))
+    branch_id = created.json()["id"]
+
+    changed = admin_client.patch(f"/branches/{branch_id}", json={"ml_store_nbr": 6})
+    cleared = admin_client.patch(f"/branches/{branch_id}", json={"ml_store_nbr": None})
+    rejected = admin_client.patch(f"/branches/{branch_id}", json={"ml_store_nbr": 999})
+
+    assert changed.status_code == 200, changed.text
+    assert changed.json()["ml_store_nbr"] == 6
+    assert cleared.status_code == 200, cleared.text
+    assert cleared.json()["ml_store_nbr"] is None
+    assert rejected.status_code == 400, rejected.text

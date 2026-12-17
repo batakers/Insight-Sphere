@@ -7,6 +7,7 @@ from sqlalchemy import String, cast, or_
 from sqlalchemy.orm import Session
 
 from domains.branches.models import Branch
+from domains.dataset.models import Store
 from domains.branches.schemas import BranchStatus
 
 
@@ -57,3 +58,8 @@ def list_branches(
         .limit(limit)
         .all()
     )
+
+
+def kaggle_store_exists(db: Session, store_nbr: int) -> bool:
+    """True kalau `store_nbr` ada di data toko Kaggle (`stores`), referensi prediksi ML."""
+    return db.query(Store.id).filter(Store.store_nbr == store_nbr).first() is not None

@@ -33,6 +33,10 @@ def _raise_conflict(exc: service.BranchConflictError) -> None:
     raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=exc.detail) from exc
 
 
+def _raise_invalid(exc: service.BranchValidationError) -> None:
+    raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=exc.detail) from exc
+
+
 @router.get("", response_model=list[BranchResponse])
 def list_branches(
     status_filter: BranchStatus = Query(default="active", alias="status"),
@@ -81,6 +85,8 @@ def create_branch(
         _raise_forbidden(exc)
     except service.BranchConflictError as exc:
         _raise_conflict(exc)
+    except service.BranchValidationError as exc:
+        _raise_invalid(exc)
 
 
 @router.patch("/{branch_id}", response_model=BranchResponse)
@@ -98,6 +104,8 @@ def update_branch(
         _raise_forbidden(exc)
     except service.BranchConflictError as exc:
         _raise_conflict(exc)
+    except service.BranchValidationError as exc:
+        _raise_invalid(exc)
 
 
 @router.delete("/{branch_id}", response_model=BranchResponse)

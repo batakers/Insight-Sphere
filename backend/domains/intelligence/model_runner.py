@@ -9,6 +9,7 @@ from domains.intelligence.models import AIPredictionLog
 from domains.intelligence.stock_aggressive_predictor import StockAggressivePredictor
 from domains.intelligence.disaggregator import DemandDisaggregator
 from domains.intelligence.anomaly_detector import AnomalyDetector
+from domains.intelligence.branch_mapping import map_predictions_to_branches
 
 
 def run_daily_ml_batch(db_session: Session) -> dict[str, Any]:
@@ -20,8 +21,10 @@ def run_daily_ml_batch(db_session: Session) -> dict[str, Any]:
         # ── Stage 1: Family-Level Prediction (4 Horizons) ──
         print("\n📈 Stage 1: StockAggressivePredictor — Family × Store × 4 Horizons (GPU-Acceleration)")
         predictor = StockAggressivePredictor(db_session)
-        family_results = predictor.predict_latest()
-        print(f"  → {len(family_results)} prediksi family-level siap.\n")
+        kaggle_results = predictor.predict_latest()
+        # Prediksi per toko Kaggle disalin ke cabang lewat branches.ml_store_nbr.
+        family_results = map_predictions_to_branches(db_session, kaggle_results)
+        print(f"  → {len(kaggle_results)} prediksi toko Kaggle → {len(family_results)} prediksi cabang.\n")
 
         # ── Stage 2: Per-Item Disaggregation ──
         print("📦 Stage 2: Disaggregator — Distribusi ke Produk Individual")
