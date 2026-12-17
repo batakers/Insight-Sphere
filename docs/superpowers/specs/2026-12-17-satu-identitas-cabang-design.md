@@ -370,14 +370,42 @@ Satu PR per sesi, masing-masing dengan test:
     - FK `users`, `user_invites`, dan `report_exports` ke `branches`. Kode penulisnya belum memvalidasi `store_nbr`, jadi FK saja akan mengubah input salah menjadi error 500.
     - Pemindahan FK `audit_events` ke `branches`, karena audit finance masih memakai toko 1.
     - `cash_sessions.store_nbr` NOT NULL, karena API finance masih mengirim `store_id` palsu.
-- **PR 2b — Backend.**
-  - Checkout tidak lagi bergantung pada baris `stores` (`resolve_branch_id`), dan respons memuat `store_nbr`.
-  - Dashboard membaca `branches`.
-  - Finance memakai `store_nbr` (API dan audit), lalu `cash_sessions.store_nbr` dijadikan NOT NULL.
-  - User, undangan, dan export laporan divalidasi terhadap cabang aktif, lalu FK-nya dipasang. FK `audit_events` dipindah ke `branches`.
-  - Sebelum FK dan NOT NULL itu dipasang, backfill dijalankan ulang di revisi baru: baris yang ditulis setelah PR 2a (user dan undangan baru, sesi kas yang `store_nbr`-nya masih NULL) belum tercakup.
-  - Engine SQLite di `backend/tests/conftest.py` memakai `PRAGMA foreign_keys=ON`, dan fixture yang membuat stok ikut membuat baris `branches`.
-  - `model_runner` dan anomaly detector memakai `store_nbr` cabang dan `ml_store_nbr`.
+- **PR 2b — Backend** (revisi Alembic `a7b8c9d0e1f2`).
+  - **Backfill ulang** untuk data yang ditulis setelah PR 2a:
+    - `store_nbr` ≤ 0 di user dan undangan dikosongkan;
+    - `cash_sessions.store_nbr` diisi dari UUID palsu, `stores.id`, atau toko kasirnya, lalu dijadikan NOT NULL (migrasi berhenti kalau ada sesi yang tidak bisa dipetakan);
+    - cabang nonaktif dibuat untuk nomor yang hanya dipakai user, undangan, atau audit;
+    - filter export laporan yang tidak dikenal dikosongkan.
+  - **FK baru:** `users`, `user_invites`, dan `report_exports` ke `branches.store_nbr`. FK `audit_events` dipindah dari `stores` ke `branches`.
+  - **Kolom lama dibuat nullable:** `transactions.branch_id` dan `cash_sessions.store_id`, keduanya akan dihapus di PR 2d.
+  - **Checkout tidak lagi butuh baris `stores`.**
+    - Cabang diambil dari `branches`.
+    - `branch_id` kiriman client boleh berupa `branches.id` atau `stores.id` lama, dan harus milik cabang itu.
+    - Admin boleh mengirim `branch_id` saja.
+    - Respons memuat `store_nbr`.
+  - **Pembaca transaksi** (ringkasan, laporan, dashboard, anomaly detector) memakai `transactions.store_nbr`. Pembanding cabang di dashboard menampilkan cabang aktif beserta namanya.
+  - **Sesi kas:**
+    - cabangnya disimpan di `store_nbr`: kasir/inventory manager memakai tokonya sendiri, sedangkan admin/owner memilih `store_nbr` (atau `store_id` lama);
+    - cabang yang tidak dikenal atau nonaktif ditolak 400;
+    - audit memakai cabang sesi, tidak lagi toko 1.
+  - **Validasi cabang:**
+    - user dan undangan hanya boleh ditugaskan ke cabang aktif yang ada (400 `CABANG_TIDAK_VALID`);
+    - export laporan menolak filter cabang yang tidak dikenal.
+  - **API cabang:** `ml_store_nbr` bisa diisi atau dikosongkan. Kalau tidak dikirim saat membuat cabang, terisi otomatis kalau nomornya ada di data Kaggle. Toko Kaggle yang tidak ada ditolak 400 `ML_STORE_NOT_FOUND`.
+  - **ML:** prediksi per toko Kaggle disalin ke setiap cabang aktif yang `ml_store_nbr`-nya menunjuk toko itu, sebelum disaggregation. Prediksi toko Kaggle tanpa cabang tidak disimpan.
+  - **Test:** engine SQLite bersama memeriksa FK, dan `backend/tests/factories.py` membuat cabang untuk fixture.
+  - **Hasil review:**
+    - checkout menolak cabang nonaktif (400 `CABANG_TIDAK_AKTIF`), dan undangan untuk cabang yang dinonaktifkan tidak bisa diterima;
+    - petty cash di export laba-rugi mengikuti cabang sesi kas;
+    - skor anomali cabang tidak ikut daftar dan export prediksi;
+    - export SALES dan audit transaksi membawa `store_nbr`;
+    - downgrade berhenti kalau ada transaksi cabang tanpa baris `stores`.
+  - **Ditunda:**
+    - peringatan kalau tidak ada cabang aktif yang punya `ml_store_nbr` (batch ML menyimpan 0 prediksi);
+    - log nama user yang `store_nbr`-nya dikosongkan;
+    - FK `NOT VALID` lalu `VALIDATE` untuk tabel besar;
+    - aturan sesi kas saat kasir pindah cabang di tengah shift;
+    - memperbaiki `store_nbr` audit finance lama (masih tercatat toko 1).
 - **PR 2c — Frontend.**
   - `BranchFormModal`: `store_nbr` read-only saat edit, plus pilihan toko referensi ML.
   - Filter dan pembanding cabang di dashboard memakai nama cabang.
