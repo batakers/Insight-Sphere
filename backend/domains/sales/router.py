@@ -18,6 +18,7 @@ from core.security import (
 )
 from domains.identity.models import User
 from domains.sales.schemas import (
+    CheckoutResponse,
     TransactionCreate,
     TransactionResponse,
     TransactionBatchCreate,
@@ -49,7 +50,7 @@ def get_checkout_actor(
     )
 
 
-@router.post("/", response_model=TransactionResponse, status_code=201)
+@router.post("/", response_model=CheckoutResponse, status_code=201)
 def create_transaction(
     transaction: TransactionCreate,
     db: Session = Depends(get_db),

@@ -667,3 +667,57 @@ def test_batch_sync_without_time_uses_server_time(checkout_client, session_facto
     with session_factory() as db:
         transaction = db.query(Transaction).one()
         assert (transaction.date.isoformat(), transaction.time.isoformat()) == ("2026-12-20", "08:05:06")
+
+
+def test_checkout_response_lists_recorded_items_with_database_prices(checkout_client, session_factory):
+    first_id = _add_product(session_factory, sku="ITM-1", base_price=5_000.0, stock=10)
+    second_id = _add_product(session_factory, sku="ITM-2", base_price=7_500.0, stock=10)
+
+    response = checkout_client.post(
+        "/transactions/",
+        json=_transaction([_item(first_id, 2, unit_price=1.0), _item(second_id, 1, unit_price=1.0)]),
+    )
+
+    assert response.status_code == 201, response.text
+    data = response.json()
+    items = {row["product_id"]: row for row in data["items"]}
+    assert set(items) == {first_id, second_id}
+    assert (items[first_id]["quantity"], items[first_id]["unit_price_at_time"], items[first_id]["subtotal"]) == (
+        2,
+        5000.0,
+        10000.0,
+    )
+    assert (items[second_id]["quantity"], items[second_id]["unit_price_at_time"], items[second_id]["subtotal"]) == (
+        1,
+        7500.0,
+        7500.0,
+    )
+    assert sum(row["subtotal"] for row in data["items"]) == data["total_amount"] == 17500.0
+
+
+def test_checkout_retry_returns_same_items_and_time(checkout_client, session_factory, monkeypatch):
+    product_id = _add_product(session_factory, sku="ITM-3", base_price=5_000.0, stock=10)
+    payload = _without_date_and_time(_transaction([_item(product_id, 2)], client_txn_id="retry-items"))
+
+    _freeze_now(monkeypatch, datetime(2026, 12, 18, 9, 0, 0, tzinfo=WIB))
+    first = checkout_client.post("/transactions/", json=payload)
+    _freeze_now(monkeypatch, datetime(2026, 12, 18, 9, 5, 0, tzinfo=WIB))
+    second = checkout_client.post("/transactions/", json=payload)
+
+    assert first.status_code == 201, first.text
+    assert second.status_code == 201, second.text
+    for key in ("id", "items", "date", "time"):
+        assert second.json()[key] == first.json()[key]
+    assert first.json()["items"]
+    assert _transaction_count(session_factory) == 1
+
+
+def test_transaction_lists_do_not_include_items(checkout_client, admin_checkout_client, session_factory):
+    product_id = _add_product(session_factory, sku="ITM-4", base_price=5_000.0, stock=10)
+    checkout_client.post("/transactions/", json=_transaction([_item(product_id, 1)]))
+
+    for client, path in ((checkout_client, "/transactions/mine"), (admin_checkout_client, "/transactions/")):
+        response = client.get(path)
+        assert response.status_code == 200, response.text
+        assert response.json()
+        assert all("items" not in row for row in response.json())

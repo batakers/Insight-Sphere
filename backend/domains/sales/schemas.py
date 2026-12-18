@@ -95,6 +95,20 @@ class TransactionResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class TransactionItemResponse(BaseModel):
+    product_id: UUID
+    quantity: int
+    unit_price_at_time: float
+    subtotal: float
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class CheckoutResponse(TransactionResponse):
+    """Respons POST /transactions/: transaksi + barang yang tercatat (harga dari server)."""
+    items: List[TransactionItemResponse]
+
+
 class TransactionBatchCreate(BaseModel):
     transactions: List[TransactionCreate]
 
