@@ -135,10 +135,10 @@ export function PaymentModal({ cart, checkout, onClose }: PaymentModalProps) {
               </div>
               {completedSale.cash && (
                 <div className="flex justify-between items-center mt-3">
-                   <span className={cn(T.label, "text-slate-400")}>
+                   <span className={cn(T.label, completedSale.cash.change < 0 ? C.destructive.text : "text-slate-400")}>
                      {completedSale.cash.change < 0 ? t("pos.receipt.amount_due") : t("pos.pay.change")}
                    </span>
-                   <span className={cn(T.h2, "text-slate-900 dark:text-slate-100 font-data")}>
+                   <span className={cn(T.h2, "font-data", completedSale.cash.change < 0 ? C.destructive.text : "text-slate-900 dark:text-slate-100")}>
                      {formatRupiah(Math.abs(completedSale.cash.change))}
                    </span>
                 </div>
