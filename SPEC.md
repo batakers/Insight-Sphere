@@ -184,6 +184,90 @@ Status diperiksa pada 18 Desember 2026 dengan membaca kode dan menjalankan aplik
 - Pesan "berhasil" hanya muncul setelah server mengonfirmasi data tersimpan.
 - Fitur yang belum jadi disembunyikan. Jangan menampilkan data fiktif di luar mode demo.
 
+### 4.11 Tampilan dan merek
+
+Ini hasil redesign (Tahap 1R). Bagian yang belum diputuskan diberi tanda (usulan).
+
+- Aplikasi memakai merek sendiri, bukan merek Lisna, supaya bisa dijual ke toko lain.
+- **Nama: Ritma.** Diambil dari "ritme", yaitu irama harian toko: buka shift, berjualan, isi stok, tutup shift. Nama ini menggantikan "InsightSphere", yang sudah dipakai beberapa produk lain. Sebelum dipakai resmi, nama ini perlu dicek di PDKI (DJKI) dan dicek ketersediaan domainnya.
+- **Gaya logo** mengikuti contoh "odd staple": huruf kecil yang tebal dan membulat, hitam arang di atas lime, dengan satu tanda kecil yang bermakna. Logo harus tetap jelas di favicon 16 px, ikon aplikasi, sidebar, dan struk thermal 58 mm hitam-putih.
+- **Logo: "batang menyala".** Tandanya empat batang membulat seperti grafik, dan batang ketiga (tertinggi) menyala lime. Kata "ritma" ditulis dengan huruf kecil tebal (sketsa memakai Bricolage Grotesque ExtraBold).
+  - Lebar batang sama dengan tebal huruf. Jarak antarbatang setengah lebar batang. Batang tertinggi setinggi huruf "t".
+  - Versi warna:
+    - utama: arang di latar terang;
+    - di atas lime: arang, dengan batang menyala putih;
+    - di atas arang: huruf krem, batang abu-abu, batang menyala lime;
+    - satu warna hitam untuk struk thermal.
+  - Ikon aplikasi dan favicon hanya memakai tandanya. Di bawah 24 px, tanda disederhanakan menjadi tiga batang.
+  - Ruang kosong di sekeliling logo minimal dua kali lebar batang.
+  - Kontras: lime di atas arang sekitar 11:1, jadi aman. Lime di atas putih hanya sekitar 1,2:1, jadi lime tidak dipakai untuk teks atau garis di latar putih.
+- **Nuansa:** seperti karya design agency, santai, tidak kaku atau korporat, dan condong ke selera Gen Z, tapi fungsi dan tujuan setiap layar tetap jelas.
+  - **Gaya yang santai:** huruf judul besar dengan dua warna, sapaan dan teks yang ramai, tata letak bento (kartu beragam ukuran), lime sebagai aksen, ilustrasi dan animasi kecil, dan halaman kosong yang ramah.
+  - **Tetap serius:** angka, tabel, tombol uang (Bayar, Refund, Tutup shift), dan pesan error tampil jelas tanpa hiasan.
+  - Setiap layar menjawab satu pertanyaan, dan angka terpenting tampil paling besar.
+  - Navigasi selalu punya label teks, dan status tidak hanya ditandai dengan warna.
+- **Navigasi:** menu atas berbentuk pil untuk memilih kelompok halaman, ditambah rel ikon di kiri yang berisi halaman dalam kelompok itu.
+  - Setiap ikon di rel diberi label pendek di bawahnya, seperti rel di referensi palet, ditambah tooltip, supaya aturan "navigasi selalu berlabel" tetap terpenuhi.
+  - Rel terdiri dari dua pil putih. Pil atas berisi halaman di kelompok yang sedang dibuka. Pil bawah berisi alat yang ada di setiap halaman: mode gelap, bantuan, dan keluar.
+  - Bagian kanan atas berisi pilihan cabang, notifikasi, dan profil.
+  - Di ponsel, menu berubah menjadi tombol yang membuka kisi semua halaman.
+  - Halaman Kasir tetap layar penuh tanpa navigasi.
+  - Kelompok di menu atas, disetujui pemilik project pada 18 Des 2026:
+
+    | Menu atas | Halaman di rel | Peran utama |
+    |---|---|---|
+    | Beranda | Dashboard | semua |
+    | Penjualan | Kasir, Transaksi, Shift & kas, Antrian, Promo | kasir, pemilik |
+    | Stok | Inventaris, Pergerakan stok, Saran restok | manajer stok, pemilik |
+    | Laporan | Laporan, Penjelasan AI, MLOps (admin) | pemilik, admin |
+    | Pengaturan | Pengguna (admin), Cabang, Pengaturan, Profil | admin; Profil untuk semua |
+
+  - Setiap peran hanya melihat kelompok dan halaman yang boleh dibukanya (bagian 2).
+    - Kasir melihat Beranda, Penjualan (Kasir, transaksinya sendiri, shiftnya), dan Profil.
+    - Manajer stok melihat Beranda, Stok, dan Laporan.
+  - Halaman kasir mengutamakan kecepatan: target sentuh besar dan pintasan keyboard.
+  - **Tombol:**
+    - Satu tombol besar arang per layar untuk aksi utama, misalnya Bayar.
+    - Aksi yang berulang di banyak kartu memakai tombol bulat arang berikon, bukan pil bertulisan, supaya tidak bersaing dengan aksi utama.
+    - Target sentuh minimal 44 px.
+    - Lime tidak dipakai untuk tombol yang bersebelahan dengan chip lime, supaya tombol dan label tidak tertukar.
+- **Gaya bahasa:** ringkas, dan "kamu" hanya dipakai saat aplikasi menyapa pengguna. Tidak memakai "Anda".
+  - Contoh: "Shift ditutup. Selisih Rp 0.", "Belum ada penjualan hari ini", "Stok kamu menipis di 3 barang".
+  - Pesan untuk pelanggan, seperti WhatsApp antrian dan struk, berbicara atas nama toko dengan sapaan "Kak" (usulan). Contoh: "Halo Kak Rina, pesanan A-012 sudah selesai dan siap diambil."
+- **Palet** diambil persis dari gambar referensi "Health Records Dashboard" dengan mengukur nilai pikselnya, sesuai permintaan pemilik project, dan sudah disetujui (18 Des 2026). Kontras setiap pasangan sudah dicek dengan rumus WCAG.
+
+  | Peran | Terang (dari referensi) | Gelap (usulan, diturunkan dari terang) |
+  |---|---|---|
+  | Latar aplikasi | `#FFFFFF` | `#111113` |
+  | Kartu | `#FAFAFA` | `#1B1B1E` |
+  | Permukaan bertingkat di dalam kartu, sel tabel | `#F1F1F3` | `#232327` |
+  | Pil: menu, tanggal, tombol bersegmen, chip | `#EEEDF2` | `#26262B` |
+  | Cincin tombol ikon dan pil putih | `#E0E0E0` | `#2E2E33` |
+  | Garis pemisah | `#EBEBEE` | `#2A2A2F` |
+  | Teks utama | `#000000` | `#F5F5F7` |
+  | Arang: tombol utama, menu aktif, batang grafik | `#2E2D33`, teks di atasnya `#FFFFFF` | `#F5F5F7`, teks `#111113` |
+  | Teks kedua | `#66666A` (4,9:1 di pil) | `#A1A1A6` |
+  | Abu judul dua warna, hanya teks besar | `#8E8E91` (3,3:1) | — |
+  | Lime: aksen, item terpilih, kenaikan, status baik | `#D8FD68`, teks di atasnya `#2E2D33` (11,8:1) | `#D8FD68` |
+  | Merah: masalah (bukan dari referensi) | teks `#C4272C` (5,7:1), latar `#FDECEC` | teks `#FF6B6B`, latar `#2A1516` |
+  | Kuning tua: peringatan (bukan dari referensi) | teks `#8A5A00` (5,4:1), latar `#FEF3DC` | — |
+
+  - Hanya dua warna yang menyimpang dari referensi, dan keduanya karena terlalu pucat untuk teks. Abu label `#7A7A7A` (4,1:1) diganti `#66666A`. Abu judul `#9F9FA1` (2,6:1) diganti `#8E8E91`.
+  - Kartu `#FAFAFA` di atas latar putih, persis seperti referensi. Ada satu kartu sorotan lime per halaman, dan judul kartu diberi penanda kotak kecil lime. Ini menggantikan percobaan sebelumnya yang memakai abu-abu kehijauan (`#F3F4EF`) dan lime `#D4F45A`.
+  - Status "baik" memakai chip lime dengan teks arang (13:1), tanpa hijau terpisah. Status selalu disertai teks, tidak hanya warna.
+- **Huruf:**
+  - **Bricolage Grotesque** untuk logo, judul halaman, dan sapaan.
+  - **Geist** untuk semua teks UI, angka, dan tabel. Angka memakai lebar seragam (`tabular-nums`) supaya kolom uang rata.
+  - **Geist Mono** untuk kode seperti SKU dan nomor transaksi (usulan).
+  - Ketiganya gratis (lisensi OFL).
+- Lime hanya dipakai sebagai isian di belakang teks gelap: chip, item terpilih, dan batang yang disorot. Teks atau garis tipis berwarna lime di atas putih tidak terbaca, jadi tidak dipakai.
+- Merah khusus untuk masalah dan peringatan.
+- Bentuk mengikuti referensi dashboard dan POS yang dikirim pemilik project:
+  - sudut kartu besar;
+  - tombol, menu, input, dan chip berbentuk pil;
+  - tombol ikon bulat;
+  - ikon garis tipis (Lucide).
+
 ## 5. Arsitektur
 
 | Bagian | Teknologi | Lokasi |
@@ -243,6 +327,11 @@ Daftar endpoint tidak ditulis di sini supaya tidak usang. Lihat `http://localhos
 | WhatsApp antrian otomatis lewat Fonnte, saat pesanan dibuat dan saat selesai (18 Des 2026) | Rencana pemilik project. Jumlah pesan dibatasi untuk mengurangi risiko nomor diblokir |
 | Batch AI di Cloudflare Containers (18 Des 2026) | Kode Python yang ada bisa dipakai tanpa ditulis ulang, sekitar $5 per bulan, dan tetap bisa dipakai saat toko berjalan |
 | Repo acuan adalah `batakers/Insight-Sphere`; repo privat `batakers/InsightSphere` hanya referensi (18 Des 2026) | Repo privat itu versi lama dari Juni 2026 |
+| Redesign seluruh UI/UX sebelum melanjutkan sisa Tahap 1 (18 Des 2026) | Keputusan pemilik project |
+| Aplikasi memakai merek sendiri, bukan merek Lisna; palet lime, hitam arang, dan abu-abu muda (18 Des 2026) | Supaya aplikasinya bisa dijual ke toko lain dengan mereknya sendiri |
+| Navigasi: menu atas berbentuk pil dan rel ikon berlabel (18 Des 2026) | Pilihan pemilik project, paling dekat dengan referensi desain |
+| Huruf: Bricolage Grotesque untuk judul dan logo, Geist untuk teks UI dan angka (18 Des 2026) | Kepribadian Gen Z dibawa huruf judul, sedangkan data tetap jelas dan kolom angka rata |
+| Nama merek: Ritma, dengan logo bergaya "odd staple" (18 Des 2026) | InsightSphere, Laci, Rapi, Beres, Inventra, Tilla, Nera, dan Tara sudah dipakai produk lain. Ritma pendek, tidak norak, dan tidak mengikat produk ke satu jenis toko. |
 | Folder `Design System/` dihapus; acuan tampilan adalah file token di `frontend/src/app/lib/` (18 Des 2026) | Token itulah yang dipakai aplikasi, sedangkan sebagian isi folder itu sudah tidak cocok dengan tampilan |
 
 ## 7. Urutan kerja
@@ -259,7 +348,7 @@ Satu PR untuk satu bagian yang bisa dicoba sendiri. Centang di PR yang sama deng
 
 ### Tahap 1 — Kasir benar
 
-Urutan: layar sukses dan struk dulu, lalu diskon, lalu penjualan terhubung ke shift.
+Urutan: layar sukses dan struk dulu (selesai), lalu redesign UI/UX (Tahap 1R), lalu diskon, lalu penjualan terhubung ke shift.
 
 - [x] Layar sukses menampilkan total dan kembalian (atau kurang bayar) yang tercatat di server. Struk thermal 58 mm menampilkan barang, total, pembayaran, serta tanggal dan jam yang tercatat di server.
 - [ ] Diskon ikut tercatat beserta nama pemberinya, dan kasir tidak bisa memberi diskon. Sekarang pelanggan membayar Rp 67.500 dan database mencatat Rp 75.000.
@@ -268,6 +357,22 @@ Urutan: layar sukses dan struk dulu, lalu diskon, lalu penjualan terhubung ke sh
 - [ ] Sembunyikan Refund, Layanan, dan Antrian sampai benar-benar berfungsi. Hapus bayar Split, yang sekarang tercatat sebagai tunai penuh.
 
 **Selesai kalau:** buka shift → jual dengan diskon → cetak struk → tutup shift menghasilkan selisih Rp 0.
+
+### Tahap 1R — Redesign UI/UX
+
+Dikerjakan sebelum sisa Tahap 1. Desain disepakati dulu, baru kodenya dikerjakan.
+
+- [x] Peta semua halaman: 12 halaman utama, 6 halaman akun, kerangka navigasi, dan layar baru dari keputusan bagian 4.
+- [x] Pedoman merek (bagian 4.11): nama Ritma, logo "batang menyala", huruf, palet, dan gaya bahasa.
+- [x] Kerangka navigasi: menu atas berbentuk pil, rel ikon berlabel, dan lima kelompok halaman (bagian 4.11).
+- [ ] Token: warna, huruf, sudut, jarak, bayangan, dalam mode terang dan gelap.
+- [ ] Desain per halaman, termasuk layar baru: PIN atasan, buka/tutup shift, refund, layanan dan antrian, promo, saran restok. Semua contoh tampilan ada di canvas desain "Ritma — Dashboard pemilik" di claude.ai (https://claude.ai/artifact/BP3suPA12SN1mU1aXikcRv), yang baru bisa dibuka pemilik project.
+  - [x] Dashboard pemilik, dengan tata letak Monitor grid (18 Des 2026).
+  - [x] Kasir layar penuh (18 Des 2026). Kartu produk bertempat foto dengan tombol bulat arang "+" (44 px). Barang yang sudah di keranjang menampilkan tombol − / + berukuran 44 px di baris sendiri.
+  - [x] Minta diskon dengan PIN atasan, buka shift, tutup shift dengan hitung buta (dua langkah), serta sukses bayar dengan pratinjau struk 58 mm (18 Des 2026).
+    - Struk mencetak nama toko, bukan Ritma, ditambah baris kecil "dibuat dengan ritma" di bawahnya.
+    - Di layar sukses, kembalian tampil paling besar. Panel pesanan memuat antrian ditunggu, promo otomatis, tombol "Minta diskon · PIN atasan", dan bayar Tunai/QRIS. Chip antrian hari ini ada di bawah.
+- [ ] Urutan penerapan ke kode.
 
 ### Tahap 2 — Halaman operasional tersambung
 
