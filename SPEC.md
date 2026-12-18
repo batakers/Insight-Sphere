@@ -372,6 +372,11 @@ Dikerjakan sebelum sisa Tahap 1. Desain disepakati dulu, baru kodenya dikerjakan
   - [x] Minta diskon dengan PIN atasan, buka shift, tutup shift dengan hitung buta (dua langkah), serta sukses bayar dengan pratinjau struk 58 mm (18 Des 2026).
     - Struk mencetak nama toko, bukan Ritma, ditambah baris kecil "dibuat dengan ritma" di bawahnya.
     - Di layar sukses, kembalian tampil paling besar. Panel pesanan memuat antrian ditunggu, promo otomatis, tombol "Minta diskon · PIN atasan", dan bayar Tunai/QRIS. Chip antrian hari ini ada di bawah.
+  - [x] Grup Penjualan: Riwayat transaksi, Shift & kas, Antrian, Promo (18 Des 2026). Keempatnya memakai menu atas dan rel Penjualan yang sama, dibuat sebagai komponen bersama di canvas.
+    - Riwayat transaksi: tabel dan detail berdampingan. Transaksi berdiskon dan refund diberi tanda di tabel. Refund butuh PIN atasan.
+    - Shift & kas: semua shift hari ini dalam satu tabel, dan shift yang selisih ada paling atas. Panel detail berisi rincian hitung buta dan catatan kasir. Kas kecil tampil per catatan.
+    - Antrian: papan per cabang dengan kolom Menunggu, Dikerjakan, Siap diambil, dan Diambil. Antrian yang lewat janji diberi tanda merah dan tombol untuk mengabari pelanggan lewat WA.
+    - Promo: daftar promo berjalan, terjadwal, dan selesai, lengkap dengan jumlah pemakaian dan total potongan. Formulir promo baru: persen atau nominal; untuk barang, kategori, atau layanan; semua cabang atau cabang pilihan; waktu mulai dan selesai dalam WIB. Ada pratinjau harga di kasir.
 - [ ] Urutan penerapan ke kode.
 
 ### Tahap 2 — Halaman operasional tersambung
