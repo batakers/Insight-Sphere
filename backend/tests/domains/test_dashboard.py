@@ -1,7 +1,8 @@
-from datetime import datetime, time, timezone
+from datetime import time
 
 import pytest
 
+from core import clock
 from domains.dataset.models import Store
 from domains.inventory.models import Product
 from domains.sales.models import Transaction, TransactionItem
@@ -28,7 +29,7 @@ def test_dashboard_overview_aggregates_today_branch_comparison(admin_client, db_
     add_branch(db_session, store.store_nbr)
     db_session.flush()
 
-    now = datetime.now(timezone.utc)
+    now = clock.now_wib()
     db_session.add(
         Transaction(
             branch_id=store.id,
@@ -58,7 +59,7 @@ def test_dashboard_overview_aggregates_today_branch_comparison(admin_client, db_
 @pytest.fixture
 def two_stores_with_sales(db_session):
     """Hari ini (UTC): toko 1 omzet 10.000 (2 item), toko 2 omzet 70.000 (5 item)."""
-    today = datetime.now(timezone.utc).date()
+    today = clock.today_wib()
     product = Product(
         sku="DASH-SCOPE-SKU",
         name="Dash Scope Item",

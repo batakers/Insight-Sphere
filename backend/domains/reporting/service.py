@@ -21,6 +21,7 @@ import pandas as pd
 from sqlalchemy import Date, func
 from sqlalchemy.orm import Session
 
+from core import clock
 from domains.finance.models import PettyCashTransaction, CashSession
 from domains.intelligence.models import AIPredictionLog
 from domains.inventory.models import Inventory, Product, StockMovement
@@ -40,8 +41,8 @@ logger = logging.getLogger(__name__)
 # ============================================================
 
 def _resolve_period(period: ExportPeriod) -> Tuple[date, date]:
-    """Hitung (start_date, end_date) inklusif relatif terhadap hari ini (UTC)."""
-    today = datetime.now(timezone.utc).date()
+    """Hitung (start_date, end_date) inklusif relatif terhadap hari ini (WIB)."""
+    today = clock.today_wib()
     if period == ExportPeriod.WEEK:
         start = today - timedelta(days=7)
     elif period == ExportPeriod.MONTH:

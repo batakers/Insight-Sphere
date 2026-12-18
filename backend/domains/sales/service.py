@@ -6,10 +6,11 @@ Bisa di-test tanpa menyalakan server.
 from dataclasses import dataclass
 from sqlalchemy.orm import Session
 from sqlalchemy import func
-from datetime import date, datetime, timezone
+from datetime import date, datetime
 from typing import Iterable, Optional
 from uuid import UUID
 
+from core import clock
 from core.clock import now_wib
 from domains.sales.models import Transaction
 from domains.sales import repository as sales_repo
@@ -258,7 +259,7 @@ def get_today_summary(
     `branch_id` di response: filter cabang ("GLOBAL" = tanpa filter cabang);
     `store_nbr`: filter toko (None = semua toko).
     """
-    today_date = datetime.now(timezone.utc).date()
+    today_date = clock.today_wib()
     
     query = db.query(
         func.count(Transaction.id).label("total_transactions"),
