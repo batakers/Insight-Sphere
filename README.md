@@ -6,8 +6,8 @@ Sistem Point of Sale (POS) untuk UMKM multi-cabang dengan fokus pada keamanan ka
 - **Backend:** Python 3.12, FastAPI, SQLAlchemy 2.1 + Alembic, PostgreSQL (driver psycopg2),
   Redis + Celery, model ML (XGBoost, LightGBM, SHAP). Kode domain di `backend/domains/<domain>/`.
 - **Frontend:** Next.js (App Router) di `frontend/`.
-- **Aturan kerja:** [`PROJECT_RULES.md`](PROJECT_RULES.md) (arsitektur) dan [`AGENTS.md`](AGENTS.md)
-  (pedoman untuk AI agent). Rencana kerja aktif ada di `docs/superpowers/plans/`.
+- **Tujuan, aturan bisnis, dan urutan kerja:** [`SPEC.md`](SPEC.md).
+- **Pedoman untuk AI agent:** [`AGENTS.md`](AGENTS.md).
 
 ## Struktur singkat
 
@@ -16,7 +16,7 @@ backend/            FastAPI app (main.py), domains/, alembic/, scripts/, tests/
   requirements.txt  dependency runtime; requirements-dev.txt untuk test & lint
   constraints.txt   versi terkunci yang lulus test (pakai dengan -c)
 frontend/           Next.js app, tests/ (node:test + Playwright)
-docs/               dokumen produk, rencana, runbook staging
+docs/research/      notebook eksplorasi data untuk model AI
 .githooks/          pre-commit gate (opt-in)
 .claude/            SessionStart hook untuk Claude Code cloud session
 ```
@@ -124,9 +124,44 @@ git config core.hooksPath .githooks
 ```
 
 Pre-commit menjalankan typecheck frontend, `ruff`, dan pytest smoke sesuai file yang di-stage.
-Detail di [`.githooks/README.md`](.githooks/README.md).
+Hook hanya memeriksa, tidak mengubah file. Untuk mematikannya:
+
+```bash
+git config --unset core.hooksPath
+```
 
 ## Deploy staging
 
-Lihat [`docs/deployment/STAGING_RUNBOOK.md`](docs/deployment/STAGING_RUNBOOK.md)
-(Render + Vercel + Neon + Upstash).
+Backend di Render, frontend di Vercel, PostgreSQL di Neon, Redis di Upstash. Nilai rahasia hanya
+diisi di dashboard masing-masing layanan, jangan di-commit.
+
+**1. Backend (Render, Docker).** Root directory `backend`, health check `/health` (lihat `render.yaml`).
+
+| Variabel | Nilai |
+| --- | --- |
+| `APP_ENV` | `staging` |
+| `DATABASE_URL` | Connection string Neon |
+| `SECRET_KEY` | Nilai acak, minimal 32 karakter |
+| `REDIS_URL` | URL Upstash |
+| `FRONTEND_URL` | URL Vercel |
+
+**2. Migrasi database.** Arahkan `DATABASE_URL` ke Neon, lalu jalankan:
+
+```bash
+cd backend && alembic upgrade head
+```
+
+**3. Frontend (Vercel).** Root directory `frontend`, install `npm ci`, build `npm run build`.
+Isi `BACKEND_INTERNAL_URL` dan `NEXT_PUBLIC_API_URL` dengan URL Render, dan
+`NEXT_PUBLIC_ENABLE_QUERY_DEVTOOLS` dengan `false`.
+
+**4. Cek setelah deploy:**
+
+- `/health` di Render menjawab 200 dengan `"database":"connected"`.
+- Halaman login di Vercel terbuka, dan login dengan akun khusus staging berhasil.
+- Login dengan password salah tidak menampilkan detail error internal.
+- Skenario di [`SPEC.md`](SPEC.md) bagian 1 berjalan.
+
+**5. Kalau harus mundur.** Pakai rollback deployment di Vercel dan Render. Untuk database, buat
+restore point di Neon sebelum migrasi dan kembali ke sana. Pakai `alembic downgrade` hanya kalau
+migrasinya aman untuk data.

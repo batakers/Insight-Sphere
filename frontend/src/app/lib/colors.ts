@@ -3,9 +3,6 @@
  * ===========================
  * Single source of truth for semantic color usage across the application.
  *
- * Design rationale, palette policy, dark mode rules, and migration guide:
- *   → See Design System/COLORS.md
- *
  * Usage:
  *   import { C } from "@/app/lib/colors";
  *   import { cn } from "@/app/lib/utils";

@@ -1,6 +1,6 @@
 """Helper observability untuk Mode Cermin.
 
-Future-work item dari `docs/Mirror Mode.md` §11:
+Helper pengawasan Mode Cermin (SPEC.md bagian 2):
 - Monitoring alert kalau `MIRROR_BLOCKED` di production lewat threshold.
 - Retention policy `audit_events` (default 90 hari rolling).
 

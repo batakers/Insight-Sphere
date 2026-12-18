@@ -13,7 +13,6 @@ import { C } from "@/app/lib/colors";
 
 /**
  * Forbidden — 403 Access Denied page.
- * Ref: PATTERNS.md §9.2
  *
  * Rendered by Next.js App Router when a page throws a forbidden() error,
  * or used directly by RouteGuard for role-based access control.

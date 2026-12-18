@@ -6,7 +6,6 @@ import { CHART_TOOLTIP } from "@/app/lib/charts";
 
 /**
  * ChartTooltip — Standardized Recharts custom tooltip component.
- * Ref: CHARTS.md §6.4
  *
  * Usage with Recharts <Tooltip>:
  *   <Tooltip

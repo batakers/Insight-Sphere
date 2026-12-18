@@ -4,11 +4,6 @@
  * Single source of truth untuk layout dimensions: header height,
  * sidebar width, content max-widths, page template tokens.
  *
- * Companion:
- *   - Design System/NAVIGATION.md   (sidebar, header anatomy)
- *   - Design System/RESPONSIVE.md   (breakpoints, containers)
- *   - Design System/PATTERNS.md     (page template structure)
- *
  * Architecture:
  *   - `LAYOUT_PX.*`      — Numeric pixel values (for JS, inline style)
  *   - `LAYOUT_CLASS.*`   — Tailwind class strings

@@ -14,7 +14,6 @@ interface PageHeaderProps {
 
 /**
  * PageHeader — standard top-of-page header.
- * Ref: BREADCRUMBS.md §9.3, PATTERNS.md §2
  *
  * Layout: left = title + optional subtitle | right = optional action buttons.
  * Responds to md breakpoint (stacks on mobile, row on desktop).

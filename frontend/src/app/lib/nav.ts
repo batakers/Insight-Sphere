@@ -4,11 +4,6 @@
  * Single source of truth untuk sidebar, header, command palette,
  * tabs, stepper, breadcrumbs, dan page header.
  *
- * Design rationale, anatomy, prohibited patterns, migration guide:
- *   → See Design System/NAVIGATION.md
- *   → See Design System/TABS.md
- *   → See Design System/BREADCRUMBS.md
- *
  * Architecture:
  *   - `SIDEBAR.*`      — Aside + logo + nav links + footer + collapse
  *   - `HEADER.*`       — Sticky top bar + clusters + icon button

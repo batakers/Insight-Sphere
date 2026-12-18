@@ -4,12 +4,6 @@
  * Single source of truth untuk alerts, empty states, loading (spinner/progress).
  * Toast config lives in `components/ui/sonner.tsx` (sonner wrapper).
  *
- * Design rationale, anatomy, prohibited patterns, migration guide:
- *   → See Design System/ALERTS.md
- *   → See Design System/EMPTY_STATES.md
- *   → See Design System/TOASTS.md
- *   → See Design System/LOADING.md
- *
  * Architecture:
  *   - `ALERT.*`    — Inline alert banners (5 variants + 3 sizes + close)
  *   - `EMPTY.*`    — Empty state wrapper + iconBox + title + description + size

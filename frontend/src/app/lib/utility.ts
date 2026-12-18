@@ -5,11 +5,6 @@
  * cursor, opacity scale, border widths, ring widths, backdrop blur,
  * transform presets, outline visibility.
  *
- * Companion:
- *   - Design System/A11Y.md          (focus visibility)
- *   - Design System/MOTION.md        (transitions)
- *   - Design System/ELEVATION.md     (shadows)
- *
  * Architecture:
  *   - `CURSOR.*`     — Cursor types (pointer, not-allowed, etc.)
  *   - `OPACITY.*`    — Semantic opacity scale (muted, subtle, disabled)

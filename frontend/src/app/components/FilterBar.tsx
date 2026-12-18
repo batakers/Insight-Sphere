@@ -24,7 +24,6 @@ interface FilterBarProps {
 
 /**
  * FilterBar — standard page-level filter + search + action bar.
- * Ref: PATTERNS.md §4.4
  *
  * Anatomy:
  *   [Search input] [filter slots...] ... [action buttons]

@@ -8,7 +8,6 @@ import { useTranslation } from "@/app/i18n";
 
 /**
  * Stepper — Multi-step progress indicator.
- * Ref: TABS.md §3, NAVIGATION.md §4
  *
  * Supports horizontal (default) and vertical orientation.
  * Completed steps show a checkmark; active step has ring highlight.

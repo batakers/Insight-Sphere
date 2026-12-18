@@ -5,7 +5,7 @@ Revises: f6a7b8c9d0e1
 Create Date: 2026-12-17 02:00:00.000000
 
 Lanjutan `f6a7b8c9d0e1`. Lihat
-docs/superpowers/specs/2026-12-17-satu-identitas-cabang-design.md (bagian 8, PR 2b).
+SPEC.md bagian 4.5 dan 6 (PR 2b).
 
 Backfill diulang untuk data yang ditulis setelah PR 2a, lalu:
 - `users.store_nbr` dan `user_invites.store_nbr` <= 0 dikosongkan (bukan nomor cabang).

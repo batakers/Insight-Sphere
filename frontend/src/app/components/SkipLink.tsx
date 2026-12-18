@@ -5,7 +5,7 @@ import { useTranslation } from "@/app/i18n";
 
 /**
  * SkipLink — Keyboard accessibility skip-to-content link.
- * Ref: A11Y.md §4.7, WCAG 2.1 SC 2.4.1
+ * Ref: WCAG 2.1 SC 2.4.1
  *
  * Visually hidden by default; becomes visible on keyboard focus.
  * Must be the FIRST focusable element inside the layout wrapper.

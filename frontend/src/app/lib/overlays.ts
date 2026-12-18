@@ -4,9 +4,6 @@
  * Single source of truth untuk floating overlays:
  * Popover, Tooltip, HoverCard, DropdownMenu, ContextMenu.
  *
- * Design rationale, mental model, prohibited patterns, migration guide:
- *   → See Design System/OVERLAYS.md
- *
  * Architecture:
  *   - `POPOVER.*`       — Click-triggered content panel (form, picker, filter)
  *   - `TOOLTIP.*`       — Hover-triggered text label (dark surface, high contrast)

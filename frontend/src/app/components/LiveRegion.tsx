@@ -6,7 +6,7 @@ import { LIVE_REGION } from "@/app/lib/a11y";
 
 /**
  * LiveRegion — ARIA live region for screen reader announcements.
- * Ref: A11Y.md §16, WCAG 2.1 SC 4.1.3
+ * Ref: WCAG 2.1 SC 4.1.3
  *
  * Renders an invisible (sr-only) container that announces content changes
  * to screen readers without interrupting user flow.
