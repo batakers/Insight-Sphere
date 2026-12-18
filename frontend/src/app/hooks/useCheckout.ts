@@ -56,15 +56,12 @@ export function useCheckout() {
     
     try {
       // 1. Prepare Payload
-      const now = new Date();
       const clientTxnId = pendingTxnId.current ?? crypto.randomUUID();
       pendingTxnId.current = clientTxnId;
       const payload: StoreTransactionCreate = {
         // Kita kirim store_nbr karena frontend biasanya punya ini dari Auth.
         // Backend akan menangani resolusi ke branch_id (UUID).
         store_nbr: user.storeNbr, 
-        date: now.toISOString().split("T")[0],
-        time: now.toTimeString().split(" ")[0],
         payment_method: paymentMethod,
         cashier_id: user.id,
         client_txn_id: clientTxnId,
