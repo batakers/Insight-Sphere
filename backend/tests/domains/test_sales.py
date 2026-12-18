@@ -1,10 +1,13 @@
 import uuid
-from datetime import date, datetime, time, timezone
+from datetime import date, datetime, time
 
 import pytest
 
+from core import clock
+from core.clock import WIB
 from domains.dataset.models import Store
 from domains.inventory.models import Inventory
+from domains.sales import service as sales_service
 from domains.sales.models import Transaction
 from tests.factories import add_branch, add_sale_today
 
@@ -76,7 +79,9 @@ def test_create_transaction_and_summary(admin_client, db_session):
     assert "total_revenue" in data
 
 
-def test_transactions_summary_range_authorized(admin_client, db_session):
+def test_transactions_summary_range_authorized(admin_client, db_session, monkeypatch):
+    # Server yang menetapkan tanggal checkout, jadi bekukan jamnya ke 2026-05-05 WIB.
+    monkeypatch.setattr(sales_service, "now_wib", lambda: datetime(2026, 5, 5, 10, 0, tzinfo=WIB))
     prod_res = admin_client.post("/inventory/products", json={
         "sku": "SUM-TXN-SKU-2", "name": "Summary Item 2", "family": "G", "category": "C",
         "base_price": 10000.0, "cost_price": 7000.0
@@ -166,8 +171,8 @@ def test_create_transaction_validation_errors(admin_client):
 
 @pytest.fixture
 def two_stores_with_sales(db_session):
-    """Toko 1 (omzet 10.000) dan toko 2 (omzet 70.000), keduanya hari ini (UTC)."""
-    today = datetime.now(timezone.utc).date()
+    """Toko 1 (omzet 10.000) dan toko 2 (omzet 70.000), keduanya hari ini (WIB)."""
+    today = clock.today_wib()
     stores = {}
     for store_nbr, amount in ((1, 10000.0), (2, 70000.0)):
         store = Store(store_nbr=store_nbr, city="Kota", state="Prov", type="A", cluster=1)
@@ -297,3 +302,39 @@ def test_today_summary_counts_branch_without_stores_row(login_as, db_session):
     assert response.status_code == 200, response.text
     assert response.json()["total_transactions"] == 1
     assert response.json()["total_revenue"] == 5000.0
+
+
+def test_today_figures_follow_wib_date_after_midnight(admin_client, db_session, monkeypatch):
+    """Pukul 00:30 WIB tanggal WIB sudah berganti, padahal UTC masih hari sebelumnya."""
+    frozen = datetime(2026, 5, 6, 0, 30, tzinfo=WIB)
+    monkeypatch.setattr(clock, "now_wib", lambda: frozen)
+    monkeypatch.setattr(sales_service, "now_wib", lambda: frozen)
+    product_id = admin_client.post("/inventory/products", json={
+        "sku": "WIB-MIDNIGHT-SKU", "name": "Midnight Item", "family": "G", "category": "C",
+        "base_price": 10000.0, "cost_price": 7000.0,
+    }).json()["id"]
+    store_nbr = _create_store_inventory(db_session, product_id)
+
+    checkout = admin_client.post("/transactions/", json={
+        "store_nbr": store_nbr,
+        "payment_method": "CASH",
+        "items": [{
+            "product_id": product_id, "quantity": 3,
+            "unit_price_at_time": 10000.0, "version_at_transaction": 1,
+        }],
+    })
+    assert checkout.status_code in [200, 201], checkout.text
+    assert checkout.json()["date"] == "2026-05-06"
+
+    summary = admin_client.get("/transactions/summary/today").json()
+    assert summary["date"] == "2026-05-06"
+    assert summary["total_transactions"] == 1
+    assert summary["total_revenue"] == 30000
+
+    overview = admin_client.get("/dashboard/overview").json()
+    assert overview["today"]["transactions"] == 1
+    assert overview["today"]["revenue"] == 30000
+    assert overview["today"]["items_sold"] == 3
+    branch = next(b for b in overview["branch_comparison"] if b["store_nbr"] == store_nbr)
+    assert branch["transactions"] == 1
+    assert branch["revenue"] == 30000

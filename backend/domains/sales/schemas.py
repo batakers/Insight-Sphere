@@ -4,6 +4,7 @@ Sales Domain Schemas — Kontrak validasi data transaksi.
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from typing import List, Optional
 from datetime import date, time
+from datetime import date as DateValue, time as TimeValue
 from uuid import UUID
 
 
@@ -44,8 +45,11 @@ class TransactionItemCreate(BaseModel):
 class TransactionCreate(BaseModel):
     branch_id: Optional[UUID] = None
     store_nbr: Optional[int] = Field(None, description="Nomor toko (alternatif untuk branch_id)")
-    date: date
-    time: time
+    date: Optional[DateValue] = Field(
+        default=None,
+        description="Diisi server (WIB) untuk checkout biasa; dipakai apa adanya hanya di /transactions/batch.",
+    )
+    time: Optional[TimeValue] = Field(default=None, description="Lihat `date`.")
     payment_method: str = Field(..., min_length=1)
     cashier_id: UUID | None = None
     cash_session_id: UUID | None = None
@@ -89,6 +93,20 @@ class TransactionResponse(BaseModel):
     client_txn_id: Optional[str] = None
     
     model_config = ConfigDict(from_attributes=True)
+
+
+class TransactionItemResponse(BaseModel):
+    product_id: UUID
+    quantity: int
+    unit_price_at_time: float
+    subtotal: float
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class CheckoutResponse(TransactionResponse):
+    """Respons POST /transactions/: transaksi + barang yang tercatat (harga dari server)."""
+    items: List[TransactionItemResponse]
 
 
 class TransactionBatchCreate(BaseModel):

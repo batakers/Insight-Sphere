@@ -48,8 +48,8 @@ export interface CartItem {
  */
 export interface TransactionCreate {
   branch_id: string;
-  date: string; // Format: YYYY-MM-DD
-  time: string; // Format: HH:mm:ss
+  date?: string; // Format: YYYY-MM-DD. Opsional: server menetapkan (WIB) untuk checkout biasa.
+  time?: string; // Format: HH:mm:ss. Opsional: server menetapkan (WIB) untuk checkout biasa.
   payment_method: "CASH" | "QRIS";
   cashier_id?: string;
   client_txn_id?: string; // Untuk Idempotency/Offline Sync
@@ -69,6 +69,13 @@ export interface TransactionItemCreate {
   version_at_transaction: number; // Untuk validation Optimistic Locking di backend
 }
 
+export interface TransactionItemResponse {
+  product_id: string;
+  quantity: number;
+  unit_price_at_time: number;
+  subtotal: number;
+}
+
 export interface TransactionResponse {
   id: string;
   branch_id?: string | null;
@@ -79,6 +86,7 @@ export interface TransactionResponse {
   cashier_id?: string | null;
   cash_session_id?: string | null;
   client_txn_id?: string | null;
+  items?: TransactionItemResponse[]; // Barang yang tercatat (harga server)
   _mock?: boolean;
 }
 

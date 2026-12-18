@@ -1,8 +1,7 @@
-from datetime import datetime, timezone
-
 from sqlalchemy import and_, func
 from sqlalchemy.orm import Session
 
+from core import clock
 from domains.dashboard.schemas import (
     DashboardBranchComparisonItem,
     DashboardInventory,
@@ -18,7 +17,7 @@ from domains.sales.service import get_today_summary
 
 
 def _get_today_items_sold(db: Session, store_nbr: int | None = None) -> int:
-    today_date = datetime.now(timezone.utc).date()
+    today_date = clock.today_wib()
     query = (
         db.query(func.sum(TransactionItem.quantity))
         .join(Transaction, TransactionItem.transaction_id == Transaction.id)
@@ -37,7 +36,7 @@ def _stock_health_percent(safe_count: int, total_products: int) -> int:
 
 
 def _get_branch_comparison(db: Session, stock_health: int, store_nbr: int | None = None):
-    today_date = datetime.now(timezone.utc).date()
+    today_date = clock.today_wib()
     query = (
         db.query(
             Branch.store_nbr.label("store_nbr"),
