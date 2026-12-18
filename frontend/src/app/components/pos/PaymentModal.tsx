@@ -96,6 +96,7 @@ export function PaymentModal({ cart, checkout, onClose }: PaymentModalProps) {
       },
       receiptLocale,
       new Date(),
+      formatRupiah,
     );
     const w = window.open("", "_blank", "width=400,height=600");
     if (w) { w.document.write(html); w.document.close(); w.focus(); w.print(); w.close(); }

@@ -41,12 +41,12 @@ const sale = (overrides = {}) => ({
 const printedAt = new Date("2026-01-05T03:00:00Z");
 
 test("receipt is laid out for 58 mm paper", () => {
-  const html = buildReceiptHtml(sale(), labels, "id-ID", printedAt);
+  const html = buildReceiptHtml(sale(), labels, "id-ID", printedAt, formatRupiah);
   assert.match(html, /size: 58mm/);
 });
 
 test("receipt shows recorded total, cash and change", () => {
-  const html = buildReceiptHtml(sale(), labels, "id-ID", printedAt);
+  const html = buildReceiptHtml(sale(), labels, "id-ID", printedAt, formatRupiah);
   assert.ok(html.includes(formatRupiah(12_000)));
   assert.ok(html.includes(formatRupiah(20_000)));
   assert.ok(html.includes(formatRupiah(8_000)));
@@ -59,6 +59,7 @@ test("receipt escapes product names", () => {
     labels,
     "id-ID",
     printedAt,
+    formatRupiah,
   );
   assert.ok(html.includes("&lt;b&gt;Pulpen &amp; Tinta&lt;/b&gt;"));
   assert.ok(!html.includes("<b>Pulpen"));
@@ -70,13 +71,14 @@ test("receipt date is the recorded WIB date", () => {
     labels,
     "id-ID",
     printedAt,
+    formatRupiah,
   );
   assert.ok(html.includes("18 Desember 2026"));
   assert.ok(html.includes("00.30"));
 });
 
 test("receipt falls back to the print time without a recorded time", () => {
-  const html = buildReceiptHtml(sale({ recordedAt: null }), labels, "en-US", printedAt);
+  const html = buildReceiptHtml(sale({ recordedAt: null }), labels, "en-US", printedAt, formatRupiah);
   assert.ok(html.includes("2026"));
   assert.ok(html.includes("January"));
 });
@@ -87,6 +89,7 @@ test("receipt shows the amount due, not a negative change, when cash is short", 
     labels,
     "id-ID",
     printedAt,
+    formatRupiah,
   );
   assert.ok(html.includes("Kurang bayar"));
   assert.ok(html.includes(formatRupiah(2_000)));
@@ -94,7 +97,7 @@ test("receipt shows the amount due, not a negative change, when cash is short", 
 });
 
 test("receipt shows the paid marker for non-cash sales", () => {
-  const html = buildReceiptHtml(sale({ method: "QRIS", cash: null }), labels, "id-ID", printedAt);
+  const html = buildReceiptHtml(sale({ method: "QRIS", cash: null }), labels, "id-ID", printedAt, formatRupiah);
   assert.ok(html.includes("QRIS"));
   assert.ok(html.includes("Lunas"));
   assert.ok(!html.includes("Kembalian"));

@@ -3,9 +3,8 @@
  *
  * Fungsi murni: seluruh isi struk (barang, total, tunai, kembalian, tanggal,
  * jam) datang dari `CompletedSale`, yaitu data yang dicatat server.
- * Import memakai path relatif agar bisa dites dengan node:test.
+ * Tanpa import nilai: pemformat uang disuntikkan agar bisa dites dengan node:test.
  */
-import { formatRupiah } from "./format.ts";
 import type { CompletedSale } from "./pos-completed-sale";
 
 export interface ReceiptLabels {
@@ -24,6 +23,8 @@ export interface ReceiptLabels {
   thanks: string;
   tagline: string;
 }
+
+export type MoneyFormatter = (value: number) => string;
 
 export type ReceiptLocale = "id-ID" | "en-US";
 
@@ -71,7 +72,7 @@ function formatPrinted(printedAt: Date, locale: ReceiptLocale): { dateStr: strin
   };
 }
 
-function paymentRows(sale: CompletedSale, labels: ReceiptLabels): string {
+function paymentRows(sale: CompletedSale, labels: ReceiptLabels, formatMoney: MoneyFormatter): string {
   const row = (label: string, value: string) =>
     `<tr><td colspan="3">${escapeHtml(label)}</td><td class="num">${escapeHtml(value)}</td></tr>`;
 
@@ -80,8 +81,8 @@ function paymentRows(sale: CompletedSale, labels: ReceiptLabels): string {
   }
   const { received, change } = sale.cash;
   const settle =
-    change < 0 ? row(labels.amountDue, formatRupiah(Math.abs(change))) : row(labels.change, formatRupiah(change));
-  return row(labels.cash, formatRupiah(received)) + settle;
+    change < 0 ? row(labels.amountDue, formatMoney(Math.abs(change))) : row(labels.change, formatMoney(change));
+  return row(labels.cash, formatMoney(received)) + settle;
 }
 
 export function buildReceiptHtml(
@@ -89,6 +90,7 @@ export function buildReceiptHtml(
   labels: ReceiptLabels,
   locale: ReceiptLocale,
   printedAt: Date,
+  formatMoney: MoneyFormatter,
 ): string {
   const stamp =
     (sale.recordedAt && formatRecorded(sale.recordedAt, locale)) || formatPrinted(printedAt, locale);
@@ -98,8 +100,8 @@ export function buildReceiptHtml(
       (line) => `<tr>
         <td class="name">${escapeHtml(line.name)}</td>
         <td class="qty">${line.quantity}</td>
-        <td class="num">${escapeHtml(formatRupiah(line.price))}</td>
-        <td class="num">${escapeHtml(formatRupiah(line.lineTotal))}</td>
+        <td class="num">${escapeHtml(formatMoney(line.price))}</td>
+        <td class="num">${escapeHtml(formatMoney(line.lineTotal))}</td>
       </tr>`,
     )
     .join("");
@@ -129,8 +131,8 @@ export function buildReceiptHtml(
   <thead><tr><th>${escapeHtml(labels.product)}</th><th>${escapeHtml(labels.qty)}</th><th>${escapeHtml(labels.price)}</th><th>${escapeHtml(labels.subtotal)}</th></tr></thead>
   <tbody>${itemRows}</tbody>
   <tfoot>
-    <tr class="total-row"><td colspan="3">${escapeHtml(labels.total)}</td><td class="num">${escapeHtml(formatRupiah(sale.total))}</td></tr>
-    ${paymentRows(sale, labels)}
+    <tr class="total-row"><td colspan="3">${escapeHtml(labels.total)}</td><td class="num">${escapeHtml(formatMoney(sale.total))}</td></tr>
+    ${paymentRows(sale, labels, formatMoney)}
   </tfoot>
 </table>
 <div class="footer"><div class="divider"></div><p>${escapeHtml(labels.thanks)}</p><p>InsightSphere &mdash; ${escapeHtml(labels.tagline)}</p></div>
