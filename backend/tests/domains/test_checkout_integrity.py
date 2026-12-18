@@ -12,7 +12,7 @@ SQLite dijalankan dengan `PRAGMA foreign_keys=ON` supaya FK (mis. stok dan
 transaksi ke `branches.store_nbr`) ikut diuji, seperti di Postgres.
 """
 import uuid
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
@@ -20,6 +20,7 @@ from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from core.clock import WIB
 from core.database import Base, get_db
 from core.security import get_current_user_payload
 from domains.branches.models import Branch
@@ -586,3 +587,83 @@ def test_checkout_audit_event_records_branch(admin_checkout_client, session_fact
         audit = db.query(AuditEvent).filter(AuditEvent.event_type == "TRANSACTION_CREATED").one()
         assert audit.store_nbr == OTHER_STORE_NBR
         assert audit.event_data["store_nbr"] == OTHER_STORE_NBR
+
+
+def _freeze_now(monkeypatch, moment):
+    monkeypatch.setattr(sales_service, "now_wib", lambda: moment)
+
+
+def _without_date_and_time(payload):
+    return {key: value for key, value in payload.items() if key not in ("date", "time")}
+
+
+def test_checkout_records_server_time_in_wib(checkout_client, session_factory, monkeypatch):
+    # 00:30 WIB sudah tanggal 18, padahal di UTC masih tanggal 17.
+    _freeze_now(monkeypatch, datetime(2026, 12, 18, 0, 30, tzinfo=WIB))
+    product_id = _add_product(session_factory, sku="WIB-1", base_price=5_000.0, stock=10)
+
+    response = checkout_client.post(
+        "/transactions/",
+        json=_transaction([_item(product_id, 1)], date="2026-12-17", time="23:59:00"),
+    )
+
+    assert response.status_code == 201, response.text
+    data = response.json()
+    assert (data["date"], data["time"]) == ("2026-12-18", "00:30:00")
+    with session_factory() as db:
+        transaction = db.query(Transaction).one()
+        assert (transaction.date.isoformat(), transaction.time.isoformat()) == ("2026-12-18", "00:30:00")
+
+
+def test_checkout_accepts_payload_without_date_and_time(checkout_client, session_factory, monkeypatch):
+    _freeze_now(monkeypatch, datetime(2026, 12, 18, 9, 15, 42, 987654, tzinfo=WIB))
+    product_id = _add_product(session_factory, sku="WIB-2", base_price=5_000.0, stock=10)
+
+    response = checkout_client.post(
+        "/transactions/",
+        json=_without_date_and_time(_transaction([_item(product_id, 1)])),
+    )
+
+    assert response.status_code == 201, response.text
+    data = response.json()
+    assert (data["date"], data["time"]) == ("2026-12-18", "09:15:42")
+
+
+def test_batch_sync_keeps_offline_sale_time(checkout_client, session_factory, monkeypatch):
+    _freeze_now(monkeypatch, datetime(2026, 12, 20, 8, 0, tzinfo=WIB))
+    product_id = _add_product(session_factory, sku="WIB-3", base_price=5_000.0, stock=10)
+
+    response = checkout_client.post(
+        "/transactions/batch",
+        json={
+            "transactions": [
+                _transaction([_item(product_id, 1)], client_txn_id="offline-time", date="2026-12-16", time="10:00:00")
+            ]
+        },
+    )
+
+    assert response.status_code == 207, response.text
+    assert response.json()["synced"] == 1
+    with session_factory() as db:
+        transaction = db.query(Transaction).one()
+        assert (transaction.date.isoformat(), transaction.time.isoformat()) == ("2026-12-16", "10:00:00")
+
+
+def test_batch_sync_without_time_uses_server_time(checkout_client, session_factory, monkeypatch):
+    _freeze_now(monkeypatch, datetime(2026, 12, 20, 8, 5, 6, tzinfo=WIB))
+    product_id = _add_product(session_factory, sku="WIB-4", base_price=5_000.0, stock=10)
+
+    response = checkout_client.post(
+        "/transactions/batch",
+        json={
+            "transactions": [
+                _without_date_and_time(_transaction([_item(product_id, 1)], client_txn_id="offline-no-time"))
+            ]
+        },
+    )
+
+    assert response.status_code == 207, response.text
+    assert response.json()["synced"] == 1
+    with session_factory() as db:
+        transaction = db.query(Transaction).one()
+        assert (transaction.date.isoformat(), transaction.time.isoformat()) == ("2026-12-20", "08:05:06")

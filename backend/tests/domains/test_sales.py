@@ -3,8 +3,10 @@ from datetime import date, datetime, time, timezone
 
 import pytest
 
+from core.clock import WIB
 from domains.dataset.models import Store
 from domains.inventory.models import Inventory
+from domains.sales import service as sales_service
 from domains.sales.models import Transaction
 from tests.factories import add_branch, add_sale_today
 
@@ -76,7 +78,9 @@ def test_create_transaction_and_summary(admin_client, db_session):
     assert "total_revenue" in data
 
 
-def test_transactions_summary_range_authorized(admin_client, db_session):
+def test_transactions_summary_range_authorized(admin_client, db_session, monkeypatch):
+    # Server yang menetapkan tanggal checkout, jadi bekukan jamnya ke 2026-05-05 WIB.
+    monkeypatch.setattr(sales_service, "now_wib", lambda: datetime(2026, 5, 5, 10, 0, tzinfo=WIB))
     prod_res = admin_client.post("/inventory/products", json={
         "sku": "SUM-TXN-SKU-2", "name": "Summary Item 2", "family": "G", "category": "C",
         "base_price": 10000.0, "cost_price": 7000.0

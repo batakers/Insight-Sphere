@@ -10,6 +10,7 @@ from datetime import date, datetime, timezone
 from typing import Iterable, Optional
 from uuid import UUID
 
+from core.clock import now_wib
 from domains.sales.models import Transaction
 from domains.sales import repository as sales_repo
 from domains.identity.constants import ADMIN_OWNER_ROLES
@@ -151,12 +152,19 @@ def deduct_item_stock(db: Session, item: TransactionItemCreate, store_nbr: Optio
     )
 
 
+def stamp_time(transaction_data: TransactionCreate, now: datetime) -> TransactionCreate:
+    """Salinan transaksi dengan tanggal dan jam dari `now` (WIB, tanpa mikrodetik)."""
+    return transaction_data.model_copy(update={"date": now.date(), "time": now.time().replace(microsecond=0)})
+
+
 def create_single_transaction(db: Session, transaction_data: TransactionCreate, actor: CheckoutActor):
     """
     [HARDENED] Buat satu transaksi baru atas nama `actor` dengan atomic stock deduction.
     Menggunakan Optimistic Locking untuk menangani Race Condition, harga dari
     database, dan rollback eksplisit kalau ada item yang gagal.
     """
+    # Checkout biasa: jam ditentukan server, bukan jam perangkat kasir.
+    transaction_data = stamp_time(transaction_data, now_wib())
     return _create_authorized_transaction(db, authorize_checkout(transaction_data, actor))
 
 
@@ -201,6 +209,9 @@ def sync_offline_transactions(db: Session, batch: TransactionBatchCreate, actor:
         try:
             # Otorisasi dulu supaya cek duplikat tidak membuka id transaksi toko lain.
             tx = authorize_checkout(tx, actor)
+            # Penjualan offline memakai jam perangkat; server mengisi hanya kalau kosong.
+            if tx.date is None or tx.time is None:
+                tx = stamp_time(tx, now_wib())
             # Cek idempotency dulu sebelum create
             if tx.client_txn_id:
                 existing = sales_repo.get_transaction_by_client_id(db, tx.client_txn_id)
