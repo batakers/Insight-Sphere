@@ -40,9 +40,33 @@ const sale = (overrides = {}) => ({
 
 const printedAt = new Date("2026-01-05T03:00:00Z");
 
-test("receipt is laid out for 58 mm paper", () => {
+test("receipt keeps the 48 mm body and no invalid page size", () => {
   const html = buildReceiptHtml(sale(), labels, "id-ID", printedAt, formatRupiah);
-  assert.match(html, /size: 58mm/);
+  assert.match(html, /width: 48mm/);
+  assert.match(html, /@page \{ margin: 0 \}/);
+  assert.doesNotMatch(html, /size: 58mm/);
+});
+
+test("receipt puts the name on its own row and qty x price beside the subtotal", () => {
+  const html = buildReceiptHtml(sale(), labels, "id-ID", printedAt, formatRupiah);
+  assert.match(html, /<div class="name">Air Mineral<\/div>/);
+  assert.match(html, /<span class="calc">2 x 6\.000<\/span><span class="num">12\.000<\/span>/);
+});
+
+test("receipt item rows drop the currency prefix, total rows keep it", () => {
+  const html = buildReceiptHtml(sale(), labels, "id-ID", printedAt, formatRupiah);
+  const items = [...html.matchAll(/<div class="item">[\s\S]*?<\/div><\/div>/g)].map((m) => m[0]);
+  assert.equal(items.length, 1);
+  assert.ok(!items[0].includes(formatRupiah(0).slice(0, 2)));
+  assert.ok(html.includes(`<span class="num">${formatRupiah(12_000)}</span>`));
+  assert.ok(html.includes(`<span class="num">${formatRupiah(20_000)}</span>`));
+});
+
+test("money values never wrap and only the name may break", () => {
+  const html = buildReceiptHtml(sale(), labels, "id-ID", printedAt, formatRupiah);
+  assert.match(html, /\.num, \.calc \{[^}]*white-space: nowrap/);
+  assert.match(html, /\.name \{[^}]*word-break: break-word/);
+  assert.doesNotMatch(html, /body \{[^}]*word-break/);
 });
 
 test("receipt shows recorded total, cash and change", () => {

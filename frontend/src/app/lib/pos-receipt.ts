@@ -24,12 +24,12 @@ export interface ReceiptLabels {
   tagline: string;
 }
 
-export type MoneyFormatter = (value: number) => string;
+/** Sama bentuknya dengan `formatRupiah`; `noPrefix` membuang awalan "Rp ". */
+export type MoneyFormatter = (value: number, options?: { noPrefix?: boolean }) => string;
 
 export type ReceiptLocale = "id-ID" | "en-US";
 
 const RECEIPT_PRINT = {
-  pageWidth: "58mm",
   contentWidth: "48mm",
   borderColor: "black",
 } as const;
@@ -72,17 +72,20 @@ function formatPrinted(printedAt: Date, locale: ReceiptLocale): { dateStr: strin
   };
 }
 
-function paymentRows(sale: CompletedSale, labels: ReceiptLabels, formatMoney: MoneyFormatter): string {
-  const row = (label: string, value: string) =>
-    `<tr><td colspan="3">${escapeHtml(label)}</td><td class="num">${escapeHtml(value)}</td></tr>`;
+function summaryRow(label: string, value: string, extraClass = ""): string {
+  return `<div class="row${extraClass}"><span>${escapeHtml(label)}</span><span class="num">${escapeHtml(value)}</span></div>`;
+}
 
+function paymentRows(sale: CompletedSale, labels: ReceiptLabels, formatMoney: MoneyFormatter): string {
   if (!sale.cash) {
-    return row(sale.method === "SPLIT" ? "SPLIT" : "QRIS", labels.paid);
+    return summaryRow(sale.method === "SPLIT" ? "SPLIT" : "QRIS", labels.paid);
   }
   const { received, change } = sale.cash;
   const settle =
-    change < 0 ? row(labels.amountDue, formatMoney(Math.abs(change))) : row(labels.change, formatMoney(change));
-  return row(labels.cash, formatMoney(received)) + settle;
+    change < 0
+      ? summaryRow(labels.amountDue, formatMoney(Math.abs(change)))
+      : summaryRow(labels.change, formatMoney(change));
+  return summaryRow(labels.cash, formatMoney(received)) + settle;
 }
 
 export function buildReceiptHtml(
@@ -96,45 +99,34 @@ export function buildReceiptHtml(
     (sale.recordedAt && formatRecorded(sale.recordedAt, locale)) || formatPrinted(printedAt, locale);
 
   const itemRows = sale.lines
-    .map(
-      (line) => `<tr>
-        <td class="name">${escapeHtml(line.name)}</td>
-        <td class="qty">${line.quantity}</td>
-        <td class="num">${escapeHtml(formatMoney(line.price))}</td>
-        <td class="num">${escapeHtml(formatMoney(line.lineTotal))}</td>
-      </tr>`,
-    )
+    .map((line) => {
+      const calc = `${line.quantity} x ${formatMoney(line.price, { noPrefix: true })}`;
+      return `<div class="item"><div class="name">${escapeHtml(line.name)}</div><div class="row"><span class="calc">${escapeHtml(calc)}</span><span class="num">${escapeHtml(formatMoney(line.lineTotal, { noPrefix: true }))}</span></div></div>`;
+    })
     .join("");
 
   return `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${escapeHtml(labels.title)}</title>
 <style>
-  @page { size: ${RECEIPT_PRINT.pageWidth} auto; margin: 0 }
-  body { font-family: 'Courier New', monospace; font-size: 10px; width: ${RECEIPT_PRINT.contentWidth}; margin: 0 auto; padding: 2mm 0; word-break: break-word; }
+  @page { margin: 0 }
+  body { font-family: 'Courier New', monospace; font-size: 10px; width: ${RECEIPT_PRINT.contentWidth}; margin: 0 auto; padding: 2mm 0; }
   h2 { text-align: center; font-size: 12px; margin: 0 0 4px; }
-  .center { text-align: center; margin: 2px 0; }
+  .center { text-align: center; margin: 2px 0; overflow-wrap: anywhere; }
   .divider { border-top: 1px dashed ${RECEIPT_PRINT.borderColor}; margin: 6px 0; }
-  table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-  th { border-bottom: 1px solid ${RECEIPT_PRINT.borderColor}; padding: 2px 0; font-size: 9px; text-align: right; }
-  th:first-child { text-align: left; width: 30%; }
-  td { padding: 2px 0; vertical-align: top; }
-  td.name { text-align: left; word-break: break-word; }
-  td.qty { text-align: center; }
-  td.num { text-align: right; }
-  .total-row td { font-weight: bold; border-top: 1px dashed ${RECEIPT_PRINT.borderColor}; padding-top: 4px; }
+  .item { padding: 2px 0; }
+  .name { text-align: left; word-break: break-word; }
+  .row { display: flex; justify-content: space-between; gap: 2mm; padding: 1px 0; }
+  .num, .calc { white-space: nowrap; }
+  .num { text-align: right; }
+  .total { font-weight: bold; border-top: 1px dashed ${RECEIPT_PRINT.borderColor}; margin-top: 4px; padding-top: 4px; }
   .footer { text-align: center; margin-top: 8px; font-size: 9px; }
 </style></head><body>
 <h2>${escapeHtml(labels.title)}</h2>
 <p class="center">${escapeHtml(stamp.dateStr)} &mdash; ${escapeHtml(stamp.timeStr)}</p>
 <p class="center">${escapeHtml(labels.id)}: ${escapeHtml(sale.transactionId)}</p>
 <div class="divider"></div>
-<table>
-  <thead><tr><th>${escapeHtml(labels.product)}</th><th>${escapeHtml(labels.qty)}</th><th>${escapeHtml(labels.price)}</th><th>${escapeHtml(labels.subtotal)}</th></tr></thead>
-  <tbody>${itemRows}</tbody>
-  <tfoot>
-    <tr class="total-row"><td colspan="3">${escapeHtml(labels.total)}</td><td class="num">${escapeHtml(formatMoney(sale.total))}</td></tr>
-    ${paymentRows(sale, labels, formatMoney)}
-  </tfoot>
-</table>
+<div class="items">${itemRows}</div>
+${summaryRow(labels.total, formatMoney(sale.total), " total")}
+${paymentRows(sale, labels, formatMoney)}
 <div class="footer"><div class="divider"></div><p>${escapeHtml(labels.thanks)}</p><p>InsightSphere &mdash; ${escapeHtml(labels.tagline)}</p></div>
 </body></html>`;
 }
