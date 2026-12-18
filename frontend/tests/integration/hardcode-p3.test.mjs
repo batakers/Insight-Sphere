@@ -46,8 +46,10 @@ test("P3 removes one-off XAI layout tweaks covered by tokens", () => {
 test("P3 removes raw preview and receipt colors from audited modals", () => {
   const exportShare = read("src/app/components/ExportShareModal.tsx");
   const paymentModal = read("src/app/components/pos/PaymentModal.tsx");
+  const receipt = read("src/app/lib/pos-receipt.ts");
 
   assert.doesNotMatch(exportShare, /#(?:[0-9a-fA-F]{3,8})\b/);
   assert.doesNotMatch(paymentModal, /#000\b/);
-  assert.match(paymentModal, /RECEIPT_PRINT/);
+  assert.doesNotMatch(receipt, /#000\b/);
+  assert.match(receipt, /RECEIPT_PRINT/);
 });
