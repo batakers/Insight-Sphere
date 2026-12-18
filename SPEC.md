@@ -377,6 +377,12 @@ Dikerjakan sebelum sisa Tahap 1. Desain disepakati dulu, baru kodenya dikerjakan
     - Shift & kas: semua shift hari ini dalam satu tabel, dan shift yang selisih ada paling atas. Panel detail berisi rincian hitung buta dan catatan kasir. Kas kecil tampil per catatan.
     - Antrian: papan per cabang dengan kolom Menunggu, Dikerjakan, Siap diambil, dan Diambil. Antrian yang lewat janji diberi tanda merah dan tombol untuk mengabari pelanggan lewat WA.
     - Promo: daftar promo berjalan, terjadwal, dan selesai, lengkap dengan jumlah pemakaian dan total potongan. Formulir promo baru: persen atau nominal; untuk barang, kategori, atau layanan; semua cabang atau cabang pilihan; waktu mulai dan selesai dalam WIB. Ada pratinjau harga di kasir.
+  - [x] Grup Stok: Inventaris, Pergerakan stok, Saran restok (18 Des 2026). Ketiganya memakai menu atas yang sama dan rel Stok.
+    - Status stok per cabang ada tiga: habis (stok 0, merah), kritis (stok ≤ minimum, kuning), dan pesan ulang (stok ≤ batas pesan, abu-abu). Warnanya makin kuat makin mendesak. Kuning untuk kritis sama dengan kartu Stok kritis di dashboard.
+    - Inventaris: tabel barang × 10 cabang, diurutkan dari yang paling kritis. Baris yang dipilih terbuka dan menampilkan foto, SKU, harga jual dan modal, minimum dan batas pesan, total stok, serta tombol Transfer, Opname, dan Ubah barang. Layanan dibuka lewat tombol Layanan karena tidak punya stok. Usulan: manajer stok hanya melihat satu kolom, yaitu cabangnya sendiri.
+    - Pergerakan stok: pilihan untuk menampilkan catatan staf atau penjualan dari kasir. Ada filter Masuk, Transfer, Pemakaian, Rusak, dan Opname. Tiap baris menampilkan jumlah, sisa stok, dan siapa yang mencatat. Formulir "Catat pergerakan" menampilkan pratinjau stok kedua cabang sebelum disimpan.
+    - Saran restok: urutan berdasarkan perkiraan kapan barang habis, dihitung dari penjualan 4 minggu terakhir. Usulan rumus saran beli: 2 minggu penjualan + minimum − stok sekarang, dibulatkan per dus. Panel detail berisi grafik penjualan per minggu, alasan dalam kalimat biasa, jumlah beli yang bisa diubah, dan pilihan transfer dari cabang yang stoknya cukup. Usulan: tombol "Unduh daftar belanja" untuk barang yang dipilih, dan pilihan "Model AI · data contoh" untuk saran versi demo.
+  - Dashboard pemilik: baris stok kritis sekarang menyebut barang yang sudah habis (Buku Gambar A4, Cempaka Putih) agar sama dengan layar Kasir.
 - [ ] Urutan penerapan ke kode.
 
 ### Tahap 2 — Halaman operasional tersambung
