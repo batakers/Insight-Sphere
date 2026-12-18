@@ -261,7 +261,7 @@ Satu PR untuk satu bagian yang bisa dicoba sendiri. Centang di PR yang sama deng
 
 Urutan: layar sukses dan struk dulu, lalu diskon, lalu penjualan terhubung ke shift.
 
-- [x] Layar sukses dan struk menampilkan barang, total, dan kembalian yang benar, dari data yang tercatat di server. Struk untuk printer thermal 58 mm.
+- [x] Layar sukses menampilkan total dan kembalian (atau kurang bayar) yang tercatat di server. Struk thermal 58 mm menampilkan barang, total, pembayaran, serta tanggal dan jam yang tercatat di server.
 - [ ] Diskon ikut tercatat beserta nama pemberinya, dan kasir tidak bisa memberi diskon. Sekarang pelanggan membayar Rp 67.500 dan database mencatat Rp 75.000.
 - [x] Tanggal transaksi memakai waktu Jakarta (WIB) dan ditentukan server, termasuk ringkasan "hari ini".
 - [ ] Penjualan terhubung ke shift, dan kasir wajib membuka shift dulu. Sekarang semua transaksi tercatat tanpa shift.
