@@ -6,7 +6,6 @@ import { A11Y } from "@/app/lib/a11y";
 
 /**
  * VisuallyHidden — Renders content visible only to screen readers.
- * Ref: A11Y.md §16
  *
  * Uses `sr-only` Tailwind utility (clip + 1px box). Content is in the
  * accessibility tree but invisible to sighted users.

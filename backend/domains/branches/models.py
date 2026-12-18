@@ -10,7 +10,7 @@ class Branch(AbstractBase):
 
     Master data cabang operasional. `store_nbr` adalah kunci bisnis cabang: stok,
     transaksi, dan sesi kas merujuk `branches.store_nbr` (lihat
-    docs/superpowers/specs/2026-12-17-satu-identitas-cabang-design.md, Opsi A).
+    SPEC.md bagian 4.5, Opsi A).
     `stores` tetap data Kaggle untuk ML; `ml_store_nbr` memetakan cabang ke toko
     Kaggle yang polanya dipakai untuk prediksi.
     """

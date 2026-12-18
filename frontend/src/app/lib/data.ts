@@ -5,11 +5,6 @@ import { Z } from "@/app/lib/elevation";
  * ===================================
  * Single source of truth untuk table, badge, avatar, KPI, dan trend indicator.
  *
- * Design rationale, anatomy, prohibited patterns, migration guide:
- *   → See Design System/TABLES.md
- *   → See Design System/BADGES.md
- *   → See Design System/KPI.md
- *
  * Architecture:
  *   - `TABLE.*`  — Table wrapper + head + body + rows + cells + pagination
  *   - `BADGE.*`  — Badge base + 4 size tiers + 7 variant + role
@@ -308,7 +303,7 @@ export const KPI = {
     xl: "text-4xl font-black text-slate-900 dark:text-slate-100 tabular-nums",
   },
 
-  /** Icon box (top-right corner of KPI). Mirror CARDS.md §3.3 pattern. */
+  /** Icon box (top-right corner of KPI). */
   iconBox: {
     success: "p-2 rounded-xl bg-emerald-50 dark:bg-emerald-900/30",
     warning: "p-2 rounded-xl bg-amber-50 dark:bg-amber-900/30",

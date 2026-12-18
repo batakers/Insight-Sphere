@@ -3,9 +3,6 @@
  * ================================
  * Single source of truth for all typography usage across the application.
  *
- * Design rationale, tier definitions, and migration guide:
- *   → See Design System/TYPOGRAPHY.md
- *
  * Usage:
  *   import { T } from "@/app/lib/typography";
  *   import { cn } from "@/app/lib/utils";

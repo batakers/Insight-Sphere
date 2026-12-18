@@ -3,9 +3,6 @@
  * =========================================================
  * Breakpoint tokens + useBreakpoint hook + device detection helpers.
  *
- * Design rationale, full device matrix, print patterns:
- *   → See Design System/RESPONSIVE.md
- *
  * Architecture:
  *   - `BREAKPOINTS.*` — breakpoint tokens in px (matches Tailwind defaults)
  *   - `MEDIA.*`       — media query strings (for inline CSS-in-JS or matchMedia)
@@ -82,7 +79,6 @@ export const MEDIA = {
 
 /**
  * Max-width class strings per container type.
- * See RESPONSIVE.md §6.1.
  */
 export const CONTAINER = {
   /** Auth pages (login, signup, forgot-password). */
@@ -100,7 +96,7 @@ export const CONTAINER = {
   /** Narrow article (docs, policy). */
   article: "max-w-3xl mx-auto",
 
-  /** Responsive side padding (aligned with RESPONSIVE.md §6.2). */
+  /** Responsive side padding. */
   padX: "px-4 md:px-6 lg:px-8",
 
   /** Responsive vertical padding. */
@@ -116,7 +112,6 @@ export const CONTAINER = {
 
 /**
  * Common print stylesheet class helpers.
- * See RESPONSIVE.md §8.
  */
 export const PRINT = {
   /** Hide on print (show only on screen). */
@@ -255,7 +250,6 @@ export function getViewportWidth(): number {
 
 /**
  * Common responsive patterns — ready-to-use class strings.
- * See RESPONSIVE.md §7.1 for rationale.
  */
 export const RECIPE = {
   /** 4-column KPI row — responsive. */

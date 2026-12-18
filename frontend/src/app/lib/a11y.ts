@@ -3,9 +3,6 @@
  * =========================================================
  * Reusable class strings and helpers untuk memastikan WCAG 2.1 AA compliance.
  *
- * Design rationale, full patterns, migration guide:
- *   → See Design System/A11Y.md
- *
  * Architecture:
  *   - `A11Y.focusRing.*`   — Visible focus ring class strings (default/destructive/dark/onSolid)
  *   - `A11Y.srOnly`         — Visually hidden but screen-reader accessible

@@ -4,11 +4,6 @@
  * Single source of truth untuk mapping dari status/role code ke UI variant
  * (label, color, icon semantic). Used by Badge, StatusIndicator, RoleChip, dll.
  *
- * Companion:
- *   - Design System/TERMINOLOGY.md (canonical role + status labels)
- *   - Design System/BADGES.md      (badge variant mapping)
- *   - Design System/CONTENT.md     (label tone)
- *
  * Architecture:
  *   - `TXN_STATUS.*`      — Transaction status → variant + label
  *   - `PRODUCT_STATUS.*`  — Product status
@@ -33,7 +28,7 @@
  * Design principles:
  *   1. Codes match backend (English, snake_case).
  *   2. Labels dual-language (ID primary, EN secondary).
- *   3. Variant mapping aligns with BADGES.md §3 semantic variants.
+ *   3. Variant mapping uses the semantic badge variants.
  *   4. Icons referenced by Lucide name (string) — component consumer resolves.
  */
 
@@ -398,7 +393,7 @@ export type PriorityCode = keyof typeof PRIORITY;
  * ROLE MAPPING (canonical)
  *
  * Backend uses: owner, admin, inventory_manager, cashier (snake_case).
- * Display uses ID labels per TERMINOLOGY.md §2.
+ * Display uses ID labels.
  * Colors aligned dengan colors.ts (canonical):
  *   owner   → indigo
  *   admin   → slate

@@ -4,9 +4,6 @@
  * Single source of truth untuk shadows (depth) + z-index (layering).
  * Bersama mereka mengatur **perceived depth** dari flat (surface) ke overlays.
  *
- * Design rationale:
- *   → See Design System/ELEVATION.md
- *
  * Architecture:
  *   - `E.*`         — Shadow tiers (7 levels: none → 2xl + colored glows)
  *   - `E_COMPONENT.*` — Pre-mapped shadow per component type

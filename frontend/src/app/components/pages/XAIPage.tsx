@@ -344,7 +344,7 @@ export function XAIPage() {
       </div>
 
       <Tabs defaultValue="Explain" className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden shadow-sm">
-          {/* Tab List — Underline variant sesuai TABS.md §3.1 */}
+          {/* Tab List — Underline variant */}
           <TabsList className={cn(TABS.list.underline, "px-4 bg-slate-50/50 dark:bg-slate-800/50 gap-1 rounded-none border-b-0 h-auto w-full justify-start")}>
             {[
               { id: "Explain", label: t("xai.tab.explain"), icon: Eye },

@@ -4,7 +4,7 @@ Revision ID: f6a7b8c9d0e1
 Revises: e5f6a7b8c9d0
 Create Date: 2026-12-17 01:00:00.000000
 
-Lihat docs/superpowers/specs/2026-12-17-satu-identitas-cabang-design.md (Opsi A).
+Lihat SPEC.md bagian 4.5 dan 6 (Opsi A).
 
 - `transactions.store_nbr` (NOT NULL, FK `branches.store_nbr`), diisi dari
   `stores.store_nbr` lewat `transactions.branch_id = stores.id`. Migrasi berhenti
@@ -104,7 +104,7 @@ def _backfill_transactions(bind) -> None:
         raise RuntimeError(
             f"{unmapped} baris transactions.branch_id tidak cocok dengan stores.id mana pun, "
             "jadi transactions.store_nbr tidak bisa diisi. Perbaiki atau hapus baris itu dulu "
-            "(lihat query di lampiran docs/superpowers/specs/2026-12-17-satu-identitas-cabang-design.md)."
+            "(lihat query di lampiran SPEC.md)."
         )
 
 

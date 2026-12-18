@@ -3,9 +3,6 @@
  * =========================================
  * Single source of truth untuk padding, margin, gap, icon sizes, dan size scale.
  *
- * Design rationale:
- *   → See Design System/SPACING.md
- *
  * Architecture:
  *   - `S.*`         — Base scale tokens (0 → 16) — numeric in Tailwind units (4px each)
  *   - `GAP.*`       — Semantic gap (tight/default/loose/generous)

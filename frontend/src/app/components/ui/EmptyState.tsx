@@ -2,7 +2,6 @@
 
 /**
  * EmptyState — Shared empty state component.
- * Spec: Design System/EMPTY_STATES.md
  * Tokens: frontend/src/app/lib/feedback.ts → EMPTY.*
  *
  * Usage:

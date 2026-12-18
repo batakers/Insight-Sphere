@@ -4,11 +4,6 @@
  * Single source of truth untuk locale-specific formatting:
  * Rupiah currency, number, date, time, file size, duration.
  *
- * Companion:
- *   - Design System/I18N.md         (locale-specific rules)
- *   - Design System/CONTENT.md      (display rules)
- *   - Design System/TERMINOLOGY.md  (ID/EN vocabulary)
- *
  * Usage:
  *   import { formatRupiah, formatDate, formatRelative } from "@/app/lib/format";
  *

@@ -4,9 +4,6 @@
  * Single source of truth untuk chart palette, axis, grid,
  * tooltip, legend, dan chart-type conventions.
  *
- * Design rationale, prohibited patterns, migration guide:
- *   → See Design System/CHARTS.md
- *
  * Architecture:
  *   - `CHART_COLORS.*`  — Palette (primary, series, neutrals, tooltip, semantic)
  *   - `CHART_AXIS`       — XAxis/YAxis default props

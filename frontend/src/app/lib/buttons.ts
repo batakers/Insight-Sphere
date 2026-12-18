@@ -3,9 +3,6 @@
  * ============================
  * Single source of truth for button styling across the application.
  *
- * Design rationale, variants matrix, usage guide, and migration:
- *   → See Design System/BUTTONS.md
- *
  * Architecture:
  *   - `BTN.base` — shared classes (flex, gap, radius, transition, focus, active press, disabled)
  *   - `BTN.size.*` — size tiers (xs/sm/md/lg/xl) with height + padding + typography

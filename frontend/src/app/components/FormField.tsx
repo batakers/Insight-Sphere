@@ -7,7 +7,6 @@ import { AlertCircle, Info } from "lucide-react";
 
 /**
  * FormField — Standard form field wrapper.
- * Ref: PATTERNS.md §6.4, FORMS.md §2
  *
  * Provides: label (with required/optional indicator) + control slot +
  * helper text + validation error — all wired with correct ARIA ids.
@@ -110,7 +109,6 @@ export function FormField({
 
 /**
  * Inline variant — for checkbox/radio/switch where label follows the control.
- * Ref: FORMS.md §4 (inline layout)
  *
  * @example
  * <FormFieldInline id="remember" label="Ingat saya">

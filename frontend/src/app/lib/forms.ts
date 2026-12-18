@@ -4,9 +4,6 @@
  * Single source of truth untuk input, select, textarea, checkbox, radio,
  * switch, label, helper text, dan error text styling.
  *
- * Design rationale, anatomy, prohibited patterns, migration guide:
- *   → See Design System/FORMS.md
- *
  * Architecture:
  *   - `FIELD.*`  — Field wrapper (stacked label+control+helper)
  *   - `LABEL.*`  — Label text + required/optional indicators

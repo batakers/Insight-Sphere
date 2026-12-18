@@ -3,9 +3,6 @@
  * =====================================
  * Single source of truth untuk border radius policy.
  *
- * Design rationale, tier mapping, prohibited patterns:
- *   → See Design System/RADII.md
- *
  * Architecture:
  *   - `R.*`        — 6 radius tiers + full (class strings)
  *   - `R_PX.*`     — Numeric pixel values (for inline style / calculations)

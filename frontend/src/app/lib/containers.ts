@@ -3,11 +3,6 @@
  * ================================
  * Single source of truth untuk card, modal, dan drawer styling.
  *
- * Design rationale, anatomy, dan migration guide:
- *   → See Design System/CARDS.md
- *   → See Design System/MODALS.md
- *   → See Design System/DRAWERS.md
- *
  * Architecture:
  *   - `CARD.*` — Card variants (base/interactive/hero/kpi) + padding tiers
  *   - `MODAL.*` — Modal anatomy (backdrop/container/header/body/footer/close/size)

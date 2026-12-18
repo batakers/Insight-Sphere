@@ -3,7 +3,7 @@ Pemetaan prediksi toko Kaggle ke cabang operasional.
 
 Model ML dilatih pada data toko Kaggle (`stores.store_nbr` 1–54). Cabang
 memilih toko Kaggle referensinya lewat `branches.ml_store_nbr` (lihat
-docs/superpowers/specs/2026-12-17-satu-identitas-cabang-design.md, Opsi A).
+SPEC.md bagian 4.5, Opsi A).
 Prediksi disimpan dengan `store_nbr` cabang, supaya filter per cabang di
 halaman prediksi dan laporan benar.
 """

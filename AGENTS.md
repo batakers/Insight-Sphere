@@ -1,108 +1,66 @@
-# AGENTS.md — Pedoman untuk AI Coding Agent
+# AGENTS.md — Pedoman untuk AI coding agent
 
-File ini adalah sumber kebenaran untuk AI agent (Claude Code, Codex CLI, Kiro) saat bekerja di repo InsightSphere.
-Setiap agent yang membaca file ini WAJIB mematuhi pedoman di bawah selama scope-nya berlaku
-(seluruh pohon direktori dari folder yang memuat AGENTS.md ini).
+Berlaku untuk seluruh repo. Urutan prioritas kalau ada konflik:
 
-## 1. Hierarki Aturan
+1. Instruksi langsung dari user.
+2. [`SPEC.md`](SPEC.md): tujuan, aturan bisnis, dan urutan kerja.
+3. File ini: cara bekerja di repo.
+4. Pola yang sudah ada di kode.
 
-Urutan prioritas (yang lebih tinggi menang saat konflik):
+## 1. Cara kerja
 
-1. Instruksi langsung dari user di prompt.
-2. `PROJECT_RULES.md` di root — aturan teknis & arsitektur InsightSphere.
-3. `AGENTS.md` (file ini) — auto-routing ke skill packs sesuai konteks.
-4. Skill packs di `SKILL/` — pedoman domain-specific yang detail (opsional, lihat §2).
-5. Konvensi yang ada di kode existing.
+- Baca `SPEC.md` sebelum mulai. Kerjakan satu bagian dari urutan kerja per PR, sesuai permintaan user.
+- Jangan percaya klaim "selesai" tanpa bukti. Cek kodenya, jalankan aplikasinya, lalu lihat datanya di database.
+- Tulis test dulu untuk perilaku baru atau bug, pastikan gagal, baru perbaiki.
+- Jalankan perintah di bagian "Test dan lint" README sebelum menyatakan selesai.
+- Perbarui tabel status dan centang di `SPEC.md` di PR yang sama.
+- Jangan commit atau push tanpa permintaan user.
 
-## 2. Auto-Routing Skill Packs
+## 2. Dokumentasi
 
-Gunakan pedoman berikut secara otomatis sesuai file yang sedang Anda sentuh.
-Baca file SKILL terkait sebelum menulis kode di area tersebut.
+- Hanya ada tiga dokumen acuan: `README.md` (menjalankan), `SPEC.md` (tujuan dan rencana), `AGENTS.md` (cara bekerja).
+- Jangan membuat file `.md` baru untuk rencana, audit, atau laporan. Hasil yang perlu diingat masuk ke `SPEC.md`; catatan kerja sementara tidak di-commit.
 
-> **Opsional:** folder `SKILL/` di-gitignore dan hanya ada di mesin lokal maintainer.
-> Kalau folder itu tidak ada (misalnya di cloud session atau clone baru), lewati rujukan
-> `SKILL/` di bawah dan ikuti konvensi kode yang sudah ada.
+## 3. Backend (`backend/`)
 
-### Backend (Python/FastAPI di `backend/`)
+- Kode domain ada di `backend/domains/<domain>/`: `models.py`, `schemas.py`, `repository.py` (query), `service.py` (logika), `router.py` (tipis).
+- Router tidak menyentuh ORM langsung. Validasi input memakai Pydantic.
+- Tabel operasional memakai `store_nbr` yang merujuk ke `branches.store_nbr`. Jangan menambah identitas cabang lain.
+- Penyimpanan transaksi memakai commit/rollback eksplisit. Kolom `version` di `inventory` naik setiap stok berubah.
+- Master data memakai soft delete (`deleted_at`, dengan zona waktu). Baris impor yang gagal validasi masuk `dead_letter_queue`.
+- Hindari query N+1: pakai `selectinload` atau `joinedload`.
+- Konfigurasi dibaca dari `core.config.settings`, bukan `os.getenv` di kode domain. Jangan hardcode kredensial.
+- Pekerjaan AI yang berat berjalan di Celery. Fitur saat latihan dan saat prediksi harus sama.
 
-- Saat menulis route/endpoint baru → ikuti `SKILL/The FullStack Developer Pack/api-patterns/SKILL.md` dan `rest.md`.
-- Saat menulis logika auth/2FA → ikuti `SKILL/The FullStack Developer Pack/api-patterns/auth.md`.
-- Saat menambah/mengubah model database → ikuti `SKILL/The FullStack Developer Pack/database-design/schema-design.md` dan `migrations.md`.
-- Saat menulis query SQLAlchemy → ikuti `SKILL/The FullStack Developer Pack/database-design/optimization.md` (Anti N+1, gunakan `selectinload`/`joinedload`).
-- Saat menambah index baru → ikuti `SKILL/The FullStack Developer Pack/database-design/indexing.md`.
-- Saat refactor lintas-domain → ikuti `SKILL/The FullStack Developer Pack/senior-fullstack/SKILL.md`.
-- Saat menulis backend test → ikuti pola `tests/conftest.py` (SQLite in-memory + override `get_db`).
+### Perubahan schema
 
-### Frontend (Next.js di `frontend/`)
+- Selalu lewat revisi Alembic baru, lengkap dengan `downgrade()`. Buat idempotent kalau memungkinkan.
+- Skrip lama `alter_db.py`, `migrate_*.py`, dan `init_db_*.py` di `backend/scripts/` sudah digantikan Alembic. Jangan dijalankan.
 
-- Saat membuat komponen UI → ikuti `SKILL/The FullStack Developer Pack/frontend-developer/SKILL.md` dan `SKILL/The Web Designer Pack/frontend-design/`.
-- Saat membuat halaman/layout → ikuti `SKILL/The Web Designer Pack/ui-ux-pro-max/`.
-- Saat membuat tampilan mobile (POS, kasir) → ikuti `SKILL/The Web Designer Pack/mobile-design/`.
-- Saat membuat animasi scroll/parallax → ikuti `SKILL/The Web Designer Pack/scroll-experience/`.
-- Saat membuat visual canvas (chart, dashboard) → ikuti `SKILL/The Web Designer Pack/canvas-design/`.
-- Saat membuat experience 3D (jika ada) → ikuti `SKILL/The Web Designer Pack/3d-web-experience/`.
+### Skrip
 
-### Lintas-cutting
+- Skrip utilitas masuk `backend/scripts/`, bukan root `backend/`.
+- Skrip di `backend/scripts/dev/` hanya untuk development dan menolak jalan di `APP_ENV` lain. Contoh: `python -m scripts.dev.seed_mock_product`.
+- `scripts/seed.py` menghapus semua tabel. Jangan dijalankan di database yang berisi data.
 
-- Dokumentasi API → `SKILL/The FullStack Developer Pack/api-patterns/documentation.md`.
-- Versioning API → `SKILL/The FullStack Developer Pack/api-patterns/versioning.md`.
-- Rate limiting → `SKILL/The FullStack Developer Pack/api-patterns/rate-limiting.md`.
-- Security testing → `SKILL/The FullStack Developer Pack/api-patterns/security-testing.md`.
-- Integrasi pembayaran (Stripe-like) → `SKILL/The FullStack Developer Pack/stripe-integration/SKILL.md`.
+### Test
 
-## 3. Aturan Operasional Repo
+- Test unit memakai SQLite in-memory lewat fixture di `tests/conftest.py`; gunakan `admin_client` atau `regular_client` untuk endpoint.
+- Test di `tests/integration/` membutuhkan PostgreSQL sungguhan.
 
-### Struktur File
+## 4. Frontend (`frontend/`)
 
-- Skrip utilitas backend WAJIB di `backend/scripts/`. Jangan taruh skrip baru di root `backend/`.
-- Skrip migrasi schema WAJIB lewat Alembic (`backend/alembic/versions/`). Jangan buat skrip migrasi manual baru.
-- Test backend di `backend/tests/`. Test frontend dipisah ke `frontend/tests/integration/` (logika lintas-modul) atau `frontend/tests/ui/` (visual/interaksi).
+- Route ada di `frontend/app/`; komponen, hook, dan helper ada di `frontend/src/app/`.
+- Panggil backend hanya lewat `api()` di `src/app/lib/api.ts` atau client di `src/app/lib/*-client.ts`. Jangan menulis URL backend langsung.
+- Pastikan endpoint dan skema responsnya sudah ada sebelum membuat tampilannya.
+- Halaman mengambil data; komponen tampilan menerima data lewat props.
+- Pesan sukses hanya muncul setelah server mengonfirmasi. Jangan meniru penyimpanan dengan `setTimeout`.
+- Data demo hanya boleh muncul kalau `isDemoDataEnabled()`.
+- Warna, huruf, dan jarak memakai token di `src/app/lib/`. Teks memakai `i18n.tsx` (ID dan EN).
+- Komponen `PascalCase.tsx`, hook `useSesuatu.ts`, util `camelCase`. Hindari `any`.
+- Route baru ikut ditambahkan ke `src/app/routes.tsx` dan `tests/integration/route-policy.test.mjs`.
+- Test `hardcode-*` menjaga nilai hardcoded. Jangan dihapus tanpa konfirmasi.
 
-### Konfigurasi & Secrets
+## 5. Jangan di-commit
 
-- WAJIB pakai `pydantic-settings` (lihat `backend/core/config.py`). Jangan hardcode credential di luar block dev guard.
-- Production env (`APP_ENV=production`) menolak dev defaults—pastikan `.env` runtime sudah lengkap.
-- Jangan commit file `.env` (hanya `.env.example`).
-
-### Database & Migrasi
-
-- Setiap perubahan schema → buat revisi Alembic baru, jangan ALTER TABLE manual.
-- Operasi DDL di Alembic harus idempotent jika memungkinkan (`ADD COLUMN IF NOT EXISTS`).
-- Soft delete only untuk master data (`deleted_at` timezone aware).
-
-### Testing
-
-- Sebelum claim selesai, jalankan `pytest backend/tests/test_p0_config_hardening.py` dan test domain yang terdampak.
-- Frontend test pakai Playwright via folder `frontend/tests/`.
-
-### Git & Logging
-
-- Jangan commit log files (`*.uvicorn-*.log`, `system_api.log`, `pgdata/`). Sudah ter-cover `.gitignore`.
-- Jangan auto-commit perubahan kecuali user eksplisit minta.
-
-## 4. Konvensi Kode Singkat
-
-- Python: `snake_case` (file & symbol), Pydantic untuk validasi I/O, type hints wajib di public functions.
-- TypeScript/React: `camelCase` untuk symbol, `PascalCase` untuk komponen, hindari `any`.
-- Komentar inline minimal (dokumentasikan via docstring/README, bukan inline noise).
-
-## 5. Saat Konflik atau Ambigu
-
-Kalau ada konflik antara skill pack dan pola existing di codebase, pilih yang lebih konsisten dengan kode yang sudah ada,
-lalu sebut trade-off itu di final message ke user.
-
-## 6. Superpowers Integration
-
-- Skill Superpowers dipakai kalau tersedia di sesi (misalnya tool `Skill` di Claude Code, atau `skill`/`activate_skill` di runtime lain). Invoke skill yang relevan sebelum planning, debugging, implementasi, atau klaim selesai.
-- Kalau skill tidak tersedia di sesi, ikuti alurnya secara manual: tulis test dulu (TDD), debug secara sistematis, dan jalankan perintah verifikasi sebelum klaim selesai. Jangan bergantung pada path plugin di mesin tertentu.
-- For integration/backend work, inspect the newest plan in `docs/superpowers/plans/` before making implementation decisions.
-- Treat `docs/superpowers/plans/*.md` as planning context, not as automatically executable truth; reconcile it with current code before editing.
-- Do not commit `.superpowers/` runtime artifacts. They are local brainstorm/session state and already ignored.
-
-Recommended Superpowers routing:
-
-- Before broad planning -> `superpowers:writing-plans`.
-- Before feature/bug implementation -> `superpowers:test-driven-development` when feasible.
-- When debugging failures -> `superpowers:systematic-debugging`.
-- Before claiming completion -> `superpowers:verification-before-completion`.
-- Before major handoff/review -> `superpowers:requesting-code-review`.
+`.env`, log (`*.log`), `pgdata/`, `node_modules/`, `.next/`, dan dataset latih.

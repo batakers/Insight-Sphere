@@ -4,9 +4,6 @@
  * Single source of truth for animation durations, transition recipes,
  * and animation presets across the application.
  *
- * Design rationale, migration guide, and a11y considerations:
- *   → See Design System/MOTION.md
- *
  * Architecture:
  *   - `M.duration.*` — 3 tier durations (quick/standard/slow)
  *   - `M.transition.*` — property-specific transition recipes
