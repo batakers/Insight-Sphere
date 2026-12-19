@@ -206,15 +206,23 @@ Ini hasil redesign (Tahap 1R). Bagian yang belum diputuskan diberi tanda (usulan
   - **Tetap serius:** angka, tabel, tombol uang (Bayar, Refund, Tutup shift), dan pesan error tampil jelas tanpa hiasan.
   - Setiap layar menjawab satu pertanyaan, dan angka terpenting tampil paling besar.
   - Navigasi selalu punya label teks, dan status tidak hanya ditandai dengan warna.
-- **Navigasi:** menu atas berbentuk pil untuk memilih kelompok halaman, ditambah rel ikon di kiri yang berisi halaman dalam kelompok itu.
-  - Setiap ikon di rel diberi label pendek di bawahnya, seperti rel di referensi palet, ditambah tooltip, supaya aturan "navigasi selalu berlabel" tetap terpenuhi.
-  - Rel terdiri dari dua pil putih. Pil atas berisi halaman di kelompok yang sedang dibuka. Pil bawah berisi alat yang ada di setiap halaman: mode gelap, bantuan, dan keluar.
-  - Bagian kanan atas berisi pilihan cabang, notifikasi, dan profil.
-  - Di ponsel, menu berubah menjadi tombol yang membuka kisi semua halaman.
+- **Navigasi:** satu sidebar kiri berisi semua halaman yang dikelompokkan, ditambah bar atas untuk alat. Polanya diambil dari video referensi dashboard POS multi-toko (keputusan pemilik project, 19 Des 2026). Sidebar ini menggantikan menu pil di atas dan rel ikon yang disetujui 18 Des.
+  - Sidebar, dari atas ke bawah: logo, pilihan cabang ("Semua cabang · 10 cabang"), menu per kelompok dengan label kecil, status sinkron cabang, dan profil. Menu profil berisi Profil dan Keluar.
+  - Menu yang aktif tampil sebagai pil putih dengan ikon berlatar lime. Menu bisa membawa angka, misalnya Antrian 6 (arang) dan Inventaris 7 kritis (kuning).
+  - Bar atas berisi pencarian (Ctrl K), mode gelap, bantuan, notifikasi, dan tombol lime "Buka kasir".
+  - Kepala halaman: judul (di Beranda berupa sapaan "Selamat siang, Sari"), lalu satu baris keterangan seperti tanggal, status cabang, dan sinkron. Di kanan ada rentang waktu dan tombol halaman.
+  - Filter daftar memakai tab berangka (misalnya Semua 1.284, Tunai 872), lalu satu baris filter: cari, cabang, kasir, dan tanggal.
+  - Detail data yang dipilih tampil di panel kanan setinggi halaman. Panel ini berisi linimasa status, daftar barang, total, orang yang terlibat, dan tombol aksi.
+  - Usulan gerak, untuk tahap kode:
+    - Pil menu aktif bergeser ke menu baru.
+    - Kartu halaman lama memudar dengan blur, lalu kartu halaman baru masuk bergantian.
+    - Angka KPI menghitung naik.
+    - Semua gerak dimatikan saat pengguna memilih kurangi gerak.
+  - Di ponsel, sidebar berubah menjadi tombol yang membuka kisi semua halaman.
   - Halaman Kasir tetap layar penuh tanpa navigasi.
-  - Kelompok di menu atas, disetujui pemilik project pada 18 Des 2026:
+  - Kelompok di sidebar, disetujui pemilik project pada 18 Des 2026:
 
-    | Menu atas | Halaman di rel | Peran utama |
+    | Kelompok | Halaman | Peran utama |
     |---|---|---|
     | Beranda | Dashboard | semua |
     | Penjualan | Kasir, Transaksi, Shift & kas, Antrian, Promo | kasir, pemilik |
@@ -228,6 +236,7 @@ Ini hasil redesign (Tahap 1R). Bagian yang belum diputuskan diberi tanda (usulan
   - Halaman kasir mengutamakan kecepatan: target sentuh besar dan pintasan keyboard.
   - **Tombol:**
     - Satu tombol besar arang per layar untuk aksi utama, misalnya Bayar.
+    - "Buka kasir" di bar atas berwarna lime supaya tidak bersaing dengan tombol arang halaman (19 Des 2026).
     - Aksi yang berulang di banyak kartu memakai tombol bulat arang berikon, bukan pil bertulisan, supaya tidak bersaing dengan aksi utama.
     - Target sentuh minimal 44 px.
     - Lime tidak dipakai untuk tombol yang bersebelahan dengan chip lime, supaya tombol dan label tidak tertukar.
@@ -364,7 +373,7 @@ Dikerjakan sebelum sisa Tahap 1. Desain disepakati dulu, baru kodenya dikerjakan
 
 - [x] Peta semua halaman: 12 halaman utama, 6 halaman akun, kerangka navigasi, dan layar baru dari keputusan bagian 4.
 - [x] Pedoman merek (bagian 4.11): nama Ritma, logo "batang menyala", huruf, palet, dan gaya bahasa.
-- [x] Kerangka navigasi: menu atas berbentuk pil, rel ikon berlabel, dan lima kelompok halaman (bagian 4.11).
+- [x] Kerangka navigasi: lima kelompok halaman (bagian 4.11). Menu atas berbentuk pil dan rel ikon diganti sidebar dan bar atas pada 19 Des 2026.
 - [ ] Token: warna, huruf, sudut, jarak, bayangan, dalam mode terang dan gelap.
 - [ ] Desain per halaman, termasuk layar baru: PIN atasan, buka/tutup shift, refund, layanan dan antrian, promo, saran restok. Semua contoh tampilan ada di canvas desain "Ritma — Dashboard pemilik" di claude.ai (https://claude.ai/artifact/BP3suPA12SN1mU1aXikcRv), yang baru bisa dibuka pemilik project.
   - [x] Dashboard pemilik, dengan tata letak Monitor grid (18 Des 2026).
@@ -372,17 +381,28 @@ Dikerjakan sebelum sisa Tahap 1. Desain disepakati dulu, baru kodenya dikerjakan
   - [x] Minta diskon dengan PIN atasan, buka shift, tutup shift dengan hitung buta (dua langkah), serta sukses bayar dengan pratinjau struk 58 mm (18 Des 2026).
     - Struk mencetak nama toko, bukan Ritma, ditambah baris kecil "dibuat dengan ritma" di bawahnya.
     - Di layar sukses, kembalian tampil paling besar. Panel pesanan memuat antrian ditunggu, promo otomatis, tombol "Minta diskon · PIN atasan", dan bayar Tunai/QRIS. Chip antrian hari ini ada di bawah.
-  - [x] Grup Penjualan: Riwayat transaksi, Shift & kas, Antrian, Promo (18 Des 2026). Keempatnya memakai menu atas dan rel Penjualan yang sama, dibuat sebagai komponen bersama di canvas.
+  - [x] Grup Penjualan: Riwayat transaksi, Shift & kas, Antrian, Promo (18 Des 2026). Keempatnya kini memakai sidebar dan bar atas (lihat kerangka baru di bawah).
     - Riwayat transaksi: tabel dan detail berdampingan. Transaksi berdiskon dan refund diberi tanda di tabel. Refund butuh PIN atasan.
     - Shift & kas: semua shift hari ini dalam satu tabel, dan shift yang selisih ada paling atas. Panel detail berisi rincian hitung buta dan catatan kasir. Kas kecil tampil per catatan.
-    - Antrian: papan per cabang dengan kolom Menunggu, Dikerjakan, Siap diambil, dan Diambil. Antrian yang lewat janji diberi tanda merah dan tombol untuk mengabari pelanggan lewat WA.
+    - Antrian: papan per cabang dengan kolom Menunggu, Dikerjakan, dan Siap diambil. Antrian yang sudah diambil ada di tab Diambil. Antrian yang lewat janji diberi tanda merah dan tombol untuk mengabari pelanggan lewat WA.
     - Promo: daftar promo berjalan, terjadwal, dan selesai, lengkap dengan jumlah pemakaian dan total potongan. Formulir promo baru: persen atau nominal; untuk barang, kategori, atau layanan; semua cabang atau cabang pilihan; waktu mulai dan selesai dalam WIB. Ada pratinjau harga di kasir.
-  - [x] Grup Stok: Inventaris, Pergerakan stok, Saran restok (18 Des 2026). Ketiganya memakai menu atas yang sama dan rel Stok.
+  - [x] Grup Stok: Inventaris, Pergerakan stok, Saran restok (18 Des 2026). Ketiganya kini memakai sidebar dan bar atas.
     - Status stok per cabang ada tiga: habis (stok 0, merah), kritis (stok ≤ minimum, kuning), dan pesan ulang (stok ≤ batas pesan, abu-abu). Warnanya makin kuat makin mendesak. Kuning untuk kritis sama dengan kartu Stok kritis di dashboard.
-    - Inventaris: tabel barang × 10 cabang, diurutkan dari yang paling kritis. Baris yang dipilih terbuka dan menampilkan foto, SKU, harga jual dan modal, minimum dan batas pesan, total stok, serta tombol Transfer, Opname, dan Ubah barang. Layanan dibuka lewat tombol Layanan karena tidak punya stok. Usulan: manajer stok hanya melihat satu kolom, yaitu cabangnya sendiri.
+    - Inventaris: tabel barang × 10 cabang, diurutkan dari yang paling kritis. Barang yang dipilih tampil di panel kanan: foto, SKU, harga jual dan modal, minimum dan batas pesan, total stok, pergerakan terakhir, saran restok, serta tombol Transfer, Opname, dan Ubah barang. Layanan dibuka lewat tombol Layanan karena tidak punya stok. Usulan: manajer stok hanya melihat satu kolom, yaitu cabangnya sendiri.
     - Pergerakan stok: pilihan untuk menampilkan catatan staf atau penjualan dari kasir. Ada filter Masuk, Transfer, Pemakaian, Rusak, dan Opname. Tiap baris menampilkan jumlah, sisa stok, dan siapa yang mencatat. Formulir "Catat pergerakan" menampilkan pratinjau stok kedua cabang sebelum disimpan.
     - Saran restok: urutan berdasarkan perkiraan kapan barang habis, dihitung dari penjualan 4 minggu terakhir. Usulan rumus saran beli: 2 minggu penjualan + minimum − stok sekarang, dibulatkan per dus. Panel detail berisi grafik penjualan per minggu, alasan dalam kalimat biasa, jumlah beli yang bisa diubah, dan pilihan transfer dari cabang yang stoknya cukup. Usulan: tombol "Unduh daftar belanja" untuk barang yang dipilih, dan pilihan "Model AI · data contoh" untuk saran versi demo.
   - Dashboard pemilik: baris stok kritis sekarang menyebut barang yang sudah habis (Buku Gambar A4, Cempaka Putih) agar sama dengan layar Kasir.
+  - [x] Kerangka baru dari video referensi, yaitu sidebar dan bar atas, dibuat sebagai komponen bersama di canvas (disetujui 19 Des 2026).
+    - Contoh pertama: Beranda dan Riwayat transaksi.
+    - Beranda: sapaan dengan status cabang dan empat kartu angka berikon dan pembanding. Kartu "Cabang di bawah biasa" dilebur ke heatmap dan daftar "Perlu ditangani". Saran restok tampil sebagai kartu lime, dan tiap baris "Perlu ditangani" bisa diklik.
+    - Riwayat transaksi: kartu angka diganti tab berangka dan satu baris keterangan. Detail pindah ke panel kanan dengan linimasa bayar → antrian → siap diambil.
+    - Semua halaman Penjualan dan Stok sudah dipindah ke kerangka ini (disetujui 19 Des 2026). Kasir tetap layar penuh.
+    - Pola yang sama di tiap halaman: judul dan satu baris keterangan menggantikan kartu angka, lalu tab berangka, baris filter, dan panel kanan dengan tombol tutup. Angka tab berwarna merah kalau menandai masalah, misalnya Ada selisih dan Lewat janji.
+    - Shift & kas: panel kanan berisi linimasa shift (dibuka → kas kecil → ditutup → menunggu dicek) dan rincian hitung buta. Kas kecil jadi tabel di bawah daftar shift.
+    - Antrian: tab Aktif, Lewat janji, Diambil, dan Semua. Panel kanan berisi linimasa antrian, pekerjaan, total, orang, serta tombol "Kabari lewat WA" dan "Tandai selesai".
+    - Promo dan Pergerakan stok: formulir pindah ke panel kanan. Tombol "Promo baru" dan "Catat pergerakan" ada di kepala halaman.
+    - Inventaris: tabel 10 cabang dipadatkan agar muat di samping panel kanan. Tidak ada lagi sel tabel yang digabung.
+    - Komponen lama (menu atas, rel Penjualan, rel Stok) sudah dihapus dari canvas (19 Des 2026).
 - [ ] Urutan penerapan ke kode.
 
 ### Tahap 2 — Halaman operasional tersambung
