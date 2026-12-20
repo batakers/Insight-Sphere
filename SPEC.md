@@ -213,7 +213,7 @@ Ini hasil redesign (Tahap 1R). Bagian yang belum diputuskan diberi tanda (usulan
   - Sidebar, dari atas ke bawah: logo, pilihan cabang ("Semua cabang · 10 cabang"), menu per kelompok dengan label kecil, status sinkron cabang, dan profil. Menu profil berisi Profil dan Keluar.
   - Menu yang aktif tampil sebagai pil putih dengan ikon berlatar lime. Menu bisa membawa angka, misalnya Antrian 6 (arang) dan Inventaris 7 kritis (kuning).
   - Bar atas berisi pencarian (Ctrl K), mode gelap, bantuan, notifikasi, dan tombol lime "Buka kasir".
-  - Kepala halaman: judul (di Beranda berupa sapaan "Selamat siang, Sari"), lalu satu baris keterangan seperti tanggal, status cabang, dan sinkron. Di kanan ada rentang waktu dan tombol halaman.
+  - Kepala halaman: judul (di Beranda berupa sapaan "Selamat siang, Sari" berukuran 28 px, supaya tidak mengalahkan angka), lalu satu baris keterangan seperti tanggal dan status cabang. Status sinkron hanya ada di sidebar. Di kanan ada rentang waktu dan tombol halaman.
   - Filter daftar memakai tab berangka (misalnya Semua 1.284, Tunai 872), lalu satu baris filter: cari, cabang, kasir, dan tanggal.
   - Detail data yang dipilih tampil di panel kanan setinggi halaman. Panel ini berisi linimasa status, daftar barang, total, orang yang terlibat, dan tombol aksi.
   - Usulan gerak, untuk tahap kode:
@@ -273,8 +273,16 @@ Ini hasil redesign (Tahap 1R). Bagian yang belum diputuskan diberi tanda (usulan
   - **Geist** untuk semua teks UI, angka, dan tabel. Angka memakai lebar seragam (`tabular-nums`) supaya kolom uang rata.
   - **Geist Mono** untuk kode seperti SKU dan nomor transaksi (usulan).
   - Ketiganya gratis (lisensi OFL).
-- Lime hanya dipakai sebagai isian di belakang teks gelap: chip, item terpilih, dan batang yang disorot. Teks atau garis tipis berwarna lime di atas putih tidak terbaca, jadi tidak dipakai.
+- Lime hanya dipakai sebagai isian di belakang teks gelap: chip, item terpilih, dan batang yang dipilih pengguna. Periode yang belum selesai tidak diberi lime. Teks atau garis tipis berwarna lime di atas putih tidak terbaca, jadi tidak dipakai.
 - Merah khusus untuk masalah dan peringatan.
+- **Aturan angka dan grafik dashboard** (hasil audit dengan skill dashboard-design, disetujui 20 Des 2026):
+  - Hari yang sedang berjalan dibandingkan dengan "biasa" pada jam yang sama, yaitu median omzet sampai jam itu pada 4 hari sejenis terakhir. Hari yang baru setengah jalan tidak boleh dibandingkan dengan omzet sehari penuh.
+  - Batang grafik berwarna abu muda `#EEEDF2` dengan tutup arang 3 px, dan tingginya sebanding dengan nilainya. Periode yang belum selesai (jam berjalan, hari ini) dan perkiraan model digambar bergaris putus-putus tanpa isi. Pembanding (kemarin, rata-rata bulan lalu) berupa garis putus-putus abu.
+  - Heatmap memakai tingkat: abu untuk sehat, kuning untuk 70–84%, dan merah untuk di bawah 70%. Tingkat merah juga diberi tanda ▾, supaya tidak hanya dibedakan warna.
+  - Satu angka hanya tampil sekali sebagai klaim. Kalau tampil di tempat lain, nilainya harus sama.
+  - Tidak ada kalimat di layar dashboard. Penjelasan diletakkan di tooltip, dan yang tampil hanya nama, angka, satuan, serta pembanding satu-dua kata. Teks bantuan formulir dan halaman kosong boleh berupa kalimat.
+  - Masalah ditandai di datanya. Daftar "Perlu ditangani" berisi masalah yang tidak punya tempat lain, dan tiap barisnya punya satu tombol kerja (Cek, Telepon, Kabari, Lihat).
+  - Data contoh di semua papan memakai satu set angka yang saling cocok, dengan tanggal mengikuti kalender 2026 (18 Des 2026 jatuh hari Jumat). Kecocokannya dicek dengan skrip, bukan dengan mata.
 - Bentuk mengikuti referensi dashboard dan POS yang dikirim pemilik project:
   - sudut kartu besar;
   - tombol, menu, input, dan chip berbentuk pil;
@@ -346,6 +354,7 @@ Daftar endpoint tidak ditulis di sini supaya tidak usang. Lihat `http://localhos
 | Huruf: Bricolage Grotesque untuk judul dan logo, Geist untuk teks UI dan angka (18 Des 2026) | Kepribadian Gen Z dibawa huruf judul, sedangkan data tetap jelas dan kolom angka rata |
 | Nama merek: Ritma, dengan logo bergaya "odd staple" (18 Des 2026) | InsightSphere, Laci, Rapi, Beres, Inventra, Tilla, Nera, dan Tara sudah dipakai produk lain. Ritma pendek, tidak norak, dan tidak mengikat produk ke satu jenis toko. |
 | Logo "Ayunan" menggantikan "batang menyala", dan huruf logo digambar sendiri (20 Des 2026) | Audit logo lama: batang grafiknya sama dengan ikon Laporan dan logo analitik lain, hurufnya sama dengan judul halaman, dan makna "menyala" hilang di struk satu warna |
+| Aturan angka dan grafik dashboard dari audit skill dashboard-design (20 Des 2026), lihat 4.11 | Audit menemukan Bekasi Timur merah 58% karena hari yang baru setengah jalan dibandingkan dengan omzet sehari penuh, batang tertinggi di grafik per jam terpotong sama tinggi, dan semua nama hari memakai kalender 2025 |
 | Folder `Design System/` dihapus; acuan tampilan adalah file token di `frontend/src/app/lib/` (18 Des 2026) | Token itulah yang dipakai aplikasi, sedangkan sebagian isi folder itu sudah tidak cocok dengan tampilan |
 
 ## 7. Urutan kerja
@@ -408,11 +417,11 @@ Dikerjakan sebelum sisa Tahap 1. Desain disepakati dulu, baru kodenya dikerjakan
     - Status stok per cabang ada tiga: habis (stok 0, merah), kritis (stok ≤ minimum, kuning), dan pesan ulang (stok ≤ batas pesan, abu-abu). Warnanya makin kuat makin mendesak. Kuning untuk kritis sama dengan kartu Stok kritis di dashboard.
     - Inventaris: tabel barang × 10 cabang, diurutkan dari yang paling kritis. Barang yang dipilih tampil di panel kanan: foto, SKU, harga jual dan modal, minimum dan batas pesan, total stok, pergerakan terakhir, saran restok, serta tombol Transfer, Opname, dan Ubah barang. Layanan dibuka lewat tombol Layanan karena tidak punya stok. Usulan: manajer stok hanya melihat satu kolom, yaitu cabangnya sendiri.
     - Pergerakan stok: pilihan untuk menampilkan catatan staf atau penjualan dari kasir. Ada filter Masuk, Transfer, Pemakaian, Rusak, dan Opname. Tiap baris menampilkan jumlah, sisa stok, dan siapa yang mencatat. Formulir "Catat pergerakan" menampilkan pratinjau stok kedua cabang sebelum disimpan.
-    - Saran restok: urutan berdasarkan perkiraan kapan barang habis, dihitung dari penjualan 4 minggu terakhir. Usulan rumus saran beli: 2 minggu penjualan + minimum − stok sekarang, dibulatkan per dus. Panel detail berisi grafik penjualan per minggu, alasan dalam kalimat biasa, jumlah beli yang bisa diubah, dan pilihan transfer dari cabang yang stoknya cukup. Usulan: tombol "Unduh daftar belanja" untuk barang yang dipilih, dan pilihan "Model AI · data contoh" untuk saran versi demo.
+    - Saran restok: urutan berdasarkan perkiraan kapan barang habis, dihitung dari penjualan 4 minggu terakhir. Usulan rumus saran beli: 2 minggu penjualan + minimum − stok sekarang, dibulatkan per dus. Panel detail berisi grafik penjualan per minggu, hitungan saran beli, jumlah beli yang bisa diubah, dan pilihan transfer dari cabang yang stoknya cukup. Usulan: tombol "Unduh daftar belanja" untuk barang yang dipilih, dan pilihan "Model AI · data contoh" untuk saran versi demo.
   - Dashboard pemilik: baris stok kritis sekarang menyebut barang yang sudah habis (Buku Gambar A4, Cempaka Putih) agar sama dengan layar Kasir.
   - [x] Kerangka baru dari video referensi, yaitu sidebar dan bar atas, dibuat sebagai komponen bersama di canvas (disetujui 19 Des 2026).
     - Contoh pertama: Beranda dan Riwayat transaksi.
-    - Beranda: sapaan dengan status cabang dan empat kartu angka berikon dan pembanding. Kartu "Cabang di bawah biasa" dilebur ke heatmap dan daftar "Perlu ditangani". Saran restok tampil sebagai kartu lime, dan tiap baris "Perlu ditangani" bisa diklik.
+    - Beranda: sapaan dengan status cabang dan empat kartu angka berikon dan pembanding. Kartu "Cabang di bawah biasa" dilebur ke heatmap dan daftar "Perlu ditangani". Saran restok tampil sebagai kartu lime, dan tiap baris "Perlu ditangani" punya tombol kerja (audit 20 Des 2026).
     - Riwayat transaksi: kartu angka diganti tab berangka dan satu baris keterangan. Detail pindah ke panel kanan dengan linimasa bayar → antrian → siap diambil.
     - Semua halaman Penjualan dan Stok sudah dipindah ke kerangka ini (disetujui 19 Des 2026). Kasir tetap layar penuh.
     - Pola yang sama di tiap halaman: judul dan satu baris keterangan menggantikan kartu angka, lalu tab berangka, baris filter, dan panel kanan dengan tombol tutup. Angka tab berwarna merah kalau menandai masalah, misalnya Ada selisih dan Lewat janji.
@@ -424,7 +433,7 @@ Dikerjakan sebelum sisa Tahap 1. Desain disepakati dulu, baru kodenya dikerjakan
   - [x] Grup Laporan: Laporan, Penjelasan AI, dan MLOps (disetujui 20 Des 2026).
     - Sidebar punya varian admin: menu MLOps dan Pengguna muncul, dan profilnya berganti ke akun admin.
     - Laporan: tab Penjualan, Laba rugi, dan Barang rusak, sesuai jenis unduhan yang sudah ada di backend. Filter periode, cabang, dan pembanding. Isinya empat kartu (omzet, laba kotor, transaksi, rata-rata per transaksi), grafik omzet per hari dengan garis rata-rata bulan lalu, tabel per cabang, porsi metode bayar serta layanan dan barang, dan daftar terlaris. Panel kanan untuk unduh CSV/XLSX dan riwayat unduhan. Tab stok dan "kirim otomatis" dihapus karena tidak punya data.
-    - Penjelasan AI: daftar perkiraan 7 hari per kelompok barang dan cabang. Panel kanan berisi penjelasan dalam kalimat biasa, faktor pendorong dari model, pembagian ke barang menurut penjualan 30 hari, dan perbandingan dengan saran restok toko. Label "Model demo · data Favorita" selalu tampil. Simulasi What-If serta tab Bandingkan dan Global dihapus karena tidak punya backend.
+    - Penjelasan AI: daftar perkiraan 7 hari per kelompok barang dan cabang. Panel kanan berisi faktor pendorong dari model dengan nama yang mudah dibaca, pembagian ke barang menurut penjualan 30 hari, dan perbandingan dengan saran restok toko. Label "Model demo · data Favorita" selalu tampil. Simulasi What-If serta tab Bandingkan dan Global dihapus karena tidak punya backend.
     - MLOps (admin): akurasi per jangka (WAPE, R², MAE, bias) dari validasi saat pelatihan, daftar batch malam dengan status dan pemicu, dan panel kanan berisi langkah batch, versi model, serta progres data toko untuk latih ulang. Tombol promote dan rollback dihapus.
     - Butuh API baru: omzet per cabang dan terlaris per periode, penjelasan per kelompok barang, riwayat batch malam, dan tombol "Jalankan sekarang". Usulan: nama faktor model diterjemahkan ke kalimat biasa di backend, karena sekarang tertulis "Faktor dominan: 'rolling_14d_sales'".
   - [x] Grup Pengaturan: Pengguna, Cabang, Pengaturan, dan Profil (disetujui 20 Des 2026).
@@ -441,6 +450,29 @@ Dikerjakan sebelum sisa Tahap 1. Desain disepakati dulu, baru kodenya dikerjakan
     - Terima undangan menampilkan nama, peran, cabang, dan batas waktu undangan, lalu meminta username dan PIN.
     - Usulan: kasir yang belum membuka shift langsung diarahkan ke Buka shift setelah masuk.
     - Butuh: proxy untuk `/auth/login/verify-2fa` dan reset PIN, halaman `/reset-password/{token}`, API bagi admin atau pemilik untuk mengatur ulang PIN pegawai, dan nama cabang di pratinjau undangan.
+  - [x] Audit dashboard dengan skill dashboard-design, lalu perbaikan di canvas (disetujui 20 Des 2026). Aturannya ada di 4.11.
+    - Beranda:
+      - Bekasi Timur 81% (biasa Rp 1,01 jt sampai 14.30) dan Pulogadung 84%.
+      - Grafik per jam memakai batang pucat dengan garis putus-putus omzet kemarin. Batang tertinggi tidak lagi terpotong.
+      - Omzet tidak diulang di atas grafik.
+      - "Perlu ditangani" berisi 4 baris bertombol kerja. Stok kritis cukup di kartu angka dan kartu lime "Beli 45 rim".
+      - Di HP, ikon baris dan jam yang belum lewat disembunyikan.
+    - Semua papan: nama hari mengikuti kalender 2026, dengan 50 label digeser.
+    - Laporan:
+      - Data harian disesuaikan supaya Sabtu ramai dan Minggu sepi. Puncaknya Sab 12 Des, dan totalnya tetap Rp 470,5 jt.
+      - Batang pucat, dan hari ini bergaris putus-putus.
+    - Penjelasan AI:
+      - Paragraf penjelasan dihapus, karena faktor pendorong sudah menjelaskan.
+      - Catatan Favorita pindah ke tooltip chip "Model demo".
+      - Nama kategori Favorita berbahasa Inggris dihapus.
+      - Batang perkiraan bergaris putus-putus.
+    - Saran restok: "Alasan" diganti hitungan "18 × 2 minggu + min 10 − sisa 2 = 44 → 45 rim · dus isi 5".
+    - MLOps: kartu "Latih ulang" tidak lagi lime.
+    - Cabang: catatan di bawah tabel pindah ke tooltip kolom "Acuan AI".
+    - Kasir: chip antrian sekarang sama dengan papan Antrian (A-029 dan A-030 siap diambil, A-032 dikerjakan).
+  - [ ] Keadaan layar untuk semua papan data: memuat, data lama, gagal tersambung, toko baru tanpa data, dan data sangat sedikit. Belum ada di canvas.
+  - [ ] Tampilan HP: sidebar menjadi tombol yang membuka kisi semua halaman (bagian 4.11). Belum ada papannya.
+  - [ ] Usulan: pembanding untuk akurasi MLOps (WAPE), misalnya model sebelumnya atau target. Pilihannya bergantung pada data yang disimpan backend.
 - [ ] Urutan penerapan ke kode.
 
 ### Tahap 2 — Halaman operasional tersambung
