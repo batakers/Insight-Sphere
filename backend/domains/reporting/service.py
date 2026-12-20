@@ -11,9 +11,11 @@ Catatan arsitektur:
 """
 from __future__ import annotations
 
+import calendar
 import io
 import logging
-from datetime import date, datetime, timedelta, timezone
+from collections import defaultdict
+from datetime import date, datetime, time, timedelta, timezone
 from typing import List, Optional, Tuple
 from uuid import UUID as UUIDType
 
@@ -26,10 +28,22 @@ from domains.finance.models import PettyCashTransaction, CashSession
 from domains.intelligence.models import AIPredictionLog
 from domains.inventory.models import Inventory, Product, StockMovement
 from domains.inventory.service import get_stock_summary
+from domains.reporting import repository as reporting_repo
 from domains.reporting.models import (
     ExportFormat, ExportPeriod, ExportType, ReportExport,
 )
-from domains.reporting.schemas import ReportingDashboardStatsResponse
+from domains.reporting.schemas import (
+    ReportingDashboardStatsResponse,
+    SalesBranchRow,
+    SalesFigures,
+    SalesOverviewResponse,
+    SalesPaymentMethod,
+    SalesSeriesPoint,
+    SalesTopProduct,
+    SalesTotals,
+    SalesWindow,
+    SalesWindows,
+)
 from domains.sales.models import Transaction, TransactionItem
 from domains.sales.service import get_transaction_summary
 
@@ -40,20 +54,22 @@ logger = logging.getLogger(__name__)
 # Helpers
 # ============================================================
 
+EXPORT_PERIOD_DAYS = {
+    ExportPeriod.WEEK: 7,
+    ExportPeriod.MONTH: 30,
+    ExportPeriod.QUARTER: 90,
+    ExportPeriod.YEAR: 365,
+}
+
+
 def _resolve_period(period: ExportPeriod) -> Tuple[date, date]:
-    """Hitung (start_date, end_date) inklusif relatif terhadap hari ini (WIB)."""
+    """(start_date, end_date) inklusif sampai hari ini (WIB): N hari termasuk hari ini.
+
+    week = 7 tanggal (hari ini - 6 sampai hari ini), month = 30, quarter = 90, year = 365.
+    """
     today = clock.today_wib()
-    if period == ExportPeriod.WEEK:
-        start = today - timedelta(days=7)
-    elif period == ExportPeriod.MONTH:
-        start = today - timedelta(days=30)
-    elif period == ExportPeriod.QUARTER:
-        start = today - timedelta(days=90)
-    elif period == ExportPeriod.YEAR:
-        start = today - timedelta(days=365)
-    else:  # safety fallback
-        start = today - timedelta(days=30)
-    return start, today
+    days = EXPORT_PERIOD_DAYS.get(period, 30)
+    return today - timedelta(days=days - 1), today
 
 
 def _dataframe_to_buffer(df: pd.DataFrame, fmt: ExportFormat) -> io.BytesIO:
@@ -421,3 +437,224 @@ def _coerce_period(period: str) -> ExportPeriod:
         return ExportPeriod(period)
     except ValueError:
         return ExportPeriod.MONTH
+
+
+# ============================================================
+# Laporan penjualan (R7): omzet per cabang dan terlaris per periode
+# ============================================================
+
+TOP_PRODUCTS_LIMIT = 5
+
+
+def period_start(day: date, period: ExportPeriod) -> date:
+    """Hari pertama periode kalender WIB yang memuat `day`. Minggu dimulai Senin."""
+    if period == ExportPeriod.WEEK:
+        return day - timedelta(days=day.weekday())
+    if period == ExportPeriod.MONTH:
+        return day.replace(day=1)
+    if period == ExportPeriod.QUARTER:
+        return date(day.year, 3 * ((day.month - 1) // 3) + 1, 1)
+    return date(day.year, 1, 1)
+
+
+def _add_months(day: date, months: int) -> Tuple[int, int]:
+    """(tahun, bulan) dari bulan `day` ditambah `months` bulan."""
+    index = day.year * 12 + (day.month - 1) + months
+    return index // 12, index % 12 + 1
+
+
+def sales_windows(as_of: datetime, period: ExportPeriod) -> Tuple[
+    reporting_repo.Window, reporting_repo.Window, reporting_repo.Window
+]:
+    """Jendela (berjalan, pembanding, seluruh periode sebelumnya) untuk `as_of` dalam WIB.
+
+    Pembanding = periode sebelumnya yang sejenis, pada posisi kalender yang sama:
+      - week: hari yang sama dalam minggu, jam yang sama (Senin-Jumat 14.30 -> Senin-Jumat lalu);
+      - month, quarter, year: bulan ke-n yang sama di dalam periode dan tanggal yang sama, jam
+        yang sama. 18 Des (kuartal 4) -> 1 Jul-18 Sep; 1 Mar 2025 -> 1 Jan-1 Mar 2024.
+    Kalau tanggal itu tidak ada di bulan pembanding (31 Mar -> Februari, 29 Feb 2028 -> 2027),
+    dipakai hari terakhir bulan itu, dihitung sehari penuh.
+    Fungsi kembarnya di frontend: `periodWindows` (src/app/lib/laporan-view.ts). Keduanya
+    dicek sama lewat tests/ui/fixtures/period-windows.json.
+    """
+    today = as_of.date()
+    cutoff = as_of.time()
+    start = period_start(today, period)
+    previous_end = start - timedelta(days=1)
+    previous_start = period_start(previous_end, period)
+
+    compare_until: Optional[time] = cutoff
+    if period == ExportPeriod.WEEK:
+        compare_end = previous_start + (today - start)
+    else:
+        months = (today.year - start.year) * 12 + (today.month - start.month)
+        year, month = _add_months(previous_start, months)
+        last_day = calendar.monthrange(year, month)[1]
+        if today.day > last_day:
+            compare_end, compare_until = date(year, month, last_day), None
+        else:
+            compare_end = date(year, month, today.day)
+
+    return (
+        reporting_repo.Window(start, today, cutoff),
+        reporting_repo.Window(previous_start, compare_end, compare_until),
+        reporting_repo.Window(previous_start, previous_end, None),
+    )
+
+
+def _as_wib(moment: datetime) -> datetime:
+    """Waktu tanpa zona dianggap WIB; waktu berzona diubah ke WIB."""
+    if moment.tzinfo is None:
+        return moment.replace(tzinfo=clock.WIB)
+    return moment.astimezone(clock.WIB)
+
+
+def _figures(revenue, transactions) -> SalesFigures:
+    revenue = float(revenue or 0)
+    transactions = int(transactions or 0)
+    return SalesFigures(
+        revenue=revenue,
+        transactions=transactions,
+        average_ticket=revenue / transactions if transactions else None,
+    )
+
+
+def _window(window: reporting_repo.Window) -> SalesWindow:
+    return SalesWindow(date_from=window.date_from, date_to=window.date_to, until=window.until)
+
+
+def _series(window: reporting_repo.Window, unit: str, current_rows) -> List[SalesSeriesPoint]:
+    """Setiap hari (atau bulan) di `window`, termasuk yang kosong. Yang terakhir belum selesai."""
+    revenue: dict[date, float] = defaultdict(float)
+    transactions: dict[date, int] = defaultdict(int)
+    for row in current_rows:
+        bucket = row.date if unit == "day" else row.date.replace(day=1)
+        revenue[bucket] += float(row.revenue or 0)
+        transactions[bucket] += int(row.transactions or 0)
+
+    if unit == "day":
+        firsts = [
+            window.date_from + timedelta(days=offset)
+            for offset in range((window.date_to - window.date_from).days + 1)
+        ]
+    else:
+        months = (window.date_to.year - window.date_from.year) * 12 + window.date_to.month - window.date_from.month
+        firsts = [date(*_add_months(window.date_from, offset), 1) for offset in range(months + 1)]
+
+    return [
+        SalesSeriesPoint(
+            key=first.isoformat() if unit == "day" else first.strftime("%Y-%m"),
+            date_from=first,
+            revenue=revenue.get(first, 0.0),
+            transactions=transactions.get(first, 0),
+            is_partial=index == len(firsts) - 1,
+        )
+        for index, first in enumerate(firsts)
+    ]
+
+
+def _payment_methods(current_rows) -> List[SalesPaymentMethod]:
+    revenue: dict[str, float] = defaultdict(float)
+    transactions: dict[str, int] = defaultdict(int)
+    for row in current_rows:
+        method = row.payment_method or "UNKNOWN"
+        revenue[method] += float(row.revenue or 0)
+        transactions[method] += int(row.transactions or 0)
+    return [
+        SalesPaymentMethod(method=method, revenue=revenue[method], transactions=transactions[method])
+        for method in sorted(revenue, key=lambda name: (-revenue[name], name))
+    ]
+
+
+def get_sales_overview(
+    db: Session,
+    period: ExportPeriod | str = ExportPeriod.MONTH,
+    store_nbr: Optional[int] = None,
+    as_of: Optional[datetime] = None,
+) -> SalesOverviewResponse:
+    """Laporan penjualan satu periode, sebagai satu potret sampai `as_of` (default sekarang).
+
+    Empat query, apa pun jumlah cabangnya:
+      1. cabang aktif dalam cakupan;
+      2. periode berjalan per cabang, tanggal, dan metode bayar. Total, baris cabang, seri,
+         dan metode bayar semuanya dijumlah dari sini, jadi selalu cocok satu sama lain;
+      3. pembanding dan seluruh periode sebelumnya per cabang;
+      4. terlaris periode berjalan.
+    Transaksi sesudah `as_of` tidak dihitung di mana pun. Cabang nonaktif yang masih
+    berjualan tetap ikut di total.
+    """
+    period = ExportPeriod(period)
+    as_of = _as_wib(as_of or clock.now_wib())
+    current, compare, previous = sales_windows(as_of, period)
+    unit = "month" if period == ExportPeriod.YEAR else "day"
+
+    active = reporting_repo.list_active_branches(db, store_nbr=store_nbr)
+    current_rows = reporting_repo.current_sales(db, current, store_nbr=store_nbr)
+    past = {
+        row.store_nbr: row
+        for row in reporting_repo.sales_by_branch(
+            db, {"compare": compare, "previous": previous}, store_nbr=store_nbr
+        )
+    }
+    product_rows = reporting_repo.top_products(db, current, TOP_PRODUCTS_LIMIT, store_nbr=store_nbr)
+
+    names = {branch.store_nbr: (branch.name, True) for branch in active}
+    current_by_branch: dict[int, list[float]] = defaultdict(lambda: [0.0, 0])
+    for row in current_rows:
+        figures = current_by_branch[row.store_nbr]
+        figures[0] += float(row.revenue or 0)
+        figures[1] += int(row.transactions or 0)
+        names.setdefault(row.store_nbr, (row.name, bool(row.is_active) and row.deleted_at is None))
+    for row in past.values():
+        if row.compare_transactions:
+            names.setdefault(row.store_nbr, (row.name, bool(row.is_active) and row.deleted_at is None))
+
+    branches = []
+    for number in sorted(names):
+        name, is_active = names[number]
+        revenue, transactions = current_by_branch.get(number, (0.0, 0))
+        row = past.get(number)
+        branches.append(
+            SalesBranchRow(
+                store_nbr=number,
+                name=name,
+                is_active=is_active,
+                current=_figures(revenue, transactions),
+                compare=_figures(row.compare_revenue, row.compare_transactions) if row else _figures(0, 0),
+            )
+        )
+
+    def past_total(prefix: str) -> SalesFigures:
+        return _figures(
+            sum(float(getattr(row, f"{prefix}_revenue") or 0) for row in past.values()),
+            sum(int(getattr(row, f"{prefix}_transactions") or 0) for row in past.values()),
+        )
+
+    top_revenue = float(product_rows[0].revenue or 0) if product_rows else 0.0
+    return SalesOverviewResponse(
+        as_of=as_of,
+        period=period,
+        windows=SalesWindows(current=_window(current), compare=_window(compare), previous=_window(previous)),
+        totals=SalesTotals(
+            current=_figures(
+                sum(float(row.revenue or 0) for row in current_rows),
+                sum(int(row.transactions or 0) for row in current_rows),
+            ),
+            compare=past_total("compare"),
+            previous=past_total("previous"),
+        ),
+        branches=branches,
+        top_products=[
+            SalesTopProduct(
+                product_id=str(row.product_id),
+                name=row.name,
+                revenue=float(row.revenue or 0),
+                quantity=int(row.quantity or 0),
+                share_of_top=float(row.revenue or 0) / top_revenue if top_revenue > 0 else 0.0,
+            )
+            for row in product_rows
+        ],
+        series_unit=unit,
+        series=_series(current, unit, current_rows),
+        payment_methods=_payment_methods(current_rows),
+    )
