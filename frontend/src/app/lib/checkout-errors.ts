@@ -5,11 +5,21 @@
  * - `STOK_TIDAK_CUKUP` (409) — jumlah melebihi stok, dengan `available`/`requested`.
  * - `STOK_CONFLICT` (409) — versi stok di keranjang usang karena transaksi lain.
  * - `PRODUK_TIDAK_TERSEDIA` (400) — produk tidak aktif atau sudah dihapus.
+ * - `TRANSAKSI_SUDAH_TERCATAT` (409) — `client_txn_id` ini sudah tercatat untuk
+ *   penjualan lain; detail membawa `transaction_id` dan `total_amount` kalau
+ *   penjualan itu di cabang yang sama.
  *
  * Modul ini sengaja tanpa import supaya bisa dites langsung dengan node:test.
  */
 
-export type CheckoutErrorKind = "insufficient_stock" | "stock_conflict" | "product_unavailable" | "unknown";
+export type CheckoutErrorKind =
+  | "insufficient_stock"
+  | "stock_conflict"
+  | "product_unavailable"
+  | "already_recorded"
+  | "unknown";
+
+export const ALREADY_RECORDED_CODE = "TRANSAKSI_SUDAH_TERCATAT";
 
 export interface CheckoutErrorView {
   kind: CheckoutErrorKind;
@@ -24,6 +34,8 @@ interface CheckoutErrorDetail {
   product_id?: string;
   available?: number;
   requested?: number;
+  transaction_id?: string;
+  total_amount?: number;
 }
 
 interface HttpErrorLike {
@@ -71,6 +83,28 @@ export function shouldReuseClientTxnId(error: unknown): boolean {
   return status === undefined || status === 408 || status >= 500;
 }
 
+/**
+ * Jenis hasil bayar yang gagal, untuk menentukan nasib `client_txn_id`
+ * (lihat pos-pending-checkout): tidak pasti (id dikirim lagi), sudah tercatat
+ * untuk penjualan lain (409 TRANSAKSI_SUDAH_TERCATAT), atau ditolak pasti.
+ */
+export function classifyCheckoutFailure(error: unknown): {
+  outcome: "uncertain" | "already_recorded" | "rejected";
+  recorded: { transactionId: string | null; total: number | null } | null;
+} {
+  const detail = structuredDetail(error);
+  if (httpStatus(error) === 409 && detail?.code === ALREADY_RECORDED_CODE) {
+    return {
+      outcome: "already_recorded",
+      recorded: {
+        transactionId: typeof detail.transaction_id === "string" ? detail.transaction_id : null,
+        total: typeof detail.total_amount === "number" ? detail.total_amount : null,
+      },
+    };
+  }
+  return { outcome: shouldReuseClientTxnId(error) ? "uncertain" : "rejected", recorded: null };
+}
+
 export function resolveCheckoutError(
   error: unknown,
   productNames: Record<string, string>,
@@ -88,6 +122,9 @@ export function resolveCheckoutError(
       message,
       refreshProducts: true,
     };
+  }
+  if (detail?.code === ALREADY_RECORDED_CODE) {
+    return { kind: "already_recorded", params: { product }, message, refreshProducts: true };
   }
   if (detail?.code === "STOK_CONFLICT" || (status === 409 && !detail?.code)) {
     return { kind: "stock_conflict", params: { product }, message, refreshProducts: true };

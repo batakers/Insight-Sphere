@@ -8,7 +8,11 @@ const root = fileURLToPath(new URL("../..", import.meta.url));
 const read = (path) => readFileSync(join(root, path), "utf8");
 
 test("Phase 3 localizes audited Dashboard copy", () => {
+  // R6 (Ritma Beranda) replaced the old dashboard: the fake "Live AI Engine"
+  // badge and the branch filter toast are gone, and the new copy goes
+  // through i18n (SPEC 4.10, 4.11).
   const dashboard = read("src/app/components/pages/DashboardPage.tsx");
+  const header = read("src/app/components/beranda/BerandaHeader.tsx");
 
   const hardcodedCopy = [
     "Ringkasan Penjualan",
@@ -16,30 +20,33 @@ test("Phase 3 localizes audited Dashboard copy", () => {
     "Laporan Konsolidasi Multi-Cabang",
     "Live AI Engine",
     "Menampilkan:",
+    "Selamat siang",
+    "Unduh laporan",
   ];
 
   for (const copy of hardcodedCopy) {
     assert.doesNotMatch(dashboard, new RegExp(copy));
+    assert.doesNotMatch(header, new RegExp(copy));
   }
 
-  assert.match(dashboard, /t\("dash\.ai_engine_live"\)/);
-  assert.match(dashboard, /t\("dash\.toast\.showing_branch"/);
+  assert.doesNotMatch(dashboard, /dash\.ai_engine_live|dash\.toast\.showing_branch/);
+  assert.match(header, /t\(`beranda\.greeting\.\$\{period\}`\)/);
+  assert.match(header, /t\("beranda\.download"\)/);
 });
 
 test("Phase 3 keeps multi-branch Dashboard table headers translated", () => {
-  const dashboard = read("src/app/components/pages/DashboardPage.tsx");
+  // R6: the multi-branch table is the "Cabang × 7 hari" heatmap.
+  const heatmap = read("src/app/components/beranda/BranchHeatmapCard.tsx");
 
   const expectedKeys = [
-    "dash.table.branch",
-    "dash.table.revenue",
-    "dash.table.transactions",
-    "dash.table.growth",
-    "dash.table.critical_stock",
-    "dash.table.staff",
+    "beranda.heat.col_branch",
+    "beranda.heat.col_today",
+    "beranda.heat.col_revenue",
+    "beranda.heat.total",
   ];
 
   for (const key of expectedKeys) {
-    assert.match(dashboard, new RegExp(`t\\("${key.replaceAll(".", "\\.")}"\\)`));
+    assert.match(heatmap, new RegExp(`t\\("${key.replaceAll(".", "\\.")}"\\)`));
   }
 });
 

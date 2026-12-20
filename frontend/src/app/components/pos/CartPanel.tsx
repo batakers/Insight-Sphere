@@ -1,29 +1,26 @@
 "use client";
 
-import { useState } from "react";
-import { 
-  Trash2, 
-  Minus, 
-  Plus, 
-  ShoppingBag, 
-  CreditCard,
-  X,
-  PauseCircle,
-  Percent,
-  RotateCcw,
-  Wrench,
-  Pencil,
-  Lock,
-} from "lucide-react";
-import { cn } from "@/app/lib/utils";
-import { T } from "@/app/lib/typography";
-import { C } from "@/app/lib/colors";
-import { R } from "@/app/lib/radii";
-import { E } from "@/app/lib/elevation";
-import { formatRupiah } from "@/app/lib/format";
+import { useEffect, useId, useRef } from "react";
+import Link from "next/link";
+import { Banknote, Loader2, Minus, PauseCircle, Plus, QrCode, RotateCcw, Trash2 } from "lucide-react";
+import type { CheckoutFailure } from "@/app/hooks/useCheckout";
 import { useTranslation } from "@/app/i18n";
-import { CartItem, CartSummary, Product } from "@/app/types/pos";
-import { FOCUS, INPUT } from "@/app/lib/forms";
+import { formatRupiah } from "@/app/lib/format";
+import { KASIR } from "@/app/lib/kasir-ui";
+import { canRestoreHeld, productCardState } from "@/app/lib/pos-catalog";
+import { shortTransactionCode } from "@/app/lib/pos-completed-sale";
+import type { PendingNotice } from "@/app/lib/pos-pending-checkout";
+import {
+  cashChange,
+  nextCashInput,
+  PAYMENT_METHODS,
+  payBlockReason,
+  quickCashAmounts,
+  type PaymentMethod,
+} from "@/app/lib/pos-payment";
+import { SIZE } from "@/app/lib/spacing";
+import { cn } from "@/app/lib/utils";
+import type { CartItem, CartSummary, Product } from "@/app/types/pos";
 
 interface HeldCart {
   items: CartItem[];
@@ -33,360 +30,371 @@ interface HeldCart {
 
 interface CartController {
   items: CartItem[];
-  removeItem: (productId: string) => void;
   addItem: (product: Product) => void;
-  deleteItem: (productId: string) => void;
-  updatePrice: (productId: string, newPrice: number) => void;
+  removeItem: (productId: string) => void;
   clearCart: () => void;
   summary: CartSummary;
   isEmpty: boolean;
-  itemDiscountPcts: Record<string, number>;
-  setItemDiscount: (productId: string, pct: number) => void;
-  txnDiscountPct: number;
-  setTxnDiscount: (pct: number) => void;
   heldCarts: HeldCart[];
   holdCart: () => void;
-  restoreCart: (index: number) => void;
+  restoreCart: (index: number, products: Product[]) => void;
+  /** Barang yang tidak ikut dipulihkan karena habis. */
+  restoreRemoved: string[];
   deleteHeldCart: (index: number) => void;
+}
+
+/** Isian bayar yang disimpan halaman, supaya sama di panel kanan dan lembar HP. */
+export interface PaymentDraft {
+  method: PaymentMethod;
+  /** Uang diterima, dalam rupiah. */
+  cashReceived: number;
 }
 
 interface CartPanelProps {
   cart: CartController;
-  onCheckout: () => void;
+  /** Katalog cabang, untuk batas stok tombol + di baris pesanan. */
+  products: Product[];
+  payment: PaymentDraft;
+  onPaymentChange: (next: PaymentDraft) => void;
+  onPay: () => void;
+  isSubmitting: boolean;
+  /** Pesan gagal bayar terakhir, tampil sekali di atas tombol Bayar. */
+  failure: CheckoutFailure | null;
+  /** Hasil bayar sebelumnya yang belum pasti, atau sudah tercatat untuk penjualan lain. */
+  pendingNotice: PendingNotice | null;
+  /** "Mulai transaksi baru": lepaskan id penjualan lama. */
+  onStartNewTransaction: () => void;
+  /** Riwayat transaksi, kalau peran ini boleh membukanya. */
+  historyHref: string | null;
+  /** Naik setiap kali F2 ditekan tanpa uang tunai: fokus ke kolom uang. */
+  focusCashSignal: number;
+  /** Tampilkan "Kurang Rp …" walau kolom uang masih kosong. */
+  showCashHint: boolean;
+  /** "aside": kolom kanan desktop; "sheet": lembar bawah di HP dan tablet. */
+  variant: "aside" | "sheet";
 }
 
-function cartItemToProduct(item: CartItem): Product {
-  return {
-    id: item.product_id,
-    sku: item.sku,
-    name: item.name,
-    category: "POS",
-    family: item.is_service ? "service" : "retail",
-    unit: item.unit,
-    base_price: item.price,
-    current_stock: Number.MAX_SAFE_INTEGER,
-    version: item.version_at_add,
-    image_url: item.image_url,
-    is_service: item.is_service,
-    min_qty: item.min_qty,
-    custom_price: item.custom_price,
-  };
-}
+const METHOD_ICON = { CASH: Banknote, QRIS: QrCode } as const;
+const METHOD_LABEL = { CASH: "kasir.pay.cash", QRIS: "kasir.pay.qris" } as const;
 
-export function CartPanel({ cart, onCheckout }: CartPanelProps) {
-  const { t } = useTranslation();
-  const rupiahPrefix = t("common.currency.rupiah");
-  const {
-    items, removeItem, addItem, deleteItem, clearCart, summary, isEmpty,
-    itemDiscountPcts, setItemDiscount, txnDiscountPct, setTxnDiscount,
-    heldCarts, holdCart, restoreCart, deleteHeldCart,
-  } = cart;
-  const [activeDiscountId, setActiveDiscountId] = useState<string | null>(null);
-  const [editPriceId, setEditPriceId] = useState<string | null>(null);
-  const [editPriceValue, setEditPriceValue] = useState("");
+/**
+ * Panel "Pesanan" di Kasir (papan "Kasir"): barang dengan jumlah × harga,
+ * total, pilihan Tunai atau QRIS, uang diterima dengan tombol uang cepat dan
+ * kembalian, lalu satu tombol besar arang "Bayar Rp …" (F2).
+ *
+ * Total di sini adalah subtotal keranjang dari harga produk terbaru; server
+ * menghitung ulang dari tabel produk, dan layar sukses memakai total server.
+ * Diskon menunggu PR diskon dengan PIN atasan, dan promo menunggu Tahap 4,
+ * jadi baris diskon dan promo belum tampil.
+ */
+export function CartPanel({
+  cart,
+  products,
+  payment,
+  onPaymentChange,
+  onPay,
+  isSubmitting,
+  failure,
+  pendingNotice: notice,
+  onStartNewTransaction,
+  historyHref,
+  focusCashSignal,
+  showCashHint,
+  variant,
+}: CartPanelProps) {
+  const { t, lang } = useTranslation();
+  const ids = useId();
+  const cashInputRef = useRef<HTMLInputElement>(null);
+  // Hanya permintaan fokus yang datang setelah panel ini tampil.
+  const handledFocusSignal = useRef(focusCashSignal);
+  const { items, summary, isEmpty, heldCarts } = cart;
+  const total = summary.total;
+  const productById = new Map(products.map((product) => [product.id, product]));
+  const change = cashChange(total, payment.cashReceived);
+  const blocked = payBlockReason({
+    itemCount: summary.itemCount,
+    method: payment.method,
+    total,
+    cashReceived: payment.cashReceived,
+    submitting: isSubmitting,
+  });
+  const cashInputId = `${ids}-cash`;
+  const errorId = `${ids}-error`;
+
+  const setMethod = (method: PaymentMethod) => onPaymentChange({ ...payment, method });
+  const setCash = (cashReceived: number) => onPaymentChange({ ...payment, cashReceived });
+  const canRestore = canRestoreHeld(summary.itemCount);
+  const cashHint = showCashHint && payment.cashReceived === 0 && !isEmpty;
+
+  // F2 tanpa uang tunai: pindahkan fokus ke kolom uang di panel yang tampil.
+  useEffect(() => {
+    if (focusCashSignal === handledFocusSignal.current) return;
+    handledFocusSignal.current = focusCashSignal;
+    const input = cashInputRef.current;
+    if (input && input.offsetParent !== null) input.focus();
+  }, [focusCashSignal]);
 
   return (
-    <aside className="relative flex min-h-[460px] w-full flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900 xl:min-h-0 xl:w-[340px] 2xl:w-96">
-      {/* Header */}
-      <div className="px-4 py-3 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <div className={cn(R.md, "size-9 bg-slate-900 dark:bg-indigo-600 flex items-center justify-center text-white")}>
-            <ShoppingBag className="size-4" />
-          </div>
-          <div>
-            <h2 className={cn(T.h3, "text-slate-900 dark:text-slate-100")}>{t("pos.cart.title")}</h2>
-            <p className={cn(T.bodySm, "text-slate-500 dark:text-slate-400")}>{t("pos.cart.items", { count: summary.itemCount })}</p>
-          </div>
+    <div className={cn(KASIR.order.panel, variant === "aside" ? KASIR.order.panelAside : KASIR.order.panelSheet)}>
+      <div className={KASIR.order.head}>
+        <div className="min-w-0">
+          <h2 className={KASIR.order.title}>
+            <span className={KASIR.order.marker} aria-hidden="true" />
+            {t("kasir.order.title")}
+          </h2>
+          <p className={KASIR.order.count}>{t("kasir.order.items", { count: summary.itemCount })}</p>
         </div>
-        <div className="flex items-center gap-2">
-          <button
-            onClick={holdCart}
-            disabled={isEmpty}
-            title={t("pos.cart.hold")}
-            className={cn(
-              "relative inline-flex size-11 items-center justify-center rounded-xl transition-all cursor-pointer",
-              isEmpty ? "text-slate-300 dark:text-slate-700 cursor-not-allowed" : "text-amber-500 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-900/20"
-            )}
-          >
-            <PauseCircle className="size-4" />
-            {heldCarts.length > 0 && (
-              <span className={cn(T.micro, R.full, "absolute -top-0.5 -right-0.5 size-3.5 bg-amber-500 text-white flex items-center justify-center")}>
-                {heldCarts.length}
-              </span>
-            )}
+        <div className="flex shrink-0 items-center">
+          <button type="button" onClick={cart.holdCart} disabled={isEmpty} className={KASIR.order.chip}>
+            <PauseCircle className={SIZE.iconSm} aria-hidden="true" />
+            {t("kasir.order.hold")}
           </button>
-          <button
-            onClick={clearCart}
-            className="inline-flex size-11 items-center justify-center text-slate-500 dark:text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-900/20 rounded-xl transition-all cursor-pointer"
-            title={t("pos.cart.clear")}
-          >
-            <Trash2 className="size-4" />
+          <button type="button" onClick={cart.clearCart} disabled={isEmpty} className={KASIR.order.chip}>
+            {t("kasir.order.clear")}
           </button>
         </div>
       </div>
 
-      {/* Held Carts */}
       {heldCarts.length > 0 && (
-        <div className="px-4 py-2.5 bg-amber-50 dark:bg-amber-900/20 border-b border-amber-100 dark:border-amber-800/30">
-          <p className={cn(T.caption, "text-amber-600 mb-2")}>
-            {t("pos.cart.held_count", { count: heldCarts.length })}
-          </p>
-          <div className="space-y-1.5">
-            {heldCarts.map((h, i) => (
-              <div key={i} className="flex items-center justify-between">
-                <span className={cn(T.bodySm, "font-bold text-amber-700")}>
-                  {t("pos.cart.held_info", { num: i + 1, time: h.time, count: h.itemCount })}
+        <ul className={KASIR.order.held} aria-label={t("kasir.order.held_list")}>
+          {heldCarts.map((held, index) => (
+            <li key={`${held.time}-${index}`} className={KASIR.order.heldRow}>
+              <span className={KASIR.order.heldText}>
+                {t("kasir.order.held", { time: held.time, count: held.itemCount })}
+              </span>
+              <button
+                type="button"
+                onClick={() => cart.restoreCart(index, products)}
+                disabled={!canRestoreHeld(summary.itemCount)}
+                aria-describedby={canRestore ? undefined : `${ids}-held-hint`}
+                className={KASIR.order.heldAction}
+              >
+                <RotateCcw className={cn(SIZE.iconSm, "mr-1.5")} aria-hidden="true" />
+                {t("kasir.order.restore")}
+              </button>
+              <button
+                type="button"
+                onClick={() => cart.deleteHeldCart(index)}
+                aria-label={t("kasir.order.delete_held", { time: held.time })}
+                className={KASIR.order.heldAction}
+              >
+                <Trash2 className={SIZE.iconSm} aria-hidden="true" />
+              </button>
+            </li>
+          ))}
+          {!canRestore && (
+            <li id={`${ids}-held-hint`} className={KASIR.order.heldHint}>
+              {t("kasir.order.restore_hint")}
+            </li>
+          )}
+        </ul>
+      )}
+
+      {cart.restoreRemoved.length > 0 && (
+        <p role="status" className={KASIR.order.restoreNote}>
+          {t("kasir.order.restore_removed", { names: cart.restoreRemoved.join(", ") })}
+        </p>
+      )}
+
+      {isEmpty ? (
+        <p className={KASIR.order.emptyText}>{t("kasir.order.empty")}</p>
+      ) : (
+        <ul className={cn(KASIR.order.list, variant === "aside" && KASIR.order.listAside)} aria-label={t("kasir.order.title")}>
+          {items.map((item) => {
+            const product = productById.get(item.product_id);
+            // Barang yang tidak lagi ada di katalog hanya bisa dikurangi atau dihapus.
+            const state = productCardState(
+              product ?? { ...item, id: item.product_id, current_stock: item.quantity },
+              item.quantity,
+            );
+            return (
+              <li key={item.product_id} className={KASIR.order.line}>
+                <span className={KASIR.order.lineName}>{item.name}</span>
+                <span className={KASIR.order.lineTotal}>{formatRupiah(item.price * item.quantity)}</span>
+                <span className={KASIR.order.lineMeta}>
+                  {t("kasir.order.line", {
+                    qty: item.quantity,
+                    unit: item.unit,
+                    price: formatRupiah(item.price),
+                  })}
+                  {item.held_quantity !== undefined && (
+                    <span className={KASIR.order.lineNote}>
+                      {t("kasir.order.capped", { held: item.held_quantity, now: item.quantity })}
+                    </span>
+                  )}
                 </span>
-                <div className="flex items-center gap-2">
+                <span className={KASIR.order.lineStepper}>
                   <button
-                    onClick={() => restoreCart(i)}
-                    className={cn(T.buttonSm, C.primary.icon, "hover:underline flex items-center gap-0.5 cursor-pointer")}
+                    type="button"
+                    onClick={() => cart.removeItem(item.product_id)}
+                    disabled={!state.canDecrement}
+                    aria-label={t("kasir.product.remove_one", { name: item.name })}
+                    className={KASIR.card.stepMinus}
                   >
-                    <RotateCcw className="size-2.5" /> {t("pos.cart.restore")}
+                    <Minus className={SIZE.iconSm} aria-hidden="true" />
                   </button>
+                  <span className={KASIR.order.lineQty}>{item.quantity}</span>
                   <button
-                    onClick={() => deleteHeldCart(i)}
-                    className={cn(T.buttonSm, C.destructive.icon, "hover:underline cursor-pointer")}
+                    type="button"
+                    onClick={() => product && cart.addItem(product)}
+                    disabled={!product || !state.canIncrement}
+                    aria-label={t("kasir.product.add_one", { name: item.name })}
+                    className={product && state.canIncrement ? KASIR.card.add : KASIR.card.addDisabled}
                   >
-                    {t("pos.cart.delete")}
+                    <Plus className={SIZE.iconSm} strokeWidth={2.25} aria-hidden="true" />
                   </button>
-                </div>
-              </div>
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      <div className={KASIR.order.totals}>
+        <div className={KASIR.order.totalRow}>
+          <span className={KASIR.order.totalLabel}>{t("kasir.order.total")}</span>
+          <span className={KASIR.order.totalValue}>{formatRupiah(total)}</span>
+        </div>
+      </div>
+
+      <fieldset className={KASIR.order.methods}>
+        <legend className="sr-only">{t("kasir.pay.method")}</legend>
+        {PAYMENT_METHODS.map((method) => {
+          const Icon = METHOD_ICON[method];
+          const checked = payment.method === method;
+          return (
+            <label
+              key={method}
+              className={cn(KASIR.order.method, checked ? KASIR.order.methodActive : KASIR.order.methodInactive)}
+            >
+              <input
+                type="radio"
+                name={`${ids}-method`}
+                value={method}
+                checked={checked}
+                onChange={() => setMethod(method)}
+                className="sr-only"
+              />
+              <Icon className={SIZE.iconMd} aria-hidden="true" />
+              {t(METHOD_LABEL[method])}
+            </label>
+          );
+        })}
+      </fieldset>
+
+      {payment.method === "CASH" ? (
+        <>
+          <div className={KASIR.order.cashRow}>
+            <label htmlFor={cashInputId} className={KASIR.order.label}>
+              {t("kasir.pay.cash_received")}
+              <span className={KASIR.order.field}>
+                <span className={KASIR.order.fieldPrefix} aria-hidden="true">
+                  {t("common.currency.rupiah")}
+                </span>
+                <input
+                  ref={cashInputRef}
+                  id={cashInputId}
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  value={payment.cashReceived > 0 ? formatRupiah(payment.cashReceived, { noPrefix: true }) : ""}
+                  onChange={(event) => setCash(nextCashInput(payment.cashReceived, event.target.value, total))}
+                  placeholder="0"
+                  aria-describedby={failure ? errorId : undefined}
+                  className={KASIR.order.fieldInput}
+                />
+              </span>
+            </label>
+            <div className={KASIR.order.change} aria-live="polite">
+              <span className={KASIR.order.changeLabel}>
+                {change < 0 ? t("kasir.pay.short") : t("kasir.pay.change")}
+              </span>
+              <span className={cn(KASIR.order.changeValue, change < 0 && KASIR.order.changeShort)}>
+                {payment.cashReceived > 0 || cashHint ? formatRupiah(Math.abs(change)) : "—"}
+              </span>
+            </div>
+          </div>
+          <div className={KASIR.order.quick} role="group" aria-label={t("kasir.pay.quick")}>
+            <button type="button" onClick={() => setCash(total)} disabled={isEmpty} className={KASIR.order.quickChip}>
+              {t("kasir.pay.exact")}
+            </button>
+            {quickCashAmounts(total).map((amount) => (
+              <button key={amount} type="button" onClick={() => setCash(amount)} className={KASIR.order.quickChip}>
+                {formatRupiah(amount)}
+              </button>
             ))}
+          </div>
+        </>
+      ) : (
+        <p className={KASIR.order.qrisNote}>{t("kasir.pay.qris_note")}</p>
+      )}
+
+      {failure && (
+        <div id={errorId} role="alert" className={KASIR.order.error}>
+          <p className={KASIR.order.errorTitle}>{failure.title}</p>
+          <p>{failure.description}</p>
+        </div>
+      )}
+
+      {notice?.kind === "unclear" && (
+        <div role="status" className={cn(KASIR.order.notice, KASIR.order.noticeWarning)}>
+          <p className={KASIR.order.errorTitle}>{t("kasir.pending.unclear.title")}</p>
+          <p>{notice.changed ? t("kasir.pending.unclear.changed") : t("kasir.pending.unclear.desc")}</p>
+          <p className={KASIR.order.noticeMeta}>
+            {t("kasir.pending.unclear.since", {
+              time: new Date(notice.startedAt).toLocaleString(lang === "ID" ? "id-ID" : "en-US", {
+                day: "numeric",
+                month: "short",
+                hour: "2-digit",
+                minute: "2-digit",
+              }),
+            })}
+          </p>
+        </div>
+      )}
+      {notice?.kind === "recorded" && (
+        <div role="alert" className={cn(KASIR.order.notice, KASIR.order.noticeDanger)}>
+          <p className={KASIR.order.errorTitle}>
+            {notice.total !== null && notice.transactionId
+              ? t("kasir.pending.recorded.title", {
+                  amount: formatRupiah(notice.total),
+                  code: shortTransactionCode(notice.transactionId),
+                })
+              : t("kasir.pending.recorded.title_other")}
+          </p>
+          <p>{t("kasir.pending.recorded.desc")}</p>
+          <div className={KASIR.order.noticeActions}>
+            {historyHref && (
+              <Link href={historyHref} className={KASIR.order.noticeAction}>
+                {t("kasir.pending.view_history")}
+              </Link>
+            )}
+            <button type="button" onClick={onStartNewTransaction} className={KASIR.order.noticeAction}>
+              {t("kasir.pending.new")}
+            </button>
           </div>
         </div>
       )}
 
-      {/* Item List */}
-      <div className="flex-1 overflow-y-auto p-3 space-y-2.5 custom-scrollbar">
-        {isEmpty ? (
-          <div className="h-full flex flex-col items-center justify-center text-center p-8">
-            <div className={cn(R.full, "size-16 bg-slate-50 dark:bg-slate-800 flex items-center justify-center mb-4 border border-dashed border-slate-200 dark:border-slate-700")}>
-              <ShoppingBag className="size-6 text-slate-200 dark:text-slate-600" />
-            </div>
-            <p className={cn(T.bodySm, "leading-relaxed text-slate-500 dark:text-slate-400")}>
-              {t("pos.cart.empty")}<br />{t("pos.cart.empty_hint")}
-            </p>
-          </div>
+      <button
+        type="button"
+        onClick={onPay}
+        disabled={blocked !== null}
+        aria-keyshortcuts="F2"
+        className={KASIR.order.pay}
+      >
+        {isSubmitting ? (
+          <>
+            <Loader2 className={cn(SIZE.iconMd, "animate-spin")} aria-hidden="true" />
+            {t("kasir.pay.saving")}
+          </>
         ) : (
-          items.map((item) => {
-            const discPct = itemDiscountPcts?.[item.product_id] ?? 0;
-            const lineTotal = item.price * item.quantity * (1 - discPct / 100);
-            return (
-              <div
-                key={item.product_id}
-                className={cn(R.lg, "bg-slate-50/80 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 p-3 group hover:border-indigo-200 dark:hover:border-indigo-800 hover:bg-white dark:hover:bg-slate-800 transition-colors animate-in slide-in-from-right duration-200")}
-              >
-                <div className="flex gap-3">
-                  <div className={cn(R.md, "size-12 bg-white dark:bg-slate-700 border border-slate-100 dark:border-slate-600 flex items-center justify-center overflow-hidden flex-shrink-0")}>
-                    {item.image_url ? (
-                      <img src={item.image_url} alt={item.name} className="w-full h-full object-cover" />
-                    ) : item.is_service ? (
-                      <Wrench className="size-4 text-indigo-300" />
-                    ) : (
-                      <div className={cn(T.code, "text-slate-200")}>{t("pos.cart.image_placeholder")}</div>
-                    )}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex justify-between items-start gap-1">
-                      <h4 className={cn(T.body, "font-bold text-slate-900 dark:text-slate-100 truncate leading-tight flex-1")}>
-                        {item.name}
-                        {item.is_service && (
-                          <span className={cn(T.micro, R.xs, "ml-1 px-1 py-0.5 bg-indigo-100 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-300")}>{t("pos.cart.service_badge")}</span>
-                        )}
-                      </h4>
-                      <button
-                        onClick={() => deleteItem(item.product_id)}
-                        aria-label={t("pos.cart.delete")}
-                        className="inline-flex size-9 flex-shrink-0 items-center justify-center rounded-lg text-slate-500 hover:text-rose-500 hover:bg-rose-50 dark:text-slate-400 dark:hover:bg-rose-900/20 transition-colors cursor-pointer"
-                      >
-                        <X className="size-4" />
-                      </button>
-                    </div>
-                    <div className="flex items-center justify-between gap-3 mt-2">
-                      <div className="min-w-0">
-                        {/* Price display / inline editor */}
-                        {editPriceId === item.product_id ? (
-                          <div className="flex items-center gap-1 animate-in slide-in-from-top-1 duration-150">
-                            <span className={cn(T.caption, "text-slate-400")}>{rupiahPrefix}</span>
-                            <input
-                              type="number" min="0" autoFocus
-                              value={editPriceValue}
-                              onChange={e => setEditPriceValue(e.target.value)}
-                              onKeyDown={e => {
-                                if (e.key === "Enter") {
-                                  const v = parseInt(editPriceValue) || 0;
-                                  cart.updatePrice(item.product_id, v);
-                                  setEditPriceId(null);
-                                }
-                                if (e.key === "Escape") setEditPriceId(null);
-                              }}
-                              className={cn(INPUT.base, INPUT.size.sm, T.label, "w-20 h-7 px-2 py-0.5 text-amber-700 dark:text-amber-400 border-amber-300 dark:border-amber-700")}
-                            />
-                            <button
-                              onClick={() => {
-                                const v = parseInt(editPriceValue) || 0;
-                                cart.updatePrice(item.product_id, v);
-                                setEditPriceId(null);
-                              }}
-                              className={cn(T.buttonSm, "min-h-9 px-2 text-emerald-600 hover:underline cursor-pointer")}>{t("common.ok")}</button>
-                            <button
-                              type="button"
-                              onClick={() => setEditPriceId(null)}
-                              aria-label={t("common.cancel")}
-                              className={cn(R.sm, FOCUS.ring, "size-9 inline-flex items-center justify-center text-slate-500 hover:text-slate-700 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer")}
-                            >
-                              <X className="size-3.5" aria-hidden="true" />
-                            </button>
-                          </div>
-                        ) : (
-                          <p className={cn(T.dataEmphasis, "flex items-center gap-1", C.primary.icon)}>
-                            {formatRupiah(item.price)}
-                            <span className="text-slate-500 dark:text-slate-400 font-bold">/{item.unit}</span>
-                            {item.custom_price && (
-                              <button
-                                onClick={e => { e.stopPropagation(); setEditPriceValue(item.price.toString()); setEditPriceId(item.product_id); }}
-                                className="text-amber-400 hover:text-amber-600 cursor-pointer"
-                                title={t("pos.cart.edit_price")}
-                              >
-                                <Pencil className="size-2.5" />
-                              </button>
-                            )}
-                          </p>
-                        )}
-                        <p className={cn(T.dataSm, "text-slate-600 dark:text-slate-400")}>
-                          = {formatRupiah(Math.round(lineTotal))}
-                          {discPct > 0 && <span className="ml-1 text-rose-500">−{discPct}%</span>}
-                          {item.min_qty && (
-                            <span className="ml-1.5 text-indigo-400 flex items-center gap-0.5 inline-flex"><Lock className="size-2" />{t("pos.cart.min_qty", { count: item.min_qty })}</span>
-                          )}
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-1 bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-xl p-1 shadow-sm">
-                        <button
-                          onClick={() => removeItem(item.product_id)}
-                          disabled={!!(item.min_qty && item.quantity <= item.min_qty)}
-                          className={cn(
-                            cn(R.sm, "size-10 flex items-center justify-center transition-colors"),
-                            item.min_qty && item.quantity <= item.min_qty
-                              ? "text-slate-300 dark:text-slate-600 cursor-not-allowed"
-                              : "text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-900/20 cursor-pointer"
-                          )}
-                        >
-                          <Minus className="size-4" />
-                        </button>
-                        <span className={cn(T.dataEmphasis, "text-slate-900 dark:text-slate-100 min-w-7 text-center")}>{item.quantity}</span>
-                        <button
-                          onClick={() => addItem(cartItemToProduct(item))}
-                          className={cn(R.sm, "size-10 flex items-center justify-center text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 dark:text-slate-300 dark:hover:bg-indigo-900/30 transition-colors cursor-pointer")}
-                        >
-                          <Plus className="size-4" />
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Per-item discount */}
-                <div className="mt-3 flex items-center gap-1.5">
-                  {activeDiscountId === item.product_id ? (
-                    <div className="flex items-center gap-1.5 animate-in slide-in-from-top-1 duration-150">
-                      <input
-                        type="number" min="0" max="100"
-                        value={discPct || ""}
-                        onChange={e => setItemDiscount(item.product_id, parseInt(e.target.value) || 0)}
-                        autoFocus
-                        placeholder="0"
-                        className={cn(INPUT.base, INPUT.size.sm, T.label, "w-16 h-10 px-2 py-1 text-center text-indigo-700 dark:text-indigo-400 border-indigo-300 dark:border-indigo-700")}
-                      />
-                      <span className={cn(T.bodySm, "text-slate-500 dark:text-slate-400")}>%</span>
-                      <button
-                        type="button"
-                        onClick={() => setActiveDiscountId(null)}
-                        aria-label={t("common.cancel")}
-                        className={cn(R.sm, FOCUS.ring, "size-10 inline-flex items-center justify-center text-slate-500 hover:text-slate-700 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer")}
-                      >
-                        <X className="size-3.5" aria-hidden="true" />
-                      </button>
-                    </div>
-                  ) : (
-                    <button
-                      onClick={() => setActiveDiscountId(item.product_id)}
-                      className={cn(
-                        cn(T.buttonSm, R.md, "flex min-h-10 items-center gap-1.5 px-3 transition-all cursor-pointer"),
-                        discPct > 0
-                          ? "bg-rose-100 dark:bg-rose-900/30 text-rose-600 border border-rose-200 dark:border-rose-800/50"
-                          : "text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-900/30"
-                      )}
-                    >
-                      <Percent className="size-3.5" />
-                      {discPct > 0 ? t("pos.cart.discount_pct", { pct: discPct }) : t("pos.cart.discount")}
-                    </button>
-                  )}
-                </div>
-              </div>
-            );
-          })
+          <>
+            <span className="tabular-nums">{t("kasir.pay.button", { amount: formatRupiah(total) })}</span>
+            <kbd className={KASIR.order.payKbd}>F2</kbd>
+          </>
         )}
-      </div>
-
-      {/* Summary Footer */}
-      <div className="p-4 bg-slate-900 rounded-t-2xl shadow-2xl shadow-slate-900/40 border-t border-slate-800">
-        <div className="space-y-2.5 mb-5">
-          <div className="flex justify-between items-center text-slate-400">
-              <span className={cn(T.bodySm, "text-slate-400")}>{t("pos.cart.subtotal")}</span>
-              <span className={cn(T.dataSm, "font-bold text-white")}>{formatRupiah(summary.subtotal)}</span>
-          </div>
-
-          {/* Transaction Discount Row */}
-          <div className="flex justify-between items-center">
-            <div className="flex items-center gap-1.5">
-              <Percent className="size-3 text-slate-500" />
-              <span className={cn(T.bodySm, "text-slate-400")}>{t("pos.cart.discount")}</span>
-              <input
-                type="number" min="0" max="100"
-                value={txnDiscountPct || ""}
-                onChange={e => setTxnDiscount(parseInt(e.target.value) || 0)}
-                placeholder="0"
-                className={cn(T.dataSm, R.sm, "h-9 w-12 bg-slate-800 border border-slate-700 text-white placeholder:text-slate-500 text-center px-1", FOCUS.ring)}
-              />
-              <span className={cn(T.bodySm, "text-slate-400")}>%</span>
-            </div>
-            {summary.discount > 0 && (
-              <span className={cn(T.bodySm, "font-bold text-rose-400")}>−{formatRupiah(summary.discount)}</span>
-            )}
-          </div>
-
-          <div className="h-px bg-slate-800" />
-          <div className="flex justify-between items-center pt-1">
-            <span className={cn(T.h3, "text-white")}>{t("pos.cart.total")}</span>
-            <span className={cn(T.kpiCard, "text-emerald-400")}>{formatRupiah(summary.total)}</span>
-          </div>
-        </div>
-
-        <button
-          disabled={isEmpty}
-          onClick={onCheckout}
-          className={cn(
-            "w-full min-h-12 rounded-xl flex items-center justify-center gap-3 transition-all cursor-pointer shadow-xl", T.buttonSm,
-            isEmpty
-              ? "bg-slate-800 text-slate-600 border border-slate-700 cursor-not-allowed"
-              : "bg-indigo-600 text-white hover:bg-indigo-500 border-b-4 border-indigo-700 active:border-b-0 active:translate-y-1 shadow-indigo-500/20"
-          )}
-        >
-          <CreditCard className="size-4" />
-          {t("pos.cart.pay")}
-        </button>
-
-        <div className={cn(T.bodySm, "flex items-center justify-center gap-4 mt-4 text-slate-400")}>
-          {([{ key: "cash", label: t("pos.cart.method_cash") }, { key: "qris", label: t("pos.cart.method_qris") }, { key: "split", label: t("pos.cart.method_split") }] as const).map(m => (
-            <div key={m.key} className="flex items-center gap-1">
-              <div className="size-1.5 rounded-full bg-slate-800" />
-              <span>{m.label}</span>
-            </div>
-          ))}
-        </div>
-      </div>
-    </aside>
+      </button>
+    </div>
   );
 }

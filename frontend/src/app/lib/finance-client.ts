@@ -11,13 +11,17 @@
  *   POST /finance/cash-sessions/petty-cash  → catat pengeluaran petty cash
  */
 import { api, toQuery } from "@/app/lib/api";
+import { collectRecentPages, type RecentPages } from "@/app/lib/recent-pages";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
 export interface CashSessionResponse {
   id: string;
   cashier_id: string;
-  store_id: string;
+  /** Branch of the shift (`branches.store_nbr`). */
+  store_nbr: number;
+  /** Legacy fake UUID, removed in PR 2d. */
+  store_id: string | null;
   start_time: string;      // ISO datetime
   end_time: string | null;
   opening_balance: number;
@@ -77,6 +81,22 @@ export const fetchCashSessions = (params?: {
   api<CashSessionListResponse>("/finance/cash-sessions", {
     query: toQuery(params ?? {}),
   });
+
+/**
+ * Sesi kas yang mulai sejak `sinceMs` (epoch ms), untuk Beranda (R6).
+ * API mengurutkan dari `start_time` terbaru, jadi halaman berikutnya hanya
+ * diambil selama sesi terakhir masih sesudah `sinceMs`, paling banyak 5 halaman.
+ * Kalau batas halaman tercapai sebelum jendela habis, `truncated` bernilai
+ * true dan Beranda menandai data kas belum lengkap.
+ */
+export function fetchCashSessionsSince(sinceMs: number, pageSize = 200): Promise<RecentPages<CashSessionResponse>> {
+  return collectRecentPages(
+    (offset, limit) => fetchCashSessions({ limit, offset }),
+    (session) => Date.parse(session.start_time),
+    sinceMs,
+    { pageSize, maxPages: 5 },
+  );
+}
 
 /**
  * Ambil detail sesi kas.

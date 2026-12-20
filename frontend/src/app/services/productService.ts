@@ -12,6 +12,7 @@ interface InventoryStockItem {
   product_price?: number;
   product_image_url?: string;
   current_stock: number;
+  min_stock?: number;
   version: number;
   is_service?: boolean;
   min_qty?: number;
@@ -43,6 +44,7 @@ export const productService = {
         base_price: item.product_price || 0,
         image_url: item.product_image_url,
         current_stock: item.current_stock,
+        min_stock: item.min_stock,
         version: item.version,
         is_service: item.is_service,
         min_qty: item.min_qty,

@@ -62,3 +62,14 @@ class BranchMismatchError(CheckoutError):
     """`branch_id` kiriman client bukan cabang milik `store_nbr` transaksi."""
 
     code = "CABANG_TIDAK_SESUAI"
+
+
+class ClientTxnIdReusedError(CheckoutError):
+    """
+    `client_txn_id` sudah tercatat untuk penjualan lain (barang, jumlah, cabang,
+    atau metode bayar berbeda). Penjualan baru tidak dicatat; detail berisi id
+    dan total transaksi yang tersimpan kalau transaksinya di cabang yang sama.
+    """
+
+    status_code = 409
+    code = "TRANSAKSI_SUDAH_TERCATAT"

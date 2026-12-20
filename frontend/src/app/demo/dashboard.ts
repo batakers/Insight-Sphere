@@ -1,176 +1,142 @@
-import { BarChart3, Boxes, DollarSign, ShoppingCart } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
-import { formatRupiah } from "@/app/lib/format";
+/**
+ * Data contoh Beranda (R6). Hanya dimuat kalau `isDemoDataEnabled()`.
+ *
+ * Satu set angka yang saling cocok dari papan Beranda di canvas: Jumat
+ * 18 Des 2026 pukul 14.30 WIB, sepuluh cabang, omzet Rp 18,42 jt. Bentuknya
+ * sama dengan jawaban API (`BerandaSources`), jadi Beranda menghitungnya
+ * dengan helper yang sama seperti data asli. Kecocokannya dicek
+ * `tests/ui/beranda-demo.test.mjs`.
+ */
+import type { BranchResponse } from "@/app/lib/branch-client";
+import type { BerandaBranchDay, BerandaBranchRow, DashboardBerandaResponse } from "@/app/lib/dashboard-client";
+import type { BerandaSources } from "@/app/lib/beranda-view";
+import type { CashSessionResponse } from "@/app/lib/finance-client";
 
-type DemoKpiPeriod = "day" | "week" | "month";
+const TODAY = "2026-12-18";
+const DATES = ["2026-12-12", "2026-12-13", "2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17", TODAY];
 
-type DemoDashboardKpi = {
-  key: string;
-  value: string;
-  change: string;
-  up: boolean;
-  icon: LucideIcon;
-  color: string;
-};
+/** Persen 6 hari lalu, omzet hari ini, biasa hari ini, dan jam transaksi terakhir. */
+const BRANCHES: { nbr: number; name: string; past: number[]; today: number; usual: number; last: string }[] = [
+  { nbr: 1, name: "Cempaka Putih", past: [104, 112, 98, 101, 96, 108], today: 2_640_000, usual: 2_400_000, last: "14:28" },
+  { nbr: 2, name: "Rawamangun", past: [97, 103, 95, 99, 92, 100], today: 1_980_000, usual: 2_040_000, last: "14:22" },
+  { nbr: 3, name: "Pulogadung", past: [99, 94, 91, 96, 102, 95], today: 1_120_000, usual: 1_330_000, last: "11:52" },
+  { nbr: 4, name: "Kelapa Gading", past: [108, 115, 104, 100, 106, 103], today: 2_310_000, usual: 2_200_000, last: "14:29" },
+  { nbr: 5, name: "Bekasi Barat", past: [93, 101, 97, 90, 94, 98], today: 1_760_000, usual: 1_830_000, last: "14:15" },
+  { nbr: 6, name: "Bekasi Timur", past: [88, 90, 83, 72, 66, 79], today: 820_000, usual: 1_010_000, last: "14:05" },
+  { nbr: 7, name: "Jatinegara", past: [102, 99, 105, 97, 101, 104], today: 2_050_000, usual: 1_990_000, last: "14:26" },
+  { nbr: 8, name: "Matraman", past: [95, 92, 81, 94, 97, 93], today: 1_540_000, usual: 1_690_000, last: "14:12" },
+  { nbr: 9, name: "Pondok Kelapa", past: [100, 97, 93, 102, 99, 101], today: 1_870_000, usual: 1_890_000, last: "14:18" },
+  { nbr: 10, name: "Duren Sawit", past: [106, 109, 100, 104, 98, 107], today: 2_330_000, usual: 2_160_000, last: "14:24" },
+];
 
-type DemoBranch = {
-  id: string;
-  name: string;
-  short: string;
-};
+/** Omzet per jam hari ini dan kemarin (sampai 14.30), dan jumlah transaksinya. */
+const HOURS = [
+  { hour: 8, revenue: 1_180_000, transactions: 83, yesterday: 1_100_000 },
+  { hour: 9, revenue: 2_250_000, transactions: 157, yesterday: 2_050_000 },
+  { hour: 10, revenue: 2_950_000, transactions: 206, yesterday: 2_700_000 },
+  { hour: 11, revenue: 3_410_000, transactions: 238, yesterday: 3_150_000 },
+  { hour: 12, revenue: 2_880_000, transactions: 201, yesterday: 2_800_000 },
+  { hour: 13, revenue: 3_510_000, transactions: 245, yesterday: 3_100_000 },
+  { hour: 14, revenue: 2_240_000, transactions: 154, yesterday: 2_050_000 },
+];
 
-type DemoBranchComparison = {
-  id: string;
-  name: string;
-  location: string;
-  omzet: Record<DemoKpiPeriod, string>;
-  txn: Record<DemoKpiPeriod, number>;
-  trend: Record<DemoKpiPeriod, string>;
-  up: boolean;
-  criticalStock: number;
-  staffCount: number;
-};
+function day(date: string, revenue: number, usual: number, isToday = false): BerandaBranchDay {
+  return { date, revenue, usual, ratio: revenue / usual, reference_days: 4, is_today: isToday };
+}
 
-type DemoDashboardData = {
-  branches: DemoBranch[];
-  branchPeriodKpis: Record<string, Record<DemoKpiPeriod, DemoDashboardKpi[]>>;
-  branchComparison: DemoBranchComparison[];
-  precision: {
-    value: string;
-    grade: string;
-  };
-};
-
-const fmt = (value: number) => formatRupiah(value, { compact: true });
-
-const allPeriodKpis: Record<DemoKpiPeriod, DemoDashboardKpi[]> = {
-  day: [
-    { key: "dash.kpi.revenue", value: fmt(3_200_000), change: "+8.1%", up: true, icon: DollarSign, color: "indigo" },
-    { key: "dash.kpi.transactions", value: "38", change: "+5.3%", up: true, icon: ShoppingCart, color: "emerald" },
-    { key: "dash.kpi.avg_transaction", value: fmt(84_200), change: "+2.8%", up: true, icon: BarChart3, color: "indigo" },
-    { key: "dash.kpi.items_sold", value: "312", change: "-1.1%", up: false, icon: Boxes, color: "amber" },
+const branchRows: BerandaBranchRow[] = BRANCHES.map(({ nbr, name, past, today, usual, last }) => ({
+  store_nbr: nbr,
+  name,
+  today_revenue: today,
+  last_sale_at: `${TODAY}T${last}:00+07:00`,
+  days: [
+    ...past.map((percent, index) => day(DATES[index], Math.round((percent / 100) * usual), usual)),
+    day(TODAY, today, usual, true),
   ],
-  week: [
-    { key: "dash.kpi.revenue", value: fmt(12_800_000), change: "+18.3%", up: true, icon: DollarSign, color: "indigo" },
-    { key: "dash.kpi.transactions", value: "142", change: "+12.1%", up: true, icon: ShoppingCart, color: "emerald" },
-    { key: "dash.kpi.avg_transaction", value: fmt(90_100), change: "+5.6%", up: true, icon: BarChart3, color: "indigo" },
-    { key: "dash.kpi.items_sold", value: "1,247", change: "-3.2%", up: false, icon: Boxes, color: "amber" },
-  ],
-  month: [
-    { key: "dash.kpi.revenue", value: fmt(48_500_000), change: "+22.7%", up: true, icon: DollarSign, color: "indigo" },
-    { key: "dash.kpi.transactions", value: "574", change: "+15.4%", up: true, icon: ShoppingCart, color: "emerald" },
-    { key: "dash.kpi.avg_transaction", value: fmt(84_500), change: "+6.2%", up: true, icon: BarChart3, color: "indigo" },
-    { key: "dash.kpi.items_sold", value: "4,980", change: "+4.1%", up: true, icon: Boxes, color: "amber" },
-  ],
-};
+}));
 
-export const DEMO_DASHBOARD: DemoDashboardData = {
-  branches: [
-    { id: "all", name: "Semua Cabang", short: "ALL" },
-    { id: "hq", name: "HQ - Jakarta Pusat", short: "HQ" },
-    { id: "cb1", name: "Cabang Tangerang", short: "TNG" },
-    { id: "cb2", name: "Cabang Bekasi", short: "BKS" },
-  ],
-  branchPeriodKpis: {
-    all: allPeriodKpis,
-    hq: {
-      day: [
-        { key: "dash.kpi.revenue", value: fmt(1_300_000), change: "+7.2%", up: true, icon: DollarSign, color: "indigo" },
-        { key: "dash.kpi.transactions", value: "16", change: "+5.0%", up: true, icon: ShoppingCart, color: "emerald" },
-        { key: "dash.kpi.avg_transaction", value: fmt(81_300), change: "+2.1%", up: true, icon: BarChart3, color: "indigo" },
-        { key: "dash.kpi.items_sold", value: "131", change: "-0.8%", up: false, icon: Boxes, color: "amber" },
-      ],
-      week: [
-        { key: "dash.kpi.revenue", value: fmt(5_400_000), change: "+17.5%", up: true, icon: DollarSign, color: "indigo" },
-        { key: "dash.kpi.transactions", value: "60", change: "+11.0%", up: true, icon: ShoppingCart, color: "emerald" },
-        { key: "dash.kpi.avg_transaction", value: fmt(90_000), change: "+5.1%", up: true, icon: BarChart3, color: "indigo" },
-        { key: "dash.kpi.items_sold", value: "524", change: "-2.5%", up: false, icon: Boxes, color: "amber" },
-      ],
-      month: [
-        { key: "dash.kpi.revenue", value: fmt(20_400_000), change: "+21.3%", up: true, icon: DollarSign, color: "indigo" },
-        { key: "dash.kpi.transactions", value: "241", change: "+14.0%", up: true, icon: ShoppingCart, color: "emerald" },
-        { key: "dash.kpi.avg_transaction", value: fmt(84_700), change: "+5.8%", up: true, icon: BarChart3, color: "indigo" },
-        { key: "dash.kpi.items_sold", value: "2,092", change: "+3.9%", up: true, icon: Boxes, color: "amber" },
-      ],
-    },
-    cb1: {
-      day: [
-        { key: "dash.kpi.revenue", value: fmt(1_100_000), change: "+9.5%", up: true, icon: DollarSign, color: "indigo" },
-        { key: "dash.kpi.transactions", value: "13", change: "+6.2%", up: true, icon: ShoppingCart, color: "emerald" },
-        { key: "dash.kpi.avg_transaction", value: fmt(84_600), change: "+3.1%", up: true, icon: BarChart3, color: "indigo" },
-        { key: "dash.kpi.items_sold", value: "109", change: "-1.5%", up: false, icon: Boxes, color: "amber" },
-      ],
-      week: [
-        { key: "dash.kpi.revenue", value: fmt(4_500_000), change: "+19.2%", up: true, icon: DollarSign, color: "indigo" },
-        { key: "dash.kpi.transactions", value: "50", change: "+13.0%", up: true, icon: ShoppingCart, color: "emerald" },
-        { key: "dash.kpi.avg_transaction", value: fmt(90_000), change: "+5.8%", up: true, icon: BarChart3, color: "indigo" },
-        { key: "dash.kpi.items_sold", value: "437", change: "-3.8%", up: false, icon: Boxes, color: "amber" },
-      ],
-      month: [
-        { key: "dash.kpi.revenue", value: fmt(17_000_000), change: "+23.1%", up: true, icon: DollarSign, color: "indigo" },
-        { key: "dash.kpi.transactions", value: "201", change: "+16.2%", up: true, icon: ShoppingCart, color: "emerald" },
-        { key: "dash.kpi.avg_transaction", value: fmt(84_600), change: "+6.6%", up: true, icon: BarChart3, color: "indigo" },
-        { key: "dash.kpi.items_sold", value: "1,743", change: "+4.5%", up: true, icon: Boxes, color: "amber" },
-      ],
-    },
-    cb2: {
-      day: [
-        { key: "dash.kpi.revenue", value: fmt(800_000), change: "+7.8%", up: true, icon: DollarSign, color: "indigo" },
-        { key: "dash.kpi.transactions", value: "9", change: "+4.0%", up: true, icon: ShoppingCart, color: "emerald" },
-        { key: "dash.kpi.avg_transaction", value: fmt(88_900), change: "+3.7%", up: true, icon: BarChart3, color: "indigo" },
-        { key: "dash.kpi.items_sold", value: "72", change: "-0.9%", up: false, icon: Boxes, color: "amber" },
-      ],
-      week: [
-        { key: "dash.kpi.revenue", value: fmt(2_900_000), change: "+16.1%", up: true, icon: DollarSign, color: "indigo" },
-        { key: "dash.kpi.transactions", value: "32", change: "+10.5%", up: true, icon: ShoppingCart, color: "emerald" },
-        { key: "dash.kpi.avg_transaction", value: fmt(90_600), change: "+5.3%", up: true, icon: BarChart3, color: "indigo" },
-        { key: "dash.kpi.items_sold", value: "286", change: "-3.1%", up: false, icon: Boxes, color: "amber" },
-      ],
-      month: [
-        { key: "dash.kpi.revenue", value: fmt(11_100_000), change: "+20.8%", up: true, icon: DollarSign, color: "indigo" },
-        { key: "dash.kpi.transactions", value: "132", change: "+15.2%", up: true, icon: ShoppingCart, color: "emerald" },
-        { key: "dash.kpi.avg_transaction", value: fmt(84_100), change: "+4.8%", up: true, icon: BarChart3, color: "indigo" },
-        { key: "dash.kpi.items_sold", value: "1,145", change: "+3.8%", up: true, icon: Boxes, color: "amber" },
-      ],
-    },
+const todayTotal = HOURS.reduce((sum, hour) => sum + hour.revenue, 0);
+const yesterdayTotal = HOURS.reduce((sum, hour) => sum + hour.yesterday, 0);
+
+const beranda: DashboardBerandaResponse = {
+  as_of: `${TODAY}T14:30:00+07:00`,
+  date: TODAY,
+  hourly: {
+    current_hour: 14,
+    buckets: HOURS.map(({ hour, revenue, transactions, yesterday }) => ({
+      hour,
+      revenue,
+      transactions,
+      yesterday_revenue: yesterday,
+      is_partial: hour === 14,
+    })),
+    today_total: todayTotal,
+    today_transactions: HOURS.reduce((sum, hour) => sum + hour.transactions, 0),
+    yesterday_same_time_total: yesterdayTotal,
+    yesterday_same_time_transactions: 1_201,
+    change_vs_yesterday: todayTotal / yesterdayTotal - 1,
   },
-  branchComparison: [
-    {
-      id: "hq",
-      name: "HQ - Jakarta Pusat",
-      location: "Gambir, Jakarta Pusat",
-      omzet: { day: fmt(1_300_000), week: fmt(5_400_000), month: fmt(20_400_000) },
-      txn: { day: 16, week: 60, month: 241 },
-      trend: { day: "+7.2%", week: "+17.5%", month: "+21.3%" },
-      up: true,
-      criticalStock: 2,
-      staffCount: 8,
-    },
-    {
-      id: "cb1",
-      name: "Cabang Tangerang",
-      location: "BSD City, Tangerang Selatan",
-      omzet: { day: fmt(1_100_000), week: fmt(4_500_000), month: fmt(17_000_000) },
-      txn: { day: 13, week: 50, month: 201 },
-      trend: { day: "+9.5%", week: "+19.2%", month: "+23.1%" },
-      up: true,
-      criticalStock: 5,
-      staffCount: 6,
-    },
-    {
-      id: "cb2",
-      name: "Cabang Bekasi",
-      location: "Kalimalang, Bekasi Barat",
-      omzet: { day: fmt(800_000), week: fmt(2_900_000), month: fmt(11_100_000) },
-      txn: { day: 9, week: 32, month: 132 },
-      trend: { day: "+7.8%", week: "+16.1%", month: "+20.8%" },
-      up: true,
-      criticalStock: 3,
-      staffCount: 5,
-    },
+  branches_7d: {
+    dates: DATES,
+    branches: branchRows,
+    today_total: branchRows.reduce((sum, row) => sum + row.today_revenue, 0),
+  },
+  top_products_today: [
+    { product_id: "demo-1", name: "Fotokopi A4 hitam-putih", revenue: 2_180_000, quantity: 7_266, share_of_top: 1 },
+    { product_id: "demo-2", name: "Print A4 berwarna", revenue: 1_640_000, quantity: 820, share_of_top: 1_640_000 / 2_180_000 },
+    { product_id: "demo-3", name: "Kertas HVS A4 70 gsm", revenue: 1_390_000, quantity: 26, share_of_top: 1_390_000 / 2_180_000 },
+    { product_id: "demo-4", name: "Jilid spiral", revenue: 960_000, quantity: 64, share_of_top: 960_000 / 2_180_000 },
+    { product_id: "demo-5", name: "Pas foto 3×4", revenue: 720_000, quantity: 48, share_of_top: 720_000 / 2_180_000 },
   ],
-  precision: {
-    value: "94.3%",
-    grade: "A+ Grade",
+};
+
+/** Jam buka 08.00-22.00. Tanpa nomor telepon: data contoh tidak boleh menelepon nomor sungguhan. */
+const branches: BranchResponse[] = BRANCHES.map(({ nbr, name }) => ({
+  id: `demo-branch-${nbr}`,
+  store_nbr: nbr,
+  branch_code: `DEMO${nbr}`,
+  name,
+  address: name,
+  phone: null,
+  email: null,
+  opening_time: "08:00:00",
+  closing_time: "22:00:00",
+  is_active: true,
+  created_at: "2026-01-02T03:00:00Z",
+  updated_at: "2026-01-02T03:00:00Z",
+  deleted_at: null,
+}));
+
+/** 12 shift tutup hari ini; hanya Rawamangun yang selisih -45.000 (tutup 13.05 WIB). */
+const cashSessions: CashSessionResponse[] = Array.from({ length: 12 }, (_, index) => {
+  const storeNbr = (index % 10) + 1;
+  const difference = index === 1 ? -45_000 : 0;
+  return {
+    id: `demo-shift-${index + 1}`,
+    cashier_id: `demo-cashier-${index + 1}`,
+    store_nbr: storeNbr,
+    store_id: null,
+    start_time: "2026-12-18T00:30:00Z",
+    end_time: index === 1 ? "2026-12-18T06:05:00Z" : `2026-12-18T07:${String(index).padStart(2, "0")}:00Z`,
+    opening_balance: 500_000,
+    expected_closing_balance: 1_500_000,
+    actual_closing_balance: 1_500_000 + difference,
+    difference,
+    status: "closed",
+  };
+});
+
+export const DEMO_DASHBOARD: BerandaSources = {
+  beranda,
+  branches,
+  cashSessions,
+  stock: {
+    total_products: 120,
+    safe: 100,
+    low: 13,
+    critical: 4,
+    out_of_stock: 3,
+    overstock: 0,
+    total_inventory_value: 48_500_000,
   },
 };

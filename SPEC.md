@@ -69,10 +69,10 @@ Status diperiksa pada 18 Desember 2026 dengan membaca kode dan menjalankan aplik
 | Batas percobaan login dan IP di riwayat masuk | Bug | Batas login 5 kali per menit dihitung per alamat IP pengirim. Semua permintaan dari aplikasi sampai ke backend lewat server Next, jadi backend hanya melihat satu alamat, dan semua pengguna berbagi 5 login per menit. Satu orang yang salah PIN berkali-kali bisa membuat pegawai lain tidak bisa masuk selama satu menit. Selain itu, riwayat masuk mencatat IP dari header `X-Forwarded-For` milik siapa saja, jadi IP di riwayat bisa dipalsukan. Diperbaiki di PR keamanan tersendiri (dicek 21 Des) |
 | Undangan pengguna | Bug | Halaman menerima undangan tersambung, tetapi undangan belum bisa dikirim dari aplikasi. API undangan hanya mengirim tautan lewat email dan tidak mengembalikannya, jadi belum bisa dibagikan lewat WhatsApp |
 | Master cabang | Jalan | Tampilan belum mengikuti aturan nomor cabang (bagian 4.5) |
-| Checkout tunai dan QRIS | Bug | Lihat Tahap 1 |
+| Checkout tunai dan QRIS | Bug | Lihat Tahap 1. Sejak R4 pilihan bayar hanya Tunai dan QRIS (Split dihapus), dan isian diskon bebas di keranjang disembunyikan sampai PR diskon dengan PIN atasan, jadi total di layar sama dengan yang dicatat. Penjualan belum terhubung ke shift |
 | Shift kasir | Bug | API ada, tetapi halamannya mockup dan penjualan tidak terhubung ke shift |
-| Refund | Mockup | Backend belum ada |
-| Layanan dan Antrian di kasir | Mockup | Antrian menampilkan nama pelanggan fiktif |
+| Refund | Mockup | Backend belum ada. Tombol dan modal Refund tidak lagi tampil di Kasir sejak R4; kodenya disimpan untuk Tahap 3 |
+| Layanan dan Antrian di kasir | Mockup | Antrian menampilkan nama pelanggan fiktif. Tab Layanan, Antrian, dan Cek Stok tidak lagi tampil di Kasir sejak R4; kodenya disimpan untuk Tahap 4 |
 | Daftar dan ubah stok produk | Jalan | |
 | Tambah dan ubah produk | Bug | Stok awal gagal disimpan; ubah produk menimpa harga modal jadi 80% harga jual |
 | Opname, transfer, riwayat stok | Mockup | Opname dan transfer menampilkan "berhasil" tanpa menyimpan |
@@ -81,7 +81,7 @@ Status diperiksa pada 18 Desember 2026 dengan membaca kode dan menjalankan aplik
 | Manajemen Kas | Mockup | API sudah ada |
 | Pergerakan Stok | Mockup | API untuk mencatat ada, API untuk daftar belum |
 | Manajemen Pengguna | Mockup | API sudah ada |
-| Dashboard | Jalan | Grafik produk terlaris masih kosong |
+| Dashboard | Jalan | Beranda Ritma (R6): kartu, heatmap cabang × 7 hari, omzet per jam, terlaris, dan "Perlu ditangani" dari API asli. Dicek 21 Des dengan data tetap dan database lokal, belum dicoba dengan login di aplikasi. Baris antrian dan kartu saran restok menyusul di Tahap 4 dan 6 |
 | Pilihan cabang di sidebar | Mockup | Sejak R2 hanya label: "Semua cabang" untuk admin dan pemilik, nomor cabang sendiri untuk kasir dan manajer stok. Belum bisa memilih cabang (Tahap 2) |
 | Laporan dan unduh CSV/XLSX | Jalan | Grafik bulanan, donat kategori, terlaris, tab stok, dan "kirim otomatis" masih data tetap (dicek 19 Des) |
 | Notifikasi | Jalan | Diperbarui tiap 30 detik |
@@ -116,7 +116,7 @@ Status diperiksa pada 18 Desember 2026 dengan membaca kode dan menjalankan aplik
 
 - Satu transaksi disimpan utuh atau tidak sama sekali.
 - Stok tidak boleh minus. Kalau stok kurang, transaksi ditolak dengan pesan yang jelas. Satu-satunya pengecualian adalah penjualan offline: saat sinkron, penjualan itu selalu diterima walau stok jadi minus, lalu barangnya ditandai di Inventaris untuk dicek manajer stok.
-- Setiap transaksi membawa `client_txn_id`, supaya pengiriman ulang tidak mencatat penjualan dua kali.
+- Setiap transaksi membawa `client_txn_id`, supaya pengiriman ulang tidak mencatat penjualan dua kali. Kiriman ulang dengan cabang, metode bayar, dan jumlah per barang yang sama mengembalikan transaksi yang sudah tercatat. Id yang sama untuk penjualan lain ditolak (409 `TRANSAKSI_SUDAH_TERCATAT`) tanpa mencatat apa pun, dengan id dan total transaksi lama kalau cabangnya sama.
 - Kasir dan cabang diambil dari akun yang login, bukan dari kiriman browser.
 - Tanggal dan jam memakai waktu Indonesia Barat (Asia/Jakarta). Untuk penjualan biasa, server yang menentukan. Untuk penjualan offline, dipakai jam perangkat kasir saat transaksi terjadi.
 - Metode bayar hanya Tunai dan QRIS. QRIS hanya dicatat, tanpa terhubung ke bank. Bayar Split tidak dipakai.
@@ -283,6 +283,9 @@ Ini hasil redesign (Tahap 1R). Bagian yang belum diputuskan diberi tanda (usulan
   - Satu angka hanya tampil sekali sebagai klaim. Kalau tampil di tempat lain, nilainya harus sama.
   - Tidak ada kalimat di layar dashboard. Penjelasan diletakkan di tooltip, dan yang tampil hanya nama, angka, satuan, serta pembanding satu-dua kata. Teks bantuan formulir dan halaman kosong boleh berupa kalimat.
   - Masalah ditandai di datanya. Daftar "Perlu ditangani" berisi masalah yang tidak punya tempat lain, dan tiap barisnya punya satu tombol kerja (Cek, Telepon, Kabari, Lihat).
+  - Cabang ditandai "Sepi transaksi" kalau sedang buka menurut jam bukanya dan tidak ada transaksi selama 60 menit atau lebih (usulan, R6).
+  - Dasar yang kecil tidak boleh berteriak. Persen tidak dihitung dari dasar di bawah 5 transaksi, dan omzet dengan "biasa" di bawah Rp 50.000 tidak diberi warna kuning atau merah (R6).
+  - Selisih kas ditampilkan sebagai jumlah selisih mutlak semua shift, jadi kurang dan lebih tidak saling menghapus. Kartu merah kalau ada satu shift saja yang selisih (R6).
   - Data contoh di semua papan memakai satu set angka yang saling cocok, dengan tanggal mengikuti kalender 2026 (18 Des 2026 jatuh hari Jumat). Kecocokannya dicek dengan skrip, bukan dengan mata.
 - Bentuk mengikuti referensi dashboard dan POS yang dikirim pemilik project:
   - sudut kartu besar;
@@ -380,7 +383,7 @@ Urutan: layar sukses dan struk dulu (selesai), lalu redesign UI/UX (Tahap 1R), l
 - [ ] Diskon ikut tercatat beserta nama pemberinya, dan kasir tidak bisa memberi diskon. Sekarang pelanggan membayar Rp 67.500 dan database mencatat Rp 75.000.
 - [x] Tanggal transaksi memakai waktu Jakarta (WIB) dan ditentukan server, termasuk ringkasan "hari ini".
 - [ ] Penjualan terhubung ke shift, dan kasir wajib membuka shift dulu. Sekarang semua transaksi tercatat tanpa shift.
-- [ ] Sembunyikan Refund, Layanan, dan Antrian sampai benar-benar berfungsi. Hapus bayar Split, yang sekarang tercatat sebagai tunai penuh.
+- [x] Sembunyikan Refund, Layanan, dan Antrian sampai benar-benar berfungsi. Hapus bayar Split, yang sekarang tercatat sebagai tunai penuh.
 
 **Selesai kalau:** buka shift → jual dengan diskon → cetak struk → tutup shift menghasilkan selisih Rp 0.
 
@@ -546,9 +549,28 @@ Dikerjakan sebelum sisa Tahap 1. Desain disepakati dulu, baru kodenya dikerjakan
         - Token challenge 2FA tidak bisa lagi dipakai sebagai sesi. Sebelumnya token itu diterima di `/auth/me` dan endpoint lain, dan `/auth/refresh` bahkan menukarnya dengan token sesi 7 hari, jadi orang yang hanya tahu PIN bisa melewati 2FA. Sekarang token sesi baru membawa `type: "access"`, dan token yang punya `purpose` atau `type` lain ditolak 401. Token sesi lama tanpa `type` tetap diterima, jadi tidak ada yang tiba-tiba keluar. `/auth/login/verify-2fa` tetap menerima challenge-nya.
         - Akun yang dinonaktifkan atau dihapus tidak bisa masuk lagi. Login dengan PIN benar dijawab sama dengan PIN salah ("Username atau PIN salah") dan dicatat sebagai `user_inactive` di riwayat masuk. Sesi yang sudah ada ikut ditolak 401 di semua endpoint, karena setiap permintaan sekarang mengecek usernya masih aktif. Akun yang dinonaktifkan di tengah langkah 2FA dijawab seperti challenge kedaluwarsa, jadi layar kembali ke langkah PIN. Lupa PIN juga tidak mengirim tautan ke akun yang dihapus.
       - Dari papan yang belum dipasang: nama toko dan jumlah cabang di panel merek (belum ada API publik pengaturan toko), serta nama akun dan jam berakhir tautan di Atur PIN baru (belum ada API untuk membaca token reset). Petunjuk "5× salah, tunggu 1 menit" diganti pesan saat batas tercapai, karena batas itu ternyata dibagi semua pengguna (lihat baris "Batas percobaan login" di bagian 3). Kalimat yang menyebut WhatsApp, halaman Pengguna, dan PIN untuk diskon dan refund juga belum dipakai, karena fiturnya belum ada. Subjudul kode 2FA tidak menyebut "Ritma", karena aplikasi authenticator masih menampilkan `APP_NAME` backend ("InsightSphere").
-  - [ ] **R4. Kasir layar penuh dan sukses bayar.**
+  - [x] **R4. Kasir layar penuh dan sukses bayar.**
     - Tampilan baru untuk alur yang sudah jalan: katalog, keranjang, bayar Tunai/QRIS, sukses bayar, dan struk dengan logo hitam.
     - Butir Tahap 1 "Sembunyikan Refund, Layanan, dan Antrian; hapus bayar Split" ikut dikerjakan di sini.
+    - Hasilnya (21 Des 2026, dicoba di aplikasi: penjualan Tunai dan QRIS tercatat sama dengan struk, pembayaran ulang dengan isi berbeda ditolak 409, dan penanda bayar tertunda tetap ada setelah halaman dimuat ulang):
+      - Kasir tampil dari tepi ke tepi seperti papan "Kasir": kepala berisi tombol kembali, simbol "ri", judul, dan nama cabang dari `GET /branches`. Chip shift tidak tampil karena penjualan belum terhubung ke shift.
+      - Cari atau scan barcode (F1). Enter menambah barang yang SKU-nya sama persis, atau satu-satunya barang yang cocok. Chip kategori memakai lime untuk yang dipilih.
+      - Kartu produk punya tempat foto, nama, stok asli cabang, harga, dan tombol bulat arang "+" 44 px. Barang di pesanan menampilkan − / + di baris sendiri, dan "+" berhenti di jumlah stok. Stok 0 tampil "Habis" tanpa bisa ditambah. Tag "Sisa N" kuning muncul kalau stok sampai batas minimum cabang (`min_stock`).
+      - Panel "Pesanan" di kanan (mulai 1024 px) berisi barang dengan jumlah × harga, total, Tunai atau QRIS, uang diterima dengan tombol "Uang pas" dan dua jumlah bulat, kembalian, lalu satu tombol arang "Bayar Rp …" (F2). Di HP dan tablet, bar pesanan di bawah membuka lembar pesanan dengan jarak aman layar.
+      - F2 saat Tunai dan uang belum diisi memindahkan fokus ke kolom uang dan menampilkan kekurangannya.
+      - Uang diterima paling banyak total + Rp 1.000.000. Ketikan yang melewatinya diabaikan dan nilai sebelumnya tetap, jadi barcode yang tidak sengaja di-scan ke kolom uang tidak menghasilkan kembalian triliunan. Batas ini dipilih daripada 100 × total, karena belanja kecil (fotokopi Rp 200 dibayar Rp 100.000) wajar melewati 100 × total. Menghapus angka selalu boleh.
+      - Pesanan yang ditahan hanya bisa dipulihkan ke keranjang kosong. Saat dipulihkan, jumlah dipotong ke stok sekarang dengan catatan "Ditahan N, stok tinggal M" di barisnya, dan barang yang habis tidak ikut dipulihkan (disebut di satu catatan).
+      - Kalau hasil bayar tidak pasti (timeout, jaringan putus, 5xx), Bayar berikutnya mengirim `client_txn_id` yang sama, juga kalau pesanan sudah diubah, dan catatan "Hasil pembayaran tadi belum jelas" tetap tampil di dekat Bayar sampai server menjawab. Kalau server menjawab 409 karena penjualan lama sudah tercatat, catatannya menjadi "Pembayaran sebelumnya sudah tersimpan: Rp X (kode)" dengan tombol "Lihat di Riwayat" (untuk peran yang boleh membukanya) dan "Mulai transaksi baru", yang melepas id lama.
+      - Id yang tertunda disimpan di perangkat (localStorage) per pengguna dan cabang, beserta sidik pesanan dan jam mulainya. Id ini ditulis sebelum permintaan dikirim, jadi tetap ada kalau halaman dimuat ulang di tengah permintaan atau kasir masuk lagi, dan catatannya tampil lagi dengan jam mulainya. Id dilepas hanya setelah jawaban pasti dari server (tercatat atau ditolak) atau lewat "Mulai transaksi baru". Pengguna atau cabang lain tidak melihatnya.
+      - Baris promo dan diskon belum tampil, karena backend belum mengirim promo dan diskon menunggu PIN atasan. Isian diskon dan harga bebas di keranjang disembunyikan, karena server mengabaikannya dan totalnya jadi beda dengan yang tercatat.
+      - Gagal bayar tampil sekali di atas tombol Bayar, bukan sebagai toast, dan hilang saat pesanan diubah.
+      - Keadaan layar: kerangka abu saat katalog dimuat, satu kalimat dan satu tombol untuk katalog kosong, hasil cari kosong (Hapus filter), dan katalog gagal dimuat (Coba lagi). Kalau katalog lama masih ada, catatan kuning menyebut jam datanya. Tanpa internet, catatan merah memberi tahu bahwa penjualan belum bisa disimpan.
+      - Layar sukses bayar muncul setelah server mencatat transaksi. Kembalian tampil paling besar (40 px) dan dihitung dari total server; QRIS menampilkan totalnya, dan uang yang kurang tampil merah sebagai "Kurang bayar". "Transaksi baru" hanya tombol, tanpa pintasan F5, karena F5 adalah muat ulang browser.
+      - Pratinjau struk 58 mm memakai HTML yang sama dengan yang dicetak, dan tidak masuk urutan Tab. Cetakan tetap memakai `@page { margin: 0 }` dengan badan 48 mm, karena `size: 58mm auto` bukan CSS yang sah dan `size: 58mm` saja membuat halaman persegi. Struk mencetak nama toko kalau sudah ada pengaturannya; sampai tabel pengaturan ada (bagian 9) judulnya "Struk penjualan". Di bawahnya nama cabang, tanggal, jam, dan nama kasir, nomor transaksi 8 karakter, lalu baris kecil "dibuat dengan" dan logo hitam selebar 14 mm.
+      - Bayar Split dihapus dari tampilan, tipe, dan teks. Backend masih menerima teks metode bayar apa pun; pembatasan di server belum dibuat.
+      - Refund, Layanan, Antrian, dan Cek Stok tidak lagi tampil di Kasir. Kodenya disimpan untuk Tahap 3 dan 4.
+      - Judul tab "Kasir | Ritma". Semua teks Kasir ada dalam bahasa Indonesia dan Inggris, dan warnanya memakai token Ritma.
+      - Test baru di `tests/integration/pos-kasir.test.mjs` dan `tests/integration/pos-pending-checkout.test.mjs`, ditambah test struk dan sukses bayar. Di backend, test `client_txn_id` yang dipakai ulang ada di `tests/domains/test_checkout_integrity.py`.
   - [x] **R5. API ringkasan untuk Beranda** (backend). Isinya:
     - omzet dan transaksi hari ini per jam, ditambah kemarin sampai jam yang sama;
     - omzet per cabang untuk 7 hari, dengan "biasa" berupa median omzet sampai jam yang sama pada 4 hari sejenis terakhir (4.11);
@@ -570,13 +592,41 @@ Dikerjakan sebelum sisa Tahap 1. Desain disepakati dulu, baru kodenya dikerjakan
       - Cabang nonaktif dan cabang yang sudah dihapus tidak ikut. Jadi kalau cabang dinonaktifkan pada hari ia sudah berjualan, total di `/dashboard/beranda` bisa berbeda dari `/dashboard/overview` dan `/transactions/summary`.
       - Semua angka hari ini (per jam, per cabang, total, dan jam transaksi terakhir) diambil dari satu query, jadi tidak bisa saling beda walau ada checkout di tengah permintaan. Barang terlaris diambil dari query sendiri.
       - Ada empat query agregat (cabang, omzet hari tertutup per cabang per tanggal selama 34 hari, omzet per cabang per jam untuk kemarin dan hari ini, terlaris), dan jumlahnya tidak bertambah walaupun cabang bertambah. Test ada di `tests/domains/test_dashboard_beranda.py`, dan `tests/integration/test_dashboard_beranda_postgres.py` mengecek query yang sama di Postgres.
-  - [ ] **R6. Beranda.**
+  - [x] **R6. Beranda.**
     - Kartu angka:
       - omzet dan transaksi dari R5;
       - selisih kas dari `GET /finance/cash-sessions`;
       - stok kritis dari `GET /inventory/stock/summary`.
     - Heatmap cabang × 7 hari, grafik omzet per jam, terlaris, dan "Perlu ditangani" untuk selisih kas dan sepi transaksi.
     - Kartu, heatmap, grafik, dan daftar dicek dengan test terhadap jawaban yang sama.
+    - Hasilnya (21 Des 2026):
+      - Beranda dibangun ulang sesuai papan desktop, tablet, HP, dan "Keadaan layar". Semua angka dari data asli: `GET /dashboard/beranda`, `GET /branches` (jam buka dan telepon), `GET /finance/cash-sessions`, dan `GET /inventory/stock/summary`. Data contoh hanya muncul di mode demo, bersama chip "Data contoh".
+      - Semua aturan ada di `src/app/lib/beranda-view.ts`, berupa fungsi murni. Komponen di `src/app/components/beranda/` hanya memformat dan menata. Waktu acuannya `as_of` dari API, bukan jam perangkat.
+      - Kepala halaman: sapaan menurut jam WIB, lalu tanggal dengan nama hari asli, jam, dan "N dari M cabang buka". Bagian terakhir hanya tampil kalau semua cabang punya jam buka. Pilihan Hari ini / 7 hari / Bulan ini tidak dipasang, karena API hanya melayani hari ini. "Unduh laporan" membuka Laporan.
+      - Omzet dan Transaksi dibanding kemarin pada jam yang sama. R5 ditambah `yesterday_same_time_transactions`, dihitung dari query per jam yang sama, jadi semua angka hari ini tetap dari satu query. Kalau transaksi kemarin di bawah 5, persen diganti "kemarin N" berwarna abu.
+      - Selisih kas memakai shift yang ditutup hari ini (WIB), dibulatkan ke rupiah. Angka utamanya jumlah selisih mutlak, jadi kurang Rp 45.000 dan lebih Rp 45.000 tampil Rp 90.000, bukan Rp 0. Rincian kurang dan lebih ada di tooltip dan dibacakan pembaca layar. Kartu merah kalau ada shift yang selisih, dengan keterangan "N dari M shift · cabang". Kartu ini hanya untuk admin dan pemilik, sama dengan halaman Shift & kas.
+      - Daftar shift diambil per 200, paling banyak 5 halaman, dari shift yang mulai dalam 2 hari terakhir. Shift yang tutup hari ini bisa mulai kemarin, misalnya shift malam. Kalau batas halaman tercapai, kartu menulis "data kas belum lengkap", dan "Perlu ditangani" tidak menyatakan aman.
+      - Stok kritis = kritis + habis, dari query yang sama dengan angka menu Inventaris, jadi angkanya selalu sama.
+      - Tingkat heatmap ditentukan dari persen yang sudah dibulatkan, jadi sel "85%" selalu abu. Hari tanpa penjualan dan tanpa pembanding tampil "—" bergaris putus-putus, bukan 0 %. Di HP, heatmap menjadi enam kotak per cabang dan chip hari ini, dan tingkat merah ditandai ▾.
+      - Sel yang tidak bisa dinilai tampil abu tua tanpa kuning atau merah, dengan label pembaca layar yang menyebut alasannya:
+        - cabang sudah berjualan tapi belum punya 4 hari pembanding: "baru";
+        - biasa sampai jam ini Rp 0 tapi hari ini ada penjualan: omzetnya, misalnya "Rp 14 rb";
+        - biasa di bawah Rp 50.000 (batas uang, `minUsualRupiah`): persennya tetap tampil, tapi abu, dan cabang itu tidak masuk "Omzet rendah". Contohnya cabang yang pagi-pagi belum berjualan dengan biasa Rp 8.000 tidak tampil merah 0 %. Batas ini berlaku untuk semua sel heatmap.
+      - Uang di Beranda tampil dalam juta dengan 2 desimal mulai Rp 1 juta ("Rp 18,42 jt"). Di bawah itu tampil rupiah penuh ("Rp 25.500"), jadi tidak pernah "Rp 0,00 jt" atau "Rp 0,01 jt".
+      - Tinggi batang per jam sebanding dengan jam tertinggi hari ini atau kemarin, jadi tidak ada yang terpotong. Jam yang belum lewat hanya digambar di desktop, sampai jam tutup paling akhir.
+      - "Perlu ditangani" punya tiga jenis baris, masing-masing dengan satu tombol:
+        - selisih kas per shift → Cek (Shift & kas);
+        - sepi transaksi → Telepon kalau cabang punya nomor, kalau tidak Lihat (Riwayat transaksi);
+        - omzet rendah, yaitu hari ini di bawah 85 % dari biasa dan biasa minimal Rp 50.000 → Lihat (Laporan). Cabang yang sudah punya baris sepi yang tampil tidak diulang di sini.
+      - Baris hanya tampil kalau peran boleh membuka tujuan tombolnya. Kalau baris sepi sebuah cabang tidak tampil karena tidak ada tombol yang boleh dibuka, cabang itu tetap bisa masuk "Omzet rendah", jadi tidak hilang dari daftar.
+      - Kalau tidak ada masalah dan semua data terjawab, tampil satu kalimat tenang. Kalau data kas atau jam buka cabang tidak terjawab, atau daftar shift terpotong, daftar menulis data mana yang tidak tersedia, misalnya "Data kas tidak tersedia." Beranda tidak pernah menyatakan aman dalam keadaan itu, dan tidak menampilkan kerangka abu yang tidak pernah selesai.
+      - Usulan: cabang dianggap sepi kalau sedang buka menurut jam buka di data cabang, dan tidak ada transaksi 60 menit atau lebih sejak jam buka atau sejak transaksi terakhir. Cabang tanpa jam buka tidak dinilai. Untuk cabang yang buka sampai lewat tengah malam (misalnya 16.00-02.00), antara 00.00 dan jam tutup tidak dinilai, karena data hari ini belum punya penjualan sebelum tengah malam.
+      - Keadaan layar: kerangka abu saat memuat, angka lama redup saat Coba lagi berjalan, dan satu catatan untuk seluruh halaman. Hanya panel yang datanya gagal dimuat yang diberi tanda: kalau data kas gagal, kartu Selisih kas menulis "per 14.12", sedangkan Omzet dan Transaksi tetap memakai pembanding kemarin. Kalau data Beranda sendiri yang gagal, catatan menyebut jam data terakhir.
+      - Jendela data Beranda hanya 35 hari. Kalau jendela itu kosong, Beranda bertanya ke `GET /transactions/?limit=1` (admin dan pemilik, satu baris terbaru). Langkah "Mulai pakai Ritma" (cabang, barang, penjualan pertama) hanya tampil kalau jawabannya kosong, artinya toko memang belum pernah berjualan. Kalau ada penjualan lama, atau perannya tidak boleh bertanya, tampil tata letak biasa dengan "—" dan kalimat "Belum ada penjualan dalam 5 minggu terakhir", bukan langkah memulai dan bukan "semua aman".
+      - Teks Inggris memakai bentuk tunggal untuk angka 1, misalnya "1 shift closed" dan "1 of 1 branch open".
+      - Kartu AI lama, lencana "Live AI Engine", tabel konsolidasi, dan isi tetap lain dihapus dari Beranda. Komponen lamanya (`KPICards`, `TopProductsChart`, dan lain-lain) masih ada karena dijaga test `hardcode-*`. Baris Antrian (Tahap 4) dan kartu lime Saran restok (Tahap 6) belum dipasang.
+      - Test: `tests/ui/beranda-view.test.mjs` memakai data tetap 10 cabang (`beranda-fixture.mjs`) dengan jawaban yang dihitung tangan untuk kartu, heatmap, grafik, terlaris, dan "Perlu ditangani". Kasus tambahannya: data sedikit, toko baru, selisih kas yang saling menghapus, cabang yang buka lewat tengah malam, uang di bawah Rp 5.000 dan di bawah Rp 1 juta, toko yang hanya punya penjualan lama, manajer stok yang baris sepinya tidak tampil, batas uang Rp 50.000, tanda data lama per sumber, dan daftar shift yang terpotong. `beranda-demo.test.mjs` mengecek data contoh saling cocok. Backend: `yesterday_same_time_transactions` dites di SQLite dan Postgres.
+      - Belum dikerjakan: langkah "Undang kasir" di papan toko baru, karena jumlah pegawai belum tersedia di API untuk pemilik; status sinkron di sidebar belum ikut berubah saat gagal tersambung. Beranda belum dicoba dengan login di aplikasi yang berjalan. Tampilannya dicek lewat halaman pratinjau sementara dengan data tetap di lebar HP, tablet, desktop, dan mode gelap, dan endpoint dicek terhadap database lokal.
   - [ ] **R7. Laporan.**
     - Data tetap di halaman sekarang diganti data asli atau dihapus: grafik bulanan, donat kategori, terlaris, tab stok, dan "kirim otomatis".
     - Omzet per hari dan metode bayar memakai `GET /transactions/summary` yang sudah ada.
