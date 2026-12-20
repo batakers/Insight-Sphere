@@ -355,6 +355,8 @@ Daftar endpoint tidak ditulis di sini supaya tidak usang. Lihat `http://localhos
 | Nama merek: Ritma, dengan logo bergaya "odd staple" (18 Des 2026) | InsightSphere, Laci, Rapi, Beres, Inventra, Tilla, Nera, dan Tara sudah dipakai produk lain. Ritma pendek, tidak norak, dan tidak mengikat produk ke satu jenis toko. |
 | Logo "Ayunan" menggantikan "batang menyala", dan huruf logo digambar sendiri (20 Des 2026) | Audit logo lama: batang grafiknya sama dengan ikon Laporan dan logo analitik lain, hurufnya sama dengan judul halaman, dan makna "menyala" hilang di struk satu warna |
 | Aturan angka dan grafik dashboard dari audit skill dashboard-design (20 Des 2026), lihat 4.11 | Audit menemukan Bekasi Timur merah 58% karena hari yang baru setengah jalan dibandingkan dengan omzet sehari penuh, batang tertinggi di grafik per jam terpotong sama tinggi, dan semua nama hari memakai kalender 2025 |
+| Larangan lime di `colors.ts` serta larangan `font-extrabold` dan `font-mono` di aturan ESLint dicabut di R1, dan test `hardcode-*` yang terkait disesuaikan (20 Des 2026) | Keputusan pemilik project. Desain Ritma memakai lime sebagai aksen, Bricolage 800 untuk judul, dan Geist Mono untuk kode. Larangan lain tetap berlaku |
+| Halaman yang masih mockup tetap tampil di menu sidebar sampai tersambung (20 Des 2026) | Keputusan pemilik project. Isi palsu di dalam halamannya tetap mengikuti 4.10, dan tombol palsunya dihapus di Tahap 2 |
 | Folder `Design System/` dihapus; acuan tampilan adalah file token di `frontend/src/app/lib/` (18 Des 2026) | Token itulah yang dipakai aplikasi, sedangkan sebagian isi folder itu sudah tidak cocok dengan tampilan |
 
 ## 7. Urutan kerja
@@ -401,7 +403,7 @@ Dikerjakan sebelum sisa Tahap 1. Desain disepakati dulu, baru kodenya dikerjakan
   - Sudut: 4, 8, 12, 16, 24, 28 px, dan bulat penuh. Nilai lama 14, 18, 20, dan 22 px disatukan. Jarak memakai kelipatan 4, ditambah 2 dan 6 untuk dalam komponen. Target sentuh 44 px.
   - Pembeda utama adalah garis, bukan bayangan. Tiga tingkat bayangan hanya untuk menu aktif, popover, dan modal.
   - Gerak: 120, 200, dan 320 ms, pil menu 360/550 ms, kartu bergantian 45 ms, dan angka naik 950 ms. Semua gerak mati saat pengguna memilih kurangi gerak.
-  - Saat masuk ke kode, nilai di `src/app/lib/` (`colors`, `typography`, `radii`, `spacing`, `elevation`, `motion`) diganti dengan token ini. `colors.ts` sekarang memakai indigo dan melarang lime, jadi aturan itu dan test `hardcode-*` yang terkait perlu diubah dengan persetujuan pemilik project.
+  - Saat masuk ke kode, nilai di `src/app/lib/` (`colors`, `typography`, `radii`, `spacing`, `elevation`, `motion`) diganti dengan token ini. `colors.ts` sekarang memakai indigo dan melarang lime. Pemilik project setuju larangan itu dicabut di R1 (20 Des 2026), dan test `hardcode-*` yang terkait ikut disesuaikan.
 - [ ] Desain per halaman, termasuk layar baru: PIN atasan, buka/tutup shift, refund, layanan dan antrian, promo, saran restok. Semua contoh tampilan ada di canvas desain "Ritma — Dashboard pemilik" di claude.ai (https://claude.ai/artifact/BP3suPA12SN1mU1aXikcRv), yang baru bisa dibuka pemilik project.
   - [x] Dashboard pemilik, dengan tata letak Monitor grid (18 Des 2026).
   - [x] Kasir layar penuh (18 Des 2026). Kartu produk bertempat foto dengan tombol bulat arang "+" (44 px). Barang yang sudah di keranjang menampilkan tombol − / + berukuran 44 px di baris sendiri.
@@ -471,9 +473,79 @@ Dikerjakan sebelum sisa Tahap 1. Desain disepakati dulu, baru kodenya dikerjakan
     - Cabang: catatan di bawah tabel pindah ke tooltip kolom "Acuan AI".
     - Kasir: chip antrian sekarang sama dengan papan Antrian (A-029 dan A-030 siap diambil, A-032 dikerjakan).
   - [ ] Keadaan layar untuk semua papan data: memuat, data lama, gagal tersambung, toko baru tanpa data, dan data sangat sedikit. Belum ada di canvas.
-  - [ ] Tampilan HP: sidebar menjadi tombol yang membuka kisi semua halaman (bagian 4.11). Belum ada papannya.
+  - [ ] Tampilan HP dan tablet: sidebar menjadi tombol yang membuka kisi semua halaman (bagian 4.11). Belum ada papannya.
   - [ ] Usulan: pembanding untuk akurasi MLOps (WAPE), misalnya model sebelumnya atau target. Pilihannya bergantung pada data yang disimpan backend.
-- [ ] Urutan penerapan ke kode.
+- [x] Urutan penerapan ke kode (disusun 20 Des 2026).
+  - Satu PR untuk satu bagian.
+  - Tampilan hanya dibuat kalau endpoint dan skema responsnya sudah ada (AGENTS.md), dan fitur yang belum jadi disembunyikan (4.10). Karena itu, papan yang datanya belum ada dipasang bersama PR yang menyambungkannya di tahap lain (tabel di bawah).
+  - Sampai saat itu, halaman lama tetap jalan, tapi sudah memakai token (R1) dan kerangka (R2) yang baru.
+  - Dua butir desain di atas dikerjakan di canvas dulu: tampilan HP dan tablet sebelum R2, dan keadaan layar sebelum R4.
+  - [ ] **R1. Token dan huruf.**
+    - Nilai di `src/app/lib/` (`colors`, `typography`, `radii`, `spacing`, `elevation`, `motion`) diganti token Ritma mode terang dan gelap dari papan "Token desain".
+    - Huruf Bricolage Grotesque, Geist, dan Geist Mono dipasang lewat `next/font`, menggantikan Inter dan Fira Code.
+    - Larangan lime di `colors.ts`, serta larangan `font-extrabold` dan `font-mono` di aturan ESLint `design-system/no-banned-tokens`, dicabut (disetujui pemilik project 20 Des 2026, bagian 6). Larangan lain di aturan itu tetap berlaku. Test `hardcode-*` disesuaikan, tidak dihapus.
+    - Tata letak halaman belum berubah.
+    - Selesai kalau semua ini terpenuhi:
+      - typecheck, lint, dan test lulus;
+      - semua pasangan warna yang dipakai lolos kontras;
+      - tangkapan layar tiga halaman di mode terang dan gelap sudah dilihat.
+  - [ ] **R2. Kerangka sidebar dan bar atas.**
+    - `Sidebar.tsx` dan `Header.tsx` mengikuti komponen Sidebar dan Topbar di canvas.
+      - Sidebar: logo "Ayunan", kelompok menu per peran (tabel di 4.11), status sinkron, dan profil.
+      - Bar atas: pencarian Ctrl K, mode gelap, notifikasi, dan tombol "Buka kasir".
+    - Favicon dan ikon web diambil dari `docs/brand/web/`.
+    - Menu hanya untuk halaman yang sudah punya route, termasuk halaman yang masih mockup (bagian 6). Antrian, Promo, Saran restok, dan Cabang muncul di tahap yang membuatnya. Sampai Tahap 6, menu Saran restok membuka Prediksi stok.
+    - Pilihan cabang tampil sebagai label "Semua cabang" sampai Tahap 2 membuatnya berfungsi.
+    - Di ponsel, menu menjadi kisi halaman sesuai papan tampilan HP.
+    - Test untuk route policy dan menu per peran.
+  - [ ] **R3. Layar masuk.**
+    - Satu halaman `/login` untuk semua peran, menggantikan `/login/select` dan `/login/[role]`. `routes.tsx` dan `route-policy.test.mjs` ikut diubah.
+    - Langkah kode 2FA memakai `POST /auth/login/verify-2fa`, sehingga akun yang mengaktifkan 2FA tidak terkunci lagi.
+    - Lupa PIN memakai `POST /auth/forgot-password`. Halaman baru `/reset-password/[token]` memakai `POST /auth/reset-password/{token}`.
+    - Terima undangan memakai `GET /auth/invite-preview/{token}` dan `POST /auth/accept-invite/{token}`.
+    - Butuh: proxy frontend untuk verify-2fa dan reset PIN, serta nama cabang di pratinjau undangan.
+    - Baris "Login, 2FA, lupa PIN" di bagian 3 diubah jadi Jalan setelah dicoba di aplikasi.
+  - [ ] **R4. Kasir layar penuh dan sukses bayar.**
+    - Tampilan baru untuk alur yang sudah jalan: katalog, keranjang, bayar Tunai/QRIS, sukses bayar, dan struk dengan logo hitam.
+    - Butir Tahap 1 "Sembunyikan Refund, Layanan, dan Antrian; hapus bayar Split" ikut dikerjakan di sini.
+  - [ ] **R5. API ringkasan untuk Beranda** (backend). Isinya:
+    - omzet dan transaksi hari ini per jam, ditambah kemarin sampai jam yang sama;
+    - omzet per cabang untuk 7 hari, dengan "biasa" berupa median omzet sampai jam yang sama pada 4 hari sejenis terakhir (4.11);
+    - barang terlaris hari ini;
+    - jam transaksi terakhir per cabang, untuk tanda sepi transaksi.
+
+    Test ditulis lebih dulu, memakai data tetap yang jawabannya dihitung terpisah, termasuk batas hari WIB.
+  - [ ] **R6. Beranda.**
+    - Kartu angka:
+      - omzet dan transaksi dari R5;
+      - selisih kas dari `GET /finance/cash-sessions`;
+      - stok kritis dari `GET /inventory/stock/summary`.
+    - Heatmap cabang × 7 hari, grafik omzet per jam, terlaris, dan "Perlu ditangani" untuk selisih kas dan sepi transaksi.
+    - Kartu, heatmap, grafik, dan daftar dicek dengan test terhadap jawaban yang sama.
+  - [ ] **R7. Laporan.**
+    - Data tetap di halaman sekarang diganti data asli atau dihapus: grafik bulanan, donat kategori, terlaris, tab stok, dan "kirim otomatis".
+    - Omzet per hari dan metode bayar memakai `GET /transactions/summary` yang sudah ada.
+    - Butuh API: omzet per cabang dan terlaris per periode.
+  - [ ] **R8. Inventaris.**
+    - Tabel barang × 10 cabang dan panel barang memakai API stok yang sudah ada.
+    - Tombol palsu (ekspor, opname, transfer) disembunyikan sampai tahapnya.
+  - [ ] **R9. Profil.**
+    - Profil menjadi halaman sendiri di `/profil`, tidak lagi dialihkan ke Pengaturan.
+    - Ganti PIN memperbaiki form yang sekarang meminta 8 karakter. Backend sudah menerima 4–6 angka.
+    - Aktivasi 2FA memakai `/auth/2fa/setup/init`, `/auth/2fa/setup/verify`, dan `/auth/2fa/disable`, termasuk kode cadangan. Ini sekaligus menutup tombol 2FA palsu di Tahap 2. PR ini dikerjakan setelah R3.
+    - Riwayat masuk memakai `GET /auth/login-history`.
+    - "Persetujuan hari ini" menunggu API persetujuan per atasan.
+  - Papan yang dipasang di tahap lain, bersama PR yang menyambungkan datanya:
+
+    | Papan atau bagian papan | Dipasang di |
+    |---|---|
+    | Minta diskon | Tahap 1, PR diskon |
+    | Buka shift, Tutup shift | Tahap 1, PR penjualan terhubung ke shift |
+    | Shift & kas, Riwayat transaksi, Pergerakan stok (daftar dan catat), Pengguna, Cabang | Tahap 2 |
+    | Panel refund di Riwayat transaksi, Opname dan Transfer di Inventaris dan Pergerakan stok, impor Excel | Tahap 3 |
+    | Antrian, Promo, chip antrian dan tab Layanan di Kasir, baris "Lewat janji" di Beranda, porsi layanan di Laporan | Tahap 4 |
+    | Saran restok (menggantikan Prediksi stok), kartu saran restok di Beranda dan Inventaris, Penjelasan AI, MLOps | Tahap 6 |
+    | Pengaturan | Tombol palsu dihapus di Tahap 2. Isinya menunggu tabel dan API pengaturan (bagian 9) |
 
 ### Tahap 2 — Halaman operasional tersambung
 
@@ -551,6 +623,7 @@ Test yang hanya memeriksa isi dokumen atau teks kode tidak cukup sebagai bukti.
 
 | Pertanyaan | Dibutuhkan sebelum | Usulan |
 |---|---|---|
+| Kapan Pengaturan (toko dan struk, WhatsApp, notifikasi) mendapat tabel dan API? | Setelah Tahap 2 | PR sendiri setelah Tahap 2, karena struk dan WhatsApp sudah dipakai sejak Tahap 1 dan 4 |
 | Apakah sudah ada data di database staging? | Tahap 5 | Dicek sendiri tanpa mengubah apa pun. Kalau ada, jalankan pengecekan di lampiran dulu |
 | Hosting apa yang dipakai saat toko memakai aplikasi? Paket gratis Render tertidur kalau tidak dipakai. | Tahap 7 | Diputuskan saat persiapan toko |
 | Domain apa yang dipakai untuk email toko? | Tahap 7 | Sama dengan domain situs Lisna kalau nanti sudah ada |
