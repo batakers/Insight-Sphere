@@ -80,7 +80,7 @@ Status diperiksa pada 18 Desember 2026 dengan membaca kode dan menjalankan aplik
 | Manajemen Kas | Mockup | API sudah ada |
 | Pergerakan Stok | Mockup | API untuk mencatat ada, API untuk daftar belum |
 | Manajemen Pengguna | Mockup | API sudah ada |
-| Dashboard | Jalan | Grafik produk terlaris masih kosong |
+| Dashboard | Jalan | Beranda Ritma (R6): kartu, heatmap cabang × 7 hari, omzet per jam, terlaris, dan "Perlu ditangani" dari API asli. Dicek 21 Des dengan data tetap dan database lokal, belum dicoba dengan login di aplikasi. Baris antrian dan kartu saran restok menyusul di Tahap 4 dan 6 |
 | Pilihan cabang di sidebar | Mockup | Sejak R2 hanya label: "Semua cabang" untuk admin dan pemilik, nomor cabang sendiri untuk kasir dan manajer stok. Belum bisa memilih cabang (Tahap 2) |
 | Laporan dan unduh CSV/XLSX | Jalan | Grafik bulanan, donat kategori, terlaris, tab stok, dan "kirim otomatis" masih data tetap (dicek 19 Des) |
 | Notifikasi | Jalan | Diperbarui tiap 30 detik |
@@ -282,6 +282,9 @@ Ini hasil redesign (Tahap 1R). Bagian yang belum diputuskan diberi tanda (usulan
   - Satu angka hanya tampil sekali sebagai klaim. Kalau tampil di tempat lain, nilainya harus sama.
   - Tidak ada kalimat di layar dashboard. Penjelasan diletakkan di tooltip, dan yang tampil hanya nama, angka, satuan, serta pembanding satu-dua kata. Teks bantuan formulir dan halaman kosong boleh berupa kalimat.
   - Masalah ditandai di datanya. Daftar "Perlu ditangani" berisi masalah yang tidak punya tempat lain, dan tiap barisnya punya satu tombol kerja (Cek, Telepon, Kabari, Lihat).
+  - Cabang ditandai "Sepi transaksi" kalau sedang buka menurut jam bukanya dan tidak ada transaksi selama 60 menit atau lebih (usulan, R6).
+  - Dasar yang kecil tidak boleh berteriak. Persen tidak dihitung dari dasar di bawah 5 transaksi, dan omzet dengan "biasa" di bawah Rp 50.000 tidak diberi warna kuning atau merah (R6).
+  - Selisih kas ditampilkan sebagai jumlah selisih mutlak semua shift, jadi kurang dan lebih tidak saling menghapus. Kartu merah kalau ada satu shift saja yang selisih (R6).
   - Data contoh di semua papan memakai satu set angka yang saling cocok, dengan tanggal mengikuti kalender 2026 (18 Des 2026 jatuh hari Jumat). Kecocokannya dicek dengan skrip, bukan dengan mata.
 - Bentuk mengikuti referensi dashboard dan POS yang dikirim pemilik project:
   - sudut kartu besar;
@@ -556,13 +559,41 @@ Dikerjakan sebelum sisa Tahap 1. Desain disepakati dulu, baru kodenya dikerjakan
       - Cabang nonaktif dan cabang yang sudah dihapus tidak ikut. Jadi kalau cabang dinonaktifkan pada hari ia sudah berjualan, total di `/dashboard/beranda` bisa berbeda dari `/dashboard/overview` dan `/transactions/summary`.
       - Semua angka hari ini (per jam, per cabang, total, dan jam transaksi terakhir) diambil dari satu query, jadi tidak bisa saling beda walau ada checkout di tengah permintaan. Barang terlaris diambil dari query sendiri.
       - Ada empat query agregat (cabang, omzet hari tertutup per cabang per tanggal selama 34 hari, omzet per cabang per jam untuk kemarin dan hari ini, terlaris), dan jumlahnya tidak bertambah walaupun cabang bertambah. Test ada di `tests/domains/test_dashboard_beranda.py`, dan `tests/integration/test_dashboard_beranda_postgres.py` mengecek query yang sama di Postgres.
-  - [ ] **R6. Beranda.**
+  - [x] **R6. Beranda.**
     - Kartu angka:
       - omzet dan transaksi dari R5;
       - selisih kas dari `GET /finance/cash-sessions`;
       - stok kritis dari `GET /inventory/stock/summary`.
     - Heatmap cabang × 7 hari, grafik omzet per jam, terlaris, dan "Perlu ditangani" untuk selisih kas dan sepi transaksi.
     - Kartu, heatmap, grafik, dan daftar dicek dengan test terhadap jawaban yang sama.
+    - Hasilnya (21 Des 2026):
+      - Beranda dibangun ulang sesuai papan desktop, tablet, HP, dan "Keadaan layar". Semua angka dari data asli: `GET /dashboard/beranda`, `GET /branches` (jam buka dan telepon), `GET /finance/cash-sessions`, dan `GET /inventory/stock/summary`. Data contoh hanya muncul di mode demo, bersama chip "Data contoh".
+      - Semua aturan ada di `src/app/lib/beranda-view.ts`, berupa fungsi murni. Komponen di `src/app/components/beranda/` hanya memformat dan menata. Waktu acuannya `as_of` dari API, bukan jam perangkat.
+      - Kepala halaman: sapaan menurut jam WIB, lalu tanggal dengan nama hari asli, jam, dan "N dari M cabang buka". Bagian terakhir hanya tampil kalau semua cabang punya jam buka. Pilihan Hari ini / 7 hari / Bulan ini tidak dipasang, karena API hanya melayani hari ini. "Unduh laporan" membuka Laporan.
+      - Omzet dan Transaksi dibanding kemarin pada jam yang sama. R5 ditambah `yesterday_same_time_transactions`, dihitung dari query per jam yang sama, jadi semua angka hari ini tetap dari satu query. Kalau transaksi kemarin di bawah 5, persen diganti "kemarin N" berwarna abu.
+      - Selisih kas memakai shift yang ditutup hari ini (WIB), dibulatkan ke rupiah. Angka utamanya jumlah selisih mutlak, jadi kurang Rp 45.000 dan lebih Rp 45.000 tampil Rp 90.000, bukan Rp 0. Rincian kurang dan lebih ada di tooltip dan dibacakan pembaca layar. Kartu merah kalau ada shift yang selisih, dengan keterangan "N dari M shift · cabang". Kartu ini hanya untuk admin dan pemilik, sama dengan halaman Shift & kas.
+      - Daftar shift diambil per 200, paling banyak 5 halaman, dari shift yang mulai dalam 2 hari terakhir. Shift yang tutup hari ini bisa mulai kemarin, misalnya shift malam. Kalau batas halaman tercapai, kartu menulis "data kas belum lengkap", dan "Perlu ditangani" tidak menyatakan aman.
+      - Stok kritis = kritis + habis, dari query yang sama dengan angka menu Inventaris, jadi angkanya selalu sama.
+      - Tingkat heatmap ditentukan dari persen yang sudah dibulatkan, jadi sel "85%" selalu abu. Hari tanpa penjualan dan tanpa pembanding tampil "—" bergaris putus-putus, bukan 0 %. Di HP, heatmap menjadi enam kotak per cabang dan chip hari ini, dan tingkat merah ditandai ▾.
+      - Sel yang tidak bisa dinilai tampil abu tua tanpa kuning atau merah, dengan label pembaca layar yang menyebut alasannya:
+        - cabang sudah berjualan tapi belum punya 4 hari pembanding: "baru";
+        - biasa sampai jam ini Rp 0 tapi hari ini ada penjualan: omzetnya, misalnya "Rp 14 rb";
+        - biasa di bawah Rp 50.000 (batas uang, `minUsualRupiah`): persennya tetap tampil, tapi abu, dan cabang itu tidak masuk "Omzet rendah". Contohnya cabang yang pagi-pagi belum berjualan dengan biasa Rp 8.000 tidak tampil merah 0 %. Batas ini berlaku untuk semua sel heatmap.
+      - Uang di Beranda tampil dalam juta dengan 2 desimal mulai Rp 1 juta ("Rp 18,42 jt"). Di bawah itu tampil rupiah penuh ("Rp 25.500"), jadi tidak pernah "Rp 0,00 jt" atau "Rp 0,01 jt".
+      - Tinggi batang per jam sebanding dengan jam tertinggi hari ini atau kemarin, jadi tidak ada yang terpotong. Jam yang belum lewat hanya digambar di desktop, sampai jam tutup paling akhir.
+      - "Perlu ditangani" punya tiga jenis baris, masing-masing dengan satu tombol:
+        - selisih kas per shift → Cek (Shift & kas);
+        - sepi transaksi → Telepon kalau cabang punya nomor, kalau tidak Lihat (Riwayat transaksi);
+        - omzet rendah, yaitu hari ini di bawah 85 % dari biasa dan biasa minimal Rp 50.000 → Lihat (Laporan). Cabang yang sudah punya baris sepi yang tampil tidak diulang di sini.
+      - Baris hanya tampil kalau peran boleh membuka tujuan tombolnya. Kalau baris sepi sebuah cabang tidak tampil karena tidak ada tombol yang boleh dibuka, cabang itu tetap bisa masuk "Omzet rendah", jadi tidak hilang dari daftar.
+      - Kalau tidak ada masalah dan semua data terjawab, tampil satu kalimat tenang. Kalau data kas atau jam buka cabang tidak terjawab, atau daftar shift terpotong, daftar menulis data mana yang tidak tersedia, misalnya "Data kas tidak tersedia." Beranda tidak pernah menyatakan aman dalam keadaan itu, dan tidak menampilkan kerangka abu yang tidak pernah selesai.
+      - Usulan: cabang dianggap sepi kalau sedang buka menurut jam buka di data cabang, dan tidak ada transaksi 60 menit atau lebih sejak jam buka atau sejak transaksi terakhir. Cabang tanpa jam buka tidak dinilai. Untuk cabang yang buka sampai lewat tengah malam (misalnya 16.00-02.00), antara 00.00 dan jam tutup tidak dinilai, karena data hari ini belum punya penjualan sebelum tengah malam.
+      - Keadaan layar: kerangka abu saat memuat, angka lama redup saat Coba lagi berjalan, dan satu catatan untuk seluruh halaman. Hanya panel yang datanya gagal dimuat yang diberi tanda: kalau data kas gagal, kartu Selisih kas menulis "per 14.12", sedangkan Omzet dan Transaksi tetap memakai pembanding kemarin. Kalau data Beranda sendiri yang gagal, catatan menyebut jam data terakhir.
+      - Jendela data Beranda hanya 35 hari. Kalau jendela itu kosong, Beranda bertanya ke `GET /transactions/?limit=1` (admin dan pemilik, satu baris terbaru). Langkah "Mulai pakai Ritma" (cabang, barang, penjualan pertama) hanya tampil kalau jawabannya kosong, artinya toko memang belum pernah berjualan. Kalau ada penjualan lama, atau perannya tidak boleh bertanya, tampil tata letak biasa dengan "—" dan kalimat "Belum ada penjualan dalam 5 minggu terakhir", bukan langkah memulai dan bukan "semua aman".
+      - Teks Inggris memakai bentuk tunggal untuk angka 1, misalnya "1 shift closed" dan "1 of 1 branch open".
+      - Kartu AI lama, lencana "Live AI Engine", tabel konsolidasi, dan isi tetap lain dihapus dari Beranda. Komponen lamanya (`KPICards`, `TopProductsChart`, dan lain-lain) masih ada karena dijaga test `hardcode-*`. Baris Antrian (Tahap 4) dan kartu lime Saran restok (Tahap 6) belum dipasang.
+      - Test: `tests/ui/beranda-view.test.mjs` memakai data tetap 10 cabang (`beranda-fixture.mjs`) dengan jawaban yang dihitung tangan untuk kartu, heatmap, grafik, terlaris, dan "Perlu ditangani". Kasus tambahannya: data sedikit, toko baru, selisih kas yang saling menghapus, cabang yang buka lewat tengah malam, uang di bawah Rp 5.000 dan di bawah Rp 1 juta, toko yang hanya punya penjualan lama, manajer stok yang baris sepinya tidak tampil, batas uang Rp 50.000, tanda data lama per sumber, dan daftar shift yang terpotong. `beranda-demo.test.mjs` mengecek data contoh saling cocok. Backend: `yesterday_same_time_transactions` dites di SQLite dan Postgres.
+      - Belum dikerjakan: langkah "Undang kasir" di papan toko baru, karena jumlah pegawai belum tersedia di API untuk pemilik; status sinkron di sidebar belum ikut berubah saat gagal tersambung. Beranda belum dicoba dengan login di aplikasi yang berjalan. Tampilannya dicek lewat halaman pratinjau sementara dengan data tetap di lebar HP, tablet, desktop, dan mode gelap, dan endpoint dicek terhadap database lokal.
   - [ ] **R7. Laporan.**
     - Data tetap di halaman sekarang diganti data asli atau dihapus: grafik bulanan, donat kategori, terlaris, tab stok, dan "kirim otomatis".
     - Omzet per hari dan metode bayar memakai `GET /transactions/summary` yang sudah ada.

@@ -87,6 +87,7 @@ def test_beranda_summary_on_postgres(pg_session: Session):
     ]
     assert data.hourly.today_total == 55_000.0
     assert data.hourly.yesterday_same_time_total == 25_000.0
+    assert data.hourly.yesterday_same_time_transactions == 2  # 09.15 dan 14.20; 14.40 sesudahnya
     branch = data.branches_7d.branches[0]
     today_cell = branch.days[-1]
     assert (today_cell.revenue, today_cell.usual, today_cell.reference_days) == (55_000.0, 110_000.0, 4)
