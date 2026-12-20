@@ -355,6 +355,7 @@ Daftar endpoint tidak ditulis di sini supaya tidak usang. Lihat `http://localhos
 | Nama merek: Ritma, dengan logo bergaya "odd staple" (18 Des 2026) | InsightSphere, Laci, Rapi, Beres, Inventra, Tilla, Nera, dan Tara sudah dipakai produk lain. Ritma pendek, tidak norak, dan tidak mengikat produk ke satu jenis toko. |
 | Logo "Ayunan" menggantikan "batang menyala", dan huruf logo digambar sendiri (20 Des 2026) | Audit logo lama: batang grafiknya sama dengan ikon Laporan dan logo analitik lain, hurufnya sama dengan judul halaman, dan makna "menyala" hilang di struk satu warna |
 | Aturan angka dan grafik dashboard dari audit skill dashboard-design (20 Des 2026), lihat 4.11 | Audit menemukan Bekasi Timur merah 58% karena hari yang baru setengah jalan dibandingkan dengan omzet sehari penuh, batang tertinggi di grafik per jam terpotong sama tinggi, dan semua nama hari memakai kalender 2025 |
+| Larangan lime di `colors.ts` serta larangan `font-extrabold` dan `font-mono` di aturan ESLint dicabut di R1, dan test `hardcode-*` yang terkait disesuaikan (20 Des 2026) | Keputusan pemilik project. Desain Ritma memakai lime sebagai aksen, Bricolage 800 untuk judul, dan Geist Mono untuk kode. Larangan lain tetap berlaku |
 | Folder `Design System/` dihapus; acuan tampilan adalah file token di `frontend/src/app/lib/` (18 Des 2026) | Token itulah yang dipakai aplikasi, sedangkan sebagian isi folder itu sudah tidak cocok dengan tampilan |
 
 ## 7. Urutan kerja
@@ -401,7 +402,7 @@ Dikerjakan sebelum sisa Tahap 1. Desain disepakati dulu, baru kodenya dikerjakan
   - Sudut: 4, 8, 12, 16, 24, 28 px, dan bulat penuh. Nilai lama 14, 18, 20, dan 22 px disatukan. Jarak memakai kelipatan 4, ditambah 2 dan 6 untuk dalam komponen. Target sentuh 44 px.
   - Pembeda utama adalah garis, bukan bayangan. Tiga tingkat bayangan hanya untuk menu aktif, popover, dan modal.
   - Gerak: 120, 200, dan 320 ms, pil menu 360/550 ms, kartu bergantian 45 ms, dan angka naik 950 ms. Semua gerak mati saat pengguna memilih kurangi gerak.
-  - Saat masuk ke kode, nilai di `src/app/lib/` (`colors`, `typography`, `radii`, `spacing`, `elevation`, `motion`) diganti dengan token ini. `colors.ts` sekarang memakai indigo dan melarang lime, jadi aturan itu dan test `hardcode-*` yang terkait perlu diubah dengan persetujuan pemilik project.
+  - Saat masuk ke kode, nilai di `src/app/lib/` (`colors`, `typography`, `radii`, `spacing`, `elevation`, `motion`) diganti dengan token ini. `colors.ts` sekarang memakai indigo dan melarang lime. Pemilik project setuju larangan itu dicabut di R1 (20 Des 2026), dan test `hardcode-*` yang terkait ikut disesuaikan.
 - [ ] Desain per halaman, termasuk layar baru: PIN atasan, buka/tutup shift, refund, layanan dan antrian, promo, saran restok. Semua contoh tampilan ada di canvas desain "Ritma — Dashboard pemilik" di claude.ai (https://claude.ai/artifact/BP3suPA12SN1mU1aXikcRv), yang baru bisa dibuka pemilik project.
   - [x] Dashboard pemilik, dengan tata letak Monitor grid (18 Des 2026).
   - [x] Kasir layar penuh (18 Des 2026). Kartu produk bertempat foto dengan tombol bulat arang "+" (44 px). Barang yang sudah di keranjang menampilkan tombol − / + berukuran 44 px di baris sendiri.
@@ -481,7 +482,7 @@ Dikerjakan sebelum sisa Tahap 1. Desain disepakati dulu, baru kodenya dikerjakan
   - [ ] **R1. Token dan huruf.**
     - Nilai di `src/app/lib/` (`colors`, `typography`, `radii`, `spacing`, `elevation`, `motion`) diganti token Ritma mode terang dan gelap dari papan "Token desain".
     - Huruf Bricolage Grotesque, Geist, dan Geist Mono dipasang lewat `next/font`, menggantikan Inter dan Fira Code.
-    - Beberapa aturan perlu diubah dengan persetujuan pemilik project (bagian 9): larangan lime di `colors.ts`, serta larangan `font-extrabold` dan `font-mono` di aturan ESLint `design-system/no-banned-tokens`. Test `hardcode-*` disesuaikan, tidak dihapus.
+    - Larangan lime di `colors.ts`, serta larangan `font-extrabold` dan `font-mono` di aturan ESLint `design-system/no-banned-tokens`, dicabut (disetujui pemilik project 20 Des 2026, bagian 6). Larangan lain di aturan itu tetap berlaku. Test `hardcode-*` disesuaikan, tidak dihapus.
     - Tata letak halaman belum berubah.
     - Selesai kalau semua ini terpenuhi:
       - typecheck, lint, dan test lulus;
@@ -621,7 +622,6 @@ Test yang hanya memeriksa isi dokumen atau teks kode tidak cukup sebagai bukti.
 
 | Pertanyaan | Dibutuhkan sebelum | Usulan |
 |---|---|---|
-| Boleh mencabut larangan lime di `colors.ts` serta larangan `font-extrabold` dan `font-mono` di aturan ESLint, lalu menyesuaikan test `hardcode-*` yang terkait? | Tahap 1R, R1 | Ya. Desain memakai lime sebagai aksen, Bricolage 800 untuk judul, dan Geist Mono untuk kode. Larangan lain tetap berlaku |
 | Apakah halaman yang masih mockup disembunyikan dari menu sampai tersambung? | Tahap 1R, R2 | Ya, kecuali di mode demo, sesuai 4.10 |
 | Kapan Pengaturan (toko dan struk, WhatsApp, notifikasi) mendapat tabel dan API? | Setelah Tahap 2 | PR sendiri setelah Tahap 2, karena struk dan WhatsApp sudah dipakai sejak Tahap 1 dan 4 |
 | Apakah sudah ada data di database staging? | Tahap 5 | Dicek sendiri tanpa mengubah apa pun. Kalau ada, jalankan pengecekan di lampiran dulu |
