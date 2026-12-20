@@ -18,9 +18,73 @@
     font-variant-numeric: tabular-nums;
   }
 
+  /* Dasar tampilan HP (R2): tanpa kilatan abu saat disentuh, dan ukuran huruf
+     tidak diperbesar sendiri oleh Safari saat HP diputar. */
   html {
     scroll-behavior: smooth;
     scrollbar-gutter: stable;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  /* Sentuhan langsung dianggap klik (tanpa jeda menunggu ketuk dua kali). */
+  a,
+  button,
+  input,
+  select,
+  textarea,
+  label,
+  summary,
+  [role="button"],
+  [role="tab"],
+  [role="menuitem"],
+  [role="menuitemradio"] {
+    touch-action: manipulation;
+  }
+
+  /* Di layar sentuh, isian minimal 16 px supaya Safari tidak memperbesar
+     halaman saat isian dipilih. Lapisan base: isian yang mewarisi ukuran. */
+  @media (pointer: coarse) {
+    input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]),
+    select,
+    textarea {
+      font-size: max(16px, 1em);
+    }
+  }
+}
+
+/* Isian yang memakai kelas ukuran kecil juga dinaikkan ke 16 px di layar
+   sentuh. Selektor ini lebih spesifik dari kelas ukuran Tailwind. */
+@layer utilities {
+  @media (pointer: coarse) {
+    :is(input, select, textarea):is(
+        [class*="text-xs"],
+        [class*="text-sm"],
+        [class*="text-body"],
+        [class*="text-small"],
+        [class*="text-caption"],
+        [class*="text-micro"],
+        [class*="text-mono"]
+      ) {
+      font-size: 16px;
+    }
+  }
+}
+
+/* Tombol, tab, dan ubin yang ditekan: mengecil sedikit selama dur.fast
+   (120 ms, ease-out), tanpa bisa memilih teksnya. Hover tetap lewat
+   `hover:` Tailwind, yang hanya aktif di perangkat yang bisa hover. */
+@utility pressable {
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+  transition-property: transform, color, background-color, border-color, box-shadow, opacity;
+  transition-duration: var(--ritma-dur-fast);
+  transition-timing-function: var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1));
+
+  &:active {
+    transform: scale(0.97);
   }
 }
 

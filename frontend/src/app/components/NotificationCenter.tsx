@@ -18,9 +18,10 @@ import {
 } from "lucide-react";
 import { cn } from "@/app/lib/utils";
 import { T } from "@/app/lib/typography";
-import { C } from "@/app/lib/colors";
 import { R } from "@/app/lib/radii";
 import { Z } from "@/app/lib/elevation";
+import { M } from "@/app/lib/motion";
+import { TOPBAR } from "@/app/lib/nav";
 import { DROPDOWN } from "@/app/lib/overlays";
 import Link from "next/link";
 import { ExportShareModal, ShareData } from "./ExportShareModal";
@@ -260,20 +261,21 @@ export function NotificationCenter() {
     return true;
   });
 
+  // Status pairs from the Ritma palette (text on its own tinted background).
   const getUrgencyColor = (u: Urgency) => {
-    if (u === "tinggi") return "bg-rose-500";
-    if (u === "sedang") return "bg-amber-500";
-    return "bg-slate-300";
+    if (u === "tinggi") return "bg-danger-bg text-danger-text";
+    if (u === "sedang") return "bg-warning-bg text-warning-text";
+    return "bg-neutral-bg text-neutral-text";
   };
 
   const getIcon = (type: NotifType) => {
     switch (type) {
-      case "anomali": return <Zap className={cn("w-4 h-4", C.warning.icon)} />;
-      case "kritis": return <ShieldAlert className={cn("w-4 h-4", C.destructive.icon)} />;
-      case "prediksi": return <BarChart3 className={cn("w-4 h-4", C.primary.icon)} />;
-      case "peluang": return <Lightbulb className={cn("w-4 h-4", C.success.icon)} />;
-      case "sistem": return <Settings className="w-4 h-4 text-slate-500" />;
-      default: return <Info className="w-4 h-4 text-slate-500" />;
+      case "anomali": return <Zap className="size-4 text-warning-text" aria-hidden="true" />;
+      case "kritis": return <ShieldAlert className="size-4 text-danger-text" aria-hidden="true" />;
+      case "prediksi": return <BarChart3 className="size-4 text-action-ink" aria-hidden="true" />;
+      case "peluang": return <Lightbulb className="size-4 text-action-ink" aria-hidden="true" />;
+      case "sistem": return <Settings className="size-4 text-text-strong" aria-hidden="true" />;
+      default: return <Info className="size-4 text-text-strong" aria-hidden="true" />;
     }
   };
 
@@ -286,54 +288,36 @@ export function NotificationCenter() {
         aria-haspopup="dialog"
         aria-expanded={isOpen}
         aria-label={`${t("notif.title")}${unreadCount > 0 ? `, ${unreadCount} ${t("notif.filter.unread").toLowerCase()}` : ""}`}
-        className={cn(
-          "relative h-10 w-10 flex items-center justify-center bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 transition-all group",
-          newNotifPing && "animate-bounce"
-        )}
+        className={cn(TOPBAR.iconButton, isOpen && "bg-bg-muted")}
       >
-        <Bell className={cn(
-          "w-5 h-5 transition-colors", 
-          unreadCount > 0 ? "text-indigo-600" : "text-slate-500",
-          isOpen && "text-indigo-600"
-        )} />
-        
-        {/* Fix #6: show numeric badge when count ≤ 9, dot when > 9 */}
+        <Bell className={cn("size-4.5", newNotifPing && "animate-bounce")} aria-hidden="true" />
+
+        {/* Fix #6: show the count up to 9, then "9+". Red badge from the Topbar board. */}
         {unreadCount > 0 && (
-          unreadCount <= 9 ? (
-            <span className={cn(
-              T.label,
-              DROPDOWN.notificationBadge.count,
-              notifications.some(n => n.type === "anomali" && !n.isRead) ? "bg-rose-500" : "bg-indigo-600",
-              newNotifPing && "animate-ping"
-            )}>{unreadCount}</span>
-          ) : (
-            <span className={cn(
-              T.caption,
-              DROPDOWN.notificationBadge.overflow,
-              "bg-rose-500"
-            )}>9+</span>
-          )
+          <span aria-hidden="true" className={TOPBAR.badge}>
+            {unreadCount <= 9 ? unreadCount : "9+"}
+          </span>
         )}
       </button>
 
       {/* Dropdown Panel */}
       {isOpen && (
         <div 
-          className={cn(DROPDOWN.size.notificationPanel, "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-2xl overflow-hidden flex flex-col sm:rounded-3xl", Z.dropdown, "animate-in fade-in zoom-in-95 slide-in-from-top-2 duration-150")}
+          className={cn(DROPDOWN.size.notificationPanel, "flex flex-col overflow-hidden rounded-3xl border border-border-panel bg-bg-panel text-text-primary shadow-e2 dark:bg-bg-nested", Z.dropdown, M.dropdownEnter)}
         >
             {/* Header */}
-            <div className={cn("px-5 py-4 border-b border-slate-50 dark:border-slate-800 bg-white dark:bg-slate-900 sticky top-0", Z.raised)}>
+            <div className={cn("sticky top-0 border-b border-border-divider bg-inherit px-5 py-4", Z.raised)}>
                <div className="flex items-center justify-between mb-3">
                   <div className="flex items-center gap-3">
-                     <h3 className={cn(T.h4, "text-slate-900 dark:text-slate-100")}>{t("notif.header")}</h3>
-                     <span className={cn(T.micro, "px-2 py-0.5 bg-indigo-50 text-indigo-600 rounded-lg")}>{unreadCount} {t("notif.new")}</span>
+                     <h3 className={cn(T.h4, "text-text-primary")}>{t("notif.header")}</h3>
+                     <span className={cn(T.micro, "rounded-full bg-bg-muted px-2 py-0.5 text-text-strong tabular-nums")}>{unreadCount} {t("notif.new")}</span>
                   </div>
                   <div className="flex items-center gap-2">
                      <button 
                        onClick={() => setIsMuted(!isMuted)}
                        aria-label={isMuted ? t("notif.unmute") : t("notif.mute")}
                        aria-pressed={isMuted}
-                       className="p-2.5 text-slate-400 hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 rounded-lg transition-colors"
+                       className="pressable flex size-11 items-center justify-center rounded-full text-text-strong hover:bg-bg-muted"
                      >
                         {isMuted
                           ? <VolumeX className="w-5 h-5" aria-hidden="true" />
@@ -343,7 +327,7 @@ export function NotificationCenter() {
                        onClick={markAllRead}
                        aria-label={t("notif.mark.all")}
                        title={t("notif.mark.all")}
-                       className="p-2 text-slate-400 hover:text-indigo-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 rounded-lg transition-colors"
+                       className="pressable flex size-11 items-center justify-center rounded-full text-text-strong hover:bg-bg-muted"
                      >
                         <CheckCheck className="w-5 h-5" aria-hidden="true" />
                      </button>
@@ -351,15 +335,15 @@ export function NotificationCenter() {
                </div>
 
                {/* Filters */}
-               <div className="flex gap-2 p-1 bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-2xl">
+               <div className="flex gap-1 rounded-full bg-bg-muted p-1">
                   {filters.map(f => (
                     <button 
                       key={f.id}
                       onClick={() => setActiveFilter(f.id)}
                       className={cn(
                         T.buttonSm,
-                        "flex-1 py-2 rounded-xl transition-all",
-                        activeFilter === f.id ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-sm" : "text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
+                        "min-h-11 flex-1 rounded-full",
+                        activeFilter === f.id ? "bg-bg-panel text-text-primary shadow-e1" : "text-text-strong hover:text-text-primary"
                       )}
                     >
                       {f.label}
@@ -369,19 +353,19 @@ export function NotificationCenter() {
             </div>
 
             {/* Content List */}
-            <div className="overflow-y-auto no-scrollbar flex-1 bg-white dark:bg-slate-900">
+            <div className="no-scrollbar flex-1 overflow-y-auto overscroll-contain">
                {filteredNotifs.length > 0 ? (
-                 <div className="divide-y divide-slate-50 dark:divide-slate-800">
+                 <div className="divide-y divide-border-divider">
                     {filteredNotifs.map((n) => (
                       <div 
                         key={n.id} 
                         className={cn(
                           "px-5 py-4 transition-colors group relative flex gap-3",
-                          !n.isRead && "bg-indigo-50/20 dark:bg-indigo-900/10"
+                          !n.isRead && "bg-bg-muted/40"
                         )}
                       >
                          {/* Icon Box */}
-                         <div className="shrink-0 w-12 h-12 rounded-2xl bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 shadow-sm flex items-center justify-center transition-transform group-hover:scale-110">
+                         <div className="flex size-11 shrink-0 items-center justify-center rounded-full bg-bg-muted">
                             {getIcon(n.type)}
                          </div>
 
@@ -389,27 +373,27 @@ export function NotificationCenter() {
                          <div className="flex-1 space-y-2">
                             <div className="flex items-center justify-between">
                                <div className="flex items-center gap-2">
-                                  <h4 className={cn(T.bodyEmphasis, "text-slate-900 dark:text-slate-100 leading-tight")}>{n.title}</h4>
-                                  {!n.isRead && <span className="w-2 h-2 bg-indigo-600 rounded-full" />}
+                                  <h4 className={cn(T.bodyEmphasis, "leading-tight text-text-primary")}>{n.title}</h4>
+                                  {!n.isRead && <span className="size-2 rounded-full bg-action-ink" aria-hidden="true" />}
                                </div>
                                <button 
                                  onClick={() => removeNotif(n.id)}
                                  aria-label={t("notif.delete")}
-                                 className="opacity-0 group-hover:opacity-100 p-1.5 text-slate-300 hover:text-rose-500 transition-all"
+                                 className="pressable -my-2 -mr-2 flex size-11 shrink-0 items-center justify-center rounded-full text-text-secondary hover:text-danger-text [@media(hover:hover)]:opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
                                >
-                                  <Trash2 className="w-4 h-4" aria-hidden="true" />
+                                  <Trash2 className="size-4" aria-hidden="true" />
                                </button>
                             </div>
-                            <p className={cn("text-slate-500 line-clamp-2 leading-relaxed", T.caption)}>{n.message}</p>
+                            <p className={cn("line-clamp-2 text-text-secondary", T.caption)}>{n.message}</p>
                             
                             <div className="flex items-center justify-between pt-2">
                                <div className="flex items-center gap-3">
-                                  <span className={cn("font-bold text-slate-400", T.label)}>
+                                  <span className={cn("text-text-secondary", T.label)}>
                                     {n.time === "__just_now__" ? t("notif.just_now") : n.time}
                                   </span>
                                   <span className={cn(
-                                    T.micro, "px-2 py-1 text-white",
-                                    R.xl,
+                                    T.micro, "px-2 py-0.5",
+                                    R.full,
                                     getUrgencyColor(n.urgency)
                                   )}>
                                      {t(`notif.urgency.${n.urgency}`)}
@@ -421,17 +405,17 @@ export function NotificationCenter() {
                                     <Link 
                                       href={n.link}
                                       onClick={() => { toggleRead(n.id); setIsOpen(false); }}
-                                      className={cn(T.buttonSm, "flex items-center gap-1.5 text-indigo-600 hover:text-indigo-700 px-3 py-1.5 bg-white dark:bg-slate-800 border border-indigo-100 dark:border-indigo-800 rounded-xl transition-all")}
+                                      className={cn(T.buttonSm, "flex min-h-11 items-center gap-1.5 rounded-full border border-border-control bg-bg-field px-3.5 text-text-primary hover:bg-bg-muted")}
                                     >
-                                       {n.linkText || "View"} <ChevronRight className="w-3 h-3" />
+                                       {n.linkText || t("notif.view")} <ChevronRight className="size-3" aria-hidden="true" />
                                     </Link>
                                   )}
                                   <button 
                                     onClick={() => handleShare(n)}
                                     aria-label={t("notif.share")}
-                                    className="p-1.5 text-slate-300 hover:text-indigo-600 transition-colors"
+                                    className="pressable flex size-11 items-center justify-center rounded-full text-text-secondary hover:bg-bg-muted hover:text-text-primary"
                                   >
-                                     <Share2 className="w-4 h-4" aria-hidden="true" />
+                                     <Share2 className="size-4" aria-hidden="true" />
                                   </button>
                                </div>
                             </div>
@@ -440,26 +424,26 @@ export function NotificationCenter() {
                     ))}
                  </div>
                ) : (
-                 <div className="p-20 flex flex-col items-center text-center">
-                    <div className="w-16 h-16 bg-slate-50 rounded-full flex items-center justify-center mb-6">
-                       <Bell className="w-8 h-8 text-slate-200" />
+                 <div className="flex flex-col items-center px-8 py-16 text-center">
+                    <div className="mb-5 flex size-16 items-center justify-center rounded-full bg-bg-muted">
+                       <Bell className="size-7 text-text-secondary" aria-hidden="true" />
                     </div>
-                    <p className={cn(T.body, "font-bold text-slate-900 dark:text-slate-100")}>{t("notif.empty")}</p>
-                    <p className={cn("font-medium text-slate-400 mt-2", T.label)}>{t("notif.empty.desc")}</p>
+                    <p className={cn(T.bodyEmphasis, "text-text-primary")}>{t("notif.empty")}</p>
+                    <p className={cn("mt-2 text-text-secondary", T.label)}>{t("notif.empty.desc")}</p>
                  </div>
                )}
             </div>
 
             {/* Footer */}
-            <div className={cn("px-5 py-3 bg-slate-50 dark:bg-slate-800 border-t border-slate-100 dark:border-slate-700 flex items-center justify-between sticky bottom-0", Z.raised)}>
-               <p className={cn(T.caption, "text-slate-400 flex items-center gap-2")}>
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+            <div className={cn("sticky bottom-0 flex items-center justify-between border-t border-border-divider bg-inherit px-5 py-3", Z.raised)}>
+               <p className={cn(T.caption, "flex items-center gap-2 text-text-secondary")}>
+                  <span className="size-1.5 rounded-full bg-action-ink" aria-hidden="true" />
                   {isDemoDataEnabled() ? t("notif.polling") : t("notif.live")} · {lastPolled.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
                </p>
                <Link 
                  href="/pengaturan" 
                  onClick={() => setIsOpen(false)}
-                 className={cn(T.buttonSm, "text-slate-900 dark:text-slate-100 hover:text-indigo-600 transition-colors flex items-center gap-1.5")}
+                 className={cn(T.buttonSm, "flex min-h-11 items-center gap-1.5 text-text-primary hover:underline")}
                >
                   {t("notif.settings")} <ChevronRight className="w-3 h-3" />
                </Link>

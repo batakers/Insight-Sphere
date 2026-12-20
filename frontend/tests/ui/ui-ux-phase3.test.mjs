@@ -44,9 +44,16 @@ test("Phase 3 keeps multi-branch Dashboard table headers translated", () => {
 });
 
 test("Phase 3 makes the Header language toggle available on mobile", () => {
+  // R2 (Ritma): the language toggle moved from the top bar into the account
+  // menu ("..."), which sits in the desktop sidebar and in the phone menu sheet.
   const header = read("src/app/components/Header.tsx");
+  const account = read("src/app/components/AccountMenu.tsx");
+  const mobile = read("src/app/components/MobileMenu.tsx");
+  const sidebar = read("src/app/components/Sidebar.tsx");
 
   assert.doesNotMatch(header, /hidden sm:flex items-center gap-2 h-10 px-3/);
-  assert.match(header, /flex min-w-10 items-center justify-center/);
-  assert.match(header, /aria-label=\{`\$\{t\("common\.language"\)\}/);
+  assert.match(account, /t\("common\.language"\)/);
+  assert.match(account, /setLang\(/);
+  assert.match(mobile, /<AccountMenu\b/);
+  assert.match(sidebar, /<AccountMenu\b/);
 });

@@ -10,6 +10,7 @@ import { A11Y } from "@/app/lib/a11y";
 import { T } from "@/app/lib/typography";
 import { Z } from "@/app/lib/elevation";
 import { cn } from "@/app/lib/utils";
+import { isMirrorExitKey } from "@/app/lib/mirror-mode";
 
 /**
  * Top-of-viewport banner saat Admin sedang impersonate role lain.
@@ -29,12 +30,9 @@ export function MirrorModeBanner() {
   useEffect(() => {
     if (!isMirroring) return;
     const handler = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      const target = event.target as HTMLElement | null;
-      const tag = target?.tagName?.toLowerCase();
-      if (tag === "input" || tag === "textarea" || target?.isContentEditable) {
-        return;
-      }
+      // Esc that already closed a menu, dialog, or the Ctrl K search
+      // (they call preventDefault) or that was typed in a field is ignored.
+      if (!isMirrorExitKey(event)) return;
       event.preventDefault();
       switchView(ROLE_CODES.admin);
     };

@@ -23,7 +23,6 @@ export const ROLE_SETS = {
   operational: [ROLE_CODES.admin, ROLE_CODES.owner, ROLE_CODES.cashier],
   inventoryAccess: [ROLE_CODES.admin, ROLE_CODES.owner, ROLE_CODES.inventoryManager],
   mirrorTargets: [ROLE_CODES.owner, ROLE_CODES.inventoryManager, ROLE_CODES.cashier],
-  impersonators: [ROLE_CODES.admin, ROLE_CODES.owner],
 } as const;
 
 export function isRoleCode(value: string): value is UserRole {

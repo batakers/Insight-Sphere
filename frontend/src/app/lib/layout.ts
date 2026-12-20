@@ -22,10 +22,11 @@
  *   <main className={LAYOUT_TEMPLATE.pageWrapper}>...</main>
  *
  * Design principles:
- *   1. Header height = **56px (h-14)** — fixed across breakpoints.
- *   2. Sidebar expanded = **240px**, collapsed = **68px** (icon only).
+ *   1. Ritma shell (R2): the desktop top bar is at least **76px** (SIZE.topbar);
+ *      below 1024px the top bar is 64–68px plus the safe-area inset.
+ *   2. Sidebar expanded = **248px**, collapsed = **76px** (icon only).
  *   3. Content max-width = **1440px (max-w-7xl)** at dashboard level.
- *   4. Mobile header = 56px too — NO separate mobile header height.
+ *   4. Legacy `headerHeight` (56px) is kept for pages that still offset by it.
  */
 
 /* -------------------------------------------------------------------------
@@ -36,9 +37,9 @@ export const LAYOUT_PX = {
   /** App header height (sticky top). */
   headerHeight: 56,
 
-  /** Sidebar widths. */
-  sidebarExpanded: 240,
-  sidebarCollapsed: 68,
+  /** Sidebar widths (Ritma, R2). */
+  sidebarExpanded: 248,
+  sidebarCollapsed: 76,
 
   /** Drawer widths (right-side detail). */
   drawerSm: 384,     // max-w-sm
@@ -78,20 +79,18 @@ export const LAYOUT_CLASS = {
   headerHeight: "h-14",
   /** Header sticky positioning. */
   headerSticky:
-    "sticky top-0 h-14 " +
-    "bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm " +
-    "border-b border-slate-200 dark:border-slate-800",
+    "sticky top-0 h-14 bg-bg-page border-b border-border-panel",
 
   /* ---------- Sidebar ---------- */
-  /** Sidebar expanded (240px). */
-  sidebarExpanded: "w-[240px]",
-  /** Sidebar collapsed (68px — icon only). */
-  sidebarCollapsed: "w-[68px]",
-  /** Sidebar container. */
+  /** Sidebar expanded (248px, SIZE.sidebar). */
+  sidebarExpanded: "w-62",
+  /** Sidebar collapsed (76px — icon only). */
+  sidebarCollapsed: "w-19",
+  /** Sidebar container (Ritma: bg.frame with one right line). */
   sidebarContainer:
-    "h-screen bg-slate-900 border-r border-slate-800 " +
+    "h-full bg-bg-frame border-r border-border-panel " +
     "flex flex-col shrink-0 " +
-    "transition-all duration-300 ease-in-out",
+    "transition-[width] duration-200 ease-out",
 
   /* ---------- Content wrappers ---------- */
   /** Auth pages (narrow). */
@@ -124,10 +123,42 @@ export const LAYOUT_CLASS = {
   appShell: "flex h-screen overflow-hidden",
 
   /* ---------- Full height ---------- */
-  /** Full viewport height. */
-  fullViewport: "h-screen",
+  /** Full viewport height (dynamic, follows the phone browser bars). */
+  fullViewport: "h-dvh",
   /** Full viewport minus header. */
   viewportMinusHeader: "h-[calc(100vh-56px)]",
+} as const;
+
+/* -------------------------------------------------------------------------
+ * SAFE AREAS (R2)
+ *
+ * `viewport-fit=cover` lets the page run under the notch and the rounded
+ * corners. Horizontal padding is the usual padding or the notch inset,
+ * whichever is larger (landscape phones). Values without a notch are the
+ * normal 12/16/20/24/32 px.
+ * -----------------------------------------------------------------------*/
+
+const SAFE_X = "pl-[max(1rem,env(safe-area-inset-left,0px))] pr-[max(1rem,env(safe-area-inset-right,0px))]";
+const SAFE_X_MD =
+  "md:pl-[max(1.5rem,env(safe-area-inset-left,0px))] md:pr-[max(1.5rem,env(safe-area-inset-right,0px))]";
+const SAFE_X_LG =
+  "lg:pl-[max(2rem,env(safe-area-inset-left,0px))] lg:pr-[max(2rem,env(safe-area-inset-right,0px))]";
+
+export const SAFE_AREA = {
+  /** 16 px sides, or the notch inset. */
+  x: SAFE_X,
+  /** 12 px sides, or the notch inset (phone menu tile grid). */
+  x3: "pl-[max(0.75rem,env(safe-area-inset-left,0px))] pr-[max(0.75rem,env(safe-area-inset-right,0px))]",
+  /** 24 px sides from 768 px. */
+  xMd: SAFE_X_MD,
+  /** 20 px sides from 768 px (phone menu tile grid). */
+  x5Md: "md:pl-[max(1.25rem,env(safe-area-inset-left,0px))] md:pr-[max(1.25rem,env(safe-area-inset-right,0px))]",
+  /** Page and top bar sides: 16 / 24 / 32 px. */
+  page: `${SAFE_X} ${SAFE_X_MD} ${SAFE_X_LG}`,
+  /** Fullscreen shell (Kasir): all four insets around the page. */
+  all:
+    "pt-[env(safe-area-inset-top,0px)] pr-[env(safe-area-inset-right,0px)] " +
+    "pb-[env(safe-area-inset-bottom,0px)] pl-[env(safe-area-inset-left,0px)]",
 } as const;
 
 /* -------------------------------------------------------------------------

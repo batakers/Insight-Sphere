@@ -1,7 +1,8 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, Geist, Geist_Mono } from "next/font/google";
 import { App } from "@/app/App";
 import { Layout } from "@/app/components/Layout";
+import { COLOR_TOKENS } from "@/app/lib/colors";
 import "./globals.css";
 
 // Huruf Ritma (SPEC 4.11). next/font mengunduh file font saat build dan
@@ -29,9 +30,29 @@ const geistMono = Geist_Mono({
   display: "swap",
 });
 
+// Ikon dan manifest Ritma (docs/brand/web/) dipasang lewat konvensi file
+// App Router: app/favicon.ico, app/icon.svg, app/apple-icon.png, dan
+// app/manifest.webmanifest (ikon PWA di public/).
 export const metadata: Metadata = {
-  title: "InsightSphere — AI-Powered Retail ERP",
-  description: "Smart Retail & AI Forecasting System — Real-time inventory, demand prediction, and business intelligence.",
+  title: "Ritma",
+  description: "Kasir, stok, dan laporan untuk toko dengan banyak cabang.",
+  applicationName: "Ritma",
+};
+
+// Dasar tampilan HP (R2): halaman boleh di-zoom (tanpa user-scalable=no atau
+// maximum-scale), isi sampai ke tepi layar berponi (safe area diatur di bar
+// atas dan menu), dan keyboard mengecilkan isi, bukan menutupinya. Warna bar
+// browser mengikuti bg.page; useThemeColorSync menyamakannya saat tema
+// diganti lewat tombol mode gelap.
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  interactiveWidget: "resizes-content",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: COLOR_TOKENS["bg.page"].light },
+    { media: "(prefers-color-scheme: dark)", color: COLOR_TOKENS["bg.page"].dark },
+  ],
 };
 
 export default function RootLayout({

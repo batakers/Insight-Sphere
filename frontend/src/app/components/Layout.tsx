@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import { Sidebar } from "./Sidebar";
 import { SkipLink } from "./SkipLink";
 import { Header } from "./Header";
@@ -8,23 +7,35 @@ import { MirrorModeBanner } from "./MirrorModeBanner";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { RouteGuard } from "./RouteGuard";
 import { usePathname } from "next/navigation";
-import { cn } from "@/app/lib/utils";
-import { Z } from "@/app/lib/elevation";
-import { BACKDROP } from "@/app/lib/utility";
 import { getShellMode } from "@/app/lib/route-policy";
+import { SAFE_AREA } from "@/app/lib/layout";
+import { cn } from "@/app/lib/utils";
+import { useThemeColorSync } from "@/app/hooks/useThemeColorSync";
 
 interface LayoutProps {
   children: React.ReactNode;
 }
 
+/**
+ * Kerangka aplikasi Ritma (R2).
+ *
+ * - public: login dan undangan, tanpa kerangka.
+ * - fullscreen: Kasir, layar penuh tanpa sidebar dan bar atas (SPEC 4.11).
+ * - app: sidebar 248 px di >= 1024 px; di bawahnya hanya bar atas dengan
+ *   tombol menu layar penuh (MobileMenu).
+ *
+ * Tinggi memakai 100dvh (`h-dvh`) supaya mengikuti bar browser di HP.
+ * Dengan `viewport-fit=cover`, sisi kiri dan kanan isi halaman memakai jarak
+ * aman layar berponi (SAFE_AREA), dan Kasir layar penuh memakai keempatnya.
+ */
 export function Layout({ children }: LayoutProps) {
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const pathname = usePathname();
   const shellMode = getShellMode(pathname);
+  useThemeColorSync();
 
   if (shellMode === "public") {
     return (
-      <div className="min-h-screen w-full bg-slate-50 dark:bg-slate-950 font-sans antialiased text-slate-900 dark:text-slate-100">
+      <div className="min-h-dvh w-full bg-bg-page font-sans text-text-primary antialiased">
         <RouteGuard>{children}</RouteGuard>
       </div>
     );
@@ -32,11 +43,11 @@ export function Layout({ children }: LayoutProps) {
 
   if (shellMode === "fullscreen") {
     return (
-      <div className="flex h-screen h-[100dvh] w-full overflow-hidden bg-slate-50 font-sans text-slate-900 antialiased dark:bg-slate-950 dark:text-slate-100">
+      <div className={cn("flex h-dvh w-full overflow-hidden bg-bg-page font-sans text-text-primary antialiased", SAFE_AREA.all)}>
         <SkipLink />
         <RouteGuard>
           <MirrorModeBanner />
-          <main id="main-content" className="h-full flex-1 overflow-hidden p-2 text-slate-900 dark:text-slate-100 sm:p-3 lg:p-4">
+          <main id="main-content" className="h-full flex-1 overflow-hidden p-2 text-text-primary sm:p-3 lg:p-4">
             <ErrorBoundary>
               {children}
             </ErrorBoundary>
@@ -47,32 +58,22 @@ export function Layout({ children }: LayoutProps) {
   }
 
   return (
-    <div className="flex h-screen h-[100dvh] w-full bg-slate-50 dark:bg-slate-950 overflow-hidden font-sans">
+    <div className="flex h-dvh w-full overflow-hidden bg-bg-page font-sans text-text-primary">
       <SkipLink />
       <RouteGuard>
-        {/* Desktop Sidebar */}
-        <div className="hidden lg:block h-full">
+        {/* Sidebar from 1024 px; below that the top bar opens MobileMenu. */}
+        <div className="hidden h-full lg:flex">
           <Sidebar />
         </div>
 
-        {/* Mobile Sidebar Overlay */}
-        {mobileMenuOpen && (
-          <div className={cn("fixed inset-0 lg:hidden", Z.overlay)}>
-            <div
-              className={cn("absolute inset-0 transition-opacity duration-300", BACKDROP.sm, "bg-slate-900/60")}
-              onClick={() => setMobileMenuOpen(false)}
-            />
-            <div className="relative h-full w-[252px] animate-in slide-in-from-left duration-300 ease-out shadow-2xl overflow-hidden">
-              <Sidebar />
-            </div>
-          </div>
-        )}
-
-        <div className="flex flex-col flex-1 min-w-0 h-full overflow-hidden">
+        <div className="flex h-full min-w-0 flex-1 flex-col overflow-hidden">
           <MirrorModeBanner />
-          <Header onMenuToggle={() => setMobileMenuOpen(!mobileMenuOpen)} />
-          <main id="main-content" className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 scroll-smooth scrollbar-thin scrollbar-track-transparent scrollbar-thumb-slate-200 dark:scrollbar-thumb-slate-700 text-slate-900 dark:text-slate-100">
-            <div className="mx-auto max-w-[1920px] w-full">
+          <Header />
+          <main
+            id="main-content"
+            className={cn("flex-1 overflow-y-auto pt-4 pb-8 text-text-primary md:pt-6 lg:pt-1.5 lg:pb-12", SAFE_AREA.page)}
+          >
+            <div className="mx-auto w-full max-w-[1920px]">
               <ErrorBoundary>
                 {children}
               </ErrorBoundary>

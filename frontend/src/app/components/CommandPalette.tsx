@@ -3,17 +3,19 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import {
-  Search, LayoutDashboard, Package, BarChart3,
-  Settings, BrainCircuit, Lightbulb, ShoppingCart, Receipt,
-  Wallet, ArrowLeftRight, Users, FlaskConical, Command,
+  Search, Package, BarChart3, Settings, BrainCircuit, ShoppingCart,
   Hash, ChevronRight, Zap,
 } from "lucide-react";
 import { cn } from "@/app/lib/utils";
 import { T } from "@/app/lib/typography";
 import { Z } from "@/app/lib/elevation";
+import { M } from "@/app/lib/motion";
+import { TOPBAR } from "@/app/lib/nav";
+import { buildNavMenu, buildQuickActions } from "@/app/lib/nav-menu";
 import { useAuth } from "@/app/context/AuthContext";
 import { routes } from "@/app/routes";
 import { useTranslation } from "@/app/i18n";
+import { NAV_ICONS } from "./navIcons";
 
 // ---- Types ----
 
@@ -41,25 +43,28 @@ function fuzzyMatch(query: string, target: string): boolean {
   return qi === q.length;
 }
 
-const ROUTE_ICONS: Record<string, React.ElementType> = {
-  dashboard: LayoutDashboard,
-  kasir: ShoppingCart,
-  inventory: Package,
-  predictions: BrainCircuit,
-  xai: Lightbulb,
-  transactions: Receipt,
-  reports: BarChart3,
-  mlops: FlaskConical,
-  cash_management: Wallet,
-  stock_movement: ArrowLeftRight,
-  user_management: Users,
-  settings: Settings,
+const QUICK_ACTION_ICONS: Record<string, React.ElementType> = {
+  "add-product": Package,
+  "new-sale": ShoppingCart,
+  "view-report": BarChart3,
+  forecast: BrainCircuit,
+  "settings-profile": Settings,
+  "settings-security": Settings,
 };
-
 
 // ---- Main Component ----
 
-export function CommandPalette() {
+/**
+ * Pencarian halaman dan aksi (Ctrl K / Cmd K). Pemicunya berupa kolom cari di
+ * bar atas (R2); `triggerClassName` mengatur tampilannya per lebar layar.
+ * Daftar halaman dan aksi cepat mengikuti aturan peran di routes.tsx, sama
+ * dengan sidebar: aksi yang membuka halaman terlarang tidak ditampilkan.
+ *
+ * Esc ditangani di fase capture dan ditandai `preventDefault`, sebelum
+ * pendengar Mode Cermin di window, jadi menutup pencarian tidak sekaligus
+ * mengakhiri Mode Cermin.
+ */
+export function CommandPalette({ triggerClassName }: { triggerClassName?: string }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [activeIdx, setActiveIdx] = useState(0);
@@ -78,73 +83,25 @@ export function CommandPalette() {
 
   // Build items list
   const items: PaletteItem[] = [
-    // Pages from routes
-    ...routes
-      .filter(r => !r.allowedRoles || (r.allowedRoles as readonly string[]).includes(role))
-      .map(r => ({
-        id: r.id,
-        label: t(`nav.${r.id}`),
-        icon: ROUTE_ICONS[r.id] ?? Hash,
-        group: "pages" as const,
-        keywords: r.path,
-        action: () => { router.push(r.path); setOpen(false); },
-      })),
-    // Quick Actions
-    {
-      id: "add-product",
-      label: t("cmd.action.add_product"),
-      description: t("cmd.action.add_product_desc"),
-      icon: Package,
-      group: "actions",
-      keywords: "tambah produk baru inventaris add product",
-      action: () => { router.push("/inventaris"); setOpen(false); },
-    },
-    {
-      id: "new-sale",
-      label: t("cmd.action.new_sale"),
-      description: t("cmd.action.new_sale_desc"),
-      icon: ShoppingCart,
-      group: "actions",
-      keywords: "kasir pos transaksi jual sale cashier",
-      action: () => { router.push("/kasir"); setOpen(false); },
-    },
-    {
-      id: "view-report",
-      label: t("cmd.action.view_report"),
-      description: t("cmd.action.view_report_desc"),
-      icon: BarChart3,
-      group: "actions",
-      keywords: "laporan harian mingguan bulanan report analytics",
-      action: () => { router.push("/laporan"); setOpen(false); },
-    },
-    {
-      id: "forecast",
-      label: t("cmd.action.forecast"),
-      description: t("cmd.action.forecast_desc"),
-      icon: BrainCircuit,
-      group: "actions",
-      keywords: "prediksi stok ai forecast restock",
-      action: () => { router.push("/prediksi-stok"); setOpen(false); },
-    },
-    // Settings
-    {
-      id: "settings-profile",
-      label: t("cmd.settings.profile"),
-      description: t("cmd.settings.profile_desc"),
-      icon: Settings,
-      group: "settings",
-      keywords: "profil edit nama email avatar profile",
-      action: () => { router.push("/pengaturan"); setOpen(false); },
-    },
-    {
-      id: "settings-security",
-      label: t("cmd.settings.security"),
-      description: t("cmd.settings.security_desc"),
-      icon: Settings,
-      group: "settings",
-      keywords: "keamanan password pin 2fa security login history",
-      action: () => { router.push("/pengaturan"); setOpen(false); },
-    },
+    // Pages from the Ritma menu (same role rules as the sidebar)
+    ...buildNavMenu(routes, role).flatMap((group) => group.items).map((item) => ({
+      id: item.id,
+      label: t(item.labelKey),
+      icon: NAV_ICONS[item.id] ?? Hash,
+      group: "pages" as const,
+      keywords: `${item.path} ${t(item.route.labelKey)}`,
+      action: () => { router.push(item.path); setOpen(false); },
+    })),
+    // Quick actions and settings, kept only when their route allows the role
+    ...buildQuickActions(routes, role).map((action) => ({
+      id: action.id,
+      label: t(action.labelKey),
+      description: t(action.descriptionKey),
+      icon: QUICK_ACTION_ICONS[action.id] ?? Hash,
+      group: action.group,
+      keywords: action.keywords,
+      action: () => { router.push(action.path); setOpen(false); },
+    })),
   ];
 
   const filtered = items.filter(item =>
@@ -157,7 +114,7 @@ export function CommandPalette() {
 
   const flatList = grouped.flatMap(g => g.items);
 
-  // Keyboard shortcut Cmd/Ctrl+K
+  // Keyboard shortcut Cmd/Ctrl+K, and Esc to close (capture phase).
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
@@ -169,11 +126,13 @@ export function CommandPalette() {
         }
       }
       if (e.key === "Escape" && open) {
+        e.preventDefault();
+        e.stopPropagation();
         setOpen(false);
       }
     };
-    window.addEventListener("keydown", handler);
-    return () => window.removeEventListener("keydown", handler);
+    document.addEventListener("keydown", handler, true);
+    return () => document.removeEventListener("keydown", handler, true);
   }, [open, openPalette]);
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -195,133 +154,129 @@ export function CommandPalette() {
     activeEl?.scrollIntoView({ block: "nearest" });
   }, [activeIdx]);
 
-  if (!open) {
-    return (
-      <button
-        aria-label={t("cmd.open")}
-        onClick={openPalette}
-        className={cn(
-          "hidden md:flex items-center gap-2 h-9 pl-3 pr-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-400 dark:text-slate-500 hover:border-slate-300 transition-all cursor-pointer",
-          T.bodySm
-        )}
-      >
-        <Search className="w-3.5 h-3.5" />
-        <span className="hidden lg:inline">{t("cmd.placeholder_short")}</span>
-        <kbd className={cn("hidden lg:flex items-center gap-0.5 ml-1 px-1.5 py-0.5 bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded", T.label, "text-slate-400 dark:text-slate-400")}>
-          <Command className="w-2.5 h-2.5" />K
-        </kbd>
-      </button>
-    );
-  }
-
-  if (!open) return null;
-
   return (
     <>
-      {/* Backdrop */}
-      <div
-        className={cn(Z.modal, "fixed inset-0 bg-slate-900/50 backdrop-blur-sm animate-in fade-in duration-150")}
-        onClick={() => setOpen(false)}
-      />
-
-      {/* Palette */}
-      <div
-        className={cn(Z.popover, "fixed left-1/2 top-[15vh] -translate-x-1/2 w-full max-w-lg mx-4 animate-in fade-in zoom-in-95 slide-in-from-top-2 duration-150")}
+      <button
+        type="button"
+        aria-label={t("shell.search.open")}
+        aria-keyshortcuts="Control+K Meta+K"
+        onClick={openPalette}
+        className={triggerClassName ?? TOPBAR.search}
       >
-            <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 overflow-hidden">
+        <Search className="size-4 shrink-0 text-text-strong" aria-hidden="true" />
+        <span className="min-w-0 truncate">{t("shell.search.placeholder")}</span>
+        <kbd className={TOPBAR.kbd}>{t("shell.search.shortcut")}</kbd>
+      </button>
+
+      {open && (
+        <>
+          {/* Backdrop */}
+          <div
+            className={cn(Z.modal, "fixed inset-0 bg-black/40", M.backdropEnter)}
+            onClick={() => setOpen(false)}
+          />
+
+          {/* Palette */}
+          <div
+            className={cn(
+              Z.popover,
+              "fixed left-1/2 top-[15dvh] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2",
+              M.dropdownEnter,
+            )}
+          >
+            <div className="overflow-hidden rounded-3xl border border-border-panel bg-bg-panel text-text-primary shadow-e3 dark:bg-bg-nested">
               {/* Search input */}
-              <div className="flex items-center gap-3 px-4 border-b border-slate-100 dark:border-slate-800 h-14">
-                <Search className="w-4 h-4 text-slate-400 dark:text-slate-500 shrink-0" />
+              <div className="flex h-14 items-center gap-3 border-b border-border-divider px-4">
+                <Search className="size-4 shrink-0 text-text-strong" aria-hidden="true" />
                 <input
                   ref={inputRef}
                   type="text"
                   value={query}
                   onChange={e => { setQuery(e.target.value); setActiveIdx(0); }}
                   onKeyDown={handleKeyDown}
+                  aria-label={t("cmd.placeholder")}
                   placeholder={t("cmd.placeholder")}
-                  className={cn("flex-1 bg-transparent border-none outline-none text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500", T.body, "font-medium")}
+                  className={cn(T.input, "min-w-0 flex-1 border-none bg-transparent text-text-primary outline-none placeholder:text-text-secondary")}
                 />
-                <kbd className={cn("shrink-0 px-1.5 py-0.5 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded", T.label, "text-slate-400 dark:text-slate-500")}>
-                  ESC
-                </kbd>
+                <kbd className={TOPBAR.kbd}>{t("shell.help.escape_key")}</kbd>
               </div>
 
               {/* Results */}
-              <div ref={listRef} className="overflow-y-auto max-h-[340px] py-2">
+              <div ref={listRef} className="max-h-85 overflow-y-auto overscroll-contain py-2">
                 {filtered.length === 0 ? (
-                  <div className="px-4 py-10 text-center space-y-2">
-                    <Zap className="w-6 h-6 text-slate-300 dark:text-slate-600 mx-auto" />
-                    <p className={cn(T.body, "font-bold text-slate-400 dark:text-slate-500")}>{t("cmd.empty", { query })}</p>
+                  <div className="space-y-2 px-4 py-10 text-center">
+                    <Zap className="mx-auto size-6 text-text-secondary" aria-hidden="true" />
+                    <p className={cn(T.body, "text-text-secondary")}>{t("cmd.empty", { query })}</p>
                   </div>
                 ) : (
                   grouped.map(({ group, items: groupItems }) => (
-                      <div key={group}>
-                        <p className={cn(T.h4, "px-4 py-1.5 text-slate-400 dark:text-slate-600")}>
-                          {t(`cmd.group.${group}`)}
-                        </p>
-                        {groupItems.map((item) => {
-                          const flatIdx = flatList.indexOf(item);
-                          const isActive = flatIdx === activeIdx;
-                          const Icon = item.icon;
-                          return (
-                            <button
-                              key={item.id}
-                              data-idx={flatIdx}
-                              onClick={item.action}
-                              onMouseEnter={() => setActiveIdx(flatIdx)}
+                    <div key={group}>
+                      <p className={cn(T.caption, "px-4 py-1.5 text-text-secondary")}>
+                        {t(`cmd.group.${group}`)}
+                      </p>
+                      {groupItems.map((item) => {
+                        const flatIdx = flatList.indexOf(item);
+                        const isActive = flatIdx === activeIdx;
+                        const Icon = item.icon;
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            data-idx={flatIdx}
+                            onClick={item.action}
+                            onMouseEnter={() => setActiveIdx(flatIdx)}
+                            className={cn(
+                              "flex min-h-11 w-full cursor-pointer items-center gap-3 px-4 py-2 text-left",
+                              isActive ? "bg-bg-muted" : "hover:bg-bg-muted",
+                            )}
+                          >
+                            <span
                               className={cn(
-                                "w-full flex items-center gap-3 px-4 py-2.5 transition-colors text-left cursor-pointer",
-                                isActive
-                                  ? "bg-indigo-50 dark:bg-indigo-950/50"
-                                  : "hover:bg-slate-50 dark:hover:bg-slate-800/50"
+                                "flex size-8 shrink-0 items-center justify-center rounded-full",
+                                isActive ? "bg-brand-lime text-on-lime" : "bg-bg-muted text-action-ink",
                               )}
                             >
-                              <div className={cn(
-                                "w-8 h-8 rounded-lg flex items-center justify-center shrink-0 transition-colors",
-                                isActive ? "bg-indigo-100 dark:bg-indigo-900/60" : "bg-slate-100 dark:bg-slate-800"
-                              )}>
-                                <Icon className={cn(
-                                  "w-4 h-4 transition-colors",
-                                  isActive ? "text-indigo-600 dark:text-indigo-400" : "text-slate-500 dark:text-slate-400"
-                                )} />
-                              </div>
-                              <div className="flex-1 min-w-0">
-                                <p className={cn(
-                                  T.body, "font-bold truncate",
-                                  isActive ? "text-indigo-900 dark:text-indigo-100" : "text-slate-700 dark:text-slate-300"
-                                )}>
-                                  {item.label}
-                                </p>
-                                {item.description && (
-                                  <p className={cn("text-slate-400 dark:text-slate-500 truncate mt-0.5", T.label, "font-medium")}>
-                                    {item.description}
-                                  </p>
-                                )}
-                              </div>
-                              {isActive && (
-                                <ChevronRight className="w-4 h-4 text-indigo-400 dark:text-indigo-500 shrink-0" />
+                              <Icon className="size-4" aria-hidden="true" />
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              <span className={cn(T.bodyEmphasis, "block truncate text-text-primary")}>
+                                {item.label}
+                              </span>
+                              {item.description && (
+                                <span className={cn(T.caption, "mt-0.5 block truncate text-text-secondary")}>
+                                  {item.description}
+                                </span>
                               )}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    ))
+                            </span>
+                            {isActive && (
+                              <ChevronRight className="size-4 shrink-0 text-text-strong" aria-hidden="true" />
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ))
                 )}
               </div>
 
               {/* Footer */}
-              <div className="px-4 py-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
-                <div className={cn(T.caption, "flex items-center gap-3 text-slate-400 dark:text-slate-600")}>
-                  <span className="flex items-center gap-1"><kbd className={cn("px-1 py-0.5 bg-slate-100 dark:bg-slate-800 rounded border border-slate-200 dark:border-slate-700", T.caption)}>↑↓</kbd> {t("cmd.hint.nav")}</span>
-                  <span className="flex items-center gap-1"><kbd className={cn("px-1 py-0.5 bg-slate-100 dark:bg-slate-800 rounded border border-slate-200 dark:border-slate-700", T.caption)}>↵</kbd> {t("cmd.hint.open")}</span>
+              <div className="flex items-center justify-between border-t border-border-divider px-4 py-2.5">
+                <div className={cn(T.caption, "flex items-center gap-3 text-text-secondary")}>
+                  <span className="flex items-center gap-1">
+                    <kbd className={TOPBAR.kbd}>↑↓</kbd> {t("cmd.hint.nav")}
+                  </span>
+                  <span className="flex items-center gap-1">
+                    <kbd className={TOPBAR.kbd}>↵</kbd> {t("cmd.hint.open")}
+                  </span>
                 </div>
-                <div className={cn("flex items-center gap-1 text-slate-400 dark:text-slate-600", T.label)}>
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                <p className={cn(T.caption, "text-text-secondary tabular-nums")}>
                   {t("cmd.results", { count: flatList.length })}
-                </div>
+                </p>
               </div>
             </div>
-        </div>
+          </div>
+        </>
+      )}
     </>
   );
 }
