@@ -1,15 +1,26 @@
 from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
+from core.client_ip import CLIENT_IP_HEADER, PROXY_SECRET_HEADER
+from core.config import settings
 from domains.identity.models import MirrorSession, User
 from domains.observability.models import AuditEvent
 
+PROXY_SECRET = "test-proxy-secret-0123456789abcdef"
 
-def test_admin_can_start_read_and_stop_mirror_session(admin_client, db_session):
+
+def test_admin_can_start_read_and_stop_mirror_session(admin_client, db_session, monkeypatch):
+    # IP audit berasal dari server Next (rahasia proxy), bukan X-Forwarded-For.
+    monkeypatch.setattr(settings, "PROXY_SHARED_SECRET", PROXY_SECRET)
     start = admin_client.post(
         "/auth/mirror",
         json={"target_role": "owner"},
-        headers={"User-Agent": "pytest-agent", "X-Forwarded-For": "203.0.113.10"},
+        headers={
+            "User-Agent": "pytest-agent",
+            "X-Forwarded-For": "198.51.100.66",
+            PROXY_SECRET_HEADER: PROXY_SECRET,
+            CLIENT_IP_HEADER: "203.0.113.10",
+        },
     )
 
     assert start.status_code == 201
@@ -125,9 +136,11 @@ def test_mirror_session_blocks_write_requests_but_allows_exit(admin_client):
     assert allowed_after_exit.status_code == 200
     assert allowed_after_exit.json()["full_name"] == "Allowed After Exit"
 
-def test_blocked_write_records_mirror_blocked_audit(admin_client, db_session):
+def test_blocked_write_records_mirror_blocked_audit(admin_client, db_session, monkeypatch):
     from datetime import timedelta
     from domains.identity.service import create_access_token
+
+    monkeypatch.setattr(settings, "PROXY_SHARED_SECRET", PROXY_SECRET)
 
     token = create_access_token(
         data={"sub": "admin_test", "role": "admin", "store_nbr": None},
@@ -136,7 +149,9 @@ def test_blocked_write_records_mirror_blocked_audit(admin_client, db_session):
     headers = {
         "Authorization": f"Bearer {token}",
         "User-Agent": "pytest-block-agent",
-        "X-Forwarded-For": "203.0.113.55, 10.0.0.1",
+        "X-Forwarded-For": "198.51.100.66, 10.0.0.1",
+        PROXY_SECRET_HEADER: PROXY_SECRET,
+        CLIENT_IP_HEADER: "203.0.113.55",
     }
 
     start = admin_client.post("/auth/mirror", json={"target_role": "owner"}, headers=headers)

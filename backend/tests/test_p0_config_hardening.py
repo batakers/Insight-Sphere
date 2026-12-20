@@ -18,6 +18,7 @@ def _clear_runtime_env(monkeypatch: pytest.MonkeyPatch) -> None:
         "SECRET_KEY",
         "REDIS_URL",
         "FRONTEND_URL",
+        "PROXY_SHARED_SECRET",
     ):
         monkeypatch.delenv(key, raising=False)
 
@@ -155,3 +156,39 @@ def test_development_default_database_url_uses_psycopg2_on_port_5433(
 
     assert url.drivername == "postgresql+psycopg2"
     assert url.port == 5433
+
+
+# ---- PROXY_SHARED_SECRET (batas login per IP browser) ----
+
+VALID_PRODUCTION = {
+    "DATABASE_URL": "postgresql://prod-db.internal:5432/pos",
+    "SECRET_KEY": "s" * 48,
+    "REDIS_URL": "redis://prod-redis:6379/0",
+    "FRONTEND_URL": "https://app.example.com",
+}
+
+
+@pytest.mark.parametrize("app_env", ["production", "staging"])
+@pytest.mark.parametrize("secret", ["", "p" * 31, "p" * 32], ids=["missing", "short", "long"])
+def test_production_starts_whatever_the_proxy_shared_secret(
+    monkeypatch: pytest.MonkeyPatch, app_env: str, secret: str
+) -> None:
+    # Tidak menolak menyala: tanpa rahasia (atau terlalu pendek) backend memakai IP
+    # pengirim dan mencatat CRITICAL saat start (lihat core.client_ip).
+    _clear_runtime_env(monkeypatch)
+
+    settings = Settings(APP_ENV=app_env, **VALID_PRODUCTION, PROXY_SHARED_SECRET=secret, _env_file=None)
+
+    assert settings.PROXY_SHARED_SECRET == secret
+
+
+def test_development_allows_an_empty_proxy_shared_secret(monkeypatch: pytest.MonkeyPatch) -> None:
+    _clear_runtime_env(monkeypatch)
+
+    assert Settings(_env_file=None).PROXY_SHARED_SECRET == ""
+
+
+def test_render_blueprint_declares_proxy_shared_secret_without_a_value() -> None:
+    blueprint = (BACKEND_ROOT.parent / "render.yaml").read_text(encoding="utf-8")
+
+    assert "- key: PROXY_SHARED_SECRET\n        sync: false" in blueprint

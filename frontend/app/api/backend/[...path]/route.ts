@@ -14,6 +14,9 @@
  *
  * Support semua HTTP method (GET, POST, PUT, PATCH, DELETE).
  * Body passthrough, headers allowlist, response streamed.
+ * Header ke backend dibangun `forwardRequestHeaders` (src/app/lib/backend-proxy.ts):
+ * allowlist + IP browser dan rahasia proxy (X-Ritma-Client-IP, X-Ritma-Proxy-Secret)
+ * + Bearer dari cookie. X-Forwarded-For dari browser tidak diteruskan.
  * Redirect trailing-slash FastAPI (307) ditangani di `fetchBackend`
  * (lihat `src/app/lib/backend-proxy.ts`), bukan oleh auto-follow `fetch`.
  *
@@ -25,18 +28,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthCookie, getBackendUrl } from "@/app/lib/auth-cookie";
-import { fetchBackend } from "@/app/lib/backend-proxy";
-
-// Headers dari request yang kita forward ke backend.
-// Filter out Next-internal headers + security-sensitive ones.
-const FORWARD_REQUEST_HEADERS = new Set([
-  "content-type",
-  "accept",
-  "accept-language",
-  "user-agent",
-  "x-forwarded-for",
-  "x-real-ip",
-]);
+import { fetchBackend, forwardRequestHeaders, resolveProxyPath } from "@/app/lib/backend-proxy";
 
 // Headers dari response backend yang kita forward ke client.
 const FORWARD_RESPONSE_HEADERS = new Set([
@@ -46,29 +38,24 @@ const FORWARD_RESPONSE_HEADERS = new Set([
   "cache-control",
 ]);
 
-// Path yang DILARANG via generic proxy — harus via /api/auth/* explicit route.
-// Mencegah user bypass cookie refresh logic dengan call langsung /api/backend/auth/login.
-const BLOCKED_PATHS = [
-  "auth/login",
-  "auth/login/verify-2fa",
-  "auth/logout",
-  "auth/refresh",
-  "auth/me",
-];
-
 async function handle(request: NextRequest, method: string) {
-  // Extract path segments: /api/backend/inventory/products → "inventory/products"
+  // Extract path segments: /api/backend/inventory/products → "inventory/products".
+  // Didekode dan dinormalkan sebelum dicek (backend mendekode %2F); path auth yang
+  // hanya boleh lewat /api/auth/* ditolak (lihat resolveProxyPath).
   const url = new URL(request.url);
-  const pathSegments = url.pathname.replace(/^\/api\/backend\/?/, "");
-
-  if (BLOCKED_PATHS.some((p) => pathSegments === p || pathSegments.startsWith(p + "/"))) {
+  const resolved = resolveProxyPath(url.pathname.replace(/^\/api\/backend\/?/, ""));
+  if ("error" in resolved) {
     return NextResponse.json(
       {
-        detail: `Path '/${pathSegments}' harus diakses via /api/auth/* route khusus`,
+        detail:
+          resolved.error === "blocked"
+            ? "Path ini harus diakses via /api/auth/* route khusus"
+            : "Path tidak valid",
       },
       { status: 400 }
     );
   }
+  const pathSegments = resolved.path;
 
   const token = await getAuthCookie();
   if (!token) {
@@ -81,14 +68,8 @@ async function handle(request: NextRequest, method: string) {
   // Build backend URL dengan preserve query string.
   const backendUrl = `${getBackendUrl()}/${pathSegments}${url.search}`;
 
-  // Forward allowed headers + inject Authorization.
-  const forwardHeaders = new Headers();
-  for (const [name, value] of request.headers.entries()) {
-    if (FORWARD_REQUEST_HEADERS.has(name.toLowerCase())) {
-      forwardHeaders.set(name, value);
-    }
-  }
-  forwardHeaders.set("Authorization", `Bearer ${token}`);
+  // Allowlist + identitas klien (IP browser, rahasia proxy) + Authorization.
+  const forwardHeaders = forwardRequestHeaders(request.headers, token);
 
   // Passthrough body untuk non-GET methods.
   let body: ArrayBuffer | undefined;

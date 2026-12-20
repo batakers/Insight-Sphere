@@ -6,7 +6,7 @@
  */
 
 import { NextRequest, NextResponse } from "next/server";
-import { getBackendUrl } from "@/app/lib/auth-cookie";
+import { getBackendUrl, backendFetch } from "@/app/lib/auth-cookie";
 
 export async function POST(request: NextRequest) {
   let body: unknown;
@@ -18,11 +18,10 @@ export async function POST(request: NextRequest) {
 
   let backendResponse: Response;
   try {
-    backendResponse = await fetch(`${getBackendUrl()}/auth/forgot-password`, {
+    backendResponse = await backendFetch(`${getBackendUrl()}/auth/forgot-password`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify(body),
-      cache: "no-store",
     });
   } catch (err) {
     console.error("[/api/auth/forgot-password] Backend unreachable:", err);

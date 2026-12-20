@@ -6,11 +6,17 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Path, Re
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 
+from core.client_ip import client_ip
 from core.database import get_db
 from core.exceptions import APIException, get_language
 from core.rate_limit import limiter
 from domains.identity import mirror_service, service, schemas
-from domains.identity.constants import ADMIN_OWNER_ROLES, ROLE_ADMIN
+from domains.identity.constants import (
+    ADMIN_OWNER_ROLES,
+    LOGIN_FAILURE_WINDOW_MINUTES,
+    LOGIN_LOCKED_REASON,
+    ROLE_ADMIN,
+)
 from domains.identity.models import LoginStatus, User
 from core.security import ACCESS_TOKEN_TYPE, get_current_user, require_owner_or_admin
 
@@ -20,21 +26,34 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 # ----------------------------------------------------------------
 # Helper: ekstrak IP & User-Agent dari Request
 # ----------------------------------------------------------------
-def _extract_client_meta(request: Request) -> tuple[Optional[str], Optional[str]]:
+def _extract_client_meta(request: Request) -> tuple[str, Optional[str]]:
+    """IP & User-Agent untuk riwayat masuk dan audit.
+
+    IP dari `core.client_ip.client_ip`: IP browser hanya kalau dikirim server Next
+    dengan rahasia proxy yang benar, selain itu IP pengirim TCP. `X-Forwarded-For`
+    dari permintaan tidak dipercaya.
     """
-    Ambil IP & User-Agent dengan benar.
-    - Prefer header `X-Forwarded-For` (kalau ada di belakang reverse proxy / load balancer).
-    - Fallback ke `request.client.host`.
-    - User-Agent diambil dari header standar.
-    """
-    forwarded = request.headers.get("x-forwarded-for")
-    if forwarded:
-        # Format: "client, proxy1, proxy2" — ambil yang paling kiri (real client).
-        ip = forwarded.split(",")[0].strip()
-    else:
-        ip = request.client.host if request.client else None
-    user_agent = request.headers.get("user-agent")
-    return ip, user_agent
+    return client_ip(request), request.headers.get("user-agent")
+
+
+def _login_locked_error(lang: str) -> APIException:
+    """429 saat username mencapai batas percobaan gagal; sama untuk akun ada atau tidak."""
+    return APIException(
+        status.HTTP_429_TOO_MANY_REQUESTS,
+        "auth.too_many_attempts",
+        lang=lang,
+        headers={"Retry-After": str(LOGIN_FAILURE_WINDOW_MINUTES * 60)},
+    )
+
+
+def _record_locked_attempt(
+    db: Session, user: User, ip_address: Optional[str], user_agent: Optional[str]
+) -> None:
+    service.record_login_activity(
+        db, username_attempted=user.username, status=LoginStatus.FAILED,
+        user_id=user.id, ip_address=ip_address, user_agent=user_agent,
+        failure_reason=LOGIN_LOCKED_REASON,
+    )
 
 
 def _issue_access_token(user: User) -> dict:
@@ -69,10 +88,25 @@ def login_for_access_token(
       lanjut POST ke `/auth/login/verify-2fa` dgn challenge_token + TOTP code.
     """
     ip_address, user_agent = _extract_client_meta(request)
+    # Percobaan untuk username yang sama diproses satu per satu (Postgres), sampai
+    # hasilnya tercatat; tanpa ini percobaan serentak lolos cek kunci bersamaan.
+    service.lock_login_attempts(db, form_data.username)
     user = service.get_user_by_username(db, username=form_data.username)
 
-    # Kasus 1: user tidak ditemukan
+    # Kasus 0: username ini sudah terlalu sering gagal (dari IP mana pun) → 429
+    # sebelum PIN diperiksa. Jawabannya sama untuk username yang tidak ada.
+    if service.is_login_locked(db, form_data.username):
+        service.record_login_activity(
+            db, username_attempted=form_data.username, status=LoginStatus.FAILED,
+            user_id=user.id if user else None, ip_address=ip_address, user_agent=user_agent,
+            failure_reason=LOGIN_LOCKED_REASON,
+        )
+        raise _login_locked_error(lang)
+
+    # Kasus 1: user tidak ditemukan. bcrypt tetap dijalankan (hash tiruan) supaya
+    # waktu jawab sama dengan PIN salah untuk akun yang ada.
     if not user:
+        service.check_pin_against_dummy(form_data.password)
         service.record_login_activity(
             db, username_attempted=form_data.username, status=LoginStatus.FAILED,
             user_id=None, ip_address=ip_address, user_agent=user_agent,
@@ -143,8 +177,13 @@ def login_verify_2fa(
     payload: schemas.TwoFactorLoginRequest,
     request: Request,
     db: Session = Depends(get_db),
+    lang: str = Depends(get_language),
 ):
-    """Login step 2: tukar challenge_token + TOTP code → access_token."""
+    """Login step 2: tukar challenge_token + TOTP code → access_token.
+
+    Kode salah ikut dihitung di batas percobaan gagal per username, jadi kode
+    2FA tidak bisa ditebak dengan menyebar permintaan ke banyak IP.
+    """
     ip_address, user_agent = _extract_client_meta(request)
 
     decoded = service.decode_2fa_challenge_token(payload.challenge_token)
@@ -155,6 +194,15 @@ def login_verify_2fa(
         raise HTTPException(status_code=401, detail="Invalid or expired challenge token")
     if not user or not user.two_factor_enabled:
         raise HTTPException(status_code=400, detail="2FA flow invalid")
+
+    service.lock_login_attempts(db, user.username)
+    if service.is_login_locked(db, user.username):
+        service.record_login_activity(
+            db, username_attempted=user.username, status=LoginStatus.FAILED,
+            user_id=user.id, ip_address=ip_address, user_agent=user_agent,
+            failure_reason=LOGIN_LOCKED_REASON,
+        )
+        raise _login_locked_error(lang)
 
     if not service.verify_2fa_for_login(db, user, payload.code):
         service.record_login_activity(
@@ -260,16 +308,19 @@ def read_login_history(
     return service.get_user_login_history(db, user_id=current_user.id, limit=limit)
 
 
-# Secret endpoint for admin creation (example)
-@router.post("/register-admin", response_model=schemas.UserResponse)
+@router.post(
+    "/register-admin",
+    response_model=schemas.UserResponse,
+    summary="Buat admin pertama (PUBLIC, hanya selama belum ada user sama sekali)",
+)
 def register_admin(user: schemas.UserCreate, db: Session = Depends(get_db)):
+    """Bootstrap instalasi baru. Begitu ada satu user, endpoint ini menjawab 403.
+
+    Sebelum perbaikan keamanan 21 Des siapa pun bisa membuat admin lewat sini.
+    """
     if user.role.value != ROLE_ADMIN:
         raise HTTPException(status_code=400, detail="Use this endpoint only to create admin")
-    existing_user = service.get_user_by_username(db, user.username)
-    if existing_user:
-        raise HTTPException(status_code=400, detail="Username already registered")
-    
-    return service.create_user(db=db, user=user)
+    return service.bootstrap_first_admin(db, user)
 
 
 # ============================================================
@@ -412,13 +463,26 @@ def reset_password(
     response_model=schemas.GenericMessage,
     summary="Ubah PIN sendiri (authenticated)",
 )
+@limiter.limit("5/minute")
 def change_password(
     payload: schemas.ChangePasswordRequest,
+    request: Request,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
     lang: str = Depends(get_language),
 ):
+    """PIN salah di sini ikut dihitung di batas percobaan gagal per username."""
+    ip_address, user_agent = _extract_client_meta(request)
+    service.lock_login_attempts(db, current_user.username)
+    if service.is_login_locked(db, current_user.username):
+        _record_locked_attempt(db, current_user, ip_address, user_agent)
+        raise _login_locked_error(lang)
     if not service.verify_pin(payload.current_pin, current_user.pin_hash):
+        service.record_login_activity(
+            db, username_attempted=current_user.username, status=LoginStatus.FAILED,
+            user_id=current_user.id, ip_address=ip_address, user_agent=user_agent,
+            failure_reason="change_password_invalid_pin",
+        )
         raise APIException(status.HTTP_401_UNAUTHORIZED, "auth.pin_incorrect", lang=lang)
     if payload.current_pin == payload.new_pin:
         raise APIException(status.HTTP_400_BAD_REQUEST, "auth.pin_must_differ", lang=lang)
@@ -465,12 +529,27 @@ def two_factor_setup_verify(
     response_model=schemas.GenericMessage,
     summary="Disable 2FA (wajib verify PIN + valid TOTP/backup code)",
 )
+@limiter.limit("5/minute")
 def two_factor_disable(
     payload: schemas.TwoFactorDisableRequest,
+    request: Request,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
+    lang: str = Depends(get_language),
 ):
-    service.disable_2fa(db, current_user, pin=payload.pin, code=payload.code)
+    """PIN atau kode salah dijawab sama dan ikut dihitung di batas per username."""
+    ip_address, user_agent = _extract_client_meta(request)
+    service.lock_login_attempts(db, current_user.username)
+    if service.is_login_locked(db, current_user.username):
+        _record_locked_attempt(db, current_user, ip_address, user_agent)
+        raise _login_locked_error(lang)
+    if not service.disable_2fa(db, current_user, pin=payload.pin, code=payload.code):
+        service.record_login_activity(
+            db, username_attempted=current_user.username, status=LoginStatus.FAILED,
+            user_id=current_user.id, ip_address=ip_address, user_agent=user_agent,
+            failure_reason="2fa_disable_failed",
+        )
+        raise APIException(status.HTTP_401_UNAUTHORIZED, "auth.pin_or_2fa_invalid", lang=lang)
     return {"message": "2FA berhasil dinonaktifkan."}
 
 
@@ -568,3 +647,26 @@ def soft_delete_user_endpoint(
     - Idempotent: user yang sudah inactive → no-op, return user apa adanya.
     """
     return service.soft_delete_user(db, user_id=user_id, acting_user_id=actor.id)
+
+
+@router.post(
+    "/users/{user_id}/unlock-login",
+    response_model=schemas.GenericMessage,
+    summary="Buka kunci percobaan masuk seorang pengguna (admin/owner only). Diaudit.",
+)
+def unlock_login_endpoint(
+    request: Request,
+    user_id: UUID = Path(..., description="UUID user yang kuncinya dibuka"),
+    db: Session = Depends(get_db),
+    actor: User = Depends(_require_admin_or_owner_user),
+):
+    """Kosongkan hitungan percobaan gagal (mis. akun dikunci orang lain dengan PIN salah).
+
+    Tombolnya direncanakan di halaman Pengguna (Tahap 2).
+    """
+    target = service.get_user_by_id(db, user_id)
+    if target is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+    ip_address, user_agent = _extract_client_meta(request)
+    service.unlock_login(db, actor=actor, target=target, ip_address=ip_address, user_agent=user_agent)
+    return {"message": "Kunci masuk dibuka."}

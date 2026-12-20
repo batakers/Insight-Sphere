@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getAuthCookie, getBackendUrl } from "@/app/lib/auth-cookie";
+import { getAuthCookie, getBackendUrl, backendFetch } from "@/app/lib/auth-cookie";
 
 export async function GET(request: NextRequest) {
   const token = await getAuthCookie();
@@ -19,10 +19,9 @@ export async function GET(request: NextRequest) {
 
   let backendResponse: Response;
   try {
-    backendResponse = await fetch(url, {
+    backendResponse = await backendFetch(url, {
       method: "GET",
       headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
-      cache: "no-store",
     });
   } catch (err) {
     console.error("[/api/auth/users] Backend unreachable:", err);

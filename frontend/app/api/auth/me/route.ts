@@ -6,7 +6,7 @@
  */
 
 import { NextRequest, NextResponse } from "next/server";
-import { getAuthCookie, getBackendUrl, clearAuthCookie } from "@/app/lib/auth-cookie";
+import { getAuthCookie, getBackendUrl, clearAuthCookie, backendFetch } from "@/app/lib/auth-cookie";
 
 export async function GET() {
   const token = await getAuthCookie();
@@ -16,14 +16,13 @@ export async function GET() {
 
   let backendResponse: Response;
   try {
-    backendResponse = await fetch(`${getBackendUrl()}/auth/me`, {
+    backendResponse = await backendFetch(`${getBackendUrl()}/auth/me`, {
       method: "GET",
       headers: {
         Authorization: `Bearer ${token}`,
         Accept: "application/json",
       },
       // Disable Next cache — session harus fresh per-request.
-      cache: "no-store",
     });
   } catch (err) {
     console.error("[/api/auth/me] Backend unreachable:", err);
@@ -64,7 +63,7 @@ export async function PATCH(request: NextRequest) {
 
   let backendResponse: Response;
   try {
-    backendResponse = await fetch(`${getBackendUrl()}/auth/me`, {
+    backendResponse = await backendFetch(`${getBackendUrl()}/auth/me`, {
       method: "PATCH",
       headers: {
         Authorization: `Bearer ${token}`,
@@ -72,7 +71,6 @@ export async function PATCH(request: NextRequest) {
         Accept: "application/json",
       },
       body: JSON.stringify(body),
-      cache: "no-store",
     });
   } catch (err) {
     console.error("[/api/auth/me PATCH] Backend unreachable:", err);

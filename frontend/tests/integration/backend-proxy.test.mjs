@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import http from "node:http";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import test from "node:test";
+
+const root = fileURLToPath(new URL("../..", import.meta.url));
 
 const { fetchBackend } = await import("../../src/app/lib/backend-proxy.ts");
 
@@ -189,5 +194,92 @@ test("GET without a body is forwarded unchanged", async () => {
     assert.equal(backend.requests[0].search, "?limit=5");
   } finally {
     await backend.close();
+  }
+});
+
+/* ------------------------------------------------------------------ */
+/* Path proxy generik: didekode dan dinormalkan sebelum dicek           */
+/* ------------------------------------------------------------------ */
+
+const { resolveProxyPath } = await import("../../src/app/lib/backend-proxy.ts");
+
+test("encoded slashes, backslashes, and dot segments are rejected outright", () => {
+  for (const raw of [
+    "auth%2Frefresh",
+    "auth%2frefresh",
+    "inventory%2F..%2Fauth/refresh",
+    "auth%5Crefresh",
+    "auth%5crefresh",
+    "auth\\refresh",
+    "./auth/refresh",
+    "auth/./refresh",
+    "inventory/../auth/refresh",
+    "%2E%2E/auth/refresh",
+    "%2e/auth/refresh",
+    "auth//refresh",
+    "%E0%A4%A",
+    "",
+  ]) {
+    assert.deepEqual(resolveProxyPath(raw), { error: "invalid" }, raw);
+  }
+});
+
+test("auth paths are blocked whatever their case", () => {
+  for (const raw of [
+    "auth/refresh",
+    "AUTH/refresh",
+    "Auth/Refresh",
+    "auth/login",
+    "auth/login/verify-2fa",
+    "auth/LOGIN/verify-2fa",
+    "auth/logout",
+    "auth/me",
+    "auth/me/",
+    "auth/%6De",
+  ]) {
+    assert.deepEqual(resolveProxyPath(raw), { error: "blocked" }, raw);
+  }
+});
+
+test("ordinary paths are forwarded re-encoded, with the trailing slash kept", () => {
+  assert.deepEqual(resolveProxyPath("inventory/products"), { path: "inventory/products" });
+  assert.deepEqual(resolveProxyPath("transactions/"), { path: "transactions/" });
+  assert.deepEqual(resolveProxyPath("inventory/products/p%201/"), { path: "inventory/products/p%201/" });
+  assert.deepEqual(resolveProxyPath("auth/users"), { path: "auth/users" });
+  assert.deepEqual(resolveProxyPath("reporting/export%252Fx"), { path: "reporting/export%252Fx" });
+});
+
+test("the generic proxy route checks the resolved path and answers 400", () => {
+  const source = readFileSync(join(root, "app", "api", "backend", "[...path]", "route.ts"), "utf8");
+  assert.match(source, /resolveProxyPath\(/);
+  assert.doesNotMatch(source, /BLOCKED_PATHS\.some\(/);
+  assert.match(source, /status: 400/);
+});
+
+/* ------------------------------------------------------------------ */
+/* Redirect: rahasia proxy tidak pernah ikut redirect ke origin lain    */
+/* ------------------------------------------------------------------ */
+
+test("a cross-origin redirect is returned, so identity headers never reach the other origin", async () => {
+  const stranger = await startBackend({ routes: new Set(["/auth/login"]) });
+  const backend = await startBackend({ routes: new Set(), redirects: { "/auth/login": "/auth/login" }, locationOrigin: stranger.origin });
+  try {
+    const response = await fetchBackend({
+      method: "POST",
+      url: `${backend.origin}/auth/login`,
+      headers: new Headers({
+        "content-type": "application/x-www-form-urlencoded",
+        "x-ritma-proxy-secret": "test-proxy-secret-0123456789abcdef",
+        "x-ritma-client-ip": "203.0.113.7",
+      }),
+      body: "username=kasir&password=0000",
+    });
+
+    assert.equal(response.status, 307);
+    assert.equal(stranger.requests.length, 0);
+    assert.equal(backend.requests.at(-1).body, "username=kasir&password=0000");
+  } finally {
+    await backend.close();
+    await stranger.close();
   }
 });

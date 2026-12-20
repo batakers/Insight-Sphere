@@ -17,5 +17,10 @@ services:
         sync: false
       - key: FRONTEND_URL
         sync: false
+      # Sama persis dengan PROXY_SHARED_SECRET di Vercel, minimal 32 karakter (lebih pendek
+      # diabaikan). Backend tetap menyala tanpa ini, tetapi batas login per IP dibagi semua
+      # pengguna sampai kedua server memakai nilai yang sama; log mencatat CRITICAL saat start.
+      - key: PROXY_SHARED_SECRET
+        sync: false
       - key: ANALYTICS_INTERVAL_SECONDS
         value: ""
