@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useAuth } from "../context/AuthContext";
@@ -6,34 +6,107 @@ import { useTranslation } from "@/app/i18n";
 import { formatRupiah } from "@/app/lib/format";
 import { isDemoDataEnabled } from "@/app/lib/demo-mode";
 import {
+  classifyCheckoutFailure,
   resolveCheckoutError,
-  shouldReuseClientTxnId,
   shouldUseDemoCheckoutFallback,
 } from "@/app/lib/checkout-errors";
 import { cartSubtotal, hasTotalDrift } from "@/app/lib/cart-sync";
+import type { PaymentMethod } from "@/app/lib/pos-payment";
+import {
+  checkoutAttempt,
+  nextPending,
+  parseStoredPending,
+  pendingBeforeSend,
+  pendingStorageKey,
+  saleFingerprint,
+  serializePending,
+  type CheckoutOutcome,
+  type PendingCheckout,
+} from "@/app/lib/pos-pending-checkout";
 import { transactionService } from "../services/transactionService";
 import { CartItem, StoreTransactionCreate, TransactionResponse } from "../types/pos";
 import { inventoryStore } from "../stores/inventoryStore";
 
+/** Pesan gagal bayar untuk ditampilkan sekali, di dekat tombol Bayar. */
+export interface CheckoutFailure {
+  title: string;
+  description: string;
+}
+
+export type CheckoutResult =
+  | { success: true; data: TransactionResponse }
+  | {
+      success: false;
+      error: string;
+      failure: CheckoutFailure;
+      /** "uncertain" dan "already_recorded" ditampilkan lewat `pending`, bukan sebagai pesan gagal. */
+      outcome: Exclude<CheckoutOutcome, "success">;
+    };
+
 /**
  * Hook untuk menangani proses Checkout (Pembayaran).
- * 
- * Sesuai [HARDENED] plan:
- * 1. Mengelola state loading dan sukses transaksi.
+ *
+ * 1. Mengelola state loading transaksi.
  * 2. Mengubah format Keranjang (CartItem) menjadi format API (TransactionCreate).
- * 3. Menampilkan pesan berbeda untuk stok tidak cukup, version conflict
- *    (Optimistic Locking), dan produk tidak tersedia, lalu memuat ulang produk POS.
+ *    Metode bayar hanya Tunai atau QRIS (SPEC 4.2).
+ * 3. Menerjemahkan stok tidak cukup, version conflict (Optimistic Locking),
+ *    dan produk tidak tersedia menjadi pesan untuk kasir, lalu memuat ulang
+ *    produk POS. Pesan itu dikembalikan ke Kasir dan tampil sekali di dekat
+ *    tombol Bayar, bukan sebagai toast. Sukses ditampilkan layar sukses bayar.
  * Harga dan total final dihitung backend dari tabel produk.
- * `client_txn_id` dipakai ulang kalau hasil percobaan sebelumnya tidak pasti
- * (timeout/5xx), supaya retry tidak mencatat penjualan dua kali.
+ * `client_txn_id` dipakai ulang selama hasil percobaan sebelumnya tidak pasti
+ * (timeout/5xx), supaya retry tidak mencatat penjualan dua kali. Kalau
+ * pesanan sudah berubah dan penjualan lama ternyata tercatat, server menjawab
+ * 409 dan `pending` menyimpan total serta id-nya (lihat pos-pending-checkout).
+ *
+ * `pending` disimpan di localStorage per pengguna dan cabang, dan ditulis
+ * sebelum permintaan dikirim. Setelah muat ulang atau masuk lagi, id dan
+ * catatannya kembali, jadi Bayar berikutnya tetap memakai id yang sama.
  */
+function readStoredPending(key: string): PendingCheckout | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return parseStoredPending(window.localStorage.getItem(key));
+  } catch {
+    return null;
+  }
+}
+
+/** Tulis atau hapus id tertunda di perangkat; kalau penyimpanan diblokir, tetap di memori saja. */
+function writeStoredPending(key: string | null, next: PendingCheckout | null): void {
+  if (!key || typeof window === "undefined") return;
+  try {
+    if (next) window.localStorage.setItem(key, serializePending(next));
+    else window.localStorage.removeItem(key);
+  } catch {
+    // Penyimpanan penuh atau diblokir browser.
+  }
+}
+
 export function useCheckout() {
   const { user } = useAuth();
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [lastTransaction, setLastTransaction] = useState<TransactionResponse | null>(null);
-  const pendingTxnId = useRef<string | null>(null);
+  const storageKey = user ? pendingStorageKey(user.id, user.storeNbr) : null;
+  const [stored, setStored] = useState<{ key: string | null; pending: PendingCheckout | null }>({
+    key: null,
+    pending: null,
+  });
+  // Pengguna atau cabang berganti, termasuk setelah muat ulang (sesi dipulihkan):
+  // ambil id tertunda milik pengguna dan cabang ini. State disesuaikan saat render.
+  let current = stored;
+  if (stored.key !== storageKey) {
+    current = { key: storageKey, pending: storageKey ? readStoredPending(storageKey) : null };
+    setStored(current);
+  }
+  const pending = current.pending;
+
+  const savePending = (next: PendingCheckout | null) => {
+    setStored({ key: storageKey, pending: next });
+    writeStoredPending(storageKey, next);
+  };
 
   // Stok dan versi berubah setelah checkout; muat ulang supaya keranjang berikutnya memakai versi terbaru.
   const refreshPosProducts = () => queryClient.invalidateQueries({ queryKey: ["pos", "products"] });
@@ -43,28 +116,35 @@ export function useCheckout() {
    */
   const processCheckout = async (
     items: CartItem[],
-    paymentMethod: "CASH" | "QRIS",
+    paymentMethod: PaymentMethod,
     clearCart: () => void
-  ) => {
-    if (items.length === 0) return;
+  ): Promise<CheckoutResult | undefined> => {
+    if (items.length === 0) return undefined;
     if (!user?.storeNbr) {
-        toast.error("Error Cabang", { description: "User tidak terdaftar di cabang manapun." });
-        return;
+      return {
+        success: false,
+        error: "no_branch",
+        outcome: "rejected",
+        failure: { title: t("kasir.error.no_branch.title"), description: t("kasir.error.no_branch.desc") },
+      };
     }
 
     setIsSubmitting(true);
-    
+    // Selama hasil sebelumnya belum pasti, id lama dikirim lagi (pesanan sama atau tidak).
+    const attempt = checkoutAttempt(pending, saleFingerprint(items, paymentMethod), () => crypto.randomUUID());
+    // Ditulis sebelum dikirim: kalau halaman dimuat ulang sebelum server menjawab,
+    // hasilnya dianggap belum jelas dan id ini dipakai lagi.
+    writeStoredPending(storageKey, pendingBeforeSend(pending, attempt));
+
     try {
       // 1. Prepare Payload
-      const clientTxnId = pendingTxnId.current ?? crypto.randomUUID();
-      pendingTxnId.current = clientTxnId;
       const payload: StoreTransactionCreate = {
         // Kita kirim store_nbr karena frontend biasanya punya ini dari Auth.
         // Backend akan menangani resolusi ke branch_id (UUID).
-        store_nbr: user.storeNbr, 
+        store_nbr: user.storeNbr,
         payment_method: paymentMethod,
         cashier_id: user.id,
-        client_txn_id: clientTxnId,
+        client_txn_id: attempt.clientTxnId,
         items: items.map((i) => ({
           product_id: i.product_id,
           quantity: i.quantity,
@@ -87,12 +167,9 @@ export function useCheckout() {
         };
       }
 
-      // 3. Handle Success
-      pendingTxnId.current = null;
+      // 3. Handle Success (layar sukses bayar menampilkan hasilnya)
+      savePending(nextPending(pending, attempt, "success"));
       setLastTransaction(result);
-      toast.success("Transaksi Berhasil!", {
-        description: `Total: ${formatRupiah(result.total_amount)}`,
-      });
       if (!result._mock && hasTotalDrift(result.total_amount, items)) {
         toast.warning(t("pos.checkout.total_changed.title"), {
           description: t("pos.checkout.total_changed.desc", {
@@ -101,7 +178,7 @@ export function useCheckout() {
           }),
         });
       }
-      
+
       // 4. Deduct inventory stock
       inventoryStore.deductStock(
         result.id,
@@ -114,22 +191,34 @@ export function useCheckout() {
       return { success: true, data: result };
 
     } catch (error) {
-      if (!shouldReuseClientTxnId(error)) pendingTxnId.current = null;
+      const { outcome, recorded } = classifyCheckoutFailure(error);
+      savePending(nextPending(pending, attempt, outcome, recorded));
       const productNames = Object.fromEntries(items.map((i) => [i.product_id, i.name]));
       const view = resolveCheckoutError(error, productNames, t("pos.checkout.error.this_product"));
-      toast.error(t(`pos.checkout.error.${view.kind}.title`), {
-        description: t(`pos.checkout.error.${view.kind}.desc`, view.params),
-      });
       if (view.refreshProducts) void refreshPosProducts();
-      return { success: false, error: view.message };
+      return {
+        success: false,
+        error: view.message,
+        outcome,
+        failure: {
+          title: t(`pos.checkout.error.${view.kind}.title`),
+          description: t(`pos.checkout.error.${view.kind}.desc`, view.params),
+        },
+      };
     } finally {
       setIsSubmitting(false);
     }
   };
 
+  /** "Mulai transaksi baru" setelah 409: lepaskan id lama, Bayar berikutnya memakai id baru. */
+  const startNewTransaction = () => savePending(null);
+
   return {
     processCheckout,
     isSubmitting,
     lastTransaction,
+    /** Hasil bayar yang belum pasti atau id yang sudah tercatat untuk penjualan lain. */
+    pending,
+    startNewTransaction,
   };
 }

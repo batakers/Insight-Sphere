@@ -28,7 +28,8 @@ import * as authClient from "@/app/lib/auth-client";
 import type { BackendUser, BackendRole } from "@/app/lib/auth-client";
 import { ApiError, API_EVENTS } from "@/app/lib/api";
 import { useTranslation } from "@/app/i18n";
-import { shouldHandleUnauthorizedRedirect, shouldHydrateAuth } from "@/app/lib/route-policy";
+import { LOGIN_PATH, shouldHandleUnauthorizedRedirect, shouldHydrateAuth } from "@/app/lib/route-policy";
+import { profileCacheAction } from "@/app/lib/sign-in";
 import {
   DEFAULT_ROLE,
   ROLE_CODES,
@@ -55,10 +56,19 @@ export interface User {
   twoFactorEnabled: boolean;
 }
 
+/**
+ * `failed` carries the HTTP status (0 = never reached our server) and the
+ * backend `detail`, so the sign-in screen maps them to its own messages
+ * (`sign-in.ts`) instead of showing raw backend text.
+ */
 export type LoginResult =
   | { kind: "success" }
   | { kind: "requires_2fa"; challengeToken: string }
-  | { kind: "failed"; error: string };
+  | { kind: "failed"; error: string; status: number; detail: unknown };
+
+export type TwoFactorResult =
+  | { kind: "success" }
+  | { kind: "failed"; status: number; detail: unknown };
 
 interface AuthContextType {
   user: User | null;
@@ -66,6 +76,8 @@ interface AuthContextType {
   actualRole: UserRole | null;
   mirrorSession: authClient.MirrorSession | null;
   login: (username: string, pin: string) => Promise<LoginResult>;
+  /** Login step 2 for 2FA accounts (R3). */
+  verifyTwoFactor: (challengeToken: string, code: string) => Promise<TwoFactorResult>;
   logout: () => Promise<void>;
   switchView: (role: UserRole) => void;
   isLoading: boolean;
@@ -159,7 +171,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         toast.error(t("auth.session.expired"), {
           description: t("auth.session.expired_desc"),
         });
-        router.push("/login/select");
+        router.push(LOGIN_PATH);
       }
     };
     window.addEventListener(API_EVENTS.UNAUTHORIZED, handleUnauthorized);
@@ -181,6 +193,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Actions
   // ============================================================
 
+  // Sesi sudah dipasang server. Kalau profilnya ikut, isi cache; kalau
+  // belum (null), buang cache supaya /auth/me diambil ulang di halaman
+  // berikutnya, bukan dianggap belum masuk.
+  const storeSignedInUser = useCallback(
+    (signedInUser: BackendUser | null) => {
+      if (profileCacheAction(signedInUser) === "set") {
+        queryClient.setQueryData(["auth", "me"], signedInUser);
+      } else {
+        queryClient.removeQueries({ queryKey: ["auth", "me"] });
+      }
+    },
+    [queryClient]
+  );
+
   const login = useCallback(
     async (username: string, pin: string): Promise<LoginResult> => {
       try {
@@ -193,17 +219,35 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
         // Full success — sync query cache dari response payload
         // (hemat round-trip ke /auth/me).
-        queryClient.setQueryData(["auth", "me"], result.user);
+        storeSignedInUser(result.user);
         return { kind: "success" };
       } catch (err) {
         const message =
           err instanceof ApiError
             ? err.message
             : t("auth.error.server");
-        return { kind: "failed", error: message };
+        const { status, detail } = authClient.describeAuthError(err);
+        return { kind: "failed", error: message, status, detail };
       }
     },
-    [queryClient, t]
+    [storeSignedInUser, t]
+  );
+
+  const verifyTwoFactor = useCallback(
+    async (challengeToken: string, code: string): Promise<TwoFactorResult> => {
+      try {
+        const result = await authClient.verifyTwoFactorLogin({
+          challenge_token: challengeToken,
+          code,
+        });
+        // Sesi baru dipasang server (cookie); isi cache supaya RouteGuard tahu.
+        storeSignedInUser(result.user);
+        return { kind: "success" };
+      } catch (err) {
+        return { kind: "failed", ...authClient.describeAuthError(err) };
+      }
+    },
+    [storeSignedInUser]
   );
 
   const logout = useCallback(async () => {
@@ -214,7 +258,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     queryClient.setQueryData(["auth", "me"], null);
     queryClient.clear();
-    router.push("/login/select");
+    router.push(LOGIN_PATH);
   }, [queryClient, router]);
 
   const switchView = useCallback(
@@ -261,6 +305,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     actualRole: user?.role ?? null,
     mirrorSession: mirrorSession ?? null,
     login,
+    verifyTwoFactor,
     logout,
     switchView,
     isLoading,

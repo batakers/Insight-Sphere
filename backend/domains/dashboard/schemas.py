@@ -90,6 +90,8 @@ class BerandaHourly(BaseModel):
     today_total: float = 0
     today_transactions: int = 0
     yesterday_same_time_total: float = 0
+    # Jumlah transaksi kemarin sampai jam dan menit yang sama (pembanding kartu Transaksi, R6).
+    yesterday_same_time_transactions: int = 0
     # today_total / yesterday_same_time_total - 1; null kalau kemarin 0.
     change_vs_yesterday: float | None = None
 

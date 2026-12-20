@@ -18,6 +18,8 @@ export interface Product {
   base_price: number;
   image_url?: string;
   current_stock: number;
+  /** Stok minimum cabang; di atas 0 dan sampai batas ini berarti kritis (SPEC 4.11). */
+  min_stock?: number;
   version: number; // Optimistic Locking
   is_service?: boolean;   // Flag untuk service item (layanan fotokopi, print, dll)
   min_qty?: number;       // Minimum order qty (e.g. 5 untuk Cetak Foto)
@@ -41,6 +43,8 @@ export interface CartItem {
   is_service?: boolean;   // Flag service item
   min_qty?: number;       // Carried from Product — enforced in cart
   custom_price?: boolean; // Kasir bisa edit harga langsung di cart
+  /** Jumlah saat ditahan, kalau dipotong ke stok saat dipulihkan (catatan di baris). */
+  held_quantity?: number;
 }
 
 /**

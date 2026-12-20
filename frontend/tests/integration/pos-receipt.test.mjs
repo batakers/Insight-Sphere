@@ -1,23 +1,21 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import test from "node:test";
 
-const { buildReceiptHtml } = await import("../../src/app/lib/pos-receipt.ts");
+const { buildReceiptHtml, RECEIPT_LOGO } = await import("../../src/app/lib/pos-receipt.ts");
 const { formatRupiah } = await import("../../src/app/lib/format.ts");
 
 const labels = {
-  title: "Struk",
-  id: "ID",
-  product: "Produk",
-  qty: "Qty",
-  price: "Harga",
-  subtotal: "Sub",
+  title: "Struk penjualan",
+  number: "No.",
   total: "Total",
   cash: "Tunai",
   change: "Kembalian",
   amountDue: "Kurang bayar",
   paid: "Lunas",
-  thanks: "Terima kasih",
-  tagline: "POS Retail Cerdas",
+  thanks: "Terima kasih, Kak!",
+  madeWith: "dibuat dengan",
 };
 
 const line = (overrides = {}) => ({
@@ -74,7 +72,17 @@ test("receipt shows recorded total, cash and change", () => {
   assert.ok(html.includes(formatRupiah(12_000)));
   assert.ok(html.includes(formatRupiah(20_000)));
   assert.ok(html.includes(formatRupiah(8_000)));
-  assert.ok(html.includes("txn-1234"));
+});
+
+test("receipt prints the short transaction number used across Ritma", () => {
+  const html = buildReceiptHtml(
+    sale({ transactionId: "f1dc341a-9b2c-4d6e-8f00-123456789abc" }),
+    labels,
+    "id-ID",
+    printedAt,
+    formatRupiah,
+  );
+  assert.ok(html.includes("No. F1DC341A"));
 });
 
 test("receipt escapes product names", () => {
@@ -125,4 +133,56 @@ test("receipt shows the paid marker for non-cash sales", () => {
   assert.ok(html.includes("QRIS"));
   assert.ok(html.includes("Lunas"));
   assert.ok(!html.includes("Kembalian"));
+});
+
+test("receipt prints the store name, branch, and cashier, not Ritma", () => {
+  const html = buildReceiptHtml(sale(), labels, "id-ID", printedAt, formatRupiah, {
+    storeName: "Toko Contoh",
+    branchName: "Cempaka Putih",
+    cashierName: "Ayu",
+  });
+  assert.match(html, /<h2>Toko Contoh<\/h2>/);
+  assert.match(html, /<p class="center">Cempaka Putih<\/p>/);
+  assert.ok(html.includes("Ayu"));
+  assert.doesNotMatch(html, /<h2>[^<]*ritma/i);
+  assert.doesNotMatch(html, /InsightSphere/);
+});
+
+test("receipt falls back to the generic title when no store name is set", () => {
+  const html = buildReceiptHtml(sale(), labels, "id-ID", printedAt, formatRupiah, {
+    storeName: null,
+    branchName: "Cempaka Putih",
+    cashierName: null,
+  });
+  assert.match(html, /<h2>Struk penjualan<\/h2>/);
+  assert.ok(html.includes("Cempaka Putih"));
+});
+
+test("receipt escapes the store, branch, and cashier names", () => {
+  const html = buildReceiptHtml(sale(), labels, "id-ID", printedAt, formatRupiah, {
+    storeName: "<script>x</script>",
+    branchName: "A & B",
+    cashierName: "\"Ayu\"",
+  });
+  assert.ok(html.includes("&lt;script&gt;x&lt;/script&gt;"));
+  assert.ok(html.includes("A &amp; B"));
+  assert.ok(html.includes("&quot;Ayu&quot;"));
+  assert.ok(!html.includes("<script>"));
+});
+
+test("receipt ends with the small line dibuat dengan ritma and the black logo", () => {
+  const html = buildReceiptHtml(sale(), labels, "id-ID", printedAt, formatRupiah);
+  const footer = html.slice(html.indexOf('<div class="footer">'));
+  assert.ok(footer.includes("Terima kasih, Kak!"));
+  assert.match(footer, /<span>dibuat dengan<\/span><svg [^>]*role="img" aria-label="ritma"/);
+  assert.match(footer, /fill="black"/);
+  // SPEC 4.11: kata logo minimal 14 mm di struk.
+  assert.match(html, /\.made-with svg \{[^}]*width: 14mm/);
+});
+
+test("the receipt logo is the black master logo", () => {
+  const master = readFileSync(fileURLToPath(new URL("../../../docs/brand/logo/ritma-logo-hitam.svg", import.meta.url)), "utf8");
+  const path = master.match(/<path[^>]* d="([^"]+)"/)?.[1];
+  assert.ok(path, "master path not found");
+  assert.equal(RECEIPT_LOGO.path, path);
 });

@@ -1,8 +1,8 @@
 import { KasirPage } from "@/app/components/pages/KasirPage";
 
 export const metadata = {
-  title: "Kasir | InsightSphere",
-  description: "Point of Sale (POS) Interface for InsightSphere retail management.",
+  title: "Kasir | Ritma",
+  description: "Kasir layar penuh: katalog, pesanan, dan bayar Tunai atau QRIS.",
 };
 
 export default function Page() {

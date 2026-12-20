@@ -11,18 +11,46 @@ oauth2_scheme = HTTPBearer()
 SECRET_KEY = settings.SECRET_KEY
 ALGORITHM = "HS256"
 
-def get_current_user_payload(credentials: HTTPAuthorizationCredentials = Security(oauth2_scheme)):
-    """Mengambil payload JWT. Raise 401 jika invalid."""
-    token = credentials.credentials
+# Klaim `type` di access token (sejak R3). Token lama tanpa klaim ini tetap
+# diterima; token lain (challenge 2FA dengan `purpose`, atau `type` selain
+# "access") bukan sesi.
+ACCESS_TOKEN_TYPE = "access"
+
+
+def is_access_token_payload(payload: dict) -> bool:
+    """True hanya untuk access token: tanpa `purpose`, dan `type` kosong atau "access"."""
+    if "purpose" in payload:
+        return False
+    return payload.get("type", ACCESS_TOKEN_TYPE) == ACCESS_TOKEN_TYPE
+
+
+def _credentials_error() -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Could not validate credentials",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+
+
+def get_current_user_payload(
+    credentials: HTTPAuthorizationCredentials = Security(oauth2_scheme),
+    db: Session = Depends(get_db),
+):
+    """Payload JWT sesi yang sah. Raise 401 kalau token tidak valid, bukan access
+    token (mis. challenge 2FA), atau user-nya sudah tidak ada, nonaktif, atau dihapus."""
+    from domains.identity import service
+
     try:
-        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-        return payload
+        payload = jwt.decode(credentials.credentials, SECRET_KEY, algorithms=[ALGORITHM])
     except JWTError:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Could not validate credentials",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
+        raise _credentials_error()
+    if not is_access_token_payload(payload):
+        raise _credentials_error()
+    username = payload.get("username") or payload.get("sub")
+    user = service.get_user_by_username(db, username=username) if username else None
+    if user is None or not service.is_user_active(user):
+        raise _credentials_error()
+    return payload
 
 def require_roles(allowed_roles: List[str]):
     def role_checker(payload: dict = Depends(get_current_user_payload)):
@@ -79,6 +107,6 @@ def get_current_user(payload: dict = Depends(get_current_user_payload), db: Sess
     if not username:
         raise HTTPException(status_code=401, detail="Invalid auth credentials")
     user = service.get_user_by_username(db, username=username)
-    if not user:
-        raise HTTPException(status_code=404, detail="User not found")
+    if not user or not service.is_user_active(user):
+        raise _credentials_error()
     return user

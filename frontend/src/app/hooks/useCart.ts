@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { Product, CartItem, CartSummary } from "../types/pos";
 import { syncCartItems } from "../lib/cart-sync";
+import { canRestoreHeld, capHeldItems } from "../lib/pos-catalog";
 
 const STORAGE_KEY = "pos_cart_v1";
 
@@ -26,6 +27,8 @@ export function useCart() {
   const [itemDiscountPcts, setItemDiscountPcts] = useState<Record<string, number>>({});
   const [txnDiscountPct, setTxnDiscountPct] = useState(0);
   const [heldCarts, setHeldCarts] = useState<HeldCart[]>([]);
+  /** Nama barang yang tidak ikut dipulihkan karena habis; hilang saat pesanan diubah. */
+  const [restoreRemoved, setRestoreRemoved] = useState<string[]>([]);
 
   // Save to LocalStorage on change
   useEffect(() => {
@@ -33,11 +36,12 @@ export function useCart() {
   }, [items]);
 
   const addItem = (product: Product) => {
+    setRestoreRemoved([]);
     setItems((prev) => {
       const existing = prev.find((i) => i.product_id === product.id);
       if (existing) {
         return prev.map((i) =>
-          i.product_id === product.id ? { ...i, quantity: i.quantity + 1 } : i
+          i.product_id === product.id ? { ...i, quantity: i.quantity + 1, held_quantity: undefined } : i
         );
       }
       return [...prev, {
@@ -57,13 +61,14 @@ export function useCart() {
   };
 
   const removeItem = (productId: string) => {
+    setRestoreRemoved([]);
     setItems((prev) => {
       const existing = prev.find((i) => i.product_id === productId);
       if (!existing) return prev;
       const floor = existing.min_qty ?? 1;
       if (existing.quantity > floor) {
         return prev.map((i) =>
-          i.product_id === productId ? { ...i, quantity: i.quantity - 1 } : i
+          i.product_id === productId ? { ...i, quantity: i.quantity - 1, held_quantity: undefined } : i
         );
       }
       if (floor === 1) return prev.filter((i) => i.product_id !== productId);
@@ -87,6 +92,7 @@ export function useCart() {
   };
 
   const clearCart = () => {
+    setRestoreRemoved([]);
     setItems([]);
     setItemDiscountPcts({});
     setTxnDiscountPct(0);
@@ -116,10 +122,17 @@ export function useCart() {
     clearCart();
   };
 
-  const restoreCart = (index: number) => {
+  /**
+   * Pulihkan pesanan yang ditahan, hanya ke keranjang kosong. Jumlah dipotong
+   * ke stok sekarang (dengan catatan di baris), barang yang habis dibuang,
+   * lalu harga dan versi stok mengikuti produk terbaru.
+   */
+  const restoreCart = (index: number, products: Product[]) => {
     const held = heldCarts[index];
-    if (!held) return;
-    setItems(held.items);
+    if (!held || !canRestoreHeld(items.length)) return;
+    const restored = capHeldItems(held.items, products);
+    setItems(syncCartItems(restored.items, products));
+    setRestoreRemoved(restored.removed);
     setHeldCarts((prev) => prev.filter((_, i) => i !== index));
   };
 
@@ -162,6 +175,7 @@ export function useCart() {
     heldCarts,
     holdCart,
     restoreCart,
+    restoreRemoved,
     deleteHeldCart,
     summary,
     isEmpty: items.length === 0,

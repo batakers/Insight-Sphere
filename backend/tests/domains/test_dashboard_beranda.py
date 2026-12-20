@@ -201,6 +201,7 @@ def test_beranda_returns_expected_shape(admin_client, beranda_data):
         "today_total",
         "today_transactions",
         "yesterday_same_time_total",
+        "yesterday_same_time_transactions",
         "change_vs_yesterday",
     }
     assert set(data["branches_7d"]) == {"dates", "branches", "today_total"}
@@ -239,6 +240,23 @@ def test_beranda_yesterday_same_time_excludes_later_sales(admin_client, beranda_
     # 50.000 + 10.000 + 20.000 + 30.000 + 5.000; 14.40 (7.000) dan 23.59 (8.000) sesudah 14.30.
     assert hourly["yesterday_same_time_total"] == 115_000.0
     assert hourly["change_vs_yesterday"] == pytest.approx(2_000 / 115_000)
+
+
+def test_beranda_yesterday_same_time_transactions(admin_client, beranda_data):
+    """R6: pembanding kartu Transaksi, dari query per jam yang sama dengan angka hari ini."""
+    hourly = _get(admin_client)["hourly"]
+
+    # Kemarin sampai 14.30 di cabang aktif: Binjai 07.45, Medan Kota 08.30, 09.15, 13.59, 14.20.
+    # Medan Kota 14.40 dan 23.59 sesudah 14.30; Kisaran 12.00 nonaktif.
+    assert hourly["yesterday_same_time_transactions"] == 5
+    assert hourly["today_transactions"] == 7
+
+
+def test_beranda_yesterday_transactions_zero_when_no_sale_yesterday(admin_client, beranda_data):
+    hourly = _get(admin_client, store_nbr=3)["hourly"]  # Stabat tidak berjualan kemarin
+
+    assert hourly["yesterday_same_time_transactions"] == 0
+    assert hourly["today_transactions"] == 1
 
 
 # ---------------------------------------------------------------------------

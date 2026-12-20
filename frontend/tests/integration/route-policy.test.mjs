@@ -3,31 +3,56 @@ import test from "node:test";
 
 const routePolicy = await import("../../src/app/lib/route-policy.ts");
 
-test("classifies login and invite URLs as public routes", () => {
+test("classifies login, invite, and reset-PIN URLs as public routes", () => {
+  assert.equal(routePolicy.isPublicPath("/login"), true);
+  assert.equal(routePolicy.isPublicPath("/login/forgot-password"), true);
+  // Old portal URLs stay public so their redirect to /login runs without a session.
   assert.equal(routePolicy.isPublicPath("/login/select"), true);
   assert.equal(routePolicy.isPublicPath("/login/admin"), true);
   assert.equal(routePolicy.isPublicPath("/accept-invite/dev-token"), true);
+  assert.equal(routePolicy.isPublicPath("/reset-password/dev-token"), true);
+  assert.equal(routePolicy.isPublicPath("/reset-password/dev-token?x=1"), true);
 });
 
 test("does not classify path substrings as public routes", () => {
   assert.equal(routePolicy.isPublicPath("/catalog-login"), false);
   assert.equal(routePolicy.isPublicPath("/accept-invitee/dev-token"), false);
+  assert.equal(routePolicy.isPublicPath("/reset-passwords/dev-token"), false);
 });
 
 test("classifies POS as fullscreen and regular dashboard pages as app shell", () => {
   assert.equal(routePolicy.getShellMode("/kasir"), "fullscreen");
   assert.equal(routePolicy.getShellMode("/kasir/refund"), "fullscreen");
   assert.equal(routePolicy.getShellMode("/inventaris"), "app");
+  assert.equal(routePolicy.getShellMode("/reset-password/dev-token"), "public");
 });
 
 test("skips auth hydration and unauthorized redirects on public routes", () => {
+  assert.equal(routePolicy.shouldHydrateAuth("/login"), false);
   assert.equal(routePolicy.shouldHydrateAuth("/login/select"), false);
   assert.equal(routePolicy.shouldHydrateAuth("/accept-invite/dev-token"), false);
+  assert.equal(routePolicy.shouldHydrateAuth("/reset-password/dev-token"), false);
   assert.equal(routePolicy.shouldHandleUnauthorizedRedirect("/accept-invite/dev-token"), false);
+  assert.equal(routePolicy.shouldHandleUnauthorizedRedirect("/reset-password/dev-token"), false);
 });
 
 test("keeps auth hydration and unauthorized redirects on protected routes", () => {
   assert.equal(routePolicy.shouldHydrateAuth("/"), true);
   assert.equal(routePolicy.shouldHydrateAuth("/kasir"), true);
   assert.equal(routePolicy.shouldHandleUnauthorizedRedirect("/inventaris"), true);
+});
+
+test("R3 one sign-in page: /login", () => {
+  assert.equal(routePolicy.LOGIN_PATH, "/login");
+});
+
+test("R3 old portal URLs are listed once, for the next.config 308 redirects", () => {
+  // The redirects themselves live in next.config.mjs (checked against this
+  // list in tests/ui/r3-sign-in.test.mjs); there are no pages for them.
+  assert.deepEqual(
+    [...routePolicy.LEGACY_LOGIN_SEGMENTS].sort(),
+    ["admin", "cashier", "inventory_manager", "owner", "select"],
+  );
+  assert.equal(routePolicy.LEGACY_LOGIN_SEGMENTS.includes("forgot-password"), false);
+  assert.equal("legacyLoginRedirect" in routePolicy, false, "no page-level redirect helper left");
 });

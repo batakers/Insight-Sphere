@@ -44,8 +44,17 @@ const ID_COMPACT_LABELS = {
 export interface FormatRupiahOptions {
   /** Compact notation (1,5 jt). Default: false. */
   compact?: boolean;
-  /** Number of decimal places. Default: 0. */
+  /**
+   * Number of decimal places. Default: 0. With `compact`, the fixed number of
+   * decimals of the scaled value ("Rp 18,42 jt" with 2); without it, compact
+   * keeps 0-1 decimals ("Rp 1,5 jt").
+   */
   decimals?: number;
+  /**
+   * Compact only: always express the amount in this unit, so a column of
+   * amounts reads in one unit ("Rp 0,82 jt" next to "Rp 2,64 jt").
+   */
+  unit?: "jt";
   /** Force sign (+/-) even for positive. Default: false. */
   signed?: boolean;
   /** Hide "Rp " prefix (return only the number). Default: false. */
@@ -72,7 +81,7 @@ export function formatRupiah(
   const { compact = false, decimals = 0, signed = false, noPrefix = false } = opts;
 
   if (compact) {
-    return formatRupiahCompact(amount, { signed, noPrefix });
+    return formatRupiahCompact(amount, { signed, noPrefix, decimals: opts.decimals, unit: opts.unit });
   }
 
   const formatter = new Intl.NumberFormat("id-ID", {
@@ -101,7 +110,7 @@ export function formatRupiah(
  */
 function formatRupiahCompact(
   amount: number,
-  opts: { signed?: boolean; noPrefix?: boolean } = {},
+  opts: { signed?: boolean; noPrefix?: boolean; decimals?: number; unit?: "jt" } = {},
 ): string {
   const abs = Math.abs(amount);
   const sign = amount < 0 ? "-" : opts.signed ? "+" : "";
@@ -110,7 +119,10 @@ function formatRupiahCompact(
   let value: number;
   let label = "";
 
-  if (abs >= 1_000_000_000_000) {
+  if (opts.unit === "jt") {
+    value = abs / 1_000_000;
+    label = ` ${ID_COMPACT_LABELS.million}`;
+  } else if (abs >= 1_000_000_000_000) {
     value = abs / 1_000_000_000_000;
     label = ` ${ID_COMPACT_LABELS.trillion}`;
   } else if (abs >= 1_000_000_000) {
@@ -129,12 +141,32 @@ function formatRupiahCompact(
   // Format with Indonesian comma decimal
   const formatted = label
     ? value.toLocaleString("id-ID", {
-        minimumFractionDigits: 0,
-        maximumFractionDigits: 1,
+        minimumFractionDigits: opts.decimals ?? 0,
+        maximumFractionDigits: opts.decimals ?? 1,
       })
     : value.toLocaleString("id-ID");
 
   return `${sign}${prefix}${formatted}${label}`;
+}
+
+/**
+ * Dashboard amount (Beranda, R6): juta with 2 decimals from 1 juta up
+ * ("Rp 18,42 jt"), the full amount below ("Rp 25.500"), so a small amount
+ * never reads "Rp 0,00 jt" or "Rp 0,01 jt". From 1 miliar it stays in juta
+ * ("Rp 1.250,00 jt") so a column keeps one unit.
+ */
+export function formatRupiahJuta(amount: number): string {
+  if (Math.abs(amount) < 1_000_000) return formatRupiah(amount);
+  return formatRupiah(amount, { compact: true, decimals: 2, unit: "jt" });
+}
+
+/**
+ * KPI card amount: juta with 2 decimals from 1 juta up ("Rp 18,42 jt"), the
+ * full amount below that ("Rp 42.000"), so small stores do not read "0,04 jt".
+ */
+export function formatRupiahKpi(amount: number): string {
+  if (Math.abs(amount) >= 1_000_000) return formatRupiah(amount, { compact: true, decimals: 2 });
+  return formatRupiah(amount);
 }
 
 /* -------------------------------------------------------------------------
@@ -250,6 +282,17 @@ export function formatPercent(
   });
 
   return `${sign}${formatter.format(abs)}%`;
+}
+
+/**
+ * Percent from percentage points, Indonesian decimal comma:
+ *   formatPercentPoints(110)      → "110%"
+ *   formatPercentPoints(8.7, 1)   → "8,7%"
+ * Unlike `formatPercent`, the input is never guessed as a fraction, so 1,5 %
+ * and 150 % cannot be mixed up.
+ */
+export function formatPercentPoints(points: number, decimals = 0): string {
+  return `${formatNumber(points, { decimals })}%`;
 }
 
 /* -------------------------------------------------------------------------

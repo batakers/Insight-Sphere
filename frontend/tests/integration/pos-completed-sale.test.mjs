@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-const { buildCompletedSale } = await import("../../src/app/lib/pos-completed-sale.ts");
+const { buildCompletedSale, saleHeadline, shortTransactionCode } = await import("../../src/app/lib/pos-completed-sale.ts");
 
 const cartItem = (overrides = {}) => ({
   product_id: "p-1",
@@ -109,11 +109,6 @@ test("qris sale has no cash block", () => {
   assert.equal(sale.cash, null);
 });
 
-test("split sale has no cash block", () => {
-  const sale = buildCompletedSale({ items: [cartItem()], method: "SPLIT", cashReceived: 4_000 }, transaction());
-
-  assert.equal(sale.cash, null);
-});
 
 test("recordedAt comes from the backend date and time", () => {
   const sale = buildCompletedSale(
@@ -133,4 +128,46 @@ test("demo response without items falls back to the cart and has no recordedAt",
   assert.deepEqual(sale.lines, [{ name: "Air Mineral", quantity: 2, price: 5_000, lineTotal: 10_000 }]);
   assert.equal(sale.recordedAt, null);
   assert.deepEqual(sale.cash, { received: 20_000, change: 10_000 });
+});
+
+test("the success headline is the change against the total the server recorded", () => {
+  // Keranjang Rp 10.000, server mencatat Rp 12.000: kembalian dari Rp 12.000.
+  const sale = buildCompletedSale(
+    { items: [cartItem()], method: "CASH", cashReceived: 20_000 },
+    transaction({ total_amount: 12_000 }),
+  );
+
+  assert.deepEqual(saleHeadline(sale), { kind: "change", amount: 8_000 });
+});
+
+test("the success headline is the amount due when cash is short of the recorded total", () => {
+  const sale = buildCompletedSale(
+    { items: [cartItem()], method: "CASH", cashReceived: 10_000 },
+    transaction({ total_amount: 12_000 }),
+  );
+
+  assert.deepEqual(saleHeadline(sale), { kind: "amount_due", amount: 2_000 });
+});
+
+test("the success headline of a QRIS sale is the recorded total", () => {
+  const sale = buildCompletedSale(
+    { items: [cartItem()], method: "QRIS", cashReceived: 0 },
+    transaction({ total_amount: 12_000 }),
+  );
+
+  assert.deepEqual(saleHeadline(sale), { kind: "total", amount: 12_000 });
+});
+
+test("exact cash gives a change of zero, not an amount due", () => {
+  const sale = buildCompletedSale(
+    { items: [cartItem()], method: "CASH", cashReceived: 10_000 },
+    transaction({ total_amount: 10_000 }),
+  );
+
+  assert.deepEqual(saleHeadline(sale), { kind: "change", amount: 0 });
+});
+
+test("transaction numbers are the first 8 characters, upper case", () => {
+  assert.equal(shortTransactionCode("f1dc341a-9b2c-4d6e-8f00-123456789abc"), "F1DC341A");
+  assert.equal(shortTransactionCode("txn-1234"), "TXN1234");
 });

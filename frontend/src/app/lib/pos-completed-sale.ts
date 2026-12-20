@@ -6,13 +6,12 @@
  * total, harga per baris, tanggal, dan jam semuanya dari server.
  */
 import type { CartItem, TransactionResponse } from "../types/pos";
-
-export type PaymentChoice = "CASH" | "QRIS" | "SPLIT";
+import type { PaymentMethod } from "./pos-payment";
 
 /** Isi keranjang dan pembayaran saat tombol bayar ditekan. */
 export interface SaleAtCheckout {
   items: CartItem[];
-  method: PaymentChoice;
+  method: PaymentMethod;
   /** Uang tunai yang diterima kasir (hanya dipakai untuk CASH). */
   cashReceived: number;
 }
@@ -28,7 +27,7 @@ export interface CompletedSale {
   transactionId: string;
   /** Total yang dicatat backend. */
   total: number;
-  method: PaymentChoice;
+  method: PaymentMethod;
   lines: CompletedSaleLine[];
   /** Tunai diterima dan kembalian terhadap total tercatat; null untuk non-tunai. */
   cash: { received: number; change: number } | null;
@@ -88,4 +87,28 @@ export function buildCompletedSale(
     cash: sale.method === "CASH" ? { received: sale.cashReceived, change: sale.cashReceived - total } : null,
     recordedAt: transaction.date && transaction.time ? { date: transaction.date, time: transaction.time } : null,
   };
+}
+
+/**
+ * Angka terbesar di layar sukses bayar (SPEC 7, Tahap 1R): kembalian untuk
+ * tunai, "kurang bayar" kalau uang tunai kurang dari total yang dicatat
+ * server, dan total untuk QRIS. Semuanya dihitung dari total server.
+ */
+export type SaleHeadline =
+  | { kind: "change"; amount: number }
+  | { kind: "amount_due"; amount: number }
+  | { kind: "total"; amount: number };
+
+export function saleHeadline(sale: Pick<CompletedSale, "total" | "cash">): SaleHeadline {
+  if (!sale.cash) return { kind: "total", amount: sale.total };
+  if (sale.cash.change < 0) return { kind: "amount_due", amount: Math.abs(sale.cash.change) };
+  return { kind: "change", amount: sale.cash.change };
+}
+
+/**
+ * Nomor transaksi yang dipakai di seluruh Ritma: 8 karakter pertama id
+ * transaksi tanpa tanda hubung, huruf besar (misalnya "F1DC341A").
+ */
+export function shortTransactionCode(transactionId: string): string {
+  return transactionId.replace(/-/g, "").slice(0, 8).toUpperCase();
 }

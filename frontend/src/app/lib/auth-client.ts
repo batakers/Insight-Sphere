@@ -45,7 +45,11 @@ export interface UpdateMeRequest {
 }
 
 export interface LoginSuccess {
-  user: BackendUser;
+  /**
+   * Null when the session cookie is set but the profile could not be fetched
+   * yet; the browser then loads `/api/auth/me` itself (R3).
+   */
+  user: BackendUser | null;
 }
 
 export interface LoginChallenge {
@@ -127,6 +131,60 @@ async function deleteJson<T>(path: string): Promise<T> {
  */
 export function login(credentials: LoginRequest): Promise<LoginResponse> {
   return postJson<LoginResponse>("/api/auth/login", credentials);
+}
+
+/**
+ * Login step 2 (R3) — tukar challenge_token + kode 2FA (6 angka authenticator
+ * atau 8 karakter kode cadangan) dengan sesi. Sukses = cookie terpasang dan
+ * `{ user }`; throw ApiError kalau kode salah (401) atau challenge kedaluwarsa.
+ */
+export function verifyTwoFactorLogin(payload: {
+  challenge_token: string;
+  code: string;
+}): Promise<LoginSuccess> {
+  return postJson<LoginSuccess>("/api/auth/login/verify-2fa", payload);
+}
+
+// ---- Lupa PIN dan Atur PIN baru (R3, publik) ----
+
+/**
+ * Minta tautan atur PIN baru ke email. Jawabannya selalu sama, terdaftar
+ * atau tidak.
+ */
+export function requestPinReset(payload: { email: string }): Promise<{ message: string }> {
+  return postJson<{ message: string }>("/api/auth/forgot-password", payload);
+}
+
+/** Simpan PIN baru dari tautan email (token sekali pakai, berlaku 1 jam). */
+export function resetPin(token: string, payload: { new_pin: string }): Promise<{ message: string }> {
+  return postJson<{ message: string }>(
+    `/api/auth/reset-password/${encodeURIComponent(token)}`,
+    payload
+  );
+}
+
+// ---- Terima undangan (R3, publik) ----
+
+export interface InvitePreview {
+  role: BackendRole;
+  full_name: string | null;
+  email: string;
+  store_nbr: number | null;
+  /** Nama cabang dari `branches`; null kalau undangan tanpa cabang. */
+  branch_name: string | null;
+  expires_at: string;
+  inviter_name: string;
+}
+
+export function fetchInvitePreview(token: string): Promise<InvitePreview> {
+  return getJson<InvitePreview>(`/api/auth/invite-preview/${encodeURIComponent(token)}`);
+}
+
+export function acceptInvite(
+  token: string,
+  payload: { username: string; pin: string }
+): Promise<BackendUser> {
+  return postJson<BackendUser>(`/api/auth/accept-invite/${encodeURIComponent(token)}`, payload);
 }
 
 /**
@@ -303,4 +361,16 @@ export function startMirrorSession(target_role: BackendRole): Promise<MirrorSess
 
 export function stopMirrorSession(): Promise<void> {
   return deleteJson<void>("/api/auth/mirror");
+}
+
+/**
+ * Status and backend `detail` of a failed auth call, for the R3 error maps in
+ * `sign-in.ts`. A request that never reached our server (offline, DNS) is
+ * status 0.
+ */
+export function describeAuthError(err: unknown): { status: number; detail: unknown } {
+  if (err instanceof ApiError) {
+    return { status: err.status, detail: err.raw?.detail };
+  }
+  return { status: 0, detail: undefined };
 }

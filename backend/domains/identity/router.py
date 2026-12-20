@@ -12,7 +12,7 @@ from core.rate_limit import limiter
 from domains.identity import mirror_service, service, schemas
 from domains.identity.constants import ADMIN_OWNER_ROLES, ROLE_ADMIN
 from domains.identity.models import LoginStatus, User
-from core.security import get_current_user, require_owner_or_admin
+from core.security import ACCESS_TOKEN_TYPE, get_current_user, require_owner_or_admin
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -43,6 +43,8 @@ def _issue_access_token(user: User) -> dict:
         "sub": user.username,
         "role": user.role,
         "store_nbr": user.store_nbr,
+        # Bedakan dari challenge 2FA; dicek di core.security.get_current_user_payload.
+        "type": ACCESS_TOKEN_TYPE,
     }
     access_token = service.create_access_token(
         data=token_data, expires_delta=access_token_expires
@@ -97,6 +99,21 @@ def login_for_access_token(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
+    # Kasus 2b: PIN benar tapi akun nonaktif atau dihapus → jawaban sama dengan
+    # PIN salah, supaya status akun tidak bisa ditebak.
+    if not service.is_user_active(user):
+        service.record_login_activity(
+            db, username_attempted=form_data.username, status=LoginStatus.FAILED,
+            user_id=user.id, ip_address=ip_address, user_agent=user_agent,
+            failure_reason="user_inactive",
+        )
+        raise APIException(
+            status.HTTP_401_UNAUTHORIZED,
+            "auth.invalid_credentials",
+            lang=lang,
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
     # Kasus 3a: sukses + 2FA enabled → return challenge, BUKAN access token
     if user.two_factor_enabled:
         challenge = service.create_2fa_challenge_token(user)
@@ -132,6 +149,10 @@ def login_verify_2fa(
 
     decoded = service.decode_2fa_challenge_token(payload.challenge_token)
     user = service.get_user_by_username(db, decoded["sub"])
+    # Akun dinonaktifkan setelah PIN benar: dijawab seperti challenge kedaluwarsa,
+    # jadi layar masuk kembali ke langkah PIN (yang lalu menjawab "PIN salah").
+    if user is not None and not service.is_user_active(user):
+        raise HTTPException(status_code=401, detail="Invalid or expired challenge token")
     if not user or not user.two_factor_enabled:
         raise HTTPException(status_code=400, detail="2FA flow invalid")
 
@@ -317,36 +338,15 @@ def revoke_invitation(
 
 @router.get(
     "/invite-preview/{token}",
+    response_model=schemas.InvitePreview,
     summary="Preview detail undangan sebelum diterima (PUBLIC, no auth)",
 )
 def preview_invite(
     token: str = Path(..., min_length=10),
     db: Session = Depends(get_db),
 ):
-    """Return metadata undangan (role, expiry, inviter) tanpa data sensitif."""
-    from datetime import datetime, timezone
-    invite = service.get_invite_by_token(db, token)
-    if not invite:
-        raise HTTPException(status_code=404, detail="Token undangan tidak valid")
-    if invite.accepted:
-        raise HTTPException(status_code=400, detail="Undangan ini sudah diterima")
-    expires_at = invite.expires_at
-    if expires_at.tzinfo is None:
-        expires_at = expires_at.replace(tzinfo=timezone.utc)
-    if expires_at < datetime.now(timezone.utc):
-        raise HTTPException(status_code=400, detail="Undangan sudah kedaluwarsa")
-
-    inviter = service.get_user_by_id(db, invite.invited_by) if invite.invited_by else None
-    inviter_name = (inviter.full_name or inviter.username) if inviter else "InsightSphere"
-
-    return {
-        "role": invite.role,
-        "full_name": invite.full_name,
-        "email": invite.email,
-        "store_nbr": invite.store_nbr,
-        "expires_at": expires_at.isoformat(),
-        "inviter_name": inviter_name,
-    }
+    """Return metadata undangan (peran, cabang, batas waktu, pengundang) tanpa data sensitif."""
+    return service.get_invite_preview(db, token)
 
 
 @router.post(
@@ -385,7 +385,7 @@ def forgot_password(
     Email dikirim hanya jika user benar-benar ada.
     """
     user = service.get_user_by_email(db, payload.email)
-    if user and user.is_active:
+    if user and service.is_user_active(user):
         pr = service.create_password_reset(db, user)
         background_tasks.add_task(
             service.send_password_reset_email, user.email, pr.token,

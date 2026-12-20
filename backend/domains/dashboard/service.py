@@ -186,6 +186,7 @@ def _hourly(today: date, current_hour: int, hourly_rows, opening_hours: list[int
         today_total=today_total,
         today_transactions=sum(bucket.transactions for bucket in buckets),
         yesterday_same_time_total=yesterday_total,
+        yesterday_same_time_transactions=sum(transactions.get((yesterday, bucket.hour), 0) for bucket in buckets),
         change_vs_yesterday=today_total / yesterday_total - 1 if yesterday_total > 0 else None,
     )
 
