@@ -32,11 +32,15 @@ test("Mirror watermark hidden di mobile dan punya padding kompak di sm+", () => 
 });
 
 test("Login surfaces tidak meninggalkan literal copy ID/EN diluar i18n", () => {
+  // R3: PortalTemplate is replaced by the one /login page (SignInForms) and
+  // AuthScreen; the old portal pages are deleted (next.config redirects them).
   const pages = [
     "app/login/page.tsx",
-    "app/login/select/page.tsx",
     "app/login/forgot-password/page.tsx",
-    "src/app/components/PortalTemplate.tsx",
+    "app/reset-password/[token]/page.tsx",
+    "app/accept-invite/[token]/page.tsx",
+    "src/app/components/auth/SignInForms.tsx",
+    "src/app/components/auth/AuthScreen.tsx",
     "src/app/components/LoginControls.tsx",
   ];
   for (const path of pages) {

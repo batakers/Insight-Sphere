@@ -1,7 +1,22 @@
 export type ShellMode = "public" | "fullscreen" | "app";
 
-export const PUBLIC_ROUTE_PREFIXES = ["/login", "/accept-invite"] as const;
+/**
+ * Public pages (no session needed): sign-in, forgot PIN, invite, and the
+ * reset-PIN link from the email (R3).
+ */
+export const PUBLIC_ROUTE_PREFIXES = ["/login", "/accept-invite", "/reset-password"] as const;
 export const FULLSCREEN_ROUTE_PREFIXES = ["/kasir"] as const;
+
+/** The one sign-in page for every role (R3, SPEC 7 Tahap 1R). */
+export const LOGIN_PATH = "/login";
+
+/**
+ * Old sign-in URLs: the portal choice (`/login/select`) and one page per
+ * role (`/login/owner`, ...). `next.config.mjs` redirects them to `/login`
+ * (308, query kept) before any page renders, so links and bookmarks keep
+ * working. There are no pages for them; any other `/login/*` segment is 404.
+ */
+export const LEGACY_LOGIN_SEGMENTS = ["select", "owner", "cashier", "admin", "inventory_manager"] as const;
 
 function normalizePathname(pathname: string): string {
   const pathOnly = pathname.split(/[?#]/, 1)[0] || "/";

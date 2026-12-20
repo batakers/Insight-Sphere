@@ -58,7 +58,8 @@ test("P2 routes modal, dropdown, and notification layering through tokens", () =
 test("P2 moves header, notification, and portal sizing out of arbitrary local classes", () => {
   const header = read("src/app/components/Header.tsx");
   const notifications = read("src/app/components/NotificationCenter.tsx");
-  const portal = read("src/app/components/PortalTemplate.tsx");
+  // R3: the sign-in screen (AuthScreen + auth-screen.ts tokens) replaced PortalTemplate.
+  const portal = read("src/app/components/auth/AuthScreen.tsx") + read("src/app/lib/auth-screen.ts");
   const overlays = read("src/app/lib/overlays.ts");
   const layout = read("src/app/lib/layout.ts");
 

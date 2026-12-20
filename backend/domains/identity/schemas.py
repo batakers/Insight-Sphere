@@ -139,6 +139,19 @@ class InviteRead(BaseModel):
     created_at: datetime
 
 
+class InvitePreview(BaseModel):
+    """Output GET /auth/invite-preview/{token} (public): tanpa token dan id."""
+    role: RoleEnum
+    full_name: Optional[str] = None
+    email: str
+    store_nbr: Optional[int] = None
+    branch_name: Optional[str] = Field(
+        None, description="Nama cabang dari `branches`; null kalau undangan tanpa cabang",
+    )
+    expires_at: datetime
+    inviter_name: str
+
+
 # ============================================================
 # Password Reset (Item #8)
 # ============================================================
