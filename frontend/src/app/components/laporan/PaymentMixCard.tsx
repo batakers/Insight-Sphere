@@ -5,15 +5,14 @@ import { T } from "@/app/lib/typography";
 import type { PaymentKey, PaymentShare } from "@/app/lib/laporan-view";
 import { CardTitle, ReportCard } from "./ReportCard";
 
-/** Tunai charcoal, QRIS lime (with a charcoal ring in the legend so it shows on white), others grey. */
+/**
+ * Charcoal and two greys, each at least 3 : 1 against the card in light and
+ * dark mode (checked in tests/ui/laporan-page.test.mjs). Lime is not used:
+ * on white it is 1,2 : 1, and SPEC 4.11 keeps lime as a fill behind dark text.
+ */
 const SEGMENT: Record<PaymentKey, string> = {
   cash: "bg-action-ink",
-  qris: "bg-brand-lime",
-  other: "bg-chart-compare",
-};
-const SWATCH: Record<PaymentKey, string> = {
-  cash: "bg-action-ink",
-  qris: "bg-brand-lime ring-1 ring-inset ring-action-ink",
+  qris: "bg-text-secondary",
   other: "bg-chart-compare",
 };
 
@@ -46,7 +45,7 @@ export function PaymentMixCard({ mix, title, labels, formatMoney, countText, emp
             {mix.map((part) => (
               <li key={part.key} className={cn(T.body, "flex justify-between gap-2")} title={countText(part.count)}>
                 <span className="flex items-center text-text-primary">
-                  <span aria-hidden="true" className={cn("mr-2 inline-block size-2.5 rounded-xs", SWATCH[part.key])} />
+                  <span aria-hidden="true" className={cn("mr-2 inline-block size-2.5 rounded-xs", SEGMENT[part.key])} />
                   {labels[part.key]}
                 </span>
                 <span className="tabular-nums text-text-primary">

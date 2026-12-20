@@ -18,7 +18,8 @@ export interface DownloadPanelProps {
   types: { type: ExportType; label: string; description: string }[];
   selectedType: ExportType;
   onTypeChange: (type: ExportType) => void;
-  periods: { period: ExportPeriod; label: string }[];
+  /** `label` is the number of days ("30"); the unit is in `labels.range`, `ariaLabel` says both. */
+  periods: { period: ExportPeriod; label: string; ariaLabel: string }[];
   selectedPeriod: ExportPeriod;
   onPeriodChange: (period: ExportPeriod) => void;
   format: ExportFormat;
@@ -62,9 +63,11 @@ const segButton = (pressed: boolean) =>
 
 /**
  * Unduh laporan (right panel on wide screens, below the report otherwise).
- * Files come from `POST /reporting/export`, which counts back from today
- * (7, 30, 90, or 365 days), so the panel names that exact range instead of
- * pretending to follow the page's calendar period. The branch follows the page.
+ * Files come from `POST /reporting/export`, which takes the last 7, 30, 90, or
+ * 365 days including today, so the panel names that exact range instead of
+ * pretending to follow the page's calendar period. The range buttons show only
+ * the number (the unit is in the group label), so four fit on a 375 px phone
+ * in both languages. The branch follows the page.
  * Success shows only after the server returned the file. Past exports are not
  * stored on the server, so the history lists them without a download button.
  */
@@ -144,6 +147,7 @@ export function DownloadPanel({
               key={item.period}
               type="button"
               aria-pressed={item.period === selectedPeriod}
+              aria-label={item.ariaLabel}
               onClick={() => onPeriodChange(item.period)}
               className={segButton(item.period === selectedPeriod)}
             >

@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime, time
-from typing import Optional, List
+from typing import List, Literal, Optional
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -103,7 +103,26 @@ class SalesTopProduct(BaseModel):
     share_of_top: float = 0
 
 
+class SalesSeriesPoint(BaseModel):
+    """Satu batang grafik: satu hari (week, month, quarter) atau satu bulan (year)."""
+    # "2026-12-18" untuk hari, "2026-12" untuk bulan.
+    key: str
+    date_from: date
+    revenue: float = 0
+    transactions: int = 0
+    # Hari ini atau bulan ini: dihitung sampai `as_of`, belum selesai.
+    is_partial: bool = False
+
+
+class SalesPaymentMethod(BaseModel):
+    # Teks metode bayar apa adanya dari transaksi (CASH, QRIS, ...).
+    method: str
+    revenue: float = 0
+    transactions: int = 0
+
+
 class SalesOverviewResponse(BaseModel):
+    # Waktu acuan (WIB). Semua angka periode berjalan dihitung sampai detik ini.
     as_of: datetime
     period: ExportPeriod
     windows: SalesWindows
@@ -113,6 +132,12 @@ class SalesOverviewResponse(BaseModel):
     branches: List[SalesBranchRow]
     # 5 barang dengan omzet terbesar di periode berjalan.
     top_products: List[SalesTopProduct]
+    # "day" untuk week, month, quarter; "month" untuk year.
+    series_unit: Literal["day", "month"]
+    # Setiap hari (atau bulan) periode berjalan, termasuk yang kosong; yang terakhir is_partial.
+    series: List[SalesSeriesPoint]
+    # Omzet per metode bayar di periode berjalan, urut omzet terbesar.
+    payment_methods: List[SalesPaymentMethod]
 
 
 class ExportHistoryItem(BaseModel):

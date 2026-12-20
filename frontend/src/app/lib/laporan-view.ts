@@ -1,18 +1,22 @@
 /**
  * Laporan view helpers (R7)
  * =========================
- * Pure functions that turn `GET /reporting/sales-overview` and
- * `GET /transactions/summary` into what the Laporan page draws: KPI cards with
- * their deltas, the omzet bars, the per-branch table, the payment mix, the top
- * sellers, the download window, and the screen state. No React, no fetching.
+ * Pure functions that turn one `GET /reporting/sales-overview` snapshot into
+ * what the Laporan page draws: KPI cards with their deltas, the omzet bars,
+ * the per-branch table, the payment mix, the top sellers, the download window,
+ * and the loading state. No React, no fetching.
  *
  * Rules (SPEC 4.11, "Aturan angka dan grafik dashboard"):
- *   - The comparison is the previous period of the same type over the same
- *     elapsed time (1–18 Dec 14.30 vs 1–18 Nov 14.30). `periodWindows` mirrors
- *     the backend (`domains/reporting/service.py::sales_windows`).
+ *   - The comparison is the previous period of the same type at the same
+ *     calendar position: the same day of the week (week), or the same month
+ *     offset and day of month at the same time (month, quarter, year); a day
+ *     the previous month lacks is clamped to its last day, counted whole.
+ *     `periodWindows` mirrors the backend (`service.py::sales_windows`), checked
+ *     row by row against tests/ui/fixtures/period-windows.json.
+ *   - A change is rounded to its label (one decimal) before its color is
+ *     chosen: a label of "±0%" is grey without an arrow, "−10%" is red.
  *   - A base under 5 transactions shows the base in grey ("Nov 1"), never a %.
  *     No base at all is "—", never 0%.
- *   - A drop of 10% or more is red; a smaller drop stays grey.
  *   - The unfinished bucket (today, this month) is partial and drawn dashed;
  *     a finished bucket without sales is marked empty, not drawn as nothing.
  *   - Weekday and month names come from the real calendar through `Intl`.
@@ -26,6 +30,7 @@ import type {
   SalesBranchRow,
   SalesFigures,
   SalesOverviewResponse,
+  SalesPaymentMethod,
   SalesTopProduct,
   SalesWindow,
 } from "./reporting-client";
@@ -60,6 +65,10 @@ function daysBetween(from: string, to: string): number {
 
 const yearOf = (day: string) => Number(day.slice(0, 4));
 const monthOf = (day: string) => Number(day.slice(5, 7));
+const dateOf = (day: string) => Number(day.slice(8, 10));
+
+/** Days in a month (month 1–12). */
+const daysInMonth = (year: number, month: number) => new Date(Date.UTC(year, month, 0)).getUTCDate();
 
 /** "Now" in WIB: date, time, and an ISO string with the +07:00 offset. */
 export function wibNow(now: Date): { date: string; time: string; iso: string } {
@@ -91,9 +100,13 @@ export interface PeriodWindows {
 }
 
 /**
- * Current window (up to `now`), comparison window (same elapsed time of the
- * previous period; the whole previous period when it is shorter), and the whole
- * previous period. Same rule as the backend.
+ * Current window (up to `now`), comparison window, and the whole previous
+ * period, in WIB. Same rule as the backend's `sales_windows`:
+ *   - week: the same weekday and time of last week;
+ *   - month, quarter, year: the same month offset within the period and the
+ *     same day of month at the same time (18 Dec in Q4 → 1 Jul–18 Sep). A day
+ *     the target month lacks (31 Mar → Feb, 29 Feb 2028 → 2027) becomes that
+ *     month's last day, counted whole.
  */
 export function periodWindows(period: ReportPeriod, now: Date): PeriodWindows {
   const { date: today, time } = wibNow(now);
@@ -101,11 +114,19 @@ export function periodWindows(period: ReportPeriod, now: Date): PeriodWindows {
   const previousEnd = addDays(start, -1);
   const previousStart = periodStart(previousEnd, period);
 
-  let compareEnd = addDays(previousStart, daysBetween(start, today));
+  let compareEnd: string;
   let compareUntil: string | null = time;
-  if (compareEnd > previousEnd) {
-    compareEnd = previousEnd;
-    compareUntil = null;
+  if (period === "week") {
+    compareEnd = addDays(previousStart, daysBetween(start, today));
+  } else {
+    const offset = (yearOf(today) - yearOf(start)) * 12 + (monthOf(today) - monthOf(start));
+    const index = yearOf(previousStart) * 12 + (monthOf(previousStart) - 1) + offset;
+    const year = Math.floor(index / 12);
+    const month = (index % 12) + 1;
+    const last = daysInMonth(year, month);
+    const day = Math.min(dateOf(today), last);
+    if (dateOf(today) > last) compareUntil = null;
+    compareEnd = `${year}-${pad(month)}-${pad(day)}`;
   }
 
   return {
@@ -115,27 +136,13 @@ export function periodWindows(period: ReportPeriod, now: Date): PeriodWindows {
   };
 }
 
-export type SummaryGroup = "day" | "month";
-
-/** Query for `/transactions/summary`: the current window, by month for a year. */
-export function summaryRequest(
-  period: ReportPeriod,
-  windows: Pick<PeriodWindows, "current">,
-): { date_from: string; date_to: string; group_by: SummaryGroup } {
-  return {
-    date_from: windows.current.date_from,
-    date_to: windows.current.date_to,
-    group_by: period === "year" ? "month" : "day",
-  };
-}
-
 /* -------------------------------------------------------------------------
  * Deltas and KPI cards
  * -----------------------------------------------------------------------*/
 
 /** A base under this many transactions shows the base, not a percentage. */
 export const TINY_BASE = 5;
-/** A drop of this much or more is red. */
+/** A drop of this much or more (after rounding to the label) is red. */
 export const RED_DROP = -0.1;
 
 export type Delta =
@@ -144,8 +151,20 @@ export type Delta =
   | { kind: "pct"; change: number; tone: "up" | "flat" | "down" | "drop" };
 
 /**
+ * Round a change to what its label shows: one decimal of a percent, half away
+ * from zero (as `Intl` rounds). −0.0995 → −0.1 ("−10%"), 0.0004 → 0 ("±0%").
+ */
+export function roundChange(change: number): number {
+  const percent = Math.round(change * 100 * 1e6) / 1e6; // drop float noise first
+  const tenths = Math.round(Math.abs(percent) * 10 + 1e-7);
+  if (tenths === 0) return 0;
+  return (Math.sign(percent) * tenths) / 1000;
+}
+
+/**
  * Compare `current` with `compare`, whose period had `compareTransactions`
  * transactions. No transactions (or no value) is "none"; under 5 is "tiny".
+ * The tone is chosen from the rounded change, so color and label agree.
  */
 export function compareDelta(
   current: number | null,
@@ -155,8 +174,7 @@ export function compareDelta(
   if (compare === null || current === null || compareTransactions <= 0) return { kind: "none" };
   if (compareTransactions < TINY_BASE) return { kind: "tiny", base: compare };
   if (compare === 0) return { kind: "none" };
-  // Rounded so that 180.000 vs 200.000 is exactly -10%, not -9,9999%.
-  const change = Math.round((current / compare - 1) * 1e6) / 1e6 || 0;
+  const change = roundChange(current / compare - 1);
   const tone = change === 0 ? "flat" : change > 0 ? "up" : change <= RED_DROP ? "drop" : "down";
   return { kind: "pct", change, tone };
 }
@@ -199,7 +217,7 @@ export function buildKpis(overview: Pick<SalesOverviewResponse, "totals">): KpiC
 
 const locale = (lang: Lang) => (lang === "EN" ? "en-GB" : "id-ID");
 
-/** "+6,5%", "−6,3%", "±0%", "10×+" above +999%. One decimal, real minus sign. */
+/** "+6,5%", "−6,3%", "±0%", "10×+" above +999%. Expects a change from `roundChange`. */
 export function formatChange(change: number, lang: Lang): string {
   if (change === 0) return "±0%";
   const percent = change * 100;
@@ -207,19 +225,21 @@ export function formatChange(change: number, lang: Lang): string {
   const formatted = new Intl.NumberFormat(locale(lang), {
     minimumFractionDigits: 0,
     maximumFractionDigits: 1,
-  }).format(Math.abs(percent));
+  }).format(Math.round(Math.abs(percent) * 10) / 10);
   return `${percent > 0 ? "+" : "−"}${formatted}%`;
+}
+
+/** English plural form; Indonesian keys use the same text for both. */
+export function pluralForm(count: number): "one" | "other" {
+  return count === 1 ? "one" : "other";
 }
 
 /* -------------------------------------------------------------------------
  * Omzet bars
  * -----------------------------------------------------------------------*/
 
-export interface SeriesPoint {
-  date: string;
-  revenue: number;
-  transactions: number;
-}
+/** A bar with any sales is at least this tall, so a small day never looks like none. */
+export const MIN_BAR_PX = 2;
 
 export interface Bucket {
   /** "YYYY-MM-DD" for days, "YYYY-MM" for months. */
@@ -232,6 +252,8 @@ export interface Bucket {
   isEmpty: boolean;
   /** Height in % of the chart's scale. */
   heightPct: number;
+  /** Minimum drawn height: 2 px with sales, 0 without. */
+  minHeightPx: number;
 }
 
 export interface BarChartModel {
@@ -241,67 +263,50 @@ export interface BarChartModel {
   peak: { key: string; revenue: number } | null;
   /** Quietest finished bucket with sales. */
   lowest: { key: string; revenue: number } | null;
-  /** Average of the finished buckets (empty ones count); null before the first finished bucket. */
+  /** Average of the finished buckets (empty ones count); null until a finished bucket has sales. */
   fullAverage: number | null;
   /** Previous period's average per bucket; null when it had no sales. */
   compareAverage: number | null;
   compareHeightPct: number | null;
 }
 
-function monthKeys(from: string, to: string): string[] {
-  const keys: string[] = [];
-  let year = yearOf(from);
-  let month = monthOf(from);
-  while (year < yearOf(to) || (year === yearOf(to) && month <= monthOf(to))) {
-    keys.push(`${year}-${pad(month)}`);
-    month += 1;
-    if (month > 12) {
-      month = 1;
-      year += 1;
-    }
-  }
-  return keys;
-}
-
-function dayKeys(from: string, to: string): string[] {
-  const count = daysBetween(from, to);
-  return Array.from({ length: count + 1 }, (_, index) => addDays(from, index));
+function monthCount(from: string, to: string): number {
+  return (yearOf(to) - yearOf(from)) * 12 + (monthOf(to) - monthOf(from)) + 1;
 }
 
 const percentOf = (value: number, scale: number) => (scale > 0 ? (value / scale) * 100 : 0);
 
 /**
- * Bars for every day (or month, for a year) of the current window, filled with
- * zeros where `/transactions/summary` has no row. The last bucket is partial.
+ * Bars from the server's series (every day, or every month for a year, the
+ * last one partial). The comparison line is the whole previous period's
+ * average per bucket.
  */
 export function buildBars(
-  series: readonly SeriesPoint[],
-  overview: Pick<SalesOverviewResponse, "period" | "windows" | "totals">,
+  overview: Pick<SalesOverviewResponse, "windows" | "totals" | "series_unit" | "series">,
 ): BarChartModel {
-  const unit = overview.period === "year" ? "month" : "day";
-  const { current, previous } = overview.windows;
-  const keys = unit === "month" ? monthKeys(current.date_from, current.date_to) : dayKeys(current.date_from, current.date_to);
-  const byKey = new Map(series.map((point) => [point.date, point]));
-
-  const raw = keys.map((key, index) => {
-    const point = byKey.get(key);
-    const revenue = point?.revenue ?? 0;
-    const transactions = point?.transactions ?? 0;
-    const isPartial = index === keys.length - 1;
-    return { key, revenue, transactions, isPartial, isEmpty: !isPartial && transactions === 0 && revenue === 0 };
-  });
+  const unit = overview.series_unit;
+  const { previous } = overview.windows;
+  const raw = overview.series.map((point) => ({
+    key: point.key,
+    revenue: point.revenue,
+    transactions: point.transactions,
+    isPartial: point.is_partial,
+    isEmpty: !point.is_partial && point.transactions === 0 && point.revenue === 0,
+  }));
 
   const previousBuckets =
-    unit === "month"
-      ? monthKeys(previous.date_from, previous.date_to).length
-      : daysBetween(previous.date_from, previous.date_to) + 1;
+    unit === "month" ? monthCount(previous.date_from, previous.date_to) : daysBetween(previous.date_from, previous.date_to) + 1;
   const compareAverage =
     overview.totals.previous.transactions > 0 && previousBuckets > 0
       ? overview.totals.previous.revenue / previousBuckets
       : null;
 
   const scale = Math.max(0, compareAverage ?? 0, ...raw.map((bucket) => bucket.revenue));
-  const buckets = raw.map((bucket) => ({ ...bucket, heightPct: percentOf(bucket.revenue, scale) }));
+  const buckets = raw.map((bucket) => ({
+    ...bucket,
+    heightPct: percentOf(bucket.revenue, scale),
+    minHeightPx: bucket.revenue > 0 ? MIN_BAR_PX : 0,
+  }));
 
   const finished = buckets.filter((bucket) => !bucket.isPartial);
   const withSales = finished.filter((bucket) => !bucket.isEmpty && bucket.revenue > 0);
@@ -319,7 +324,7 @@ export function buildBars(
     buckets,
     peak: peakBucket ? { key: peakBucket.key, revenue: peakBucket.revenue } : null,
     lowest: lowestBucket ? { key: lowestBucket.key, revenue: lowestBucket.revenue } : null,
-    fullAverage: finished.length
+    fullAverage: withSales.length
       ? finished.reduce((sum, bucket) => sum + bucket.revenue, 0) / finished.length
       : null,
     compareAverage,
@@ -331,7 +336,7 @@ export interface BarLabel {
   key: string;
   /** Text under the bar. */
   text: string;
-  /** Full name for the tooltip and the screen reader ("Sab, 12 Des"). */
+  /** Full name for the readout and the screen reader ("Sab, 12 Des"). */
   long: string;
   /** Shown from the tablet width up. */
   wide: boolean;
@@ -353,7 +358,7 @@ export function barLabels(chart: Pick<BarChartModel, "unit" | "buckets">, period
       const text = intlDay(day, lang, { month: "short" });
       return { key: bucket.key, text, long: monthName(day, lang), wide: true, narrow: true };
     }
-    const date = Number(bucket.key.slice(8, 10));
+    const date = dateOf(bucket.key);
     const weekdayShort = intlDay(bucket.key, lang, { weekday: "short" });
     const long = `${weekdayShort}, ${date} ${monthShort(bucket.key, lang)}`;
     if (period === "week") {
@@ -368,8 +373,53 @@ export function barLabels(chart: Pick<BarChartModel, "unit" | "buckets">, period
   });
 }
 
+/**
+ * Where the "Hari ini" chip goes. It sits just above today's (last) bar,
+ * right-aligned to that column, only if it covers no other bar and fits under
+ * the top of the plot; otherwise it moves to the card's subtitle. Unmeasured
+ * geometry (column width 0) also goes to the subtitle.
+ */
+export function partialChipPlacement(input: {
+  heightsPct: readonly number[];
+  /** Height of the bar area. */
+  plotPx: number;
+  /** Free space above the bar area (the plot's top padding). */
+  topRoomPx: number;
+  /** Width of one column including its gap. */
+  columnPx: number;
+  chipWidthPx: number;
+  chipHeightPx: number;
+  gapPx: number;
+}): "above" | "subtitle" {
+  const { heightsPct, plotPx, topRoomPx, columnPx, chipWidthPx, chipHeightPx, gapPx } = input;
+  const count = heightsPct.length;
+  if (count === 0 || columnPx <= 0 || chipWidthPx <= 0) return "subtitle";
+  const toPx = (pct: number) => (pct / 100) * plotPx;
+  const chipBottom = toPx(heightsPct[count - 1]) + gapPx;
+  if (chipBottom + chipHeightPx > plotPx + topRoomPx) return "subtitle";
+  const covered = Math.min(count, Math.ceil(chipWidthPx / columnPx));
+  for (let index = count - covered; index < count - 1; index += 1) {
+    if (toPx(heightsPct[index]) > chipBottom) return "subtitle";
+  }
+  return "above";
+}
+
+/**
+ * Keyboard step for the selected bar (one tab stop for the whole chart).
+ * Returns the new index, or `undefined` when the key is not handled.
+ */
+export function stepSelection(index: number | null, key: string, count: number): number | undefined {
+  if (count <= 0) return undefined;
+  const last = count - 1;
+  if (key === "Home") return 0;
+  if (key === "End") return last;
+  if (key !== "ArrowLeft" && key !== "ArrowRight") return undefined;
+  if (index === null) return last;
+  return key === "ArrowLeft" ? Math.max(0, index - 1) : Math.min(last, index + 1);
+}
+
 /* -------------------------------------------------------------------------
- * Per-branch table
+ * Per-branch table and the header's branch label
  * -----------------------------------------------------------------------*/
 
 export interface BranchRowView {
@@ -407,6 +457,21 @@ export function showBranchTable(rows: readonly BranchRowView[]): boolean {
   return rows.length > 1;
 }
 
+export type BranchSummary = { kind: "one"; name: string } | { kind: "many"; count: number } | { kind: "none" };
+
+/**
+ * The header's "· <cabang>" from the loaded payload, not from the filter:
+ * active branches are counted; inactive branches that sold stay in the table
+ * (labelled "nonaktif") but are not counted. A single branch shows its name.
+ */
+export function branchSummary(branches: readonly SalesBranchRow[]): BranchSummary {
+  const active = branches.filter((branch) => branch.is_active);
+  if (active.length === 1) return { kind: "one", name: active[0].name };
+  if (active.length > 1) return { kind: "many", count: active.length };
+  if (branches.length === 1) return { kind: "one", name: branches[0].name };
+  return { kind: "none" };
+}
+
 /* -------------------------------------------------------------------------
  * Payment mix and top sellers
  * -----------------------------------------------------------------------*/
@@ -420,7 +485,7 @@ export interface PaymentShare {
   share: number;
   /** Whole percent; the shares add up to 100 (largest remainder). */
   sharePct: number;
-  /** "61%", or "<1%" for a share that rounds to 0. */
+  /** "61%"; "<1%" for a share that rounds to 0; ">99%" for one that rounds to 100 beside another. */
   shareLabel: string;
 }
 
@@ -434,14 +499,12 @@ function paymentKey(method: string): PaymentKey {
 }
 
 /** Tunai, QRIS, then every other method together as Lainnya. Empty when there is no omzet. */
-export function buildPaymentMix(
-  methods: readonly { method: string; count: number; total: number }[],
-): PaymentShare[] {
+export function buildPaymentMix(methods: readonly SalesPaymentMethod[]): PaymentShare[] {
   const groups = new Map<PaymentKey, { total: number; count: number }>();
   for (const item of methods) {
     const key = paymentKey(item.method);
     const group = groups.get(key) ?? { total: 0, count: 0 };
-    groups.set(key, { total: group.total + item.total, count: group.count + item.count });
+    groups.set(key, { total: group.total + item.revenue, count: group.count + item.transactions });
   }
   const parts = PAYMENT_ORDER.flatMap((key) => {
     const group = groups.get(key);
@@ -462,13 +525,14 @@ export function buildPaymentMix(
     left -= 1;
   }
 
+  const several = parts.length > 1;
   return parts.map((part, index) => ({
     key: part.key,
     total: part.total,
     count: part.count,
     share: part.total / sum,
     sharePct: floors[index],
-    shareLabel: floors[index] === 0 ? "<1%" : `${floors[index]}%`,
+    shareLabel: floors[index] === 0 ? "<1%" : floors[index] === 100 && several ? ">99%" : `${floors[index]}%`,
   }));
 }
 
@@ -514,14 +578,14 @@ export function formatTime(time: string, lang: Lang): string {
 export function formatAsOf(asOf: string, lang: Lang): string {
   const { date, time } = wibNow(new Date(asOf));
   const weekday = intlDay(date, lang, { weekday: "long" });
-  return `${weekday} ${Number(date.slice(8, 10))} ${monthShort(date, lang)} ${formatTime(time, lang)}`;
+  return `${weekday} ${dateOf(date)} ${monthShort(date, lang)} ${formatTime(time, lang)}`;
 }
 
 /** "Jum, 18 Des 08.12": a moment (any zone) as WIB weekday, date, and time. */
 export function formatStamp(moment: string, lang: Lang): string {
   const { date, time } = wibNow(new Date(moment));
   const weekday = intlDay(date, lang, { weekday: "short" });
-  return `${weekday}, ${Number(date.slice(8, 10))} ${monthShort(date, lang)} ${formatTime(time, lang)}`;
+  return `${weekday}, ${dateOf(date)} ${monthShort(date, lang)} ${formatTime(time, lang)}`;
 }
 
 /**
@@ -530,11 +594,11 @@ export function formatStamp(moment: string, lang: Lang): string {
  */
 export function formatDateRange(from: string, to: string, lang: Lang, refYear?: number): string {
   const showYear = yearOf(from) !== yearOf(to) || (refYear !== undefined && yearOf(from) !== refYear);
-  const dayMonth = (day: string) => `${Number(day.slice(8, 10))} ${monthShort(day, lang)}`;
+  const dayMonth = (day: string) => `${dateOf(day)} ${monthShort(day, lang)}`;
   const withYear = (day: string, text: string) => (showYear ? `${text} ${yearOf(day)}` : text);
   if (from === to) return withYear(from, dayMonth(from));
   if (from.slice(0, 7) === to.slice(0, 7)) {
-    return withYear(to, `${Number(from.slice(8, 10))}–${dayMonth(to)}`);
+    return withYear(to, `${dateOf(from)}–${dayMonth(to)}`);
   }
   if (yearOf(from) !== yearOf(to)) return `${withYear(from, dayMonth(from))} – ${withYear(to, dayMonth(to))}`;
   return withYear(to, `${dayMonth(from)} – ${dayMonth(to)}`);
@@ -544,15 +608,12 @@ export function formatDateRange(from: string, to: string, lang: Lang, refYear?: 
  * Downloads: the window `/reporting/export` really uses
  * -----------------------------------------------------------------------*/
 
-const EXPORT_DAYS: Record<ExportPeriod, number> = { week: 7, month: 30, quarter: 90, year: 365 };
+/** "N hari": N dates including today (backend `EXPORT_PERIOD_DAYS`, `_resolve_period`). */
+export const EXPORT_DAYS: Record<ExportPeriod, number> = { week: 7, month: 30, quarter: 90, year: 365 };
 
-/**
- * The export endpoint counts back from today (WIB): week = today − 7 days up to
- * today, month = − 30 days, quarter = − 90, year = − 365 (backend
- * `_resolve_period`). It does not follow the page's calendar period.
- */
+/** The export window: N days up to and including today (WIB). Not the page's calendar period. */
 export function exportWindow(period: ExportPeriod, today: string): { date_from: string; date_to: string } {
-  return { date_from: addDays(today, -EXPORT_DAYS[period]), date_to: today };
+  return { date_from: addDays(today, -(EXPORT_DAYS[period] - 1)), date_to: today };
 }
 
 /** Window of a past export, from its `created_at` (the WIB day it was made). */
@@ -561,8 +622,41 @@ export function historyWindow(period: ExportPeriod, createdAt: string): { date_f
 }
 
 /* -------------------------------------------------------------------------
- * Screen state
+ * Loading: reducer, error kind, screen state
  * -----------------------------------------------------------------------*/
+
+export type LaporanErrorKind = "offline" | "server" | "timeout";
+
+export interface LaporanLoad {
+  /** Token of the latest request started; answers to older tokens are ignored. */
+  latest: number;
+  loading: boolean;
+  /** Last numbers that loaded, kept while a new period loads or a refresh fails. */
+  data: SalesOverviewResponse | null;
+  /** Failure of the latest request only; cleared when a request starts or succeeds. */
+  error: LaporanErrorKind | null;
+}
+
+export type LaporanLoadAction =
+  | { type: "start"; token: number }
+  | { type: "success"; token: number; data: SalesOverviewResponse }
+  | { type: "failure"; token: number; kind: LaporanErrorKind };
+
+export const initialLaporanLoad: LaporanLoad = { latest: 0, loading: true, data: null, error: null };
+
+export function laporanLoadReducer(state: LaporanLoad, action: LaporanLoadAction): LaporanLoad {
+  if (action.type === "start") return { ...state, latest: action.token, loading: true, error: null };
+  if (action.token !== state.latest) return state; // a superseded request answered late
+  if (action.type === "success") return { ...state, loading: false, data: action.data, error: null };
+  return { ...state, loading: false, error: action.kind };
+}
+
+/** A timeout says the request took too long; an HTTP status is a server answer; the rest is no connection. */
+export function errorKind(input: { timedOut: boolean; status: number | undefined }): LaporanErrorKind {
+  if (input.timedOut) return "timeout";
+  if (input.status !== undefined) return "server";
+  return "offline";
+}
 
 export type ScreenState = "loading" | "error" | "stale" | "error-with-data" | "empty" | "ready";
 
@@ -573,13 +667,9 @@ const hasNoSales = (figures: SalesFigures) => figures.transactions === 0;
  * numbers dimmed while new ones load · error-with-data: one page note above
  * the last numbers · empty: no sale ever in any window (new store).
  */
-export function screenState(input: {
-  data: Pick<SalesOverviewResponse, "totals" | "top_products"> | null;
-  loading: boolean;
-  error: boolean;
-}): ScreenState {
-  const { data, loading, error } = input;
-  if (!data) return loading ? "loading" : error ? "error" : "loading";
+export function screenState(load: Pick<LaporanLoad, "data" | "loading" | "error">): ScreenState {
+  const { data, loading, error } = load;
+  if (!data) return error && !loading ? "error" : "loading";
   if (loading) return "stale";
   if (error) return "error-with-data";
   const { current, compare, previous } = data.totals;
@@ -587,16 +677,4 @@ export function screenState(input: {
     return "empty";
   }
   return "ready";
-}
-
-/** Request counter: an older response that arrives late is ignored. */
-export function createLatestGate(): { next: () => number; isLatest: (token: number) => boolean } {
-  let latest = 0;
-  return {
-    next: () => {
-      latest += 1;
-      return latest;
-    },
-    isLatest: (token: number) => token === latest,
-  };
 }

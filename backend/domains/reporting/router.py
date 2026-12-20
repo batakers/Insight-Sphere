@@ -2,9 +2,13 @@
 Domain Reporting — HTTP Router.
 
 Endpoint:
-    GET    /reporting/templates    Metadata 4 export type (untuk dropdown UI)
-    POST   /reporting/export       Generate & stream file (CSV/XLSX)
-    GET    /reporting/history      Audit log export sebelumnya
+    GET    /reporting/templates        Metadata 4 export type (untuk dropdown UI)
+    GET    /reporting/dashboard-stats  Ringkasan KPI lama (tidak dipakai halaman Laporan R7)
+    GET    /reporting/sales-overview   Halaman Laporan (R7): satu potret periode berjalan sampai
+                                       `as_of` server (total, cabang, seri, metode bayar, terlaris)
+                                       dengan pembanding di posisi kalender yang sama
+    POST   /reporting/export           Generate & stream file (CSV/XLSX), N hari termasuk hari ini
+    GET    /reporting/history          Audit log export sebelumnya
 """
 from __future__ import annotations
 
@@ -86,9 +90,12 @@ def sales_overview(
     user_payload: dict = Depends(get_current_user_payload),
 ):
     """
-    Halaman Laporan: omzet, transaksi, dan rata-rata per transaksi per cabang untuk periode
-    berjalan sampai `as_of`, pembandingnya (periode sebelumnya sepanjang waktu yang sama),
-    total seluruh periode sebelumnya, dan 5 barang terlaris. Role cabang hanya tokonya sendiri.
+    Halaman Laporan, satu potret sampai `as_of` (kosong = sekarang di server):
+    omzet, transaksi, dan rata-rata per transaksi per cabang; seri per hari (per bulan untuk
+    year) dengan hari ini atau bulan ini `is_partial`; omzet per metode bayar; dan 5 barang
+    terlaris. Semua angka periode berjalan berasal dari satu query, jadi selalu cocok.
+    Pembanding: periode sebelumnya di posisi kalender yang sama (lihat `sales_windows`), plus
+    total seluruh periode sebelumnya. Role cabang hanya tokonya sendiri.
     """
     store_nbr = resolve_store_scope(store_nbr, user_payload)
     return get_sales_overview(db, period=period, store_nbr=store_nbr, as_of=as_of)

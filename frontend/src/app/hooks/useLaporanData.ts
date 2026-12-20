@@ -1,82 +1,81 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useReducer, useRef, useState } from "react";
 import { ApiError } from "@/app/lib/api";
 import {
-  createLatestGate,
-  periodWindows,
-  summaryRequest,
-  wibNow,
+  errorKind,
+  initialLaporanLoad,
+  laporanLoadReducer,
+  type LaporanErrorKind,
 } from "@/app/lib/laporan-view";
 import {
   fetchSalesOverview,
   type ReportPeriod,
   type SalesOverviewResponse,
 } from "@/app/lib/reporting-client";
-import {
-  fetchTransactionSummary,
-  type TransactionSummaryResponse,
-} from "@/app/services/transactionService";
 
-export interface LaporanPayload {
-  overview: SalesOverviewResponse;
-  summary: TransactionSummaryResponse;
-}
-
-export type LaporanError = "offline" | "server";
+/** Longer than this and the page says the request took too long (not "no connection"). */
+export const LAPORAN_TIMEOUT_MS = 30_000;
 
 export interface LaporanData {
-  /** Last numbers that loaded. Kept while a new period loads (stale) or a refresh fails. */
-  data: LaporanPayload | null;
+  /** Last snapshot that loaded. Kept while a new period loads (stale) or a refresh fails. */
+  data: SalesOverviewResponse | null;
   loading: boolean;
-  error: LaporanError | null;
+  /** Failure of the latest request only. */
+  error: LaporanErrorKind | null;
   retry: () => void;
 }
 
 /**
- * Data for the Laporan page (R7): `GET /reporting/sales-overview` (KPI cards,
- * branches, top sellers) and `GET /transactions/summary` (daily omzet,
- * payment mix) for the same period, requested together with one shared "now"
- * (WIB) so both answers cover the same window.
+ * Data for the Laporan page (R7): one `GET /reporting/sales-overview` call.
+ * Every number on the page (KPI cards, bars, branches, payment mix, top
+ * sellers) comes from that one snapshot, counted up to the server's own "now"
+ * (`as_of` in the answer); the page sends no `as_of`.
  *
- * State only changes when a response arrives, and only the latest request may
- * change it (`createLatestGate`): an older answer that arrives late is
- * ignored. `loading` and `error` are derived from which request the stored
- * result belongs to, so switching period keeps the old numbers on screen.
+ * State moves through `laporanLoadReducer` (tested in tests/ui/laporan-view):
+ * each request gets a token, an answer to an older token is ignored, success
+ * clears the error, and starting a request clears it too. A superseded request
+ * is aborted. The hook keeps its own timer, because a request with an abort
+ * signal no longer gets ofetch's timeout, and a timeout gets its own message.
  *
  * `storeNbr` is the admin/owner branch filter. Branch roles pass `undefined`;
  * the backend then uses the branch in their token.
  */
 export function useLaporanData(period: ReportPeriod, storeNbr: number | undefined): LaporanData {
-  const [gate] = useState(createLatestGate);
+  const [state, dispatch] = useReducer(laporanLoadReducer, initialLaporanLoad);
   const [attempt, setAttempt] = useState(0);
-  const [loaded, setLoaded] = useState<{ key: string; payload: LaporanPayload } | null>(null);
-  const [failed, setFailed] = useState<{ key: string; kind: LaporanError } | null>(null);
-  const key = `${period}|${storeNbr ?? "all"}|${attempt}`;
+  const counter = useRef(0);
 
   useEffect(() => {
-    const token = gate.next();
-    const now = new Date();
-    const windows = periodWindows(period, now);
+    counter.current += 1;
+    const token = counter.current;
+    const controller = new AbortController();
+    let timedOut = false;
+    const timer = window.setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, LAPORAN_TIMEOUT_MS);
 
-    Promise.all([
-      fetchSalesOverview({ period, store_nbr: storeNbr, as_of: wibNow(now).iso }),
-      fetchTransactionSummary({ ...summaryRequest(period, windows), store_nbr: storeNbr }),
-    ])
-      .then(([overview, summary]) => {
-        if (!gate.isLatest(token)) return;
-        setLoaded({ key, payload: { overview, summary } });
-      })
+    dispatch({ type: "start", token });
+    fetchSalesOverview({ period, store_nbr: storeNbr }, { signal: controller.signal })
+      .then((data) => dispatch({ type: "success", token, data }))
       .catch((error: unknown) => {
-        if (!gate.isLatest(token)) return;
-        setFailed({ key, kind: error instanceof ApiError ? "server" : "offline" });
-      });
-  }, [gate, key, period, storeNbr]);
+        if (controller.signal.aborted && !timedOut) return; // superseded or unmounted
+        const status = error instanceof ApiError ? error.status : undefined;
+        dispatch({ type: "failure", token, kind: errorKind({ timedOut, status }) });
+      })
+      .finally(() => window.clearTimeout(timer));
+
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [period, storeNbr, attempt]);
 
   return {
-    data: loaded?.payload ?? null,
-    loading: loaded?.key !== key && failed?.key !== key,
-    error: failed?.key === key ? failed.kind : null,
+    data: state.data,
+    loading: state.loading,
+    error: state.error,
     retry: () => setAttempt((value) => value + 1),
   };
 }

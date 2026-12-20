@@ -49,7 +49,26 @@ export interface SalesTopProduct {
   share_of_top: number;
 }
 
+/** One bar: a day (week, month, quarter) or a month (year). */
+export interface SalesSeriesPoint {
+  /** "2026-12-18" for a day, "2026-12" for a month. */
+  key: string;
+  date_from: string;
+  revenue: number;
+  transactions: number;
+  /** Today or this month: counted up to `as_of`, not finished. */
+  is_partial: boolean;
+}
+
+export interface SalesPaymentMethod {
+  /** Method text as stored on the sale (CASH, QRIS, ...). */
+  method: string;
+  revenue: number;
+  transactions: number;
+}
+
 export interface SalesOverviewResponse {
+  /** The server's "now" (WIB). Every number of the current period is counted up to it. */
   as_of: string;
   period: ReportPeriod;
   windows: {
@@ -69,16 +88,25 @@ export interface SalesOverviewResponse {
   branches: SalesBranchRow[];
   /** 5 barang dengan omzet terbesar di periode berjalan. */
   top_products: SalesTopProduct[];
+  /** "day" for week, month, quarter; "month" for year. */
+  series_unit: "day" | "month";
+  /** Every day (or month) of the current period, empty ones included; the last is partial. */
+  series: SalesSeriesPoint[];
+  /** Revenue per payment method in the current period, largest first. */
+  payment_methods: SalesPaymentMethod[];
 }
 
-export const fetchSalesOverview = (params: {
-  period: ReportPeriod;
-  store_nbr?: number;
-  /** ISO 8601 dengan zona WIB, supaya backend memakai "sekarang" yang sama dengan halaman. */
-  as_of?: string;
-}): Promise<SalesOverviewResponse> =>
+/**
+ * One snapshot of the Laporan page. No `as_of`: the server counts up to its own
+ * "now" and returns it, so every number on the page shares one cutoff.
+ */
+export const fetchSalesOverview = (
+  params: { period: ReportPeriod; store_nbr?: number },
+  options: { signal?: AbortSignal } = {},
+): Promise<SalesOverviewResponse> =>
   api<SalesOverviewResponse>("/reporting/sales-overview", {
     query: toQuery(params),
+    signal: options.signal,
   });
 
 export interface TemplateInfo {

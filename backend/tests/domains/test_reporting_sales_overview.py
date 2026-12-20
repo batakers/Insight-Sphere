@@ -4,9 +4,14 @@ Data tetap. Jam "sekarang" dibekukan di Jumat 18 Des 2026 14.30 WIB. Semua angka
 diharapkan dihitung tangan di komentar fixture dan ditulis sebagai angka jadi, tidak
 memakai kode service.
 
-Aturan pembanding: periode sebelumnya yang sejenis, sepanjang waktu yang sudah berjalan.
-1-18 Des sampai 14.30 dibandingkan dengan 1-18 Nov sampai 14.30. Kalau periode sebelumnya
-lebih pendek (31 Mar -> Februari), pembandingnya seluruh periode sebelumnya.
+Aturan pembanding: periode sebelumnya yang sejenis, pada posisi kalender yang sama: bulan
+ke-n di dalam periode, tanggal yang sama (dipotong ke panjang bulan itu), dan jam yang sama.
+1-18 Des sampai 14.30 dibandingkan dengan 1-18 Nov sampai 14.30; kuartal 4 sampai 18 Des
+dengan 1 Jul-18 Sep. Kalau tanggalnya dipotong (31 Mar -> Februari), hari terakhir itu
+dihitung sehari penuh. Minggu tetap memakai hari yang sama dalam minggu.
+
+Semua angka periode berjalan (total, cabang, seri, metode bayar) diambil dari satu query,
+jadi jumlahnya selalu sama.
 """
 from datetime import date, datetime, time
 
@@ -31,14 +36,14 @@ def frozen_now(monkeypatch):
     return AS_OF
 
 
-def _sale(db, store_nbr: int, day: date, hhmm: str, amount: float, items=()):
+def _sale(db, store_nbr: int, day: date, hhmm: str, amount: float, items=(), method: str = "CASH"):
     """Satu transaksi dengan tanggal dan jam WIB yang ditulis langsung."""
     transaction = Transaction(
         store_nbr=store_nbr,
         date=day,
         time=time.fromisoformat(hhmm),
         total_amount=float(amount),
-        payment_method="CASH",
+        payment_method=method,
     )
     db.add(transaction)
     db.flush()
@@ -88,11 +93,11 @@ def report_data(db_session):
     Cabang 2 "Rawamangun" (aktif):
       - 15 Jun 2025 12.00 17.000; 18 Des 2025 14.30 11.000; 18 Des 2025 14.31 13.000.
       - 5 Nov 11.00 80.000; 30 Nov 20.00 40.000.
-      - 2 Des 11.00 90.000 (Fotokopi 450 x 200); 17 Des 23.59 45.000 (Map 1 x 45.000).
+      - 2 Des 11.00 90.000 QRIS (Fotokopi 450 x 200); 17 Des 23.59 45.000 (Map 1 x 45.000).
     Cabang 3 "Bekasi Timur" (aktif): 5 Des 10.00 15.000 (Jilid 3 x 5.000).
     Cabang 4 "Matraman" (aktif): tanpa transaksi.
-    Cabang 5 "Kisaran" (nonaktif): 3 Des 10.00 500.000 (Tinta 5 x 100.000). Omzetnya tetap
-      dihitung, karena penjualannya sungguh terjadi.
+    Cabang 5 "Kisaran" (nonaktif): 3 Des 10.00 500.000 QRIS (Tinta 5 x 100.000). Omzetnya
+      tetap dihitung, karena penjualannya sungguh terjadi. Selain dua transaksi itu, semua Tunai.
 
     Bulan ini (1-18 Des 14.30) vs 1-18 Nov 14.30, bulan lalu penuh 1-30 Nov:
       cabang 1: 120.000 + 60.000 + 30.000 = 210.000 (3) | 100.000 + 50.000 = 150.000 (2)
@@ -132,12 +137,12 @@ def report_data(db_session):
     _sale(db, 2, date(2025, 12, 18), "14:31", 13_000)
     _sale(db, 2, date(2026, 11, 5), "11:00", 80_000)
     _sale(db, 2, date(2026, 11, 30), "20:00", 40_000)
-    _sale(db, 2, date(2026, 12, 2), "11:00", 90_000, [(p["Fotokopi"], 450, 200)])
+    _sale(db, 2, date(2026, 12, 2), "11:00", 90_000, [(p["Fotokopi"], 450, 200)], method="QRIS")
     _sale(db, 2, date(2026, 12, 17), "23:59", 45_000, [(p["Map"], 1, 45_000)])
 
     # Cabang 3 dan 5
     _sale(db, 3, date(2026, 12, 5), "10:00", 15_000, [(p["Jilid"], 3, 5_000)])
-    _sale(db, 5, date(2026, 12, 3), "10:00", 500_000, [(p["Tinta"], 5, 100_000)])
+    _sale(db, 5, date(2026, 12, 3), "10:00", 500_000, [(p["Tinta"], 5, 100_000)], method="QRIS")
 
     db.commit()
 
@@ -169,7 +174,9 @@ def test_sales_overview_requires_login(client):
 def test_sales_overview_returns_expected_shape(admin_client, report_data):
     data = _get(admin_client)
 
-    assert set(data) == {"as_of", "period", "windows", "totals", "branches", "top_products"}
+    assert set(data) == {
+        "as_of", "period", "windows", "totals", "branches", "top_products", "series_unit", "series", "payment_methods",
+    }
     assert data["as_of"] == "2026-12-18T14:30:00+07:00"
     assert data["period"] == "month"  # bawaan
     assert set(data["windows"]) == {"current", "compare", "previous"}
@@ -177,6 +184,8 @@ def test_sales_overview_returns_expected_shape(admin_client, report_data):
     assert set(data["totals"]["current"]) == {"revenue", "transactions", "average_ticket"}
     assert set(data["branches"][0]) == {"store_nbr", "name", "is_active", "current", "compare"}
     assert set(data["top_products"][0]) == {"product_id", "name", "revenue", "quantity", "share_of_top"}
+    assert set(data["series"][0]) == {"key", "date_from", "revenue", "transactions", "is_partial"}
+    assert set(data["payment_methods"][0]) == {"method", "revenue", "transactions"}
 
 
 # ---------------------------------------------------------------------------
@@ -202,14 +211,14 @@ def test_month_compares_same_elapsed_time_of_last_month(admin_client, report_dat
             ("2026-12-07", "2026-12-11", "14:30:00"),
             ("2026-12-07", "2026-12-13", None),
         ),
-        # Kuartal 4: 1 Okt + 78 hari = 18 Des. Kuartal 3: 1 Jul + 78 hari = 17 Sep.
+        # Kuartal 4, bulan ke-3 tanggal 18 -> kuartal 3, bulan ke-3 (September) tanggal 18.
         (
             "quarter", "2026-12-18T14:30:00+07:00",
             ("2026-10-01", "2026-12-18", "14:30:00"),
-            ("2026-07-01", "2026-09-17", "14:30:00"),
+            ("2026-07-01", "2026-09-18", "14:30:00"),
             ("2026-07-01", "2026-09-30", None),
         ),
-        # 1 Jan 2026 + 351 hari = 18 Des 2026; 1 Jan 2025 + 351 hari = 18 Des 2025.
+        # Tahun: bulan dan tanggal yang sama setahun sebelumnya.
         (
             "year", "2026-12-18T14:30:00+07:00",
             ("2026-01-01", "2026-12-18", "14:30:00"),
@@ -230,12 +239,45 @@ def test_month_compares_same_elapsed_time_of_last_month(admin_client, report_dat
             ("2026-02-01", "2026-02-28", "14:30:00"),
             ("2026-02-01", "2026-02-28", None),
         ),
-        # Kuartal 3 berisi 92 hari, kuartal 2 hanya 91: 30 Sep dibandingkan seluruh kuartal 2.
+        # 30 Sep (kuartal 3, bulan ke-3) -> 30 Jun, bulan ke-3 kuartal 2, sampai jam yang sama.
         (
             "quarter", "2026-09-30T10:00:00+07:00",
             ("2026-07-01", "2026-09-30", "10:00:00"),
+            ("2026-04-01", "2026-06-30", "10:00:00"),
             ("2026-04-01", "2026-06-30", None),
-            ("2026-04-01", "2026-06-30", None),
+        ),
+        # 31 Mar (kuartal 1, bulan ke-3) -> 31 Des, jadi hampir seluruh kuartal 4.
+        (
+            "quarter", "2026-03-31T14:30:00+07:00",
+            ("2026-01-01", "2026-03-31", "14:30:00"),
+            ("2025-10-01", "2025-12-31", "14:30:00"),
+            ("2025-10-01", "2025-12-31", None),
+        ),
+        # 31 Mei (kuartal 2, bulan ke-2) -> Februari hanya 28 hari: 28 Feb sehari penuh.
+        (
+            "quarter", "2026-05-31T14:30:00+07:00",
+            ("2026-04-01", "2026-05-31", "14:30:00"),
+            ("2026-01-01", "2026-02-28", None),
+            ("2026-01-01", "2026-03-31", None),
+        ),
+        (
+            "year", "2025-12-31T14:30:00+07:00",
+            ("2025-01-01", "2025-12-31", "14:30:00"),
+            ("2024-01-01", "2024-12-31", "14:30:00"),
+            ("2024-01-01", "2024-12-31", None),
+        ),
+        (
+            "year", "2025-03-01T14:30:00+07:00",
+            ("2025-01-01", "2025-03-01", "14:30:00"),
+            ("2024-01-01", "2024-03-01", "14:30:00"),
+            ("2024-01-01", "2024-12-31", None),
+        ),
+        # 29 Feb 2028 -> 2027 tidak punya 29 Feb: 28 Feb 2027 sehari penuh.
+        (
+            "year", "2028-02-29T14:30:00+07:00",
+            ("2028-01-01", "2028-02-29", "14:30:00"),
+            ("2027-01-01", "2027-02-28", None),
+            ("2027-01-01", "2027-12-31", None),
         ),
         # Awal tahun: minggu ini dimulai Senin 29 Des 2025, kuartal lalu di tahun sebelumnya.
         (
@@ -252,15 +294,18 @@ def test_month_compares_same_elapsed_time_of_last_month(admin_client, report_dat
         ),
     ],
 )
-def test_windows_for_each_period(admin_client, period, as_of, current, compare, previous):
-    windows = admin_client.get(URL, params={"period": period, "as_of": as_of}).json()["windows"]
+def test_windows_for_each_period(period, as_of, current, compare, previous):
+    """Fungsi jendela langsung, supaya tanggal di luar batas `as_of` API (2028) juga bisa dicek."""
+    from domains.reporting.models import ExportPeriod
+    from domains.reporting.service import sales_windows
+
+    windows = sales_windows(datetime.fromisoformat(as_of).astimezone(WIB), ExportPeriod(period))
 
     def as_tuple(window):
-        return (window["date_from"], window["date_to"], window["until"])
+        until = window.until.isoformat() if window.until else None
+        return (window.date_from.isoformat(), window.date_to.isoformat(), until)
 
-    assert as_tuple(windows["current"]) == current
-    assert as_tuple(windows["compare"]) == compare
-    assert as_tuple(windows["previous"]) == previous
+    assert [as_tuple(window) for window in windows] == [current, compare, previous]
 
 
 # ---------------------------------------------------------------------------
@@ -315,8 +360,8 @@ def test_month_totals_include_every_branch_with_sales(admin_client, report_data)
         # 14-18 Des: 18 Des 14.30 30.000 + 17 Des 45.000; 7-11 Des: 10 Des 60.000; 7-13 Des sama.
         ("week", (75_000.0, 2), (60_000.0, 1), (60_000.0, 1)),
         # Kuartal 4: cabang 1 999.000 + 420.000 + 210.000 (8), cabang 2 120.000 + 135.000 (4),
-        # cabang 3 15.000 (1), cabang 5 500.000 (1). 1 Jul-17 Sep 14.30: 7.000 + 10.000.
-        ("quarter", (2_399_000.0, 14), (17_000.0, 2), (42_000.0, 4)),
+        # cabang 3 15.000 (1), cabang 5 500.000 (1). 1 Jul-18 Sep 14.30: 7.000 + 10.000 + 20.000.
+        ("quarter", (2_399_000.0, 14), (37_000.0, 3), (42_000.0, 4)),
         # 2026: kuartal 3 (42.000, 4) + kuartal 4. 2025 sampai 18 Des 14.30: 17.000 + 11.000.
         ("year", (2_441_000.0, 18), (28_000.0, 2), (41_000.0, 3)),
     ],
@@ -509,7 +554,9 @@ def test_query_count_does_not_grow_with_branches(db_session, report_data):
     all_branches = _count_queries(db_session, store_nbr=None)
 
     assert one_branch == all_branches
-    assert all_branches <= 3  # cabang aktif, omzet per cabang untuk tiga jendela, terlaris
+    # Cabang aktif, periode berjalan per cabang/tanggal/metode bayar, pembanding dan periode
+    # sebelumnya per cabang, terlaris. Seri dan metode bayar tidak menambah query.
+    assert all_branches <= 4
 
 
 # ---------------------------------------------------------------------------
@@ -554,3 +601,123 @@ def test_without_as_of_uses_now_wib(admin_client, report_data):
 
     assert data["as_of"] == "2026-12-18T14:30:00+07:00"
     assert _figures(data["totals"]["current"]) == (860_000.0, 7)
+
+
+# ---------------------------------------------------------------------------
+# Satu potret: seri dan metode bayar dari query yang sama dengan total.
+# ---------------------------------------------------------------------------
+
+
+def _series(data):
+    return [(point["key"], point["revenue"], point["transactions"], point["is_partial"]) for point in data["series"]]
+
+
+def test_month_series_has_every_day_and_adds_up_to_the_total(admin_client, report_data):
+    data = _get(admin_client, period="month")
+
+    assert data["series_unit"] == "day"
+    revenue_by_day = {
+        "2026-12-01": (120_000.0, 1),
+        "2026-12-02": (90_000.0, 1),
+        "2026-12-03": (500_000.0, 1),  # cabang nonaktif tetap dihitung
+        "2026-12-05": (15_000.0, 1),
+        "2026-12-10": (60_000.0, 1),
+        "2026-12-17": (45_000.0, 1),
+        "2026-12-18": (30_000.0, 1),  # 14.30 ikut, 14.31 tidak
+    }
+    expected = [
+        (f"2026-12-{day:02d}", *revenue_by_day.get(f"2026-12-{day:02d}", (0.0, 0)), day == 18)
+        for day in range(1, 19)
+    ]
+    assert _series(data) == expected
+    assert data["series"][0]["date_from"] == "2026-12-01"
+    assert sum(point["revenue"] for point in data["series"]) == data["totals"]["current"]["revenue"]
+    assert sum(point["transactions"] for point in data["series"]) == data["totals"]["current"]["transactions"]
+
+
+def test_year_series_is_monthly_with_this_month_partial(admin_client, report_data):
+    data = _get(admin_client, period="year")
+
+    assert data["series_unit"] == "month"
+    by_month = {"2026-07": (7_000.0, 1), "2026-09": (35_000.0, 3), "2026-10": (999_000.0, 1),
+                "2026-11": (540_000.0, 6), "2026-12": (860_000.0, 7)}
+    assert _series(data) == [
+        (f"2026-{month:02d}", *by_month.get(f"2026-{month:02d}", (0.0, 0)), month == 12) for month in range(1, 13)
+    ]
+    assert data["series"][6]["date_from"] == "2026-07-01"
+    assert sum(point["revenue"] for point in data["series"]) == data["totals"]["current"]["revenue"] == 2_441_000.0
+
+
+@pytest.mark.parametrize("period", ["week", "quarter"])
+def test_other_series_add_up_to_the_total(admin_client, report_data, period):
+    data = _get(admin_client, period=period)
+
+    assert data["series_unit"] == "day"
+    assert len(data["series"]) == {"week": 5, "quarter": 79}[period]  # 14-18 Des; 1 Okt-18 Des
+    assert [point["is_partial"] for point in data["series"]].count(True) == 1
+    assert data["series"][-1]["is_partial"] is True
+    assert sum(point["revenue"] for point in data["series"]) == data["totals"]["current"]["revenue"]
+
+
+def test_month_payment_mix_adds_up_to_the_total(admin_client, report_data):
+    data = _get(admin_client, period="month")
+
+    # QRIS: 2 Des 90.000 + 3 Des 500.000. Tunai: 120.000 + 15.000 + 60.000 + 45.000 + 30.000.
+    assert data["payment_methods"] == [
+        {"method": "QRIS", "revenue": 590_000.0, "transactions": 2},
+        {"method": "CASH", "revenue": 270_000.0, "transactions": 5},
+    ]
+    assert sum(item["revenue"] for item in data["payment_methods"]) == data["totals"]["current"]["revenue"]
+
+
+def test_branch_rows_add_up_to_the_same_total_as_the_series(admin_client, report_data):
+    data = _get(admin_client, period="month")
+
+    current = data["totals"]["current"]
+    assert sum(row["current"]["revenue"] for row in data["branches"]) == current["revenue"]
+    assert sum(row["current"]["transactions"] for row in data["branches"]) == current["transactions"]
+
+
+@pytest.fixture
+def cutoff_second_sales(db_session):
+    """Cabang 1 hari ini: 14.30.00 Kopi 7.000 Tunai (tepat as_of) dan 14.30.01 Teh 9.000 QRIS."""
+    products = _products(db_session, ["Kopi", "Teh"])
+    add_branch(db_session, 1, name="Cempaka Putih")
+    _sale(db_session, 1, date(2026, 12, 18), "14:30:00", 7_000, [(products["Kopi"], 1, 7_000)])
+    _sale(db_session, 1, date(2026, 12, 18), "14:30:01", 9_000, [(products["Teh"], 1, 9_000)], method="QRIS")
+    db_session.commit()
+
+
+def test_sale_one_second_after_as_of_is_left_out_everywhere(admin_client, cutoff_second_sales):
+    data = _get(admin_client, period="month")
+
+    assert _figures(data["totals"]["current"]) == (7_000.0, 1)
+    assert [(row["store_nbr"], _figures(row["current"])) for row in data["branches"]] == [(1, (7_000.0, 1))]
+    assert _series(data)[-1] == ("2026-12-18", 7_000.0, 1, True)
+    assert sum(point["revenue"] for point in data["series"]) == 7_000.0
+    assert data["payment_methods"] == [{"method": "CASH", "revenue": 7_000.0, "transactions": 1}]
+    assert [(row["name"], row["revenue"]) for row in data["top_products"]] == [("Kopi", 7_000.0)]
+
+
+# ---------------------------------------------------------------------------
+# Unduhan: "N hari" = N tanggal, termasuk hari ini.
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("period", "first_day"),
+    [
+        ("week", date(2026, 12, 12)),  # 12-18 Des = 7 tanggal
+        ("month", date(2026, 11, 19)),  # 19 Nov-18 Des = 30 tanggal
+        ("quarter", date(2026, 9, 20)),  # 20 Sep-18 Des = 90 tanggal
+        ("year", date(2025, 12, 19)),  # 19 Des 2025-18 Des 2026 = 365 tanggal
+    ],
+)
+def test_export_period_counts_n_days_including_today(period, first_day):
+    from domains.reporting.models import ExportPeriod
+    from domains.reporting.service import _resolve_period
+
+    start, end = _resolve_period(ExportPeriod(period))
+
+    assert (start, end) == (first_day, date(2026, 12, 18))
+    assert (end - start).days + 1 == {"week": 7, "month": 30, "quarter": 90, "year": 365}[period]

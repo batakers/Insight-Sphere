@@ -16,7 +16,7 @@ export interface LaporanKpiCardsProps {
   cards: KpiCard[];
   lang: Lang;
   labels: Record<KpiId, string>;
-  /** Formats a card's value (Rupiah or count). */
+  /** Formats a card's value: `formatRupiahKpi` for money (same as Beranda), a count otherwise. */
   formatValue: (id: KpiId, value: number) => string;
   /** "Nov", "minggu lalu": the comparison period in one or two words. */
   compareLabel: string;
@@ -75,7 +75,8 @@ export function LaporanKpiCards({
             <p
               className={cn(
                 T.numberKpi,
-                "m-0 truncate",
+                // Money is never cut off: a long amount wraps at the space ("Rp" / "146.700"), never "…".
+                "m-0 break-words",
                 emptyLine ? "text-text-secondary" : "text-text-primary",
               )}
               title={card.value === null ? undefined : formatValue(card.id, card.value)}

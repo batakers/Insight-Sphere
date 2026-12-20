@@ -7,10 +7,13 @@
  * they receive. Every number is derived in `lib/laporan-view.ts`, which is
  * tested against a fixed payload (tests/ui/laporan-view.test.mjs).
  *
- * Real data only (SPEC 4.10):
- *   - KPI cards, per-branch table, Terlaris: `GET /reporting/sales-overview`.
- *   - Omzet per hari and Metode bayar: `GET /transactions/summary`.
+ * Real data only (SPEC 4.10), as one snapshot:
+ *   - Every number (KPI cards, omzet per day, per-branch table, payment mix,
+ *     Terlaris) comes from one `GET /reporting/sales-overview` answer, counted
+ *     up to the server's own "now"; the header shows that `as_of`.
  *   - Unduh laporan: `POST /reporting/export` and `GET /reporting/history`.
+ *   - Money uses `formatRupiahKpi`, the Beranda KPI formatter, so the same
+ *     amount reads the same on both pages.
  *
  * Hidden, and why (written in SPEC R7 "Hasilnya"):
  *   - Laba kotor card and column: the sale does not record each item's cost,
@@ -19,14 +22,14 @@
  *     the page shows Penjualan without a tab bar.
  *   - Layanan dan barang: services arrive in Tahap 4.
  *   - Bandingkan menu: there is one comparison (the previous period of the same
- *     type over the same elapsed time), so it is stated in the header line.
+ *     type at the same calendar position), so it is stated in the header line.
  *   - "Perkiraan isi" and "Unduh lagi" in the download panel: there is no row
  *     estimate API and past files are not stored.
  *
  * Deviations from the board, on purpose:
- *   - The download panel names the export's own range (7/30/90/365 days back
- *     from today) because `/reporting/export` does not take the page's
- *     calendar period.
+ *   - The download panel names the export's own range (the last 7/30/90/365
+ *     days including today) because `/reporting/export` does not take the
+ *     page's calendar period.
  *   - With three KPI cards, Omzet spans the first row on phones.
  */
 
@@ -39,7 +42,7 @@ import { T } from "@/app/lib/typography";
 import { useTranslation } from "@/app/i18n";
 import { useAuth } from "@/app/context/AuthContext";
 import { ROLE_SETS, hasRole } from "@/app/domain/constants";
-import { formatNumber, formatRupiah } from "@/app/lib/format";
+import { formatNumber, formatRupiah, formatRupiahKpi } from "@/app/lib/format";
 import { fetchBranches } from "@/app/lib/branch-client";
 import {
   exportReport,
@@ -52,7 +55,9 @@ import {
   type SalesOverviewResponse,
 } from "@/app/lib/reporting-client";
 import {
+  EXPORT_DAYS,
   barLabels,
+  branchSummary,
   buildBars,
   buildBranchRows,
   buildKpis,
@@ -66,6 +71,7 @@ import {
   historyWindow,
   monthName,
   monthShort,
+  pluralForm,
   quarterOf,
   screenState,
   showBranchTable,
@@ -122,8 +128,8 @@ export function LaporanPage() {
   const [period, setPeriod] = useState<ReportPeriod>("month");
   const [branchFilter, setBranchFilter] = useState<number | null>(null);
   const storeNbr = canPickBranch && branchFilter !== null ? branchFilter : undefined;
-  const { data, loading, error, retry } = useLaporanData(period, storeNbr);
-  const state = screenState({ data: data?.overview ?? null, loading, error: error !== null });
+  const { data: overview, loading, error, retry } = useLaporanData(period, storeNbr);
+  const state = screenState({ data: overview, loading, error });
 
   const branchesQuery = useQuery({
     queryKey: ["branches", "active", "laporan"],
@@ -145,21 +151,24 @@ export function LaporanPage() {
   const [exportStatus, setExportStatus] = useState<{ kind: "done" | "error"; text: string } | null>(null);
   const [openedOn] = useState(() => wibNow(new Date()).date);
 
-  const money = (value: number) => formatRupiah(value);
-  const moneyCompact = (value: number) => formatRupiah(value, { compact: true });
+  /** Shown amounts: the Beranda KPI formatter ("Rp 85.500", "Rp 1,32 jt"). */
+  const money = (value: number) => formatRupiahKpi(value);
+  /** Exact amount, for the bar readout and tooltips. */
+  const exact = (value: number) => formatRupiah(value);
   const count = (value: number) => formatNumber(value, { locale: numberLocale(lang) });
+  /** "1 transaction" / "2 transactions": the key ends in `.one` or `.other`. */
+  const plural = (key: string, value: number) => t(`${key}.${pluralForm(value)}`, { count: count(value) });
 
-  const overview = data?.overview ?? null;
-  const summary = data?.summary ?? null;
   const branchOptions = branchesQuery.data ?? [];
   const selectedBranch = branchOptions.find((branch) => branch.store_nbr === branchFilter);
 
-  /* ---------- Header line ---------- */
+  /* ---------- Header line: from the loaded payload, not from the filter ---------- */
   const branchText = (() => {
     if (!overview) return null;
-    if (selectedBranch) return selectedBranch.name;
-    if (!canPickBranch) return overview.branches[0]?.name ?? t("lap.header.own_branch");
-    return t("lap.header.branches", { count: overview.branches.length });
+    const summary = branchSummary(overview.branches);
+    if (summary.kind === "one") return summary.name;
+    if (summary.kind === "many") return t(`lap.header.branches.${pluralForm(summary.count)}`, { count: summary.count });
+    return null;
   })();
   const headerLine = overview
     ? [
@@ -181,8 +190,7 @@ export function LaporanPage() {
   /* ---------- Content ---------- */
   const compareLabel = overview ? compareShort(overview, lang, t) : "";
   const kpis = overview ? buildKpis(overview) : [];
-  const formatKpi = (id: KpiId, value: number) =>
-    id === "revenue" ? moneyCompact(value) : id === "transactions" ? count(value) : money(value);
+  const formatKpi = (id: KpiId, value: number) => (id === "transactions" ? count(value) : money(value));
   const kpiCompareTitle = (card: KpiCard) => {
     if (!overview || card.compare === null) return undefined;
     const window = overview.windows.compare;
@@ -193,7 +201,7 @@ export function LaporanPage() {
       : t("lap.kpi.compare_title_full", { range, value });
   };
 
-  const chart = overview && summary ? buildBars(summary.series, overview) : null;
+  const chart = overview ? buildBars(overview) : null;
   const labels = chart && overview ? barLabels(chart, overview.period, lang) : [];
   const labelOf = (key: string) => labels.find((label) => label.key === key);
   const peakName = (key: string) => {
@@ -204,12 +212,12 @@ export function LaporanPage() {
     return overview?.period === "quarter" ? label.long.replace(",", "") : `${label.long.split(",")[0]} ${Number(key.slice(8, 10))}`;
   };
   const untilTime = overview?.windows.current.until ? formatTime(overview.windows.current.until, lang) : "";
-  // No sale in the period: no "Rata-rata Rp 0" (SPEC 4.11, no fake zeros).
+  // `fullAverage` is null until a finished day has sales: no "Rata-rata Rp 0" (SPEC 4.11).
   const chartFacts =
-    chart && overview && chart.fullAverage !== null && overview.totals.current.transactions > 0
+    chart && chart.fullAverage !== null
       ? [
-          t(chart.unit === "month" ? "lap.chart.avg_month" : "lap.chart.avg_day", { value: moneyCompact(chart.fullAverage) }),
-          chart.peak ? t("lap.chart.peak", { label: peakName(chart.peak.key), value: moneyCompact(chart.peak.revenue) }) : null,
+          t(chart.unit === "month" ? "lap.chart.avg_month" : "lap.chart.avg_day", { value: money(chart.fullAverage) }),
+          chart.peak ? t("lap.chart.peak", { label: peakName(chart.peak.key), value: money(chart.peak.revenue) }) : null,
         ]
           .filter(Boolean)
           .join(" · ")
@@ -224,16 +232,16 @@ export function LaporanPage() {
           }),
           chart.peak && chart.lowest
             ? t("lap.chart.aria.peak", {
-                peak: `${labelOf(chart.peak.key)?.long ?? chart.peak.key} ${moneyCompact(chart.peak.revenue)}`,
-                low: `${labelOf(chart.lowest.key)?.long ?? chart.lowest.key} ${moneyCompact(chart.lowest.revenue)}`,
+                peak: `${labelOf(chart.peak.key)?.long ?? chart.peak.key} ${money(chart.peak.revenue)}`,
+                low: `${labelOf(chart.lowest.key)?.long ?? chart.lowest.key} ${money(chart.lowest.revenue)}`,
               })
             : null,
           chart.compareAverage !== null
-            ? t("lap.chart.compare", { label: compareLabel, value: moneyCompact(chart.compareAverage) })
+            ? t("lap.chart.compare", { label: compareLabel, value: money(chart.compareAverage) })
             : null,
           partialBucket
             ? t(chart.unit === "month" ? "lap.chart.partial_month" : "lap.chart.partial_day", {
-                value: moneyCompact(partialBucket.revenue),
+                value: money(partialBucket.revenue),
                 time: untilTime,
               })
             : null,
@@ -247,7 +255,7 @@ export function LaporanPage() {
       : null;
 
   const branchRows = overview ? buildBranchRows(overview.branches) : [];
-  const paymentMix = summary ? buildPaymentMix(summary.payment_methods) : [];
+  const paymentMix = overview ? buildPaymentMix(overview.payment_methods) : [];
   const topProducts = overview ? buildTopProducts(overview.top_products) : [];
   const isEmpty = state === "empty";
   const isStale = state === "stale";
@@ -264,7 +272,7 @@ export function LaporanPage() {
           id: item.id,
           format: item.export_format,
           title: `${typeLabel(item.export_type)} · ${formatDateRange(window.date_from, window.date_to, lang)}`,
-          detail: `${t("lap.dl.history_rows", { count: count(item.row_count) })} · ${formatStamp(item.created_at, lang)}`,
+          detail: `${plural("lap.dl.history_rows", item.row_count)} · ${formatStamp(item.created_at, lang)}`,
         };
       })
     : historyQuery.isError
@@ -282,7 +290,7 @@ export function LaporanPage() {
         store_nbr: storeNbr,
       });
       saveBlobAsFile(result.blob, result.filename);
-      setExportStatus({ kind: "done", text: t("lap.dl.done", { count: count(result.rowCount) }) });
+      setExportStatus({ kind: "done", text: plural("lap.dl.done", result.rowCount) });
       void queryClient.invalidateQueries({ queryKey: ["reporting", "history"] });
     } catch {
       setExportStatus({ kind: "error", text: t("lap.dl.failed") });
@@ -383,7 +391,7 @@ export function LaporanPage() {
         <div role="alert" className="flex items-center gap-3 rounded-2xl bg-danger-bg py-2 pr-2 pl-4">
           <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-danger-text" />
           <p className={cn(T.body, "m-0 min-w-0 flex-1 text-text-primary")}>
-            <span className="font-medium">{t(error === "offline" ? "lap.error.offline" : "lap.error.server")}</span>
+            <span className="font-medium">{t(`lap.error.${error}`)}</span>
             {overview && <> {t("lap.error.since", { time: lastTime })}</>}
           </p>
           <button
@@ -406,7 +414,7 @@ export function LaporanPage() {
         >
           {state === "loading" && <LaporanSkeleton label={t("lap.status.loading", { period: t(`lap.preset.${period}`) })} />}
 
-          {overview && summary && chart && (
+          {overview && chart && (
             <>
               <LaporanKpiCards
                 cards={kpis}
@@ -433,16 +441,16 @@ export function LaporanPage() {
                 facts={chartFacts}
                 compareLegend={
                   chart.compareAverage !== null
-                    ? t("lap.chart.compare", { label: compareLabel, value: moneyCompact(chart.compareAverage) })
+                    ? t("lap.chart.compare", { label: compareLabel, value: money(chart.compareAverage) })
                     : null
                 }
                 partialChip={t(chart.unit === "month" ? "lap.chart.partial_month" : "lap.chart.partial_day", {
-                  value: moneyCompact(partialBucket?.revenue ?? 0),
+                  value: money(partialBucket?.revenue ?? 0),
                   time: untilTime,
                 })}
-                barTitle={(index) => {
+                barText={(index) => {
                   const bucket = chart.buckets[index];
-                  const parts = [labels[index]?.long ?? bucket.key, money(bucket.revenue)];
+                  const parts = [labels[index]?.long ?? bucket.key, exact(bucket.revenue)];
                   if (bucket.isEmpty) parts.push(t("lap.chart.no_sales"));
                   if (bucket.isPartial) parts.push(t("lap.chart.until", { time: untilTime }));
                   return parts.join(" · ");
@@ -484,9 +492,9 @@ export function LaporanPage() {
                   inactiveLabel={t("lap.branch.inactive")}
                   compareLabel={compareLabel}
                   formatMoney={money}
-                  formatMoneyCompact={moneyCompact}
+                  formatMoneyCompact={money}
                   formatCount={count}
-                  transactionsText={(value) => t("lap.branch.transactions_count", { count: count(value) })}
+                  transactionsText={(value) => plural("lap.branch.transactions_count", value)}
                   averageText={(value) => t("lap.branch.average", { value })}
                   srUp={t("lap.delta.up")}
                   srDown={t("lap.delta.down")}
@@ -498,14 +506,14 @@ export function LaporanPage() {
                   mix={paymentMix}
                   title={t("lap.pay.title")}
                   labels={{ cash: t("lap.pay.cash"), qris: t("lap.pay.qris"), other: t("lap.pay.other") }}
-                  formatMoney={moneyCompact}
-                  countText={(value) => t("lap.branch.transactions_count", { count: count(value) })}
+                  formatMoney={money}
+                  countText={(value) => plural("lap.branch.transactions_count", value)}
                   emptyText={t("lap.pay.empty")}
                 />
                 <TopProductsCard
                   rows={topProducts}
                   title={t("lap.top.title")}
-                  formatMoney={moneyCompact}
+                  formatMoney={money}
                   soldText={(value) => t("lap.top.sold", { count: count(value) })}
                   emptyText={t("lap.top.empty")}
                 />
@@ -527,7 +535,11 @@ export function LaporanPage() {
                 setExportType(type);
                 setExportStatus(null);
               }}
-              periods={EXPORT_PERIODS.map((item) => ({ period: item, label: t(`lap.dl.range.${item}`) }))}
+              periods={EXPORT_PERIODS.map((item) => ({
+                period: item,
+                label: count(EXPORT_DAYS[item]),
+                ariaLabel: t("lap.dl.range_days", { count: count(EXPORT_DAYS[item]) }),
+              }))}
               selectedPeriod={exportPeriod}
               onPeriodChange={(item) => {
                 setExportPeriodChoice(item);

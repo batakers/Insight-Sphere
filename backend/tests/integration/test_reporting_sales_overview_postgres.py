@@ -1,4 +1,4 @@
-"""Query laporan penjualan (R7) jalan di Postgres: potongan jam kolom TIME, CASE per jendela, terlaris."""
+"""Query laporan penjualan (R7) jalan di Postgres: potongan jam kolom TIME, CASE per jendela, seri, metode bayar."""
 
 from __future__ import annotations
 
@@ -17,13 +17,16 @@ from domains.sales.models import Transaction, TransactionItem
 AS_OF = datetime(2026, 12, 18, 14, 30, tzinfo=WIB)  # Jumat
 
 
-def _sale(session: Session, store_nbr: int, day: date, hhmm: str, amount: float, product=None, quantity: int = 1):
+def _sale(
+    session: Session, store_nbr: int, day: date, hhmm: str, amount: float, product=None, quantity: int = 1,
+    method: str = "CASH",
+):
     transaction = Transaction(
         store_nbr=store_nbr,
         date=day,
         time=time.fromisoformat(hhmm),
         total_amount=amount,
-        payment_method="CASH",
+        payment_method=method,
     )
     session.add(transaction)
     session.flush()
@@ -57,8 +60,8 @@ def test_sales_overview_on_postgres(pg_session: Session):
     _sale(pg_session, store_nbr, date(2026, 11, 18), "14:30", 10_000)
     _sale(pg_session, store_nbr, date(2026, 11, 18), "14:31", 7_000)
     _sale(pg_session, store_nbr, date(2026, 11, 30), "23:59", 3_000)
-    # 1-18 Des sampai 14.30: Kertas 100k, Pulpen 30k. 18 Des 14.31 sesudah as_of.
-    _sale(pg_session, store_nbr, date(2026, 12, 1), "00:00", 100_000, kertas, 2)
+    # 1-18 Des sampai 14.30: Kertas 100k (QRIS), Pulpen 30k. 18 Des 14.31 sesudah as_of.
+    _sale(pg_session, store_nbr, date(2026, 12, 1), "00:00", 100_000, kertas, 2, method="QRIS")
     _sale(pg_session, store_nbr, date(2026, 12, 18), "14:30", 30_000, pulpen, 6)
     _sale(pg_session, store_nbr, date(2026, 12, 18), "14:31", 50_000, kertas, 1)
 
@@ -73,3 +76,18 @@ def test_sales_overview_on_postgres(pg_session: Session):
         ("Kertas", 100_000.0, 2, 1.0),
         ("Pulpen", 30_000.0, 6, 0.3),
     ]
+    assert data.series_unit == "day"
+    assert len(data.series) == 18
+    assert [(s.key, s.revenue, s.is_partial) for s in data.series if s.revenue] == [
+        ("2026-12-01", 100_000.0, False),
+        ("2026-12-18", 30_000.0, True),
+    ]
+    assert sum(s.revenue for s in data.series) == data.totals.current.revenue
+    assert [(m.method, m.revenue, m.transactions) for m in data.payment_methods] == [
+        ("QRIS", 100_000.0, 1),
+        ("CASH", 30_000.0, 1),
+    ]
+
+    year = get_sales_overview(pg_session, period="year", store_nbr=store_nbr, as_of=AS_OF)
+    assert year.series_unit == "month"
+    assert [(s.key, s.revenue) for s in year.series if s.revenue] == [("2026-11", 60_000.0), ("2026-12", 130_000.0)]

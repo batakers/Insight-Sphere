@@ -45,20 +45,48 @@ def list_active_branches(db: Session, store_nbr: Optional[int] = None):
     return query.order_by(Branch.store_nbr.asc()).all()
 
 
-def sales_by_branch(
-    db: Session,
-    current: Window,
-    compare: Window,
-    previous: Window,
-    store_nbr: Optional[int] = None,
-):
-    """Omzet dan jumlah transaksi per cabang untuk tiga jendela sekaligus.
+def current_sales(db: Session, window: Window, store_nbr: Optional[int] = None):
+    """Periode berjalan per cabang, tanggal, dan metode bayar, dalam satu query.
 
-    Baris: store_nbr, name, is_active, deleted_at, lalu revenue/transactions untuk
-    `current`, `compare`, dan `previous`. Cabang tanpa transaksi di ketiga jendela tidak
-    punya baris. Cabang nonaktif tetap ikut, karena penjualannya sungguh terjadi.
+    Satu-satunya sumber angka periode berjalan: total, baris cabang, seri per hari atau per
+    bulan, dan metode bayar dijumlah dari baris ini, jadi tidak bisa saling beda walau ada
+    checkout di antara query. Baris: store_nbr, name, is_active, deleted_at, date,
+    payment_method, revenue, transactions. Barisnya sudah teragregasi (paling banyak cabang
+    x hari x metode), tidak memuat transaksi satu per satu.
     """
-    windows = {"current": current, "compare": compare, "previous": previous}
+    query = (
+        db.query(
+            Transaction.store_nbr.label("store_nbr"),
+            Branch.name.label("name"),
+            Branch.is_active.label("is_active"),
+            Branch.deleted_at.label("deleted_at"),
+            Transaction.date.label("date"),
+            Transaction.payment_method.label("payment_method"),
+            func.sum(Transaction.total_amount).label("revenue"),
+            func.count(Transaction.id).label("transactions"),
+        )
+        .join(Branch, Branch.store_nbr == Transaction.store_nbr)
+        .filter(_in_window(window))
+    )
+    if store_nbr is not None:
+        query = query.filter(Transaction.store_nbr == store_nbr)
+    return query.group_by(
+        Transaction.store_nbr,
+        Branch.name,
+        Branch.is_active,
+        Branch.deleted_at,
+        Transaction.date,
+        Transaction.payment_method,
+    ).all()
+
+
+def sales_by_branch(db: Session, windows: dict[str, Window], store_nbr: Optional[int] = None):
+    """Omzet dan jumlah transaksi per cabang untuk beberapa jendela sekaligus.
+
+    Baris: store_nbr, name, is_active, deleted_at, lalu `<nama>_revenue` dan
+    `<nama>_transactions` untuk setiap jendela di `windows`. Cabang tanpa transaksi di semua
+    jendela tidak punya baris. Cabang nonaktif tetap ikut, karena penjualannya sungguh terjadi.
+    """
     columns = []
     for name, window in windows.items():
         condition = _in_window(window)
