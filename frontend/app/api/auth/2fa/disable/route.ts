@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getAuthCookie, getBackendUrl } from "@/app/lib/auth-cookie";
+import { getAuthCookie, getBackendUrl, backendFetch } from "@/app/lib/auth-cookie";
 
 export async function POST(request: NextRequest) {
   const token = await getAuthCookie();
@@ -16,7 +16,7 @@ export async function POST(request: NextRequest) {
 
   let backendResponse: Response;
   try {
-    backendResponse = await fetch(`${getBackendUrl()}/auth/2fa/disable`, {
+    backendResponse = await backendFetch(`${getBackendUrl()}/auth/2fa/disable`, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${token}`,
@@ -24,7 +24,6 @@ export async function POST(request: NextRequest) {
         Accept: "application/json",
       },
       body: JSON.stringify(body),
-      cache: "no-store",
     });
   } catch (err) {
     console.error("[/api/auth/2fa/disable] Backend unreachable:", err);

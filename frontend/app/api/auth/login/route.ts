@@ -14,7 +14,7 @@
  */
 
 import { NextRequest, NextResponse } from "next/server";
-import { clearAuthCookie, getBackendUrl } from "@/app/lib/auth-cookie";
+import { clearAuthCookie, getBackendUrl, backendFetch } from "@/app/lib/auth-cookie";
 import { completeSignIn } from "@/app/lib/auth-session";
 
 interface LoginRequestBody {
@@ -58,16 +58,15 @@ export async function POST(request: NextRequest) {
 
   let backendResponse: Response;
   try {
-    backendResponse = await fetch(`${getBackendUrl()}/auth/login`, {
+    backendResponse = await backendFetch(`${getBackendUrl()}/auth/login`, {
       method: "POST",
       headers: {
         "Content-Type": "application/x-www-form-urlencoded",
         Accept: "application/json",
       },
       body: formData.toString(),
-      // Forward real client IP ke backend untuk audit trail yg akurat.
-      // Next sudah strip dulu, kita restore dengan header forwarded-for.
-      // (Best-effort; jika Vercel/Railway, LB sudah set X-Forwarded-For.)
+      // IP browser dan rahasia proxy ikut lewat backendFetch(): backend memakainya
+      // untuk batas percobaan login per IP dan riwayat masuk.
     });
   } catch (err) {
     console.error("[/api/auth/login] Backend unreachable:", err);

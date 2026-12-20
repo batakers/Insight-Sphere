@@ -1,0 +1,135 @@
+"""`scripts/create_admin.py`: username dari argumen, PIN lewat getpass, promote hanya dengan --promote.
+
+Dulu skrip ini memakai username dan PIN 4 angka yang ditulis di kode, dan diam-diam
+menjadikan user yang sudah ada sebagai admin.
+"""
+import bcrypt
+import pytest
+
+from domains.identity import service
+from domains.identity.constants import ROLE_ADMIN
+from domains.identity.models import User
+from scripts import create_admin
+
+PIN = "482615"
+
+
+@pytest.fixture(autouse=True)
+def _cheap_hash(monkeypatch):
+    monkeypatch.setattr(
+        service,
+        "get_pin_hash",
+        lambda pin: bcrypt.hashpw(pin.encode("utf-8"), bcrypt.gensalt(rounds=4)).decode("utf-8"),
+    )
+
+
+def _prompt(*answers):
+    replies = iter(answers)
+    asked = []
+
+    def prompt(question):
+        asked.append(question)
+        return next(replies)
+
+    prompt.asked = asked
+    return prompt
+
+
+def test_username_is_a_required_argument(capsys):
+    with pytest.raises(SystemExit):
+        create_admin.parse_args([])
+    with pytest.raises(SystemExit):
+        create_admin.parse_args(["   "])
+
+    args = create_admin.parse_args(["pemilik_toko"])
+    assert args.username == "pemilik_toko"
+    assert args.promote is False
+    assert create_admin.parse_args(["pemilik_toko", "--promote"]).promote is True
+
+
+def test_pin_is_asked_twice_and_returned():
+    prompt = _prompt(PIN, PIN)
+
+    assert create_admin.read_pin(prompt) == PIN
+    assert len(prompt.asked) == 2
+
+
+@pytest.mark.parametrize("pin", ["123", "1234567", "12a4", "", " 1234"])
+def test_pin_must_be_4_to_6_digits(pin):
+    with pytest.raises(create_admin.AdminScriptError, match="4"):
+        create_admin.read_pin(_prompt(pin, pin))
+
+
+def test_pins_must_match():
+    with pytest.raises(create_admin.AdminScriptError, match="tidak sama"):
+        create_admin.read_pin(_prompt(PIN, "482616"))
+
+
+def test_creates_a_new_admin(db_session):
+    outcome = create_admin.create_or_promote(db_session, username="admin_baru", pin=PIN, promote=False)
+
+    user = db_session.query(User).filter(User.username == "admin_baru").one()
+    assert outcome == "created"
+    assert user.role == ROLE_ADMIN
+    assert service.verify_pin(PIN, user.pin_hash)
+
+
+def test_existing_user_is_not_promoted_without_the_flag(db_session):
+    db_session.add(User(username="kasir_lama", pin_hash=service.get_pin_hash("1111"), role="cashier", full_name="x"))
+    db_session.commit()
+
+    with pytest.raises(create_admin.AdminScriptError, match="--promote"):
+        create_admin.create_or_promote(db_session, username="kasir_lama", pin=PIN, promote=False)
+
+    user = db_session.query(User).filter(User.username == "kasir_lama").one()
+    assert user.role == "cashier"
+    assert service.verify_pin("1111", user.pin_hash)
+
+
+def test_existing_user_is_promoted_with_the_flag(db_session):
+    db_session.add(User(username="pemilik_lama", pin_hash=service.get_pin_hash("1111"), role="owner", full_name="x"))
+    db_session.commit()
+
+    outcome = create_admin.create_or_promote(db_session, username="pemilik_lama", pin=PIN, promote=True)
+
+    user = db_session.query(User).filter(User.username == "pemilik_lama").one()
+    assert outcome == "promoted"
+    assert user.role == ROLE_ADMIN
+    assert service.verify_pin(PIN, user.pin_hash)
+
+
+class _Borrowed:
+    """Sesi test yang dipinjamkan ke main(): rollback/close tidak menyentuh transaksi fixture."""
+
+    def __init__(self, session):
+        self._session = session
+
+    def __getattr__(self, name):
+        return getattr(self._session, name)
+
+    def rollback(self):
+        pass
+
+    def close(self):
+        pass
+
+
+def test_main_never_prints_the_pin(db_session, capsys):
+    borrowed = lambda: _Borrowed(db_session)  # noqa: E731
+    ok = create_admin.main(["admin_cetak"], prompt=_prompt(PIN, PIN), session_factory=borrowed)
+    refused = create_admin.main(["admin_cetak"], prompt=_prompt(PIN, PIN), session_factory=borrowed)
+
+    output = capsys.readouterr()
+    assert ok == 0
+    assert refused == 1
+    assert PIN not in output.out + output.err
+    assert "--promote" in output.err
+
+
+def test_script_has_no_hardcoded_credentials():
+    source = create_admin.__file__
+    text = open(source, encoding="utf-8").read()
+
+    assert "getpass" in text
+    assert '"1234"' not in text and "'1234'" not in text
+    assert 'admin_username = "' not in text

@@ -15,7 +15,7 @@
  */
 
 import { NextRequest, NextResponse } from "next/server";
-import { clearAuthCookie, getBackendUrl } from "@/app/lib/auth-cookie";
+import { clearAuthCookie, getBackendUrl, backendFetch } from "@/app/lib/auth-cookie";
 import { completeSignIn } from "@/app/lib/auth-session";
 
 interface VerifyRequestBody {
@@ -42,11 +42,10 @@ export async function POST(request: NextRequest) {
 
   let backendResponse: Response;
   try {
-    backendResponse = await fetch(`${getBackendUrl()}/auth/login/verify-2fa`, {
+    backendResponse = await backendFetch(`${getBackendUrl()}/auth/login/verify-2fa`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify({ challenge_token: challengeToken, code }),
-      cache: "no-store",
     });
   } catch (err) {
     console.error("[/api/auth/login/verify-2fa] Backend unreachable:", err);

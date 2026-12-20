@@ -23,6 +23,7 @@ from jose import JWTError, jwt
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import JSONResponse, Response
 
+from core.client_ip import client_ip
 from core.config import settings
 from core.database import SessionLocal, get_db
 from domains.identity import mirror_service
@@ -50,15 +51,9 @@ def _is_allowed(path: str, allowed: Iterable[str]) -> bool:
     return any(path == prefix or path.startswith(prefix + "/") for prefix in allowed)
 
 
-def _extract_client_meta(request: Request) -> tuple[str | None, str | None]:
-    """Ambil IP & User-Agent. Prefer X-Forwarded-For (paling kiri)."""
-    forwarded = request.headers.get("x-forwarded-for")
-    if forwarded:
-        ip = forwarded.split(",")[0].strip() or None
-    else:
-        ip = request.client.host if request.client else None
-    user_agent = request.headers.get("user-agent")
-    return ip, user_agent
+def _extract_client_meta(request: Request) -> tuple[str, str | None]:
+    """IP tepercaya (`core.client_ip`) & User-Agent. X-Forwarded-For tidak dipercaya."""
+    return client_ip(request), request.headers.get("user-agent")
 
 
 class MirrorReadOnlyMiddleware(BaseHTTPMiddleware):

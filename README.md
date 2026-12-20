@@ -35,6 +35,12 @@ driver otomatis dipakai dengan psycopg2 (`postgresql+psycopg2://`).
 
 Frontend: salin `frontend/.env.local.example` menjadi `frontend/.env.local`.
 
+`PROXY_SHARED_SECRET` boleh kosong di lokal: backend lalu memakai IP server Next untuk batas
+login per IP (dibagi semua pengguna), dan batas 10 gagal per username tetap berlaku. Di staging dan
+produksi isi nilai acak (minimal 32 karakter; yang lebih pendek diabaikan) yang sama di backend dan
+frontend. Backend tetap menyala tanpa itu, tetapi batas per IP tetap dibagi semua pengguna sampai kedua
+server memakai nilai yang sama, dan backend mencatat CRITICAL saat start (lihat Deploy staging).
+
 ### 2a. Semua lewat Docker Compose
 
 ```bash
@@ -144,6 +150,7 @@ diisi di dashboard masing-masing layanan, jangan di-commit.
 | `SECRET_KEY` | Nilai acak, minimal 32 karakter |
 | `REDIS_URL` | URL Upstash |
 | `FRONTEND_URL` | URL Vercel |
+| `PROXY_SHARED_SECRET` | Nilai acak, minimal 32 karakter; sama persis dengan di Vercel. Backend tetap menyala tanpa itu, tetapi batas login per IP dibagi semua pengguna dan log mencatat CRITICAL saat start (sudah dideklarasikan di `render.yaml`, nilainya diisi di dashboard) |
 
 **2. Migrasi database.** Arahkan `DATABASE_URL` ke Neon, lalu jalankan:
 
@@ -151,9 +158,16 @@ diisi di dashboard masing-masing layanan, jangan di-commit.
 cd backend && alembic upgrade head
 ```
 
+Admin pertama (database baru): `cd backend && python -m scripts.create_admin <username>`. PIN ditanya
+dua kali dan tidak ditampilkan; `--promote` hanya dipakai untuk menjadikan user yang sudah ada admin.
+
 **3. Frontend (Vercel).** Root directory `frontend`, install `npm ci`, build `npm run build`.
-Isi `BACKEND_INTERNAL_URL` dan `NEXT_PUBLIC_API_URL` dengan URL Render, dan
-`NEXT_PUBLIC_ENABLE_QUERY_DEVTOOLS` dengan `false`.
+Isi `BACKEND_INTERNAL_URL` dan `NEXT_PUBLIC_API_URL` dengan URL Render,
+`NEXT_PUBLIC_ENABLE_QUERY_DEVTOOLS` dengan `false`, dan `PROXY_SHARED_SECRET` (server-only, tanpa
+`NEXT_PUBLIC_`) dengan nilai yang sama seperti di Render. Tanpa rahasia ini backend tidak bisa
+membedakan IP browser, jadi batas 5 login per menit dibagi semua pengguna; server Next mencatat error
+sekali di log. Kalau nilainya beda dengan di Render, backend mencatat peringatan "does not match
+PROXY_SHARED_SECRET".
 
 **4. Cek setelah deploy:**
 

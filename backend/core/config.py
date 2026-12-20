@@ -47,6 +47,16 @@ class Settings(BaseSettings):
     APP_NAME: str = "InsightSphere"
     FRONTEND_URL: str = ""
 
+    # ---- Proxy Next → backend ----
+    # Rahasia bersama dengan server Next (env `PROXY_SHARED_SECRET` yang sama di
+    # frontend). Hanya permintaan yang membawanya di `X-Ritma-Proxy-Secret` yang
+    # boleh menyebut IP browser lewat `X-Ritma-Client-IP` (lihat core.client_ip).
+    # Kosong (default lokal) atau kurang dari 32 karakter: diabaikan, backend memakai
+    # IP pengirim TCP (server Next), jadi semua pengguna berbagi satu batas login per
+    # IP; batas per username tetap berlaku. Backend tetap menyala, tetapi di
+    # staging/production mencatat CRITICAL saat start (core.client_ip).
+    PROXY_SHARED_SECRET: str = ""
+
     # ---- Email (SMTP) ----
     # Jika SMTP_HOST kosong → service jalan di MODE CONSOLE (log ke stdout, dev-friendly).
     SMTP_HOST: Optional[str] = None

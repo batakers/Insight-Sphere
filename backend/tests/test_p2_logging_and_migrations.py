@@ -65,3 +65,16 @@ def _extract_string(text: str, prefix: str) -> str | None:
                 return None
             return value.strip("'").strip('"')
     return None
+
+
+def test_login_index_migration_builds_concurrently_without_blocking_logins():
+    """Indeks di tabel riwayat masuk dibuat CONCURRENTLY: login tetap bisa menulis selama dibangun."""
+    source = (
+        BACKEND_ROOT / "alembic" / "versions" / "b8c9d0e1f2a3_login_activities_username_time_index.py"
+    ).read_text(encoding="utf-8")
+
+    assert "autocommit_block()" in source
+    assert "CREATE INDEX CONCURRENTLY IF NOT EXISTS" in source
+    assert "DROP INDEX CONCURRENTLY IF EXISTS" in source
+    assert "indisvalid" in source  # sisa build CONCURRENTLY yang gagal dibuang dulu
+

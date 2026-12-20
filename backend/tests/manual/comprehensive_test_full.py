@@ -149,7 +149,8 @@ def main():
         "role": "admin",
         "full_name": "Test Admin"
     }
-    api_test("POST", "/auth/register-admin", "200 400", body=admin_body)
+    # 403 setelah ada user: register-admin hanya untuk admin pertama (PR keamanan 21 Des).
+    api_test("POST", "/auth/register-admin", "403", body=admin_body)
     
     # 5. 2FA Setup - init endpoint
     api_test("POST", "/auth/2fa/setup/init", "200 400")

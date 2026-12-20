@@ -11,8 +11,9 @@
  */
 
 import type { NextResponse } from "next/server";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { AUTH_COOKIE_MAX_AGE_SECONDS } from "@/app/domain/constants";
+import { clientIdentityHeaders, fetchBackend } from "@/app/lib/backend-proxy";
 
 export const AUTH_COOKIE_NAME = "ss_access_token";
 
@@ -108,4 +109,33 @@ export function getBackendUrl(): string {
   }
 
   return getDevBackendUrl();
+}
+
+/**
+ * Header untuk panggilan server Next → backend: `base` ditambah identitas klien
+ * dari permintaan yang sedang dilayani (IP browser, rahasia proxy, User-Agent).
+ * Lihat `clientIdentityHeaders` di `src/app/lib/backend-proxy.ts`.
+ */
+export async function backendHeaders(base: Record<string, string> = {}): Promise<Record<string, string>> {
+  return { ...base, ...clientIdentityHeaders(await headers()) };
+}
+
+export interface BackendFetchInit {
+  method?: string;
+  headers?: Record<string, string>;
+  body?: string;
+}
+
+/**
+ * Satu-satunya cara route handler `/api/auth/*` memanggil backend: header identitas
+ * klien ikut (`backendHeaders`), tanpa cache, dan redirect tidak pernah diikuti
+ * `fetch` (lihat `fetchBackend`), jadi rahasia proxy tidak bisa terbawa ke origin lain.
+ */
+export async function backendFetch(url: string, init: BackendFetchInit = {}): Promise<Response> {
+  return fetchBackend({
+    method: init.method ?? "GET",
+    url,
+    headers: new Headers(await backendHeaders(init.headers)),
+    body: init.body,
+  });
 }
