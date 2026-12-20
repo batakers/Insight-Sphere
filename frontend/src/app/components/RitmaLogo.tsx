@@ -31,6 +31,8 @@ const VIEWBOX = {
   wordLight: "40 40.25 487 162.5",
   wordDark: "40 40.25 483 161.5",
   symbol: "0 0 256 256",
+  /** Symbol cropped to the letters, without the icon padding (brand panel, R3). */
+  symbolTight: "59 26 138 200",
 } as const;
 
 interface RitmaLogoProps {
@@ -38,27 +40,32 @@ interface RitmaLogoProps {
   /** Accessible name. Leave out when the logo sits inside a labelled link. */
   label?: string;
   className?: string;
+  /** Symbol only: crop to the letters (no icon padding). */
+  tight?: boolean;
+  /** Fill class for the letters, replacing the default (the ball stays lime in dark). */
+  letterClassName?: string;
 }
 
-export function RitmaLogo({ variant = "word", label, className }: RitmaLogoProps) {
+export function RitmaLogo({ variant = "word", label, className, tight = false, letterClassName }: RitmaLogoProps) {
   const word = variant === "word";
+  const symbolBox = tight ? VIEWBOX.symbolTight : VIEWBOX.symbol;
   const art = (
     <>
       <svg
-        viewBox={word ? VIEWBOX.wordLight : VIEWBOX.symbol}
+        viewBox={word ? VIEWBOX.wordLight : symbolBox}
         className="block h-full w-auto dark:hidden"
         aria-hidden="true"
         focusable="false"
       >
-        <path className="fill-on-lime" d={word ? WORD_LIGHT : SYMBOL_LIGHT} />
+        <path className={letterClassName ?? "fill-on-lime"} d={word ? WORD_LIGHT : SYMBOL_LIGHT} />
       </svg>
       <svg
-        viewBox={word ? VIEWBOX.wordDark : VIEWBOX.symbol}
+        viewBox={word ? VIEWBOX.wordDark : symbolBox}
         className="hidden h-full w-auto dark:block"
         aria-hidden="true"
         focusable="false"
       >
-        <path className="fill-text-primary" d={word ? WORD_DARK_LETTERS : SYMBOL_DARK_LETTERS} />
+        <path className={letterClassName ?? "fill-text-primary"} d={word ? WORD_DARK_LETTERS : SYMBOL_DARK_LETTERS} />
         <path className="fill-brand-lime" d={word ? WORD_DARK_BALL : SYMBOL_DARK_BALL} />
       </svg>
     </>

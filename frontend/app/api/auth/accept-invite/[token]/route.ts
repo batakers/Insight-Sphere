@@ -16,7 +16,7 @@ export async function POST(
 
   let backendResponse: Response;
   try {
-    backendResponse = await fetch(`${getBackendUrl()}/auth/accept-invite/${token}`, {
+    backendResponse = await fetch(`${getBackendUrl()}/auth/accept-invite/${encodeURIComponent(token)}`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify(body),

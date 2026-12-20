@@ -42,6 +42,14 @@ def get_pin_hash(pin: str) -> str:
 def get_user_by_username(db: Session, username: str):
     return db.query(User).filter(User.username == username).first()
 
+
+def is_user_active(user: User) -> bool:
+    """Akun boleh masuk dan memakai sesinya: tidak dinonaktifkan dan tidak dihapus.
+
+    `is_active` NULL (baris lama) dianggap aktif, sama dengan default kolomnya.
+    """
+    return user.is_active is not False and user.deleted_at is None
+
 def require_assignable_branch(db: Session, store_nbr: Optional[int]) -> None:
     """User dan undangan hanya boleh ditugaskan ke cabang yang ada dan aktif (400)."""
     if store_nbr is None:
@@ -387,6 +395,44 @@ def create_invite(
 
 def get_invite_by_token(db: Session, token: str) -> Optional[UserInvite]:
     return db.query(UserInvite).filter(UserInvite.token == token).first()
+
+
+def get_invite_preview(db: Session, token: str) -> dict:
+    """Data undangan untuk layar Terima undangan (publik, tanpa token).
+
+    Ditolak kalau token tidak ada (404), sudah diterima, atau kedaluwarsa
+    (400). `branch_name` diambil dari `branches` lewat `store_nbr`, dan null
+    kalau undangan tanpa cabang atau cabangnya sudah dihapus.
+    """
+    invite = get_invite_by_token(db, token)
+    if not invite:
+        raise HTTPException(status_code=404, detail="Token undangan tidak valid")
+    if invite.accepted:
+        raise HTTPException(status_code=400, detail="Undangan ini sudah diterima")
+    expires_at = invite.expires_at
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=timezone.utc)
+    if expires_at < datetime.now(timezone.utc):
+        raise HTTPException(status_code=400, detail="Undangan sudah kedaluwarsa")
+
+    inviter = get_user_by_id(db, invite.invited_by) if invite.invited_by else None
+    inviter_name = (inviter.full_name or inviter.username) if inviter else settings.APP_NAME
+
+    branch_name = None
+    if invite.store_nbr is not None:
+        branch = branch_repo.get_branch_by_store_nbr(db, invite.store_nbr)
+        if branch is not None and branch.deleted_at is None:
+            branch_name = branch.name
+
+    return {
+        "role": invite.role,
+        "full_name": invite.full_name,
+        "email": invite.email,
+        "store_nbr": invite.store_nbr,
+        "branch_name": branch_name,
+        "expires_at": expires_at,
+        "inviter_name": inviter_name,
+    }
 
 
 def list_pending_invites(db: Session, limit: int = 100) -> List[UserInvite]:

@@ -9,6 +9,20 @@ const nextConfig = {
     // Di versi Next.js 15+ dan 16, allowedDevOrigins bukan berada di dalam experimental
     allowedDevOrigins: ["192.168.1.9", "localhost", "127.0.0.1"],
     devIndicators: false,
+    // R3: satu halaman /login untuk semua peran. Alamat portal lama dialihkan
+    // permanen (308) dengan query-nya, sebelum halaman dirender (app/loading.tsx
+    // membuat redirect() di dalam halaman hanya bisa menjawab 200 + meta refresh).
+    // Daftarnya sama dengan LEGACY_LOGIN_SEGMENTS di src/app/lib/route-policy.ts.
+    async redirects() {
+        return [
+            { source: "/login/select", destination: "/login", permanent: true },
+            {
+                source: "/login/:role(owner|cashier|admin|inventory_manager)",
+                destination: "/login",
+                permanent: true,
+            },
+        ];
+    },
 };
 
 export default nextConfig

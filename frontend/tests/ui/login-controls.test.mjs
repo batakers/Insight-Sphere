@@ -19,25 +19,35 @@ test("login surfaces expose theme and language controls", () => {
   assert.match(controls, /common\.toggle_dark_mode/);
   assert.match(controls, /common\.language/);
 
+  // R3: every public screen (masuk, lupa PIN, PIN baru, undangan) is drawn by
+  // AuthScreen, which renders the controls once.
+  assert.match(read("src/app/components/auth/AuthScreen.tsx"), /<LoginControls/);
   for (const path of [
-    "app/login/select/page.tsx",
-    "src/app/components/PortalTemplate.tsx",
+    "app/login/page.tsx",
     "app/login/forgot-password/page.tsx",
+    "app/reset-password/[token]/page.tsx",
+    "app/accept-invite/[token]/page.tsx",
   ]) {
-    const source = read(path);
-    assert.match(source, /LoginControls/, `${path} should render LoginControls`);
+    assert.match(read(path), /<AuthScreen/, `${path} should render AuthScreen`);
   }
 });
 
-test("login dark mode avoids oversized colored button glow", () => {
-  const portalTemplate = read("src/app/components/PortalTemplate.tsx");
+test("theme toggle does not cause a hydration mismatch", () => {
+  // The server does not know the theme, so the Sun/Moon icon and the
+  // pressed state are only decided after hydration.
+  const controls = read("src/app/components/LoginControls.tsx");
+  assert.match(controls, /useHydrated\(\)/);
+  assert.match(controls, /const isDark = hydrated && resolvedTheme === "dark"/);
+  assert.match(controls, /hydrated \?/);
 
-  assert.doesNotMatch(portalTemplate, /shadow-lg shadow-(indigo|emerald|teal|rose)-100"(?![^"]*dark:shadow-none)/);
-  assert.match(portalTemplate, /dark:shadow-none/);
-  assert.match(portalTemplate, /dark:bg-slate-950/);
+  const hook = read("src/app/hooks/useHydrated.ts");
+  assert.match(hook, /useSyncExternalStore/);
+  assert.match(hook, /\(\) => true,\s*\(\) => false/);
+});
 
-  const selectPage = read("app/login/select/page.tsx");
-  assert.match(selectPage, /dark:bg-slate-950/);
-  assert.match(selectPage, /dark:bg-slate-900/);
-  assert.match(selectPage, /dark:text-slate-100/);
+test("login dark mode uses Ritma tokens, without colored button glow", () => {
+  const controls = read("src/app/components/LoginControls.tsx");
+  assert.doesNotMatch(controls, /shadow-(?:lg|md|sm)/);
+  assert.doesNotMatch(controls, /\b(?:slate|indigo|emerald|amber)-\d/);
+  assert.match(controls, /min-h-11|size-11/, "44 px touch targets");
 });
