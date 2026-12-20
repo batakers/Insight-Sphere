@@ -122,6 +122,43 @@ class StockSummaryResponse(BaseModel):
 
 
 # ========================
+# STOCK MATRIX (Inventaris, R8)
+# ========================
+
+class StockMatrixBranch(BaseModel):
+    store_nbr: int
+    name: str
+
+
+class StockMatrixCell(BaseModel):
+    """Stok satu barang di satu cabang. Status sel dihitung di tampilan (SPEC R8)."""
+    store_nbr: int
+    current_stock: int
+    min_stock: int
+    reorder_point: int
+
+
+class StockMatrixProduct(BaseModel):
+    product_id: UUID
+    sku: str
+    name: str
+    category: Optional[str] = None
+    unit: Optional[str] = None
+    price: float = Field(description="Harga jual di kasir: default_price kalau diisi, selain itu base_price")
+    cost_price: float = Field(description="Harga modal; 0 berarti belum diisi")
+    supplier: Optional[str] = None
+    image_url: Optional[str] = None
+    stocks: list[StockMatrixCell] = Field(
+        description="Baris stok di cabang dalam cakupan, urut store_nbr. Cabang tanpa baris tidak ikut."
+    )
+
+
+class StockMatrixResponse(BaseModel):
+    branches: list[StockMatrixBranch] = Field(description="Cabang aktif dalam cakupan, urut store_nbr")
+    products: list[StockMatrixProduct] = Field(description="Barang aktif, urut nama")
+
+
+# ========================
 # STOCK MOVEMENT SCHEMAS
 # ========================
 
