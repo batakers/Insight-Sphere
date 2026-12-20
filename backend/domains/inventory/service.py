@@ -8,7 +8,8 @@ from datetime import datetime, timezone
 
 from domains.inventory import repository as inv_repo
 from domains.inventory.schemas import (
-    ProductCreate, ProductUpdate, StockMovementCreate, InventoryResponse, StockSummaryResponse
+    ProductCreate, ProductUpdate, StockMovementCreate, InventoryResponse, StockSummaryResponse,
+    StockMatrixBranch, StockMatrixCell, StockMatrixProduct, StockMatrixResponse,
 )
 
 
@@ -160,6 +161,52 @@ def get_stock_summary(db: Session, store_nbr: Optional[int] = None) -> StockSumm
         overstock=counts["OVERSTOCK"],
         out_of_stock=counts["OUT_OF_STOCK"],
         total_inventory_value=round(total_value, 2)
+    )
+
+
+def get_stock_matrix(db: Session, store_nbr: Optional[int] = None) -> StockMatrixResponse:
+    """Barang aktif × cabang aktif dalam cakupan, untuk tabel Inventaris (R8).
+
+    Dua query, berapa pun jumlah cabang dan barangnya: cabang, lalu barang beserta
+    baris stoknya. Baris stok yang dikirim sama dengan yang dihitung
+    `get_stock_summary`, jadi jumlah sel habis + kritis = critical + out_of_stock.
+    """
+    branches = inv_repo.list_counted_branches(db, store_nbr)
+    store_nbrs = [branch.store_nbr for branch in branches]
+    rows = inv_repo.list_products_with_stock(db, store_nbrs)
+
+    products: list[StockMatrixProduct] = []
+    by_id: dict = {}
+    for product, inventory in rows:
+        entry = by_id.get(product.id)
+        if entry is None:
+            entry = StockMatrixProduct(
+                product_id=product.id,
+                sku=product.sku,
+                name=product.name,
+                category=product.category,
+                unit=product.unit,
+                price=product.pos_price,
+                cost_price=product.cost_price or 0.0,
+                supplier=product.supplier,
+                image_url=product.image_url,
+                stocks=[],
+            )
+            by_id[product.id] = entry
+            products.append(entry)
+        if inventory is not None:
+            entry.stocks.append(
+                StockMatrixCell(
+                    store_nbr=inventory.store_nbr,
+                    current_stock=inventory.current_stock,
+                    min_stock=inventory.min_stock,
+                    reorder_point=inventory.reorder_point,
+                )
+            )
+
+    return StockMatrixResponse(
+        branches=[StockMatrixBranch(store_nbr=branch.store_nbr, name=branch.name) for branch in branches],
+        products=products,
     )
 
 

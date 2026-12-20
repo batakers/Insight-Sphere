@@ -8,11 +8,16 @@ from typing import List, Optional
 from datetime import datetime
 
 from core.database import get_db
-from core.security import require_owner_or_admin, require_store_access, get_current_user_payload
+from core.security import (
+    get_current_user_payload,
+    require_owner_or_admin,
+    require_store_access,
+    resolve_store_scope,
+)
 from domains.identity.constants import STORE_SCOPED_ROLES
 from domains.inventory.schemas import (
     ProductCreate, ProductUpdate, ProductResponse,
-    InventoryResponse, StockSummaryResponse,
+    InventoryResponse, StockSummaryResponse, StockMatrixResponse,
     StockMovementCreate, StockMovementResponse
 )
 from domains.inventory import service as inv_service
@@ -137,6 +142,17 @@ def get_stock_summary(
     require_store_access(store_nbr, payload)
         
     return inv_service.get_stock_summary(db, store_nbr)
+
+
+@router.get("/stock/matrix", response_model=StockMatrixResponse)
+def get_stock_matrix(
+    store_nbr: Optional[int] = Query(None, description="Satu cabang (admin/owner); role cabang selalu cabangnya"),
+    db: Session = Depends(get_db),
+    payload: dict = Depends(get_current_user_payload),
+):
+    """Barang aktif × cabang aktif untuk tabel Inventaris. Role cabang hanya melihat cabangnya."""
+    store_nbr = resolve_store_scope(store_nbr, payload)
+    return inv_service.get_stock_matrix(db, store_nbr)
 
 
 @router.post("/stock/movement", response_model=StockMovementResponse, status_code=201)

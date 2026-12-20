@@ -2,12 +2,13 @@
 Inventory Repository — Data Access Layer.
 Query database murni. Tidak ada logika bisnis.
 """
-from sqlalchemy.orm import Session, joinedload
-from sqlalchemy import func
+from sqlalchemy.orm import Session, contains_eager, joinedload
+from sqlalchemy import and_, func
 from typing import Optional
 from uuid import UUID
 from datetime import datetime
 
+from domains.branches.models import Branch
 from domains.inventory.models import Product, Inventory, StockMovement
 
 
@@ -186,12 +187,56 @@ def get_stock_snapshot(db: Session, product_id: str, store_nbr: int):
     ).first()
 
 
+def _counted_product():
+    """Barang yang ikut dihitung di ringkasan stok dan matriks Inventaris: aktif dan tidak dihapus."""
+    return (Product.is_active.is_(True), Product.deleted_at.is_(None))
+
+
+def _counted_branch():
+    """Cabang yang ikut dihitung di ringkasan stok dan matriks Inventaris: aktif dan tidak dihapus."""
+    return (Branch.is_active.is_(True), Branch.deleted_at.is_(None))
+
+
 def get_all_inventory_with_products(db: Session, store_nbr: Optional[int] = None):
-    """Untuk summary: ambil semua stok beserta harga produk."""
-    query = db.query(Inventory).options(joinedload(Inventory.product))
+    """Untuk summary: stok barang aktif di cabang aktif, beserta harga produk.
+
+    Baris yang dihitung sama dengan sel di `list_products_with_stock` (matriks
+    Inventaris), jadi angka kritis di Beranda, menu, dan Inventaris selalu sama.
+    """
+    query = (
+        db.query(Inventory)
+        .join(Product, Inventory.product_id == Product.id)
+        .join(Branch, Inventory.store_nbr == Branch.store_nbr)
+        .filter(*_counted_product(), *_counted_branch())
+        .options(contains_eager(Inventory.product))
+    )
     if store_nbr is not None:
         query = query.filter(Inventory.store_nbr == store_nbr)
     return query.all()
+
+
+def list_counted_branches(db: Session, store_nbr: Optional[int] = None):
+    """Cabang aktif dalam cakupan, urut nomor: baris (store_nbr, name)."""
+    query = db.query(Branch.store_nbr, Branch.name).filter(*_counted_branch())
+    if store_nbr is not None:
+        query = query.filter(Branch.store_nbr == store_nbr)
+    return query.order_by(Branch.store_nbr.asc()).all()
+
+
+def list_products_with_stock(db: Session, store_nbrs: list[int]):
+    """Barang aktif beserta baris stoknya di `store_nbrs`, dalam satu query.
+
+    Baris: (Product, Inventory atau None), urut nama barang lalu nomor cabang.
+    Barang tanpa baris stok di cabang itu tetap muncul sekali dengan Inventory None.
+    """
+    stock_join = and_(Inventory.product_id == Product.id, Inventory.store_nbr.in_(store_nbrs))
+    return (
+        db.query(Product, Inventory)
+        .outerjoin(Inventory, stock_join)
+        .filter(*_counted_product())
+        .order_by(Product.name.asc(), Product.id.asc(), Inventory.store_nbr.asc())
+        .all()
+    )
 
 
 # ========================

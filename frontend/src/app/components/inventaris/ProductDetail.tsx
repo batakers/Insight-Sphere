@@ -1,0 +1,182 @@
+"use client";
+
+import { useId, useState } from "react";
+import { Dialog } from "radix-ui";
+import { X } from "lucide-react";
+import { useTranslation } from "@/app/i18n";
+import { Z } from "@/app/lib/elevation";
+import { formatNumber, formatRupiah } from "@/app/lib/format";
+import { INVENTARIS } from "@/app/lib/inventaris-ui";
+import { formatRange, problemChips, type ProductRow } from "@/app/lib/inventaris-view";
+import { cn } from "@/app/lib/utils";
+import { ProblemChips } from "./ProblemChips";
+import { CellPill } from "./StockMatrixTable";
+
+interface ProductDetailProps {
+  row: ProductRow;
+  onClose: () => void;
+  /** Inside the sheet the heading is the dialog title. */
+  inDialog: boolean;
+  titleId: string;
+}
+
+function Box({ label, value, sub }: { label: string; value: string; sub?: string | null }) {
+  return (
+    <div className={INVENTARIS.box}>
+      <p className={INVENTARIS.boxLabel}>{label}</p>
+      <p className={INVENTARIS.boxValue}>{value}</p>
+      {sub ? <p className={INVENTARIS.boxSub}>{sub}</p> : null}
+    </div>
+  );
+}
+
+/**
+ * Real fields only: name, SKU, category, supplier, photo when there is one,
+ * prices, minimum and reorder point, totals, and stock per branch. Recent
+ * movements (no list API yet), the restock suggestion (Tahap 6), Transfer and
+ * Opname (Tahap 3), and Ubah barang (Tahap 2) are not shown (SPEC 4.10).
+ */
+function ProductDetail({ row, onClose, inDialog, titleId }: ProductDetailProps) {
+  const { t } = useTranslation();
+  const unit = row.unit ? ` ${row.unit}` : "";
+  const stocked = row.cells.filter((cell) => cell.current != null);
+  const meta = [row.category, row.supplier].filter((part): part is string => Boolean(part));
+  // In the sheet Radix gives the title its own id (aria-labelledby of the dialog),
+  // so the prop must be absent there: an explicit undefined would override it.
+  const heading = (
+    <h2 {...(inDialog ? {} : { id: titleId })} className={INVENTARIS.panelTitle}>
+      {row.name}
+    </h2>
+  );
+
+  return (
+    <>
+      <div className={INVENTARIS.panelHead}>
+        <div className="min-w-0">
+          {inDialog ? <Dialog.Title asChild>{heading}</Dialog.Title> : heading}
+          <p className={INVENTARIS.panelMeta}>
+            <span className={INVENTARIS.panelSku}>{row.sku}</span>
+            {meta.map((part) => (
+              <span key={part}> · {part}</span>
+            ))}
+          </p>
+        </div>
+        <button type="button" onClick={onClose} aria-label={t("inventaris.panel.close")} className={INVENTARIS.close}>
+          <X className="size-4" aria-hidden="true" />
+        </button>
+      </div>
+
+      {row.imageUrl ? (
+        // eslint-disable-next-line @next/next/no-img-element -- product photos are arbitrary external URLs
+        <img src={row.imageUrl} alt={t("inventaris.panel.photo_alt", { name: row.name })} className={INVENTARIS.photo} />
+      ) : null}
+
+      <ProblemChips chips={problemChips(row)} variant="panel" />
+
+      <div className={INVENTARIS.boxes}>
+        <Box label={t("inventaris.panel.price")} value={formatRupiah(row.price)} />
+        <Box
+          label={t("inventaris.panel.cost")}
+          value={row.costPrice != null ? formatRupiah(row.costPrice) : "—"}
+          sub={row.costPrice == null ? t("inventaris.panel.cost_missing") : null}
+        />
+        <Box
+          label={t("inventaris.panel.min_reorder")}
+          value={row.minRange ? `${formatRange(row.minRange)} · ${formatRange(row.reorderRange)}${unit}` : "—"}
+        />
+        <Box
+          label={
+            row.cells.length === 1
+              ? t("inventaris.panel.total_one", { branch: row.cells[0].branchName })
+              : t("inventaris.panel.total", { count: stocked.length })
+          }
+          value={row.total == null ? "—" : `${formatNumber(row.total)}${unit}`}
+          sub={row.stockValue ? t("inventaris.panel.total_value", { value: formatRupiah(row.stockValue) }) : null}
+        />
+      </div>
+
+      {row.cells.length > 0 ? (
+        <section aria-labelledby={`${titleId}-branches`} className="flex flex-col gap-1">
+          <p id={`${titleId}-branches`} className={INVENTARIS.sectionLabel}>
+            {t("inventaris.panel.branches")}
+          </p>
+          <ul className={INVENTARIS.branchList}>
+            {row.cells.map((cell) => (
+              <li key={cell.storeNbr} className={INVENTARIS.branchRow}>
+                <span className={INVENTARIS.branchName}>
+                  {cell.branchName}
+                  <span className={INVENTARIS.branchLimits}>
+                    {cell.current == null
+                      ? t("inventaris.panel.not_stocked")
+                      : t("inventaris.panel.branch_limits", {
+                          min: formatNumber(cell.min ?? 0),
+                          reorder: formatNumber(cell.reorder ?? 0),
+                        })}
+                  </span>
+                </span>
+                <span className={INVENTARIS.branchStock}>
+                  {cell.state === "habis" || cell.state === "kritis" || cell.state === "pesan_ulang" ? (
+                    <span aria-hidden="true" className="text-caption text-text-secondary">
+                      {t(`inventaris.state.${cell.state}`)}
+                    </span>
+                  ) : null}
+                  <CellPill state={cell.state} value={cell.current} />
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+    </>
+  );
+}
+
+interface ProductPanelProps {
+  row: ProductRow | null;
+  onClose: () => void;
+  /** From 1280 px the panel sits beside the table; below it is a sheet. */
+  docked: boolean;
+}
+
+/** Right panel (desktop) or sheet: full screen on phones, from the right on tablets. */
+export function ProductPanel({ row, onClose, docked }: ProductPanelProps) {
+  const { t } = useTranslation();
+  const titleId = useId();
+  // Keep the last product while the sheet fades out, so it never flashes empty.
+  const [lastRow, setLastRow] = useState(row);
+  if (row && row !== lastRow) setLastRow(row);
+  const shown = row ?? lastRow;
+
+  if (docked) {
+    if (!row) return null;
+    return (
+      <aside aria-labelledby={titleId} className={INVENTARIS.aside}>
+        <div className={INVENTARIS.panelScroll}>
+          <ProductDetail row={row} onClose={onClose} inDialog={false} titleId={titleId} />
+        </div>
+      </aside>
+    );
+  }
+
+  return (
+    <Dialog.Root
+      open={row != null}
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <Dialog.Portal>
+        <Dialog.Overlay className={cn(Z.overlay, INVENTARIS.overlay)} />
+        <Dialog.Content aria-describedby={undefined} className={cn(Z.modal, INVENTARIS.sheet)}>
+          {shown ? (
+            <div className={INVENTARIS.panelScroll}>
+              <ProductDetail row={shown} onClose={onClose} inDialog titleId={titleId} />
+            </div>
+          ) : (
+            <Dialog.Title className="sr-only">{t("inventaris.panel.branches")}</Dialog.Title>
+          )}
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}
