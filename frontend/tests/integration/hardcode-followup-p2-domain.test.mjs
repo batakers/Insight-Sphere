@@ -60,7 +60,10 @@ test("P2 routes frontend role and auth expiry contracts through shared constants
     "src/app/lib/auth-client.ts",
     "src/app/lib/auth-cookie.ts",
     "src/app/components/pages/UserManagementPage.tsx",
-    "src/app/components/Sidebar.tsx",
+    // R2: Mode Cermin and the branch label moved out of Sidebar.tsx into
+    // AccountMenu.tsx and BranchLabel.tsx; the role checks live there now.
+    "src/app/components/AccountMenu.tsx",
+    "src/app/components/BranchLabel.tsx",
     "src/app/components/Header.tsx",
   ];
 
@@ -74,5 +77,7 @@ test("P2 routes frontend role and auth expiry contracts through shared constants
   assert.doesNotMatch(read("src/app/context/AuthContext.tsx"), /export type UserRole = "admin" \| "owner" \| "inventory_manager" \| "cashier"/);
   assert.doesNotMatch(read("src/app/lib/auth-client.ts"), /export type BackendRole = "admin" \| "owner" \| "inventory_manager" \| "cashier"/);
   assert.doesNotMatch(read("src/app/components/pages/UserManagementPage.tsx"), /z\.enum\(\["owner", "admin", "inventory_manager", "cashier"\]\)/);
-  assert.doesNotMatch(read("src/app/components/Sidebar.tsx"), /\(\["owner", "inventory_manager", "cashier"\] as const\)/);
+  for (const file of ["src/app/components/Sidebar.tsx", "src/app/components/AccountMenu.tsx"]) {
+    assert.doesNotMatch(read(file), /\(\["owner", "inventory_manager", "cashier"\] as const\)/);
+  }
 });

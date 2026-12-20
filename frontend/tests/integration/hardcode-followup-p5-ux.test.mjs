@@ -8,11 +8,16 @@ const root = fileURLToPath(new URL("../..", import.meta.url));
 const read = (path) => readFileSync(join(root, path), "utf8");
 
 test("Sidebar group separator memilih border lebih solid saat collapsed", () => {
+  // R2 (Ritma): saat lebar, kelompok menu dipisah label kecil tanpa garis.
+  // Saat diciutkan, label hilang dan diganti garis border.panel yang solid.
   const sidebar = read("src/app/components/Sidebar.tsx");
+  const nav = read("src/app/lib/nav.ts");
   assert.match(
     sidebar,
-    /collapsed[\s\S]*?border-t border-slate-200 dark:border-slate-800[\s\S]*?:\s*"mt-2 pt-3 border-t border-slate-200\/70 dark:border-slate-800\/60"/,
+    /collapsed\s*\?\s*\(?\s*<div[^>]*SIDEBAR\.groupDivider[\s\S]*?:\s*\(?\s*<p[^>]*SIDEBAR\.groupLabel/,
   );
+  assert.match(nav, /groupDivider:\s*"[^"]*border-t border-border-panel/);
+  assert.doesNotMatch(nav, /groupLabel:\s*"[^"]*border-t/);
 });
 
 test("Mirror watermark hidden di mobile dan punya padding kompak di sm+", () => {

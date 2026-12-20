@@ -31,7 +31,9 @@ test.describe("Mode Cermin", () => {
   });
 
   test("admin can enter, see banner, hit read-only block, and exit", async ({ page }) => {
-    await page.getByRole("button", { name: /pemilik|owner/i }).first().click();
+    // R2: "Lihat sebagai" moved from the sidebar box into the account menu ("…").
+    await page.getByRole("button", { name: /menu akun|account menu/i }).first().click();
+    await page.getByRole("menuitemradio", { name: /pemilik|owner/i }).click();
 
     const banner = page.getByTestId("mirror-mode-banner");
     await expect(banner).toBeVisible();

@@ -143,9 +143,11 @@ export const DROPDOWN = {
   /** Reusable anchored panel sizes. */
   size: {
     headerStore: "w-72",
+    /** Below the Ritma top bar (64 px + safe area on phones). */
     notificationPanel:
-      "fixed left-4 right-4 top-16 max-h-[calc(100dvh-5rem)] " +
-      "sm:absolute sm:left-auto sm:right-0 sm:top-full sm:mt-4 " +
+      "fixed left-[max(1rem,env(safe-area-inset-left,0px))] right-[max(1rem,env(safe-area-inset-right,0px))] " +
+      "top-[calc(4.5rem_+_env(safe-area-inset-top))] max-h-[calc(100dvh-6rem)] " +
+      "sm:absolute sm:left-auto sm:right-0 sm:top-full sm:mt-2 " +
       "sm:w-[440px] sm:max-h-[700px]",
   },
 

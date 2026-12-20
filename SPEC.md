@@ -81,7 +81,7 @@ Status diperiksa pada 18 Desember 2026 dengan membaca kode dan menjalankan aplik
 | Pergerakan Stok | Mockup | API untuk mencatat ada, API untuk daftar belum |
 | Manajemen Pengguna | Mockup | API sudah ada |
 | Dashboard | Jalan | Grafik produk terlaris masih kosong |
-| Pilihan cabang di header | Mockup | Nama cabang fiktif dan tidak memfilter apa pun |
+| Pilihan cabang di sidebar | Mockup | Sejak R2 hanya label: "Semua cabang" untuk admin dan pemilik, nomor cabang sendiri untuk kasir dan manajer stok. Belum bisa memilih cabang (Tahap 2) |
 | Laporan dan unduh CSV/XLSX | Jalan | Grafik bulanan, donat kategori, terlaris, tab stok, dan "kirim otomatis" masih data tetap (dicek 19 Des) |
 | Notifikasi | Jalan | Diperbarui tiap 30 detik |
 | Pengaturan Notifikasi dan AI | Mockup | Tombol "Simpan" di halaman Pengaturan tidak menyimpan. Belum ada tabel atau API pengaturan sama sekali, baik untuk toko, struk, notifikasi, AI, maupun WhatsApp |
@@ -472,8 +472,14 @@ Dikerjakan sebelum sisa Tahap 1. Desain disepakati dulu, baru kodenya dikerjakan
     - MLOps: kartu "Latih ulang" tidak lagi lime.
     - Cabang: catatan di bawah tabel pindah ke tooltip kolom "Acuan AI".
     - Kasir: chip antrian sekarang sama dengan papan Antrian (A-029 dan A-030 siap diambil, A-032 dikerjakan).
-  - [ ] Keadaan layar untuk semua papan data: memuat, data lama, gagal tersambung, toko baru tanpa data, dan data sangat sedikit. Belum ada di canvas.
-  - [ ] Tampilan HP dan tablet: sidebar menjadi tombol yang membuka kisi semua halaman (bagian 4.11). Belum ada papannya.
+  - [x] Keadaan layar untuk semua papan data: memuat, data lama, gagal tersambung, toko baru tanpa data, dan data sangat sedikit. Papan "Keadaan layar" di canvas (20 Des 2026) juga memuat daftar kosong.
+    - Memuat: kerangka abu seukuran isi akhirnya, tanpa angka nol.
+    - Data lama: angka sebelumnya tetap tampil tapi redup sampai data baru datang. Jawaban lama yang datang terlambat diabaikan.
+    - Gagal tersambung: satu catatan untuk seluruh halaman, berisi jam data terakhir dan tombol Coba lagi. Status di sidebar ikut berubah.
+    - Toko baru: kerangka halaman tetap tampil, dan daftar "Perlu ditangani" diganti langkah memulai. Halaman tidak pernah menampilkan "semua aman" kalau datanya belum ada.
+    - Data sedikit: tidak ada persen untuk angka di bawah 5. Pembanding ditulis abu, misalnya "kemarin 1", dan hari tanpa data bergaris putus-putus.
+    - Daftar kosong: satu kalimat pendek dan satu tombol. Hasil filter yang kosong punya tombol Hapus filter.
+  - [x] Tampilan HP dan tablet: sidebar menjadi tombol yang membuka kisi semua halaman (bagian 4.11). Papannya ada di canvas: Menu semua halaman (HP), Beranda HP, Transaksi HP, dan Beranda tablet. Dipasang di kode lewat R2.
   - [ ] Usulan: pembanding untuk akurasi MLOps (WAPE), misalnya model sebelumnya atau target. Pilihannya bergantung pada data yang disimpan backend.
 - [x] Urutan penerapan ke kode (disusun 20 Des 2026).
   - Satu PR untuk satu bagian.
@@ -500,7 +506,7 @@ Dikerjakan sebelum sisa Tahap 1. Desain disepakati dulu, baru kodenya dikerjakan
       - `rounded-lg` dan `rounded-xl` tetap 12 px, karena komponen lama memakai `rounded-lg` sebagai 12 px. Token `R.sm` sekarang benar-benar 8 px dan `R.xs` 4 px. Tombol dan chip di `R_COMPONENT` berbentuk pil, dan kartu 24 px.
       - Tidak ada test `hardcode-*` yang memuat palet atau huruf lama, jadi tidak ada yang perlu diubah.
       - Sekitar 4.900 kelas warna mentah di komponen (`bg-slate-*`, `text-indigo-*`) belum diganti. Halaman masih tampak indigo sampai didesain ulang di PR berikutnya.
-  - [ ] **R2. Kerangka sidebar dan bar atas.**
+  - [x] **R2. Kerangka sidebar dan bar atas.**
     - `Sidebar.tsx` dan `Header.tsx` mengikuti komponen Sidebar dan Topbar di canvas.
       - Sidebar: logo "Ayunan", kelompok menu per peran (tabel di 4.11), status sinkron, dan profil.
       - Bar atas: pencarian Ctrl K, mode gelap, notifikasi, dan tombol "Buka kasir".
@@ -509,6 +515,16 @@ Dikerjakan sebelum sisa Tahap 1. Desain disepakati dulu, baru kodenya dikerjakan
     - Pilihan cabang tampil sebagai label "Semua cabang" sampai Tahap 2 membuatnya berfungsi.
     - Di ponsel, menu menjadi kisi halaman sesuai papan tampilan HP.
     - Test untuk route policy dan menu per peran.
+    - Hasilnya (20 Des 2026):
+      - Tiga lebar layar. Di bawah 768 px (HP), bar atas berisi logo, tombol lime "Kasir", notifikasi, dan tombol menu arang. Dari 768 sampai 1023 px (tablet), bar atas ditambah kolom cari, dan tombolnya bertulisan "Buka kasir". Mulai 1024 px, sidebar 248 px tampil dengan bar atas berisi cari (Ctrl K), mode gelap, bantuan, notifikasi, dan "Buka kasir".
+      - Tombol menu membuka menu layar penuh seperti papan HP: cari halaman, label cabang, kisi halaman dalam tiga kelompok (Profil di akhir), status koneksi, dan profil dengan tombol mode gelap, bantuan, menu akun, dan keluar. Menu ini dialog sungguhan: fokus tertahan di dalam, Esc menutup, fokus kembali ke tombol menu, dan halaman di belakang tidak ikut menggulir. Menu tertutup sendiri setiap halaman berganti, termasuk saat Profil dipilih dari menu akun.
+      - Isi menu diambil dari `routes.tsx` lewat `src/app/lib/nav-menu.ts`, jadi aturan peran tetap satu sumber dan tidak dilonggarkan. Kasir melihat Beranda, Kasir, dan Pengaturan. Manajer stok melihat Beranda, Stok, Laporan, dan Pengaturan. Pemilik melihat semua kecuali MLOps dan Pengguna. Admin melihat semua. "Buka kasir" hanya untuk peran yang boleh membuka Kasir. Pencarian Ctrl K memakai aturan yang sama: halaman dan aksi cepat (tambah produk, buka kasir, laporan, prediksi) yang tidak boleh dibuka suatu peran tidak tampil.
+      - Antrian, Promo, dan Cabang belum tampil karena belum punya route. Menu Saran restok membuka Prediksi stok. Kasir tetap layar penuh tanpa kerangka.
+      - Angka di menu hanya dari data asli. Inventaris memakai jumlah barang kritis dan habis dari `GET /inventory/stock/summary`, sama dengan kartu di Beranda, dan tidak tampil di mode demo. Angka notifikasi dari API notifikasi yang sudah ada. Status sinkron cabang belum punya data, jadi kartu status hanya menampilkan koneksi internet perangkat (tersambung atau tidak).
+      - Label cabang tidak bisa diklik sampai Tahap 2. Kasir atau manajer stok yang akunnya belum punya cabang melihat "Cabang belum diatur", bukan "Semua cabang". Nama cabang fiktif dari dropdown lama dihapus.
+      - Menu akun "…" menampung fitur lama yang tidak punya tempat di papan: pilihan bahasa (dulu tombol di header), "Lihat sebagai" untuk Mode Cermin (dulu kotak di sidebar, sekarang hanya untuk admin karena peran lain memang ditolak), dan ciutkan sidebar (dulu tombol di bawah sidebar). Isinya juga Profil dan Keluar. Banner Mode Cermin tetap di atas bar atas. Esc yang menutup menu, dialog, atau pencarian Ctrl K tidak ikut mengakhiri Mode Cermin. Set peran `impersonators` yang tidak terpakai dihapus dari `constants.ts`. Breadcrumbs tidak lagi tampil di bar atas karena menu aktif sudah menunjukkan posisi.
+      - Logo "Ayunan" digambar dari file master (`RitmaLogo`), dengan versi krem dan lime di mode gelap. Favicon, ikon Apple, ikon PWA, dan manifest diambil dari `docs/brand/web/`. Judul tab menjadi "Ritma". Logo di halaman Masuk dan struk menyusul di R3 dan R4.
+      - Dasar tampilan HP: `viewport` dengan `viewport-fit=cover` dan `interactive-widget=resizes-content`, tanpa larangan zoom. Warna bar browser `#FFFFFF` terang dan `#141416` gelap, ikut berganti saat tombol mode gelap ditekan. Tinggi kerangka memakai 100dvh. Bar atas, isi halaman, dan menu memakai jarak aman layar berponi di atas, bawah, kiri, dan kanan (HP miring), dan Kasir layar penuh memakai keempatnya. Isian minimal 16 px di layar sentuh. Tombol memakai `touch-action: manipulation`, tanpa kilatan abu saat disentuh, dan mengecil sedikit selama 120 ms saat ditekan. Tombol dan tautan di sidebar, bar atas, panel notifikasi, dan menu layar penuh minimal 44 px. Tombol hapus notifikasi selalu tampil di layar sentuh dan hanya disembunyikan sampai disorot di perangkat yang bisa hover.
   - [ ] **R3. Layar masuk.**
     - Satu halaman `/login` untuk semua peran, menggantikan `/login/select` dan `/login/[role]`. `routes.tsx` dan `route-policy.test.mjs` ikut diubah.
     - Langkah kode 2FA memakai `POST /auth/login/verify-2fa`, sehingga akun yang mengaktifkan 2FA tidak terkunci lagi.
