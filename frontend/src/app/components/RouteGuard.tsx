@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { useTranslation } from "@/app/i18n";
 import { T } from "@/app/lib/typography";
 import { cn } from "@/app/lib/utils";
-import { isLoginPath, isPublicPath } from "@/app/lib/route-policy";
+import { LOGIN_PATH, isLoginPath, isPublicPath } from "@/app/lib/route-policy";
 
 export function RouteGuard({ children }: { children: React.ReactNode }) {
   const { user, role, isLoading } = useAuth();
@@ -19,9 +19,9 @@ export function RouteGuard({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (isLoading) return;
 
-    // 1. If not logged in and not on a public route, redirect to staff login (User choice #1)
+    // 1. If not logged in and not on a public route, go to the one sign-in page (R3)
     if (!user && !isPublicPath(pathname)) {
-      router.push("/login/cashier");
+      router.replace(LOGIN_PATH);
       return;
     }
 

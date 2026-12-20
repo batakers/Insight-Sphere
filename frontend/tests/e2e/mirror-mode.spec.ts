@@ -14,20 +14,19 @@ const ADMIN_PIN = process.env.E2E_ADMIN_PIN ?? "1234";
  */
 test.describe("Mode Cermin", () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto("/login/admin");
+    // R3: one sign-in page for every role (/login/admin redirects here).
+    await page.goto("/login");
 
-    // Username field — placeholder berbahasa ID/EN: "Masukkan username" / "Enter username".
-    const username = page.getByPlaceholder(/masukkan username|enter username/i);
+    const username = page.getByLabel(/^username$/i);
     await expect(username).toBeVisible();
     await username.fill(ADMIN_USERNAME);
 
-    // PIN field — placeholder literal "••••••••" + type=password.
-    const pin = page.locator('input[type="password"], input[placeholder="••••••••"]').first();
-    await expect(pin).toBeVisible();
+    // PIN: a real password input stretched (transparent) over the digit boxes.
+    const pin = page.getByLabel(/^pin$/i);
     await pin.fill(ADMIN_PIN);
 
-    await page.getByRole("button", { name: /masuk|sign in/i }).first().click();
-    await expect(page).not.toHaveURL(/\/login\//);
+    await page.getByRole("button", { name: /^(masuk|sign in)$/i }).click();
+    await expect(page).not.toHaveURL(/\/login/);
   });
 
   test("admin can enter, see banner, hit read-only block, and exit", async ({ page }) => {

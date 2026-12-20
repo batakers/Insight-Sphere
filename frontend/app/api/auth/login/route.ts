@@ -8,16 +8,14 @@
  *   4a. Backend return { access_token, token_type } → set httpOnly cookie,
  *       return { user: UserResponse } (fetched dari /auth/me dengan fresh token)
  *   4b. Backend return { requires_2fa, challenge_token } → forward ke client
- *       TANPA set cookie (auth belum selesai)
+ *       TANPA set cookie (auth belum selesai). Langkah 2 ada di
+ *       /api/auth/login/verify-2fa.
  *   4c. Backend 401/other error → forward error + clear cookie (jaga-jaga)
  */
 
 import { NextRequest, NextResponse } from "next/server";
-import {
-  setAuthCookie,
-  clearAuthCookie,
-  getBackendUrl,
-} from "@/app/lib/auth-cookie";
+import { clearAuthCookie, getBackendUrl } from "@/app/lib/auth-cookie";
+import { completeSignIn } from "@/app/lib/auth-session";
 
 interface LoginRequestBody {
   username: string;
@@ -79,7 +77,8 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const data = (await backendResponse.json()) as BackendLoginResponse & {
+  // Non-JSON error pages (proxy 502, crash) must not throw here.
+  const data = (await backendResponse.json().catch(() => ({}))) as BackendLoginResponse & {
     detail?: string;
   };
 
@@ -106,35 +105,6 @@ export async function POST(request: NextRequest) {
   }
 
   // Case 4a: success — fetch user profile dengan fresh token, then set cookie.
-  const successData = data as BackendLoginSuccess;
-
-  let userResponse: Response;
-  try {
-    userResponse = await fetch(`${getBackendUrl()}/auth/me`, {
-      method: "GET",
-      headers: {
-        Authorization: `Bearer ${successData.access_token}`,
-        Accept: "application/json",
-      },
-    });
-  } catch (err) {
-    console.error("[/api/auth/login] /auth/me fetch failed:", err);
-    return NextResponse.json(
-      { detail: "Login berhasil tapi gagal mengambil profil user" },
-      { status: 502 }
-    );
-  }
-
-  if (!userResponse.ok) {
-    return NextResponse.json(
-      { detail: "Login berhasil tapi gagal validate user" },
-      { status: 502 }
-    );
-  }
-
-  const user = await userResponse.json();
-
-  const resp = NextResponse.json({ user }, { status: 200 });
-  setAuthCookie(resp, successData.access_token);
-  return resp;
+  // Sama dengan akhir langkah 2FA (verify-2fa/route.ts).
+  return completeSignIn((data as BackendLoginSuccess).access_token, "/api/auth/login");
 }

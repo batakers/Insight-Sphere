@@ -9,7 +9,7 @@ export async function GET(
 
   let backendResponse: Response;
   try {
-    backendResponse = await fetch(`${getBackendUrl()}/auth/invite-preview/${token}`, {
+    backendResponse = await fetch(`${getBackendUrl()}/auth/invite-preview/${encodeURIComponent(token)}`, {
       method: "GET",
       headers: { Accept: "application/json" },
     });

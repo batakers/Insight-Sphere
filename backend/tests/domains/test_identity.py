@@ -203,3 +203,62 @@ def test_accept_invite_rejects_branch_deactivated_after_invite(admin_client, cli
 
     assert response.status_code == 400, response.text
     assert response.json()["detail"]["code"] == "CABANG_TIDAK_VALID"
+
+
+def _invite_token(db_session, email):
+    from domains.identity.models import UserInvite
+
+    return db_session.query(UserInvite.token).filter(UserInvite.email == email).scalar()
+
+
+def test_invite_preview_includes_branch_name(admin_client, client, db_session):
+    # R3: layar Terima undangan menampilkan nama cabang, bukan nomornya.
+    add_branch(db_session, 5, name="Bekasi Timur")
+    db_session.commit()
+    email = f"dewi-{uuid.uuid4()}@example.com"
+    created = admin_client.post(
+        "/auth/invite-user",
+        json={"email": email, "role": "cashier", "store_nbr": 5, "full_name": "Dewi"},
+    )
+    assert created.status_code == 201, created.text
+
+    response = client.get(f"/auth/invite-preview/{_invite_token(db_session, email)}")
+
+    assert response.status_code == 200, response.text
+    data = response.json()
+    assert data["branch_name"] == "Bekasi Timur"
+    assert data["store_nbr"] == 5
+    assert data["role"] == "cashier"
+    assert data["full_name"] == "Dewi"
+    assert data["inviter_name"] == "Admin Test"
+    assert data["expires_at"]
+
+
+def test_invite_preview_branch_name_is_null_without_branch(admin_client, client, db_session):
+    email = f"tanpa-cabang-{uuid.uuid4()}@example.com"
+    created = admin_client.post("/auth/invite-user", json={"email": email, "role": "owner"})
+    assert created.status_code == 201, created.text
+
+    response = client.get(f"/auth/invite-preview/{_invite_token(db_session, email)}")
+
+    assert response.status_code == 200, response.text
+    assert response.json()["store_nbr"] is None
+    assert response.json()["branch_name"] is None
+
+
+def test_invite_preview_hides_name_of_soft_deleted_branch(admin_client, client, db_session):
+    from datetime import datetime, timezone
+
+    branch = add_branch(db_session, 6, name="Cabang Lama")
+    db_session.commit()
+    email = f"lama-{uuid.uuid4()}@example.com"
+    assert admin_client.post(
+        "/auth/invite-user", json={"email": email, "role": "cashier", "store_nbr": 6}
+    ).status_code == 201
+    branch.deleted_at = datetime.now(timezone.utc)
+    db_session.commit()
+
+    response = client.get(f"/auth/invite-preview/{_invite_token(db_session, email)}")
+
+    assert response.status_code == 200, response.text
+    assert response.json()["branch_name"] is None
