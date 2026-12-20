@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Ritma: panduan logo</title>
+<style>
+  :root { --arang:#2E2D33; --lime:#D8FD68; --krem:#F2F2F4; --abu:#66666A; --garis:#E4E4E8; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:#F4F4F1; color:#000; font-family:"Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif; }
+  main { width:1200px; margin:0 auto; padding:56px 56px 72px; }
+  h1 { font-size:40px; margin:0 0 6px; letter-spacing:-0.02em; }
+  h2 { font-size:22px; margin:0 0 14px; display:flex; align-items:center; gap:10px; }
+  h2::before { content:""; width:12px; height:12px; border-radius:3px; background:var(--lime); box-shadow:0 0 0 1px var(--arang) inset; }
+  p, li { font-size:15px; line-height:1.55; }
+  .lead { color:var(--abu); font-size:17px; margin:0 0 36px; }
+  section { background:#fff; border:1px solid var(--garis); border-radius:24px; padding:28px; margin-bottom:20px; }
+  .grid { display:grid; gap:16px; }
+  .g2 { grid-template-columns:1fr 1fr; } .g3 { grid-template-columns:repeat(3,1fr); } .g4 { grid-template-columns:repeat(4,1fr); } .g5 { grid-template-columns:repeat(5,1fr); }
+  .tile { border-radius:16px; display:flex; align-items:center; justify-content:center; padding:22px; min-height:150px; border:1px solid var(--garis); }
+  .tile img { max-width:100%; max-height:120px; }
+  .cap { font-size:13px; color:var(--abu); margin-top:8px; line-height:1.4; }
+  .cap b { color:#000; font-weight:600; }
+  .idea { display:grid; grid-template-columns:1.3fr 1fr; gap:28px; align-items:center; }
+  .idea img { width:100%; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { text-align:left; padding:10px 8px; border-bottom:1px solid var(--garis); vertical-align:middle; }
+  th { color:var(--abu); font-weight:500; font-size:13px; }
+  .sw { width:44px; height:28px; border-radius:8px; border:1px solid var(--garis); }
+  .num { font-variant-numeric:tabular-nums; font-family:Consolas, "Courier New", monospace; font-size:13px; }
+  .space { position:relative; display:inline-block; outline:2px dashed #9A9AA0; outline-offset:0; background:#fff; }
+  .space img { display:block; width:520px; }
+  .space .u { position:absolute; left:0; top:0; width:calc(520px * 40 / 567); height:calc(520px * 40 / 567); border-radius:50%; background:var(--arang); opacity:.12; }
+  .dont .tile { position:relative; }
+  .dont .tile::after { content:"×"; position:absolute; top:8px; right:12px; font-size:22px; color:#C4272C; font-weight:700; }
+  /* contoh pemakaian */
+  .sidebar { width:248px; border-radius:18px; padding:20px 16px; border:1px solid var(--garis); }
+  .sidebar .head { display:flex; align-items:center; padding:0 8px 16px; }
+  .sidebar .head img { height:30px; }
+  .sidebar .pick { border-radius:16px; padding:10px; display:flex; gap:10px; align-items:center; font-size:14px; }
+  .sidebar .pick i { width:34px; height:34px; border-radius:11px; background:var(--lime); flex:none; }
+  .sidebar .item { height:40px; border-radius:999px; margin-top:6px; }
+  .receipt { width:232px; margin:0 auto; background:#fff; color:#000; font-family:Consolas, "Courier New", monospace; font-size:12px; line-height:1.45; padding:18px 14px 26px; border:1px solid var(--garis);
+             -webkit-mask: linear-gradient(#000 0 0) top/100% calc(100% - 8px) no-repeat, radial-gradient(circle 6px at 6px 100%, transparent 97%, #000) bottom/12px 8px repeat-x; }
+  .receipt .c { text-align:center; }
+  .receipt .row { display:flex; justify-content:space-between; }
+  .receipt hr { border:0; border-top:1px dashed #000; margin:8px 0; }
+  .receipt .made { display:flex; align-items:center; justify-content:center; gap:5px; margin-top:12px; font-size:11px; }
+  .receipt .made img { height:15px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Ritma: panduan logo</h1>
+  <p class="lead">Logo "Ayunan" · berlaku sejak 20 Desember 2026 · file master ada di <span class="num">docs/brand/logo</span></p>
+
+  <section>
+    <h2>Gagasan</h2>
+    <div class="idea">
+      <img src="logo/ritma-logo.svg" alt="Logo Ritma">
+      <div>
+        <p><b>Lengan huruf r mengayun ke atas, dan bolanya menjadi titik huruf i: satu gerak, satu ketukan.</b></p>
+        <p>Ritma berasal dari "ritme": irama harian toko, dari buka shift sampai tutup shift. Bola itu adalah ketukannya. Semua huruf digambar dari satu tebal batang berujung bulat. Jadi logo ini tidak bisa dibuat ulang dengan mengetik "ritma" memakai font apa pun.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Versi logo</h2>
+    <div class="grid g3">
+      <div><div class="tile" style="background:#fff"><img src="logo/ritma-logo.svg" alt=""></div><div class="cap"><b>Utama</b> · arang di latar terang. Bola ikut arang, karena lime di latar putih hanya 1,2:1.</div></div>
+      <div><div class="tile" style="background:var(--arang)"><img src="logo/ritma-logo-gelap.svg" alt=""></div><div class="cap"><b>Gelap</b> · huruf krem, bola lime. Batang dibuat 7 % lebih tipis supaya tidak tampak lebih tebal.</div></div>
+      <div><div class="tile" style="background:var(--lime)"><img src="logo/ritma-logo.svg" alt=""></div><div class="cap"><b>Di atas lime</b> · pakai versi utama (arang), kontras 11,8:1.</div></div>
+      <div><div class="tile" style="background:#fff"><img src="logo/ritma-logo-hitam.svg" alt=""></div><div class="cap"><b>Satu warna hitam</b> · struk thermal, stempel, fotokopi.</div></div>
+      <div><div class="tile" style="background:#6E6A64"><img src="logo/ritma-logo-putih.svg" alt=""></div><div class="cap"><b>Satu warna putih</b> · foto atau latar gelap yang bukan arang.</div></div>
+      <div><div class="tile" style="background:#fff"><img src="logo/ritma-bertumpuk.svg" alt="" style="max-height:140px"></div><div class="cap"><b>Bertumpuk</b> · ikon di atas kata, untuk layar Masuk, splash, dan media sosial.</div></div>
+    </div>
+    <div class="grid g5" style="margin-top:16px">
+      <div><div class="tile" style="background:#fff"><img src="logo/ritma-simbol.svg" alt=""></div><div class="cap"><b>Simbol</b> · avatar dan tempat persegi.</div></div>
+      <div><div class="tile" style="background:var(--arang)"><img src="logo/ritma-simbol-gelap.svg" alt=""></div><div class="cap"><b>Simbol gelap</b></div></div>
+      <div><div class="tile" style="background:#F4F4F1"><img src="logo/ritma-ikon-aplikasi.svg" alt=""></div><div class="cap"><b>Ikon aplikasi</b> · tanda 60 % ubin.</div></div>
+      <div><div class="tile" style="background:#fff"><img src="logo/ritma-simbol-kecil.svg" alt=""></div><div class="cap"><b>Potongan kecil</b> · hanya untuk 16–24 px: batang lebih tebal, celah lebih lebar.</div></div>
+      <div><div class="tile" style="background:#F4F4F1;gap:14px"><img src="web/favicon-16.png" alt="" style="width:16px"><img src="web/favicon-32.png" alt="" style="width:32px"></div><div class="cap"><b>Favicon</b> · 16 dan 32 px sebenarnya.</div></div>
+    </div>
+  </section>
+
+  <div class="grid g2">
+    <section>
+      <h2>Ruang kosong</h2>
+      <div class="space"><img src="logo/ritma-logo.svg" alt=""><span class="u"></span></div>
+      <p class="cap" style="font-size:14px">Sisakan ruang kosong minimal <b>satu diameter bola</b> di semua sisi. Garis putus-putus adalah batas kanvas file master, yang sudah memuat ruang kosong ini. Ruang kosong ikut membesar dan mengecil bersama logo.</p>
+    </section>
+    <section>
+      <h2>Ukuran minimum</h2>
+      <table>
+        <tr><th>Versi</th><th>Layar</th><th>Cetak</th></tr>
+        <tr><td>Logo (kata)</td><td>64 px lebar</td><td>15 mm lebar</td></tr>
+        <tr><td>Logo di struk thermal 58 mm</td><td>–</td><td>14 mm lebar, hitam</td></tr>
+        <tr><td>Simbol</td><td>32 px; di bawahnya pakai potongan kecil</td><td>5 mm</td></tr>
+        <tr><td>Potongan kecil / favicon</td><td>16–24 px</td><td>–</td></tr>
+      </table>
+    </section>
+  </div>
+
+  <section>
+    <h2>Warna</h2>
+    <table>
+      <tr><th></th><th>Nama</th><th>HEX</th><th>RGB</th><th>CMYK (perkiraan)</th><th>Peran di logo</th></tr>
+      <tr><td><div class="sw" style="background:#2E2D33"></div></td><td>Arang</td><td class="num">#2E2D33</td><td class="num">46 45 51</td><td class="num">10 12 0 80</td><td>Warna utama logo di latar terang dan di atas lime</td></tr>
+      <tr><td><div class="sw" style="background:#D8FD68"></div></td><td>Lime</td><td class="num">#D8FD68</td><td class="num">216 253 104</td><td class="num">15 0 59 1</td><td>Hanya untuk bola di latar arang, atau untuk ubin ikon</td></tr>
+      <tr><td><div class="sw" style="background:#F2F2F4"></div></td><td>Krem</td><td class="num">#F2F2F4</td><td class="num">242 242 244</td><td class="num">1 1 0 4</td><td>Huruf di latar arang</td></tr>
+    </table>
+    <p class="cap" style="font-size:14px">Kontras: arang di putih 13,6:1 · krem di arang 12,2:1 · lime dan arang 11,8:1 · lime di putih 1,2:1 (tidak dipakai). Lime berada di luar jangkauan tinta CMYK, jadi hasil cetaknya akan lebih kusam. Untuk cetakan penting, cocokkan warna spot Pantone dengan buku warna fisik di percetakan.</p>
+  </section>
+
+  <section>
+    <h2>Contoh pemakaian</h2>
+    <div class="grid g3" style="align-items:start">
+      <div>
+        <div class="sidebar" style="background:#fff">
+          <div class="head"><img src="logo/ritma-logo.svg" alt=""></div>
+          <div class="pick" style="box-shadow:0 0 0 1px #E0E0E0"><i></i>Semua cabang</div>
+          <div class="item" style="background:#EEEDF2"></div><div class="item"></div><div class="item"></div>
+        </div>
+        <div class="cap"><b>Sidebar terang</b> · versi utama, tinggi kata 30 px.</div>
+      </div>
+      <div>
+        <div class="sidebar" style="background:#1C1C1F;border-color:#2C2C31">
+          <div class="head"><img src="logo/ritma-logo-gelap.svg" alt=""></div>
+          <div class="pick" style="box-shadow:0 0 0 1px #3A3A40;color:#F2F2F4"><i></i>Semua cabang</div>
+          <div class="item" style="background:#2C2C31"></div><div class="item"></div><div class="item"></div>
+        </div>
+        <div class="cap"><b>Sidebar gelap</b> · versi gelap dengan bola lime.</div>
+      </div>
+      <div>
+        <div class="receipt">
+          <div class="c"><b>TOKO CONTOH</b><br>Jl. Contoh No. 1<br>20/12/2026 14:05 · Kasir 1</div>
+          <hr>
+          <div class="row"><span>Barang A 2×</span><span>10.000</span></div>
+          <div class="row"><span>Barang B 1×</span><span>7.500</span></div>
+          <hr>
+          <div class="row"><b>TOTAL</b><b>17.500</b></div>
+          <div class="row"><span>Tunai</span><span>20.000</span></div>
+          <div class="row"><span>Kembali</span><span>2.500</span></div>
+          <hr>
+          <div class="c">Terima kasih</div>
+          <div class="made">dibuat dengan <img src="logo/ritma-logo-hitam.svg" alt="ritma"></div>
+        </div>
+        <div class="cap" style="text-align:center"><b>Struk thermal 58 mm</b> · nama toko di atas, Ritma hanya di baris kecil paling bawah, satu warna hitam.</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="dont">
+    <h2>Jangan</h2>
+    <div class="grid g4">
+      <div><div class="tile" style="background:#fff"><img src="logo/ritma-logo-gelap.svg" alt=""></div><div class="cap">Memakai versi gelap di latar terang: hurufnya hilang dan tinggal bola lime.</div></div>
+      <div><div class="tile" style="background:#fff"><img src="logo/ritma-logo.svg" alt="" style="max-width:68%;transform:scaleX(1.35)"></div><div class="cap">Meregangkan, memampatkan, atau memutar logo.</div></div>
+      <div><div class="tile" style="background:#fff"><span style="font:900 54px 'Arial Black',Arial,sans-serif;letter-spacing:-0.04em;color:var(--arang)">ritma</span></div><div class="cap">Mengetik "ritma" dengan font. Selalu pakai file master.</div></div>
+      <div><div class="tile" style="background:#fff"><img src="logo/ritma-logo.svg" alt="" style="filter:drop-shadow(4px 6px 4px rgba(0,0,0,.45))"></div><div class="cap">Menambah bayangan, garis tepi, gradasi, atau efek lain.</div></div>
+      <div><div class="tile" style="background:linear-gradient(135deg,#C98A5B,#3E5A47 45%,#E7D6B3 70%,#7E4A67)"><img src="logo/ritma-logo.svg" alt=""></div><div class="cap">Menaruh logo di foto ramai. Pakai versi bertumpuk atau ubin ikon.</div></div>
+      <div><div class="tile" style="background:#fff"><img src="logo/ritma-logo.svg" alt="" style="filter:hue-rotate(200deg) saturate(8) brightness(1.6)"></div><div class="cap">Mengganti warna di luar palet arang, lime, dan krem.</div></div>
+      <div><div class="tile" style="background:#fff;flex-direction:column;gap:4px"><span style="display:flex;gap:4px;align-items:flex-end;height:44px"><i style="width:10px;height:18px;border-radius:5px;background:var(--arang)"></i><i style="width:10px;height:30px;border-radius:5px;background:var(--arang)"></i><i style="width:10px;height:44px;border-radius:5px;background:var(--lime)"></i><i style="width:10px;height:26px;border-radius:5px;background:var(--arang)"></i></span></div><div class="cap">Memakai tanda batang grafik lama, atau menaruh grafik di samping logo.</div></div>
+      <div><div class="tile" style="background:var(--arang)"><img src="logo/ritma-simbol-gelap.svg" alt="" style="max-height:60px"><img src="logo/ritma-logo-gelap.svg" alt="" style="max-height:60px"></div><div class="cap">Menaruh simbol di samping kata. Kata sudah memuat simbolnya.</div></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Huruf dan file</h2>
+    <p>Logo digambar sendiri dan tidak memakai font. Di aplikasi, judul memakai <b>Bricolage Grotesque</b>, sedangkan teks UI dan angka memakai <b>Geist</b> (keduanya OFL). Semua file ada di <span class="num">docs/brand</span>:</p>
+    <ul>
+      <li><span class="num">logo/</span>: master SVG semua versi.</li>
+      <li><span class="num">png/</span>: PNG siap pakai.</li>
+      <li><span class="num">web/</span>: favicon, ikon aplikasi, manifest, dan potongan <span class="num">&lt;head&gt;</span>.</li>
+      <li><span class="num">presentasi/</span>: papan presentasi beserta mockup.</li>
+      <li><span class="num">sumber/ritma_logo.py</span>: geometri yang membuat semua master.</li>
+    </ul>
+    <p>Nama dan logo perlu dicek di PDKI (DJKI) sebelum dipakai resmi.</p>
+  </section>
+</main>
+</body>
+</html>

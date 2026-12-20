@@ -1,0 +1,40 @@
+{
+  "brand": "Ritma",
+  "tagline": "Irama harian toko kamu",
+  "brief": "Aplikasi kasir, stok, dan laporan untuk toko multi-cabang. Nama Ritma diambil dari ritme harian toko: buka shift, berjualan, isi stok, tutup shift. Nuansanya santai dan dekat dengan selera Gen Z, tapi angka dan tombol uang tetap jelas.",
+  "adjectives": ["santai", "berirama", "cekatan", "jelas"],
+  "criteria": "Berhasil kalau tidak mirip ikon grafik atau logo aplikasi kasir lain, terbaca di 16 px, dan tetap bermakna dalam satu warna di struk thermal.",
+  "industry": "saas",
+  "mockups": ["app-icon", "favicon-tab", "website", "social", "sticker", "business-card"],
+  "nav": ["Fitur", "Harga", "Masuk"],
+  "brand_color": "#2E2D33",
+  "tile_color": "#2E2D33",
+  "greyscale": false,
+  "final": true,
+  "designer": "Ritma",
+  "concepts": [
+    {
+      "name": "Ayunan",
+      "symbol": "../logo/ritma-simbol.svg",
+      "lockup": "../logo/ritma-logo.svg",
+      "stacked": "../logo/ritma-bertumpuk.svg",
+      "symbol_on_tile": "../logo/ritma-simbol-gelap.svg",
+      "symbol_on_dark": "../logo/ritma-simbol-gelap.svg",
+      "lockup_on_dark": "../logo/ritma-logo-gelap.svg",
+      "stacked_on_dark": "../logo/ritma-bertumpuk-gelap.svg",
+      "idea": "Lengan huruf r mengayun ke atas dan bolanya menjadi titik huruf i: satu gerak, satu ketukan.",
+      "rationale": [
+        "Gagasannya lahir dari nama, bukan dari fitur, jadi tidak tertukar dengan ikon grafik di aplikasi",
+        "Maknanya ada di bentuk: tetap utuh dalam satu warna dan di struk thermal; lime hanya untuk bola di latar gelap",
+        "Huruf digambar sendiri dari satu tebal batang berujung bulat, jadi kata ritma tidak bisa diketik ulang dengan font",
+        "Simbol ri terbaca dari 16 px sampai papan nama"
+      ]
+    }
+  ],
+  "recommendation": "Ayunan dipakai sebagai logo Ritma. Kata ritma adalah logo utama; simbol ri untuk ikon aplikasi, favicon, dan avatar.",
+  "next_steps": [
+    "Cek nama dan logo di PDKI sebelum dipakai resmi",
+    "Ganti favicon dan logo sidebar di aplikasi dengan file di docs/brand",
+    "Perbarui contoh tampilan di kanvas desain"
+  ]
+}

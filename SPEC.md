@@ -190,17 +190,20 @@ Ini hasil redesign (Tahap 1R). Bagian yang belum diputuskan diberi tanda (usulan
 
 - Aplikasi memakai merek sendiri, bukan merek Lisna, supaya bisa dijual ke toko lain.
 - **Nama: Ritma.** Diambil dari "ritme", yaitu irama harian toko: buka shift, berjualan, isi stok, tutup shift. Nama ini menggantikan "InsightSphere", yang sudah dipakai beberapa produk lain. Sebelum dipakai resmi, nama ini perlu dicek di PDKI (DJKI) dan dicek ketersediaan domainnya.
-- **Gaya logo** mengikuti contoh "odd staple": huruf kecil yang tebal dan membulat, hitam arang di atas lime, dengan satu tanda kecil yang bermakna. Logo harus tetap jelas di favicon 16 px, ikon aplikasi, sidebar, dan struk thermal 58 mm hitam-putih.
-- **Logo: "batang menyala".** Tandanya empat batang membulat seperti grafik, dan batang ketiga (tertinggi) menyala lime. Kata "ritma" ditulis dengan huruf kecil tebal (sketsa memakai Bricolage Grotesque ExtraBold).
-  - Lebar batang sama dengan tebal huruf. Jarak antarbatang setengah lebar batang. Batang tertinggi setinggi huruf "t".
+- **Gaya logo** mengikuti contoh "odd staple": huruf kecil yang tebal dan membulat, dengan satu tanda kecil yang bermakna. Logo harus tetap jelas di favicon 16 px, ikon aplikasi, sidebar, dan struk thermal 58 mm hitam-putih. Maknanya ada di bentuk, bukan di warna, supaya tidak hilang di cetakan satu warna.
+- **Logo: "Ayunan"** (20 Des 2026), menggantikan "batang menyala". Lengan huruf r mengayun ke atas, dan bolanya menjadi titik huruf i: satu gerak, satu ketukan.
+  - Batang grafik ditinggalkan karena bentuknya sama dengan ikon menu Laporan, ikon sinyal ponsel, dan logo analitik lain.
+  - Huruf logo digambar sendiri dari batang berujung bulat, dengan tebal 30 pada tinggi-x 100, jadi tidak diketik dengan font. Palang t dibuat 22 supaya tidak tampak lebih tebal. Cincin a melewati garis dasar dan tinggi-x sebesar 1,5.
+  - Sumber geometri ada di `docs/brand/sumber/ritma_logo.py`. File master ada di `docs/brand/logo/`, dan panduan lengkapnya di `docs/brand/panduan-logo.html`.
   - Versi warna:
-    - utama: arang di latar terang;
-    - di atas lime: arang, dengan batang menyala putih;
-    - di atas arang: huruf krem, batang abu-abu, batang menyala lime;
-    - satu warna hitam untuk struk thermal.
-  - Ikon aplikasi dan favicon hanya memakai tandanya. Di bawah 24 px, tanda disederhanakan menjadi tiga batang.
-  - Ruang kosong di sekeliling logo minimal dua kali lebar batang.
-  - Kontras: lime di atas arang sekitar 11:1, jadi aman. Lime di atas putih hanya sekitar 1,2:1, jadi lime tidak dipakai untuk teks atau garis di latar putih.
+    - utama: arang di latar terang, bola ikut arang;
+    - di atas lime: arang;
+    - di atas arang: huruf krem dan bola lime, dengan batang 7 % lebih tipis;
+    - satu warna hitam untuk struk thermal, dan satu warna putih untuk foto.
+  - Simbol "ri" dipakai untuk ikon aplikasi, favicon, dan avatar. Di bawah 32 px dipakai potongan kecil yang batangnya lebih tebal dan celahnya lebih lebar.
+  - Versi bertumpuk (ubin ikon di atas kata) dipakai di layar Masuk, splash, dan media sosial. Simbol tidak ditaruh di samping kata, karena kata sudah memuatnya.
+  - Ruang kosong di sekeliling logo minimal satu diameter bola. Ukuran minimum kata adalah 64 px di layar, 15 mm di cetakan, dan 14 mm di struk.
+  - Kontras: krem di arang 12,2:1, lime dan arang 11,8:1. Lime di atas putih hanya 1,2:1, jadi lime tidak dipakai untuk teks, garis, atau bola di latar putih.
 - **Nuansa:** seperti karya design agency, santai, tidak kaku atau korporat, dan condong ke selera Gen Z, tapi fungsi dan tujuan setiap layar tetap jelas.
   - **Gaya yang santai:** huruf judul besar dengan dua warna, sapaan dan teks yang ramai, tata letak bento (kartu beragam ukuran), lime sebagai aksen, ilustrasi dan animasi kecil, dan halaman kosong yang ramah.
   - **Tetap serius:** angka, tabel, tombol uang (Bayar, Refund, Tutup shift), dan pesan error tampil jelas tanpa hiasan.
@@ -266,7 +269,7 @@ Ini hasil redesign (Tahap 1R). Bagian yang belum diputuskan diberi tanda (usulan
   - Semua komponen berlatar putih dengan garis tepi tipis (keputusan pemilik project, 20 Des 2026). Ini menggantikan kartu `#FAFAFA` dari referensi. Ada satu kartu sorotan lime per halaman, dan judul kartu diberi penanda kotak kecil lime. Ini menggantikan percobaan sebelumnya yang memakai abu-abu kehijauan (`#F3F4EF`) dan lime `#D4F45A`.
   - Status "baik" memakai chip lime dengan teks arang (13:1), tanpa hijau terpisah. Status selalu disertai teks, tidak hanya warna.
 - **Huruf:**
-  - **Bricolage Grotesque** untuk logo, judul halaman, dan sapaan.
+  - **Bricolage Grotesque** untuk judul halaman dan sapaan. Logo tidak memakai font, karena hurufnya digambar sendiri.
   - **Geist** untuk semua teks UI, angka, dan tabel. Angka memakai lebar seragam (`tabular-nums`) supaya kolom uang rata.
   - **Geist Mono** untuk kode seperti SKU dan nomor transaksi (usulan).
   - Ketiganya gratis (lisensi OFL).
@@ -342,6 +345,7 @@ Daftar endpoint tidak ditulis di sini supaya tidak usang. Lihat `http://localhos
 | Navigasi: sidebar kiri dan bar atas (19 Des 2026), menggantikan menu pil dan rel ikon (18 Des) | Mengikuti video referensi dashboard yang dipilih pemilik project |
 | Huruf: Bricolage Grotesque untuk judul dan logo, Geist untuk teks UI dan angka (18 Des 2026) | Kepribadian Gen Z dibawa huruf judul, sedangkan data tetap jelas dan kolom angka rata |
 | Nama merek: Ritma, dengan logo bergaya "odd staple" (18 Des 2026) | InsightSphere, Laci, Rapi, Beres, Inventra, Tilla, Nera, dan Tara sudah dipakai produk lain. Ritma pendek, tidak norak, dan tidak mengikat produk ke satu jenis toko. |
+| Logo "Ayunan" menggantikan "batang menyala", dan huruf logo digambar sendiri (20 Des 2026) | Audit logo lama: batang grafiknya sama dengan ikon Laporan dan logo analitik lain, hurufnya sama dengan judul halaman, dan makna "menyala" hilang di struk satu warna |
 | Folder `Design System/` dihapus; acuan tampilan adalah file token di `frontend/src/app/lib/` (18 Des 2026) | Token itulah yang dipakai aplikasi, sedangkan sebagian isi folder itu sudah tidak cocok dengan tampilan |
 
 ## 7. Urutan kerja
@@ -373,7 +377,11 @@ Urutan: layar sukses dan struk dulu (selesai), lalu redesign UI/UX (Tahap 1R), l
 Dikerjakan sebelum sisa Tahap 1. Desain disepakati dulu, baru kodenya dikerjakan.
 
 - [x] Peta semua halaman: 12 halaman utama, 6 halaman akun, kerangka navigasi, dan layar baru dari keputusan bagian 4.
-- [x] Pedoman merek (bagian 4.11): nama Ritma, logo "batang menyala", huruf, palet, dan gaya bahasa.
+- [x] Pedoman merek (bagian 4.11): nama Ritma, logo, huruf, palet, dan gaya bahasa.
+  - [x] Logo "Ayunan" beserta kitnya di `docs/brand/`: master SVG, PNG, favicon dan ikon web, papan presentasi, dan panduan logo (20 Des 2026).
+  - [x] Logo baru dipasang di canvas desain (20 Des 2026): sidebar, header Kasir, panel lima halaman akun (hiasan batang diganti simbol "ri" besar), dan baris "dibuat dengan ritma" di pratinjau struk.
+  - [ ] Logo baru dipasang di aplikasi: favicon, sidebar, halaman Masuk, dan struk.
+  - [ ] Nama dan logo dicek di PDKI.
 - [x] Kerangka navigasi: lima kelompok halaman (bagian 4.11). Menu atas berbentuk pil dan rel ikon diganti sidebar dan bar atas pada 19 Des 2026.
 - [x] Token: warna, huruf, sudut, jarak, bayangan, dalam mode terang dan gelap (disetujui 20 Des 2026). Semuanya ada di papan "Token desain" di canvas.
   - Warna jadi 29 token bernama, misalnya `bg.panel`, `text.secondary`, `action.ink`, dan `danger.text`. Mode gelap memakai latar #141416 dan panel #1C1C1F, bukan hitam pekat. Tombol utama berbalik jadi terang (#ECECEF) dengan teks gelap. Lime tidak berubah, dan cincin fokus di mode gelap memakai lime.
