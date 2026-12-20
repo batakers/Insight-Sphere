@@ -65,8 +65,8 @@ Status diperiksa pada 18 Desember 2026 dengan membaca kode dan menjalankan aplik
 
 | Fitur | Status | Catatan |
 |---|---|---|
-| Login, 2FA, lupa PIN | Jalan | 2FA diatur di Pengaturan > Keamanan |
-| Undangan pengguna | Bug | Halaman menerima undangan tersambung, tetapi undangan belum bisa dikirim dari aplikasi |
+| Login, 2FA, lupa PIN | Bug | Login dengan username dan PIN jalan. 2FA bisa diaktifkan di Pengaturan > Keamanan, tetapi layar masuk belum mendukung langkah kode 2FA, jadi akunnya terkunci. Halaman lupa PIN masih simulasi, padahal API-nya ada. Form "Ganti Password" selalu gagal karena meminta 8 karakter, sedangkan PIN maksimal 6 (dicek 20 Des) |
+| Undangan pengguna | Bug | Halaman menerima undangan tersambung, tetapi undangan belum bisa dikirim dari aplikasi. API undangan hanya mengirim tautan lewat email dan tidak mengembalikannya, jadi belum bisa dibagikan lewat WhatsApp |
 | Master cabang | Jalan | Tampilan belum mengikuti aturan nomor cabang (bagian 4.5) |
 | Checkout tunai dan QRIS | Bug | Lihat Tahap 1 |
 | Shift kasir | Bug | API ada, tetapi halamannya mockup dan penjualan tidak terhubung ke shift |
@@ -82,12 +82,12 @@ Status diperiksa pada 18 Desember 2026 dengan membaca kode dan menjalankan aplik
 | Manajemen Pengguna | Mockup | API sudah ada |
 | Dashboard | Jalan | Grafik produk terlaris masih kosong |
 | Pilihan cabang di header | Mockup | Nama cabang fiktif dan tidak memfilter apa pun |
-| Laporan dan unduh CSV/XLSX | Jalan | |
+| Laporan dan unduh CSV/XLSX | Jalan | Grafik bulanan, donat kategori, terlaris, tab stok, dan "kirim otomatis" masih data tetap (dicek 19 Des) |
 | Notifikasi | Jalan | Diperbarui tiap 30 detik |
-| Pengaturan Notifikasi dan AI | Mockup | Tombol "Simpan" di halaman Pengaturan tidak menyimpan |
+| Pengaturan Notifikasi dan AI | Mockup | Tombol "Simpan" di halaman Pengaturan tidak menyimpan. Belum ada tabel atau API pengaturan sama sekali, baik untuk toko, struk, notifikasi, AI, maupun WhatsApp |
 | Tombol 2FA di halaman Profil | Mockup | Menampilkan "aktif" tanpa mengaktifkan apa pun |
 | Prediksi Stok | Jalan | Kosong sampai batch AI dijalankan |
-| Penjelasan AI, What-If, pelatihan di MLOps | Mockup | |
+| Penjelasan AI, What-If, pelatihan di MLOps | Mockup | MLOps tetap kosong walau batch sudah jalan: backend menyimpan nama metrik huruf besar (MAE, WAPE), halaman mencari huruf kecil (accuracy, mape) |
 | Penjualan saat offline | Mockup | API sinkronisasi ada, kasir belum memakainya |
 
 **Aturan status:** status hanya boleh berubah jadi "Jalan" di PR yang sama dengan kodenya, setelah fiturnya dicoba di aplikasi dan barisnya dicek di database.
@@ -338,7 +338,7 @@ Daftar endpoint tidak ditulis di sini supaya tidak usang. Lihat `http://localhos
 | Repo acuan adalah `batakers/Insight-Sphere`; repo privat `batakers/InsightSphere` hanya referensi (18 Des 2026) | Repo privat itu versi lama dari Juni 2026 |
 | Redesign seluruh UI/UX sebelum melanjutkan sisa Tahap 1 (18 Des 2026) | Keputusan pemilik project |
 | Aplikasi memakai merek sendiri, bukan merek Lisna; palet lime, hitam arang, dan abu-abu muda (18 Des 2026) | Supaya aplikasinya bisa dijual ke toko lain dengan mereknya sendiri |
-| Navigasi: menu atas berbentuk pil dan rel ikon berlabel (18 Des 2026) | Pilihan pemilik project, paling dekat dengan referensi desain |
+| Navigasi: sidebar kiri dan bar atas (19 Des 2026), menggantikan menu pil dan rel ikon (18 Des) | Mengikuti video referensi dashboard yang dipilih pemilik project |
 | Huruf: Bricolage Grotesque untuk judul dan logo, Geist untuk teks UI dan angka (18 Des 2026) | Kepribadian Gen Z dibawa huruf judul, sedangkan data tetap jelas dan kolom angka rata |
 | Nama merek: Ritma, dengan logo bergaya "odd staple" (18 Des 2026) | InsightSphere, Laci, Rapi, Beres, Inventra, Tilla, Nera, dan Tara sudah dipakai produk lain. Ritma pendek, tidak norak, dan tidak mengikat produk ke satu jenis toko. |
 | Folder `Design System/` dihapus; acuan tampilan adalah file token di `frontend/src/app/lib/` (18 Des 2026) | Token itulah yang dipakai aplikasi, sedangkan sebagian isi folder itu sudah tidak cocok dengan tampilan |
@@ -403,6 +403,18 @@ Dikerjakan sebelum sisa Tahap 1. Desain disepakati dulu, baru kodenya dikerjakan
     - Promo dan Pergerakan stok: formulir pindah ke panel kanan. Tombol "Promo baru" dan "Catat pergerakan" ada di kepala halaman.
     - Inventaris: tabel 10 cabang dipadatkan agar muat di samping panel kanan. Tidak ada lagi sel tabel yang digabung.
     - Komponen lama (menu atas, rel Penjualan, rel Stok) sudah dihapus dari canvas (19 Des 2026).
+  - [x] Grup Laporan: Laporan, Penjelasan AI, dan MLOps (disetujui 20 Des 2026).
+    - Sidebar punya varian admin: menu MLOps dan Pengguna muncul, dan profilnya berganti ke akun admin.
+    - Laporan: tab Penjualan, Laba rugi, dan Barang rusak, sesuai jenis unduhan yang sudah ada di backend. Filter periode, cabang, dan pembanding. Isinya empat kartu (omzet, laba kotor, transaksi, rata-rata per transaksi), grafik omzet per hari dengan garis rata-rata bulan lalu, tabel per cabang, porsi metode bayar serta layanan dan barang, dan daftar terlaris. Panel kanan untuk unduh CSV/XLSX dan riwayat unduhan. Tab stok dan "kirim otomatis" dihapus karena tidak punya data.
+    - Penjelasan AI: daftar perkiraan 7 hari per kelompok barang dan cabang. Panel kanan berisi penjelasan dalam kalimat biasa, faktor pendorong dari model, pembagian ke barang menurut penjualan 30 hari, dan perbandingan dengan saran restok toko. Label "Model demo · data Favorita" selalu tampil. Simulasi What-If serta tab Bandingkan dan Global dihapus karena tidak punya backend.
+    - MLOps (admin): akurasi per jangka (WAPE, R², MAE, bias) dari validasi saat pelatihan, daftar batch malam dengan status dan pemicu, dan panel kanan berisi langkah batch, versi model, serta progres data toko untuk latih ulang. Tombol promote dan rollback dihapus.
+    - Butuh API baru: omzet per cabang dan terlaris per periode, penjelasan per kelompok barang, riwayat batch malam, dan tombol "Jalankan sekarang". Usulan: nama faktor model diterjemahkan ke kalimat biasa di backend, karena sekarang tertulis "Faktor dominan: 'rolling_14d_sales'".
+  - [x] Grup Pengaturan: Pengguna, Cabang, Pengaturan, dan Profil (disetujui 20 Des 2026).
+    - Pengguna (admin): daftar akun dengan peran, cabang, 2FA, waktu terakhir masuk, dan status, ditambah tab Aktif, Undangan, dan Nonaktif. Tombol "Lihat sebagai" memakai Mode Cermin yang sudah ada. Panel kanan untuk undangan berisi status, tautan yang bisa disalin atau dikirim lewat WhatsApp, email (belum terkirim sampai domain Resend terverifikasi), dan halaman yang bisa dibuka pegawai itu.
+    - Cabang: tabel nomor, nama dan alamat, kode, jam buka, jumlah pegawai, acuan AI, dan status. Panel kanan untuk mengubah cabang: nomor terkunci, acuan AI bisa dipilih, riwayat perubahan, dan tombol nonaktifkan yang mati selama masih ada pegawai aktif.
+    - Pengaturan: tab Toko & struk, WhatsApp, Notifikasi, AI, dan Hak akses. Toko & struk berisi nama toko, nama di struk, kalimat penutup, pilihan isi struk, dan pratinjau struk 58 mm di panel kanan. Aturan tetap (WIB, pembulatan rupiah, Tunai dan QRIS) tampil tanpa bisa diubah. Lencana "admin level", kode sistem, matriks akses yang ditulis tetap, daftar sesi palsu, dan zona bahaya dihapus.
+    - Profil jadi halaman sendiri, karena sekarang /profil dialihkan ke Pengaturan. Isinya data diri, username terkunci, PIN untuk masuk dan menyetujui diskon atau refund, verifikasi 2 langkah, riwayat masuk, dan persetujuan hari ini. Panel kanan memandu aktivasi 2FA: pindai kode QR, masukkan kode, lalu simpan 10 kode cadangan. "Ganti Password" diganti "Ganti PIN" karena login memakai PIN. Metrik kinerja, pencapaian, dan log aktivitas palsu dihapus.
+    - Butuh API baru: undangan yang mengembalikan tautannya, waktu terakhir masuk di daftar pengguna, riwayat perubahan cabang dari `audit_events`, `ml_store_nbr` di formulir cabang, tabel dan API pengaturan, serta persetujuan per atasan. Sebelum 2FA boleh diaktifkan, layar masuk harus mendukung langkah kode 2FA (didesain bersama halaman Login).
 - [ ] Urutan penerapan ke kode.
 
 ### Tahap 2 — Halaman operasional tersambung
