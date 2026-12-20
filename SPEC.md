@@ -472,7 +472,13 @@ Dikerjakan sebelum sisa Tahap 1. Desain disepakati dulu, baru kodenya dikerjakan
     - MLOps: kartu "Latih ulang" tidak lagi lime.
     - Cabang: catatan di bawah tabel pindah ke tooltip kolom "Acuan AI".
     - Kasir: chip antrian sekarang sama dengan papan Antrian (A-029 dan A-030 siap diambil, A-032 dikerjakan).
-  - [ ] Keadaan layar untuk semua papan data: memuat, data lama, gagal tersambung, toko baru tanpa data, dan data sangat sedikit. Belum ada di canvas.
+  - [x] Keadaan layar untuk semua papan data: memuat, data lama, gagal tersambung, toko baru tanpa data, dan data sangat sedikit. Papan "Keadaan layar" di canvas (20 Des 2026) juga memuat daftar kosong.
+    - Memuat: kerangka abu seukuran isi akhirnya, tanpa angka nol.
+    - Data lama: angka sebelumnya tetap tampil tapi redup sampai data baru datang. Jawaban lama yang datang terlambat diabaikan.
+    - Gagal tersambung: satu catatan untuk seluruh halaman, berisi jam data terakhir dan tombol Coba lagi. Status di sidebar ikut berubah.
+    - Toko baru: kerangka halaman tetap tampil, dan daftar "Perlu ditangani" diganti langkah memulai. Halaman tidak pernah menampilkan "semua aman" kalau datanya belum ada.
+    - Data sedikit: tidak ada persen untuk angka di bawah 5. Pembanding ditulis abu, misalnya "kemarin 1", dan hari tanpa data bergaris putus-putus.
+    - Daftar kosong: satu kalimat pendek dan satu tombol. Hasil filter yang kosong punya tombol Hapus filter.
   - [x] Tampilan HP dan tablet: sidebar menjadi tombol yang membuka kisi semua halaman (bagian 4.11). Papannya ada di canvas: Menu semua halaman (HP), Beranda HP, Transaksi HP, dan Beranda tablet. Dipasang di kode lewat R2.
   - [ ] Usulan: pembanding untuk akurasi MLOps (WAPE), misalnya model sebelumnya atau target. Pilihannya bergantung pada data yang disimpan backend.
 - [x] Urutan penerapan ke kode (disusun 20 Des 2026).
