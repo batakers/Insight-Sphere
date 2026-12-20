@@ -1,113 +1,137 @@
 /**
- * InsightSphere Typography Tokens
- * ================================
+ * Ritma Typography Tokens
+ * =======================
  * Single source of truth for all typography usage across the application.
+ * Values come from the approved "Token desain" board (SPEC 4.11, 20 Des 2026).
  *
  * Usage:
  *   import { T } from "@/app/lib/typography";
+ *   import { RITMA } from "@/app/lib/colors";
  *   import { cn } from "@/app/lib/utils";
  *
- *   <h1 className={cn(T.h1, "text-slate-900 dark:text-slate-100")}>
- *     Dashboard
- *   </h1>
+ *   <h1 className={cn(T.pageTitle, RITMA.text.primary)}>Riwayat transaksi</h1>
+ *   <span className={cn(T.numberKpi, RITMA.text.primary)}>Rp 18,42 jt</span>
  *
  * Design principles:
- *   1. Two fonts only: Inter (body) + Fira Code via `font-data` (numeric/code).
- *   2. Three weight levels used: 400 (normal) / 600 (semibold) / 900 (black).
- *      `font-bold` (700) allowed for accent/label emphasis only.
- *   3. A11y floor: 9px minimum font size.
- *   4. Uppercase dipakai terbatas — HANYA untuk 3 context: H4 (mini-section
- *      divider), Micro (status badge/chip), Code (SKU/ID). Semua token lain
- *      pakai Title Case atau Sentence Case agar natural untuk Bahasa Indonesia.
- *      Uppercase text yang dipakai SELALU pairing dengan `tracking-widest`.
- *   5. Numeric data always uses `font-data tabular-nums` for column alignment.
+ *   1. Three fonts, loaded by next/font in `app/layout.tsx`:
+ *        - Bricolage Grotesque 400/800 (`font-display`): page titles, greetings
+ *        - Geist 400/500 (`font-sans`, default): all UI text, numbers, tables
+ *        - Geist Mono 400 (`font-mono`): SKU, transaction numbers, codes
+ *      The logo is drawn, not typed.
+ *   2. 11 type styles. Each size class (`text-display-lg`, `text-body`, ...)
+ *      carries its line height (and letter spacing for display and KPI);
+ *      they are defined in `src/styles/theme.css`.
+ *   3. Weights: 400, 500, and 800 (display only). `font-extrabold` and
+ *      `font-mono` are allowed since R1; `font-black` stays banned.
+ *   4. Numbers are always tabular (`tabular-nums`, also set on <body>) so
+ *      money columns line up.
+ *   5. The smallest text is 11 px (`micro`), only for tags and axis labels.
+ *      On phones, inputs use 16 px so Safari does not zoom (`T.input`).
+ *   6. Sentence case. No uppercase labels, except codes (SKU, IDs).
+ *
+ * | Token      | Size / line | Font                   | Used for                          |
+ * |------------|-------------|------------------------|-----------------------------------|
+ * | displayXl  | 40 / 1.05   | Bricolage Grotesque 800| Sign-in screen title              |
+ * | displayLg  | 36 / 1.05   | Bricolage Grotesque 800| Page title                        |
+ * | displayMd  | 24 / 1.1    | Bricolage Grotesque 800| Large total, section title        |
+ * | numberKpi  | 28 / 1.0    | Geist 500              | KPI card number                   |
+ * | title      | 18 / 1.3    | Geist 500              | Right panel title                 |
+ * | bodyLg     | 15 / 1.45   | Geist 500              | Large button, sign-in input       |
+ * | body       | 14 / 1.45   | Geist 400              | Base text and table cells         |
+ * | small      | 13 / 1.4    | Geist 400              | Filter row, descriptions          |
+ * | caption    | 12 / 1.4    | Geist 400              | Input label, table header, sub row|
+ * | micro      | 11 / 1.3    | Geist 500              | Status tag, axis label            |
+ * | mono       | 12 / 1.4    | Geist Mono 400         | Transaction number, SKU, code     |
  */
 
 /* -------------------------------------------------------------------------
- * Role-based typography tokens
+ * The 11 Ritma type styles
  * -----------------------------------------------------------------------*/
+const displayXl = "font-display text-display-xl font-extrabold";
+const displayLg = "font-display text-display-lg font-extrabold";
+const displayMd = "font-display text-display-md font-extrabold";
+const numberKpi = "text-number-kpi font-medium tabular-nums";
+const title = "text-title font-medium";
+const bodyLg = "text-body-lg font-medium";
+const body = "text-body font-normal";
+const small = "text-small font-normal";
+const caption = "text-caption font-normal";
+const micro = "text-micro font-medium";
+const mono = "font-mono text-mono font-normal";
+
 export const T = {
-  /* ---------- Headings ---------- */
+  /* ---------- Ritma styles (use these in new code) ---------- */
+  displayXl,
+  displayLg,
+  displayMd,
+  numberKpi,
+  title,
+  bodyLg,
+  body,
+  small,
+  caption,
+  micro,
+  mono,
 
-  /** H1 — Page title. Mixed case, compact. */
-  h1: "text-2xl font-black tracking-tight",
+  /** Page title of a redesigned page (36 px). Same as displayLg. */
+  pageTitle: displayLg,
 
-  /** H2 — Modal / section title. Title Case, compact. */
-  h2: "text-lg font-bold tracking-tight",
+  /** Input text: 16 px on phones (no Safari zoom), `body` from md up. */
+  input: "text-base md:text-body font-normal",
 
-  /** H3 — Card / subsection header. Distinguished from body by SIZE + weight. */
-  h3: "text-base font-semibold tracking-tight",
-
-  /** H4 — Mini section label inside cards. One of the 3 uppercase tokens. */
-  h4: "text-xs font-bold uppercase tracking-widest",
-
-  /* ---------- Body ---------- */
-
-  /** Body — Default reading text. `font-normal` to avoid weight fatigue. */
-  body: "text-sm font-normal",
-
-  /** Body-sm — Secondary / supporting text. */
-  bodySm: "text-xs font-normal",
-
-  /** Body-emphasis — Inline emphasis within body copy. */
-  bodyEmphasis: "text-sm font-semibold",
-
-  /* ---------- Labels & Captions ---------- */
-
-  /** Label — Form field labels, table column headers. Title Case. */
-  label: "text-[10px] font-bold",
-
-  /** Caption — Meta info (timestamp, sub-label, hint text). Sentence case. */
-  caption: "text-[9px] font-medium",
+  /* ---------- Legacy names, mapped to Ritma in R1 ---------- */
 
   /**
-   * Micro — Status badges, chips. One of the 3 uppercase tokens.
-   * A11y floor at 9px. Uppercase OK here because it functions as a visual
-   * "signal chip", not reading text (always short, always has bg color).
+   * Old page title, also used for card and modal titles → displayMd (24 px,
+   * same size as before, so R1 does not change layouts). Redesigned pages
+   * use `T.pageTitle` (36 px) instead.
    */
-  micro: "text-[9px] font-bold uppercase tracking-widest",
+  h1: displayMd,
 
-  /* ---------- KPI / Hero numbers ---------- */
+  /** Modal / section title → title. */
+  h2: title,
 
-  /**
-   * KPI-hero — Dashboard hero number (scannable from viewing distance).
-   * Use for the main 1–4 top-level metrics on a page.
-   */
-  kpiHero: "text-4xl font-black font-data tabular-nums tracking-tight",
+  /** Card / subsection header → bodyLg. */
+  h3: bodyLg,
 
-  /**
-   * KPI-card — Inline summary card number (smaller than hero).
-   * Use for grid of 4–8 secondary metrics.
-   */
-  kpiCard: "text-2xl font-black font-data tabular-nums tracking-tight",
+  /** Mini section label inside cards → small, medium weight. */
+  h4: "text-small font-medium",
 
-  /* ---------- Tabular data ---------- */
+  /** Secondary / supporting text → small. */
+  bodySm: small,
 
-  /** Data-md — Default numeric cell in tables. */
-  dataMd: "text-sm font-normal font-data tabular-nums",
+  /** Inline emphasis within body copy → body, medium weight. */
+  bodyEmphasis: "text-body font-medium",
 
-  /** Data-sm — Compact numeric display, inline. */
-  dataSm: "text-xs font-normal font-data tabular-nums",
+  /** Form field labels, table column headers → caption. */
+  label: caption,
 
-  /** Data-emphasis — Totals row, highlighted metric cells. */
-  dataEmphasis: "text-sm font-semibold font-data tabular-nums",
+  /* `caption` (meta info: timestamp, sub-label, hint) is the Ritma caption. */
+  /* `micro` (status badges, chips) is the Ritma micro. */
 
-  /* ---------- Code / Identifiers ---------- */
+  /** Dashboard hero number → numberKpi. */
+  kpiHero: numberKpi,
 
-  /**
-   * Code — SKU, transaction ID, version string.
-   * One of the 3 uppercase tokens — follows universal code convention
-   * (CF-4X6 not Cf-4x6).
-   */
-  code: "text-[10px] font-medium font-data uppercase tracking-tighter",
+  /** Summary card number → numberKpi. */
+  kpiCard: numberKpi,
 
-  /* ---------- Buttons ---------- */
+  /** Default numeric table cell → body, tabular. */
+  dataMd: "text-body font-normal tabular-nums",
 
-  /** Button-lg — Primary CTAs. Title Case ("Simpan", not "SIMPAN"). */
-  buttonLg: "text-sm font-bold tracking-tight",
+  /** Compact numeric display → caption, tabular. */
+  dataSm: "text-caption font-normal tabular-nums",
 
-  /** Button-sm — Secondary / inline buttons. Title Case. */
-  buttonSm: "text-xs font-bold tracking-tight",
+  /** Totals row, highlighted metric cells → body, medium weight, tabular. */
+  dataEmphasis: "text-body font-medium tabular-nums",
+
+  /** SKU, transaction ID, version string → mono, uppercase like codes. */
+  code: `${mono} uppercase`,
+
+  /** Primary CTA label → bodyLg. */
+  buttonLg: bodyLg,
+
+  /** Secondary / inline button label → small, medium weight. */
+  buttonSm: "text-small font-medium",
 } as const;
 
 export type TypographyToken = keyof typeof T;
@@ -116,11 +140,12 @@ export type TypographyToken = keyof typeof T;
  * Banned patterns reference (for lint / documentation)
  * -----------------------------------------------------------------------*/
 export const BANNED_PATTERNS = [
-  "text-[7px]",   // A11y violation (< 9px floor)
-  "text-[8px]",   // A11y violation (< 9px floor)
-  "text-[11px]",  // Duplicate of text-xs (12px) — pick one
-  "text-[12px]",  // Use text-xs
-  "text-[13px]",  // Use text-sm
-  "font-mono",    // Use font-data (Fira Code, not Tailwind default)
-  "font-extrabold", // Redundant between bold (700) and black (900)
+  "text-[7px]",   // below the 11 px floor
+  "text-[8px]",   // below the 11 px floor
+  "text-[9px]",   // below the 11 px floor
+  "text-[10px]",  // below the 11 px floor
+  "text-[11px]",  // use T.micro
+  "text-[12px]",  // use T.caption
+  "text-[13px]",  // use T.small
+  "font-black",   // Ritma uses 800 (font-extrabold) for display
 ] as const;

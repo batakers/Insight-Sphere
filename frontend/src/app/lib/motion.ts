@@ -1,11 +1,14 @@
 /**
- * InsightSphere Motion Tokens
- * ============================
+ * Ritma Motion Tokens
+ * ===================
  * Single source of truth for animation durations, transition recipes,
  * and animation presets across the application.
+ * Values come from the approved "Token desain" board (SPEC 4.11, 20 Des 2026).
  *
  * Architecture:
- *   - `M.duration.*` — 3 tier durations (quick/standard/slow)
+ *   - `MOTION_MS` — the Ritma durations in milliseconds (for JS)
+ *   - `M.duration.*` — duration classes (fast/base/slow + legacy names)
+ *   - `M.ease.*` — easing classes (out for entering, in for leaving)
  *   - `M.transition.*` — property-specific transition recipes
  *   - `M.modalEnter` / `M.dropdownEnter` / etc. — animation presets
  *
@@ -13,37 +16,86 @@
  *   import { M } from "@/app/lib/motion";
  *   import { cn } from "@/app/lib/utils";
  *
- *   // Modal
- *   <div className={cn("fixed inset-0 bg-slate-900/60", M.backdropEnter)}>
- *     <div className={cn("rounded-3xl bg-white shadow-2xl", M.modalEnter)}>
+ *   // Right panel / modal
+ *   <div className={cn("fixed inset-0 bg-black/40", M.backdropEnter)}>
+ *     <div className={cn("rounded-3xl bg-bg-panel shadow-e3", M.modalEnter)}>
  *       ...
  *     </div>
  *   </div>
  *
- *   // Button hover
- *   <button className={cn(
- *     "bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-xl",
- *     M.transition.color
- *   )}>
+ *   // Button hover / press
+ *   <button className={cn("bg-action-ink hover:bg-action-ink/90 text-on-ink", M.transition.color)}>
  *     Simpan
  *   </button>
+ *
+ * Design principles:
+ *   1. Three durations: 120 ms (press, hover, switch), 200 ms (tab change,
+ *      tag appears), 320 ms (right panel and modal enter).
+ *   2. From the reference video: the sidebar menu pill slides (leading edge
+ *      360 ms, trailing edge 550 ms), cards enter one after another 45 ms
+ *      apart with a little blur, and KPI numbers count up in 950 ms.
+ *   3. Enter with ease.out cubic-bezier(0.22, 1, 0.36, 1); leave with ease.in
+ *      cubic-bezier(0.4, 0, 1, 1) at 60–70% of the enter duration.
+ *   4. Reduced motion turns everything off: no blur, slide, or count-up.
+ *      `app/globals.css` and `src/styles/theme.css` cut every animation and
+ *      transition under `prefers-reduced-motion: reduce`.
  */
 
 /* -------------------------------------------------------------------------
- * Duration tiers (3 levels)
+ * Ritma durations (milliseconds — for JS, e.g. count-up and pill timing)
+ * -----------------------------------------------------------------------*/
+export const MOTION_MS = {
+  /** dur.fast — press, hover, switch. */
+  fast: 120,
+  /** dur.base — tab change, tag appears. */
+  base: 200,
+  /** dur.slow — right panel and modal enter. */
+  slow: 320,
+  /** dur.pill — sidebar menu pill, leading edge. */
+  pillFront: 360,
+  /** dur.pill — sidebar menu pill, trailing edge. */
+  pillBack: 550,
+  /** stagger — cards entering one after another. */
+  stagger: 45,
+  /** count — KPI number counting up. */
+  count: 950,
+} as const;
+
+/* -------------------------------------------------------------------------
+ * Duration tiers
  * -----------------------------------------------------------------------*/
 /**
- * | Tier     | Class          | Milliseconds | Use case                           |
- * |----------|----------------|--------------|------------------------------------|
- * | quick    | duration-200   | 200          | Hover, button press, modal         |
- * | standard | duration-300   | 300          | Panel swap, fade, drawer           |
- * | slow     | duration-500   | 500          | Chart reveal, progress, ambient    |
+ * | Tier            | Class         | ms  | Use case                          |
+ * |-----------------|---------------|-----|-----------------------------------|
+ * | fast  (quick)   | duration-120  | 120 | Press, hover, switch              |
+ * | base  (standard)| duration-200  | 200 | Tab change, tag appears           |
+ * | slow            | duration-320  | 320 | Right panel and modal enter       |
+ * | pillFront       | duration-360  | 360 | Menu pill, leading edge           |
+ * | pillBack        | duration-550  | 550 | Menu pill, trailing edge          |
+ * | count           | duration-950  | 950 | KPI count-up                      |
  */
 export const M = {
   duration: {
-    quick: "duration-200",
-    standard: "duration-300",
-    slow: "duration-500",
+    fast: "duration-120",
+    base: "duration-200",
+    slow: "duration-320",
+    pillFront: "duration-360",
+    pillBack: "duration-550",
+    count: "duration-950",
+    /** Legacy name → fast. */
+    quick: "duration-120",
+    /** Legacy name → base. */
+    standard: "duration-200",
+  },
+
+  /* -----------------------------------------------------------------------
+   * Easing
+   * ---------------------------------------------------------------------*/
+  ease: {
+    /** Entering: cubic-bezier(0.22, 1, 0.36, 1). */
+    out: "ease-out",
+    /** Leaving: cubic-bezier(0.4, 0, 1, 1). */
+    in: "ease-in",
   },
 
   /* -----------------------------------------------------------------------
@@ -51,19 +103,19 @@ export const M = {
    * ---------------------------------------------------------------------*/
   transition: {
     /** Background, border, text, ring color changes. Most common. */
-    color: "transition-colors duration-200",
+    color: "transition-colors duration-120",
     /** Translate, scale, rotate, skew. Use for hover scale, press. */
-    transform: "transition-transform duration-200",
+    transform: "transition-transform duration-120 ease-out",
     /** Fade in/out. */
     opacity: "transition-opacity duration-200",
-    /** Shadow lift on hover (card patterns). */
-    shadow: "transition-shadow duration-200",
+    /** Shadow change on hover. */
+    shadow: "transition-shadow duration-120",
     /**
      * Multi-property transition. Use ONLY when multiple properties
      * change simultaneously (e.g., color + shadow + transform on hover).
      * Prefer specific properties above for better performance.
      */
-    all: "transition-all duration-200",
+    all: "transition-all duration-120",
   },
 
   /* -----------------------------------------------------------------------
@@ -75,73 +127,73 @@ export const M = {
    * Standard: fade + zoom-95 + slide-up + quick duration.
    */
   modalEnter:
-    "animate-in fade-in-0 zoom-in-95 slide-in-from-bottom-4 duration-200",
+    "animate-in fade-in-0 zoom-in-95 slide-in-from-bottom-4 duration-320 ease-out",
 
   /**
    * Modal / Dialog exit (reverse of modalEnter).
    */
   modalExit:
-    "animate-out fade-out-0 zoom-out-95 slide-out-to-bottom-4 duration-200",
+    "animate-out fade-out-0 zoom-out-95 slide-out-to-bottom-4 duration-200 ease-in",
 
   /**
    * Drawer sliding from the right (standard for detail panels).
    */
-  drawerEnterRight: "animate-in slide-in-from-right duration-300",
+  drawerEnterRight: "animate-in slide-in-from-right duration-320 ease-out",
 
   /**
    * Drawer sliding from the bottom (standard for mobile sheets).
    */
-  drawerEnterBottom: "animate-in slide-in-from-bottom-8 duration-300",
+  drawerEnterBottom: "animate-in slide-in-from-bottom-8 duration-320 ease-out",
 
   /**
    * Drawer sliding from the left (sidebar-like).
    */
-  drawerEnterLeft: "animate-in slide-in-from-left duration-300",
+  drawerEnterLeft: "animate-in slide-in-from-left duration-320 ease-out",
 
   /**
    * Dropdown menu / select popup entrance.
    * Anchored from top, slightly faster than modal.
    */
   dropdownEnter:
-    "animate-in fade-in-0 zoom-in-95 slide-in-from-top-2 duration-150",
+    "animate-in fade-in-0 zoom-in-95 slide-in-from-top-2 duration-200 ease-out",
 
   /**
    * Tooltip entrance. Subtle, quick.
    */
-  tooltipEnter: "animate-in fade-in-0 zoom-in-95 duration-150",
+  tooltipEnter: "animate-in fade-in-0 zoom-in-95 duration-120 ease-out",
 
   /**
    * Popover entrance (larger than tooltip, has padding).
    */
   popoverEnter:
-    "animate-in fade-in-0 zoom-in-95 slide-in-from-top-2 duration-200",
+    "animate-in fade-in-0 zoom-in-95 slide-in-from-top-2 duration-200 ease-out",
 
   /**
    * Modal backdrop fade.
    */
-  backdropEnter: "animate-in fade-in-0 duration-200",
+  backdropEnter: "animate-in fade-in-0 duration-200 ease-out",
 
   /**
    * Generic fade-in reveal (standard duration).
    */
-  fadeIn: "animate-in fade-in duration-300",
+  fadeIn: "animate-in fade-in duration-200 ease-out",
 
   /**
    * Generic fade-in reveal (quick).
    */
-  fadeInQuick: "animate-in fade-in duration-200",
+  fadeInQuick: "animate-in fade-in duration-120 ease-out",
 
   /**
    * Toast notification entrance.
    */
   toastEnter:
-    "animate-in fade-in-0 slide-in-from-top-2 duration-300",
+    "animate-in fade-in-0 slide-in-from-top-2 duration-200 ease-out",
 
   /**
    * Toast notification exit.
    */
   toastExit:
-    "animate-out fade-out-0 slide-out-to-top-2 duration-200",
+    "animate-out fade-out-0 slide-out-to-top-2 duration-120 ease-in",
 
   /* -----------------------------------------------------------------------
    * Accordion (shadcn Radix Accordion — `data-state` driven)
@@ -167,10 +219,10 @@ export const M = {
    * Slide presets (notifications, panels)
    * ---------------------------------------------------------------------*/
 
-  slideInRight: "animate-in slide-in-from-right-4 duration-300",
-  slideInLeft: "animate-in slide-in-from-left-4 duration-300",
-  slideInTop: "animate-in slide-in-from-top-4 duration-300",
-  slideInBottom: "animate-in slide-in-from-bottom-4 duration-300",
+  slideInRight: "animate-in slide-in-from-right-4 duration-320 ease-out",
+  slideInLeft: "animate-in slide-in-from-left-4 duration-320 ease-out",
+  slideInTop: "animate-in slide-in-from-top-4 duration-320 ease-out",
+  slideInBottom: "animate-in slide-in-from-bottom-4 duration-320 ease-out",
 
   /* -----------------------------------------------------------------------
    * Page transitions (route changes)
@@ -178,7 +230,7 @@ export const M = {
 
   /** Page enter: subtle fade + slight upward movement. */
   pageEnter:
-    "animate-in fade-in slide-in-from-bottom-2 duration-300 ease-out",
+    "animate-in fade-in slide-in-from-bottom-2 duration-320 ease-out",
 
   /* -----------------------------------------------------------------------
    * Emphasis animations (attention-grab)
@@ -204,10 +256,10 @@ export const M = {
    * Hover lift preset (card interactive)
    * ---------------------------------------------------------------------*/
 
-  /** Card hover: lift + shadow bloom. Compose-ready. */
+  /** Card hover: small lift with the e.1 line. Compose-ready. */
   cardLift:
-    "transition-all duration-200 " +
-    "hover:-translate-y-0.5 hover:shadow-md " +
+    "transition-[translate,box-shadow] duration-120 ease-out " +
+    "hover:-translate-y-0.5 hover:shadow-e1 " +
     "motion-reduce:hover:translate-y-0",
 } as const;
 
@@ -218,14 +270,14 @@ export const M = {
 /**
  * Tailwind delay classes — use with `animate-in`:
  *
- *   <li className={cn(M.fadeIn, DELAY[100])}>Item 1</li>
- *   <li className={cn(M.fadeIn, DELAY[200])}>Item 2</li>
- *   <li className={cn(M.fadeIn, DELAY[300])}>Item 3</li>
+ *   <li className={cn(M.fadeIn, DELAY[45])}>Item 2</li>
  */
 export const DELAY = {
+  /** 45ms — Ritma stagger unit (cards entering one after another). */
+  45: "delay-45",
   /** 75ms — micro-delay. */
   75: "delay-75",
-  /** 100ms — default stagger unit. */
+  /** 100ms */
   100: "delay-100",
   /** 150ms */
   150: "delay-150",
@@ -241,28 +293,49 @@ export const DELAY = {
   1000: "delay-1000",
 } as const;
 
+/**
+ * Ritma card stagger: 45 ms apart. Written out so Tailwind can find the
+ * classes in the source (a class built at runtime is never generated).
+ */
+export const STAGGER_DELAY = [
+  "delay-0",
+  "delay-45",
+  "delay-90",
+  "delay-135",
+  "delay-180",
+  "delay-225",
+  "delay-270",
+  "delay-315",
+  "delay-360",
+  "delay-405",
+  "delay-450",
+  "delay-495",
+] as const;
+
 /* -------------------------------------------------------------------------
  * STAGGER HELPER (generate N staggered delay values)
  * -----------------------------------------------------------------------*/
 
 /**
- * Return array of Tailwind delay classes (100ms apart).
+ * Return `count` delay classes, 45 ms apart (Ritma stagger).
  *
  *   const delays = stagger(4);
- *   // → ["delay-0", "delay-100", "delay-200", "delay-300"]
+ *   // → ["delay-0", "delay-45", "delay-90", "delay-135"]
  *
  *   items.map((item, i) => (
  *     <li className={cn(M.fadeIn, delays[i])}>...</li>
  *   ))
+ *
+ * Items past the 12th reuse the last delay, so long lists do not wait.
+ * A custom `stepMs` builds class names at runtime; Tailwind only generates
+ * them if the same class appears literally somewhere in the source.
  */
-export function stagger(count: number, stepMs = 100): string[] {
+export function stagger(count: number, stepMs: number = MOTION_MS.stagger): string[] {
   return Array.from({ length: count }, (_, i) => {
-    const ms = i * stepMs;
-    if (ms === 0) return "delay-0";
-    // Tailwind supports delay-75/100/150/200/300/500/700/1000 as preset.
-    // For arbitrary, use delay-[Nms] bracket notation.
-    const presets = [75, 100, 150, 200, 300, 500, 700, 1000];
-    return presets.includes(ms) ? `delay-${ms}` : `delay-[${ms}ms]`;
+    if (stepMs === MOTION_MS.stagger) {
+      return STAGGER_DELAY[Math.min(i, STAGGER_DELAY.length - 1)];
+    }
+    return `delay-${i * stepMs}`;
   });
 }
 
@@ -276,14 +349,14 @@ export const TIME = {
   /** Instant feedback (typing debounce). */
   instant: 0,
 
-  /** 150ms — dropdown open delay. */
-  micro: 150,
+  /** 120ms — press, hover (MOTION_MS.fast). */
+  micro: MOTION_MS.fast,
 
-  /** 200ms — button press, quick transitions. */
-  quick: 200,
+  /** 200ms — tab change, quick transitions (MOTION_MS.base). */
+  quick: MOTION_MS.base,
 
-  /** 300ms — standard transition, hover tooltip default. */
-  standard: 300,
+  /** 320ms — panel and modal enter (MOTION_MS.slow). */
+  standard: MOTION_MS.slow,
 
   /** 500ms — slow transition, search debounce standard. */
   slow: 500,
