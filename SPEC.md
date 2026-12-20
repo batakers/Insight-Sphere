@@ -356,6 +356,7 @@ Daftar endpoint tidak ditulis di sini supaya tidak usang. Lihat `http://localhos
 | Logo "Ayunan" menggantikan "batang menyala", dan huruf logo digambar sendiri (20 Des 2026) | Audit logo lama: batang grafiknya sama dengan ikon Laporan dan logo analitik lain, hurufnya sama dengan judul halaman, dan makna "menyala" hilang di struk satu warna |
 | Aturan angka dan grafik dashboard dari audit skill dashboard-design (20 Des 2026), lihat 4.11 | Audit menemukan Bekasi Timur merah 58% karena hari yang baru setengah jalan dibandingkan dengan omzet sehari penuh, batang tertinggi di grafik per jam terpotong sama tinggi, dan semua nama hari memakai kalender 2025 |
 | Larangan lime di `colors.ts` serta larangan `font-extrabold` dan `font-mono` di aturan ESLint dicabut di R1, dan test `hardcode-*` yang terkait disesuaikan (20 Des 2026) | Keputusan pemilik project. Desain Ritma memakai lime sebagai aksen, Bricolage 800 untuk judul, dan Geist Mono untuk kode. Larangan lain tetap berlaku |
+| Halaman yang masih mockup tetap tampil di menu sidebar sampai tersambung (20 Des 2026) | Keputusan pemilik project. Isi palsu di dalam halamannya tetap mengikuti 4.10, dan tombol palsunya dihapus di Tahap 2 |
 | Folder `Design System/` dihapus; acuan tampilan adalah file token di `frontend/src/app/lib/` (18 Des 2026) | Token itulah yang dipakai aplikasi, sedangkan sebagian isi folder itu sudah tidak cocok dengan tampilan |
 
 ## 7. Urutan kerja
@@ -472,13 +473,13 @@ Dikerjakan sebelum sisa Tahap 1. Desain disepakati dulu, baru kodenya dikerjakan
     - Cabang: catatan di bawah tabel pindah ke tooltip kolom "Acuan AI".
     - Kasir: chip antrian sekarang sama dengan papan Antrian (A-029 dan A-030 siap diambil, A-032 dikerjakan).
   - [ ] Keadaan layar untuk semua papan data: memuat, data lama, gagal tersambung, toko baru tanpa data, dan data sangat sedikit. Belum ada di canvas.
-  - [ ] Tampilan HP: sidebar menjadi tombol yang membuka kisi semua halaman (bagian 4.11). Belum ada papannya.
+  - [ ] Tampilan HP dan tablet: sidebar menjadi tombol yang membuka kisi semua halaman (bagian 4.11). Belum ada papannya.
   - [ ] Usulan: pembanding untuk akurasi MLOps (WAPE), misalnya model sebelumnya atau target. Pilihannya bergantung pada data yang disimpan backend.
 - [x] Urutan penerapan ke kode (disusun 20 Des 2026).
   - Satu PR untuk satu bagian.
   - Tampilan hanya dibuat kalau endpoint dan skema responsnya sudah ada (AGENTS.md), dan fitur yang belum jadi disembunyikan (4.10). Karena itu, papan yang datanya belum ada dipasang bersama PR yang menyambungkannya di tahap lain (tabel di bawah).
   - Sampai saat itu, halaman lama tetap jalan, tapi sudah memakai token (R1) dan kerangka (R2) yang baru.
-  - Dua butir desain di atas dikerjakan di canvas dulu: tampilan HP sebelum R2, dan keadaan layar sebelum R4.
+  - Dua butir desain di atas dikerjakan di canvas dulu: tampilan HP dan tablet sebelum R2, dan keadaan layar sebelum R4.
   - [ ] **R1. Token dan huruf.**
     - Nilai di `src/app/lib/` (`colors`, `typography`, `radii`, `spacing`, `elevation`, `motion`) diganti token Ritma mode terang dan gelap dari papan "Token desain".
     - Huruf Bricolage Grotesque, Geist, dan Geist Mono dipasang lewat `next/font`, menggantikan Inter dan Fira Code.
@@ -493,7 +494,7 @@ Dikerjakan sebelum sisa Tahap 1. Desain disepakati dulu, baru kodenya dikerjakan
       - Sidebar: logo "Ayunan", kelompok menu per peran (tabel di 4.11), status sinkron, dan profil.
       - Bar atas: pencarian Ctrl K, mode gelap, notifikasi, dan tombol "Buka kasir".
     - Favicon dan ikon web diambil dari `docs/brand/web/`.
-    - Menu hanya untuk halaman yang sudah punya route. Antrian, Promo, Saran restok, dan Cabang muncul di tahap yang membuatnya. Sampai Tahap 6, menu Saran restok membuka Prediksi stok.
+    - Menu hanya untuk halaman yang sudah punya route, termasuk halaman yang masih mockup (bagian 6). Antrian, Promo, Saran restok, dan Cabang muncul di tahap yang membuatnya. Sampai Tahap 6, menu Saran restok membuka Prediksi stok.
     - Pilihan cabang tampil sebagai label "Semua cabang" sampai Tahap 2 membuatnya berfungsi.
     - Di ponsel, menu menjadi kisi halaman sesuai papan tampilan HP.
     - Test untuk route policy dan menu per peran.
@@ -622,7 +623,6 @@ Test yang hanya memeriksa isi dokumen atau teks kode tidak cukup sebagai bukti.
 
 | Pertanyaan | Dibutuhkan sebelum | Usulan |
 |---|---|---|
-| Apakah halaman yang masih mockup disembunyikan dari menu sampai tersambung? | Tahap 1R, R2 | Ya, kecuali di mode demo, sesuai 4.10 |
 | Kapan Pengaturan (toko dan struk, WhatsApp, notifikasi) mendapat tabel dan API? | Setelah Tahap 2 | PR sendiri setelah Tahap 2, karena struk dan WhatsApp sudah dipakai sejak Tahap 1 dan 4 |
 | Apakah sudah ada data di database staging? | Tahap 5 | Dicek sendiri tanpa mengubah apa pun. Kalau ada, jalankan pengecekan di lampiran dulu |
 | Hosting apa yang dipakai saat toko memakai aplikasi? Paket gratis Render tertidur kalau tidak dipakai. | Tahap 7 | Diputuskan saat persiapan toko |
