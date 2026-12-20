@@ -1,0 +1,387 @@
+import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import test from "node:test";
+
+/*
+ * R4 — Kasir layar penuh dan sukses bayar (SPEC 7, Tahap 1R).
+ * Aturan bayar dan katalog diuji sebagai fungsi murni; komponen dicek dari
+ * sumbernya, sama seperti test hardcode-* dan ritma-shell.
+ */
+
+const root = fileURLToPath(new URL("../..", import.meta.url));
+const read = (path) => readFileSync(join(root, path), "utf8");
+
+const payment = await import("../../src/app/lib/pos-payment.ts");
+const catalog = await import("../../src/app/lib/pos-catalog.ts");
+const { formatRupiah } = await import("../../src/app/lib/format.ts");
+
+const KASIR_FILES = {
+  page: "src/app/components/pages/KasirPage.tsx",
+  cart: "src/app/components/pos/CartPanel.tsx",
+  success: "src/app/components/pos/PaymentModal.tsx",
+  card: "src/app/components/pos/ProductCard.tsx",
+};
+
+/* -------------------------------------------------------------------------
+ * Bayar hanya Tunai dan QRIS (SPEC 4.2)
+ * -----------------------------------------------------------------------*/
+
+test("payment options are Tunai and QRIS only", () => {
+  assert.deepEqual([...payment.PAYMENT_METHODS], ["CASH", "QRIS"]);
+});
+
+test("no Split payment is left in the Kasir, the checkout payload, or the texts", () => {
+  const sources = {
+    ...KASIR_FILES,
+    checkout: "src/app/hooks/useCheckout.ts",
+    sale: "src/app/lib/pos-completed-sale.ts",
+    receipt: "src/app/lib/pos-receipt.ts",
+    types: "src/app/types/pos.ts",
+  };
+  for (const file of Object.values(sources)) {
+    const source = read(file);
+    assert.doesNotMatch(source, /\bSPLIT\b/, `${file} still knows SPLIT`);
+    assert.doesNotMatch(source, /["'`]split["'`]/i, `${file} still offers split`);
+    assert.doesNotMatch(source, /method_split|pos\.pay\.split|confirm_split/, `${file} still uses a split text`);
+  }
+
+  const i18n = read("src/app/i18n.tsx");
+  for (const key of ["pos.cart.method_split", "pos.pay.split", "pos.pay.split_cash", "pos.pay.confirm_split"]) {
+    assert.ok(!i18n.includes(`"${key}"`), `${key} should be removed from i18n`);
+  }
+
+  const checkout = read("src/app/hooks/useCheckout.ts");
+  assert.match(checkout, /paymentMethod: PaymentMethod/);
+  assert.match(checkout, /payment_method: paymentMethod/);
+});
+
+/* -------------------------------------------------------------------------
+ * Refund, Layanan, dan Antrian disembunyikan (SPEC 4.10, Tahap 1)
+ * -----------------------------------------------------------------------*/
+
+test("Refund, Layanan, Antrian, and Cek Stok are not reachable from the Kasir", () => {
+  const kasir = read(KASIR_FILES.page);
+  const cart = read(KASIR_FILES.cart);
+
+  for (const component of ["RefundModal", "ServicePanel", "JobQueuePanel", "StockCheckView"]) {
+    assert.doesNotMatch(kasir, new RegExp(`\\b${component}\\b`), `KasirPage still uses ${component}`);
+    assert.doesNotMatch(cart, new RegExp(`\\b${component}\\b`), `CartPanel still uses ${component}`);
+  }
+  for (const key of ["pos.refund", "pos.nav_service", "pos.nav_queue", "pos.nav_stock", "pos.shift.morning"]) {
+    assert.ok(!kasir.includes(`"${key}"`), `KasirPage still shows ${key}`);
+  }
+  // The code stays in the repo for Tahap 3 and 4.
+  for (const component of ["RefundModal", "ServicePanel", "JobQueuePanel"]) {
+    assert.ok(existsSync(join(root, `src/app/components/pos/${component}.tsx`)), `${component} should be kept`);
+  }
+});
+
+test("the order panel has no manual discount or price inputs (discount comes with the PIN PR)", () => {
+  const cart = read(KASIR_FILES.cart);
+  const kasir = read(KASIR_FILES.page);
+
+  assert.doesNotMatch(cart, /setItemDiscount|setTxnDiscount|updatePrice/);
+  assert.doesNotMatch(kasir, /customPriceProduct|updatePrice/);
+});
+
+/* -------------------------------------------------------------------------
+ * Uang tunai
+ * -----------------------------------------------------------------------*/
+
+test("cash input keeps digits only", () => {
+  assert.equal(payment.parseCashInput(formatRupiah(100_000)), 100_000);
+  assert.equal(payment.parseCashInput("100.000"), 100_000);
+  assert.equal(payment.parseCashInput("50000"), 50_000);
+  assert.equal(payment.parseCashInput(""), 0);
+  assert.equal(payment.parseCashInput("abc"), 0);
+});
+
+test("cash typing stops at the total plus one million rupiah and keeps the previous value", () => {
+  assert.equal(payment.maxCashReceived(95_250), 1_095_250);
+  assert.equal(payment.nextCashInput(0, "1", 95_250), 1);
+  assert.equal(payment.nextCashInput(10_000, "100000", 95_250), 100_000);
+  assert.equal(payment.nextCashInput(1_095_250, "1.095.250", 95_250), 1_095_250);
+  // Satu digit lagi melewati batas: ketikan diabaikan, nilai lama tetap.
+  assert.equal(payment.nextCashInput(1_000_000, "10.000.000", 95_250), 1_000_000);
+  assert.equal(payment.nextCashInput(100_000, "", 95_250), 0);
+});
+
+test("a barcode scanned into the cash field cannot make a huge or zero amount", () => {
+  const total = 95_250;
+  let cash = 0;
+  for (const digit of "8991234567890") {
+    cash = payment.nextCashInput(cash, `${cash > 0 ? formatRupiah(cash, { noPrefix: true }) : ""}${digit}`, total);
+  }
+  assert.ok(cash > 0 && cash <= payment.maxCashReceived(total), `cash ${cash}`);
+
+  // 17 digit sekaligus (dulu kembali ke 0) juga diabaikan.
+  assert.equal(payment.nextCashInput(100_000, "1".repeat(17), total), 100_000);
+});
+
+test("deleting digits is always allowed, even above the limit", () => {
+  // Uang diketik saat total besar, lalu pesanan dikurangi.
+  assert.equal(payment.nextCashInput(50_000_000, "5.000.000", 10_000), 5_000_000);
+});
+
+test("quick cash amounts round up to likely notes and skip the exact total", () => {
+  assert.deepEqual(payment.quickCashAmounts(95_250), [100_000, 150_000]);
+  assert.deepEqual(payment.quickCashAmounts(4_250), [5_000, 10_000]);
+  assert.deepEqual(payment.quickCashAmounts(43_000), [45_000, 50_000]);
+  assert.deepEqual(payment.quickCashAmounts(100_000), [150_000]);
+  assert.deepEqual(payment.quickCashAmounts(0), []);
+});
+
+test("change is cash received minus the total, negative when short", () => {
+  assert.equal(payment.cashChange(95_250, 100_000), 4_750);
+  assert.equal(payment.cashChange(95_250, 90_000), -5_250);
+});
+
+test("pay is blocked for an empty cart, short cash, or a running checkout", () => {
+  const base = { itemCount: 2, method: "CASH", total: 10_000, cashReceived: 10_000, submitting: false };
+
+  assert.equal(payment.payBlockReason(base), null);
+  assert.equal(payment.payBlockReason({ ...base, itemCount: 0 }), "empty");
+  assert.equal(payment.payBlockReason({ ...base, cashReceived: 9_999 }), "cash_short");
+  assert.equal(payment.payBlockReason({ ...base, method: "QRIS", cashReceived: 0 }), null);
+  assert.equal(payment.payBlockReason({ ...base, submitting: true }), "submitting");
+});
+
+/* -------------------------------------------------------------------------
+ * Kartu produk: tombol +, − / +, dan Habis
+ * -----------------------------------------------------------------------*/
+
+const product = (overrides = {}) => ({
+  id: "p-1",
+  sku: "HVS-A4",
+  name: "Kertas HVS A4 70 gsm",
+  current_stock: 24,
+  ...overrides,
+});
+
+test("a product with stock 0 is out of stock and cannot be added", () => {
+  const state = catalog.productCardState(product({ current_stock: 0 }), 0);
+
+  assert.equal(state.status, "out_of_stock");
+  assert.equal(state.canIncrement, false);
+  assert.equal(state.inCart, false);
+});
+
+test("a product not in the cart shows the round + button", () => {
+  const state = catalog.productCardState(product(), 0);
+
+  assert.equal(state.status, "available");
+  assert.equal(state.inCart, false);
+  assert.equal(state.canIncrement, true);
+});
+
+test("a product in the cart shows − / + and + stops at the stock", () => {
+  const some = catalog.productCardState(product({ current_stock: 3 }), 2);
+  assert.equal(some.inCart, true);
+  assert.equal(some.quantity, 2);
+  assert.equal(some.canIncrement, true);
+  assert.equal(some.canDecrement, true);
+
+  const all = catalog.productCardState(product({ current_stock: 3 }), 3);
+  assert.equal(all.canIncrement, false);
+});
+
+test("a product sold out after it was added still shows its cart quantity", () => {
+  const state = catalog.productCardState(product({ current_stock: 0 }), 2);
+
+  assert.equal(state.status, "out_of_stock");
+  assert.equal(state.inCart, true);
+  assert.equal(state.canIncrement, false);
+  assert.equal(state.canDecrement, true);
+});
+
+test("services have no stock limit", () => {
+  const state = catalog.productCardState(product({ current_stock: 0, is_service: true }), 5);
+
+  assert.equal(state.status, "available");
+  assert.equal(state.canIncrement, true);
+});
+
+test("minus stops at the minimum quantity unless one item removes the line", () => {
+  assert.equal(catalog.productCardState(product(), 1).canDecrement, true);
+  assert.equal(catalog.productCardState(product({ min_qty: 5 }), 5).canDecrement, false);
+  assert.equal(catalog.productCardState(product({ min_qty: 5 }), 6).canDecrement, true);
+});
+
+test("low stock follows the branch minimum from the stock API", () => {
+  assert.equal(catalog.productCardState(product({ current_stock: 3, min_stock: 5 }), 0).lowStock, true);
+  assert.equal(catalog.productCardState(product({ current_stock: 5, min_stock: 5 }), 0).lowStock, true);
+  assert.equal(catalog.productCardState(product({ current_stock: 6, min_stock: 5 }), 0).lowStock, false);
+  assert.equal(catalog.productCardState(product({ current_stock: 0, min_stock: 5 }), 0).lowStock, false);
+  assert.equal(catalog.productCardState(product({ current_stock: 3 }), 0).lowStock, false);
+});
+
+/* -------------------------------------------------------------------------
+ * Pesanan yang ditahan
+ * -----------------------------------------------------------------------*/
+
+test("a held order can be restored only into an empty cart", () => {
+  assert.equal(catalog.canRestoreHeld(0), true);
+  assert.equal(catalog.canRestoreHeld(1), false);
+});
+
+test("restoring a held order caps quantities to the current stock and notes it", () => {
+  const held = [
+    { product_id: "a", name: "Kertas HVS A4", quantity: 5 },
+    { product_id: "b", name: "Pulpen", quantity: 2 },
+    { product_id: "c", name: "Buku Gambar A4", quantity: 1 },
+    { product_id: "s", name: "Fotokopi", quantity: 40 },
+    { product_id: "gone", name: "Barang lama", quantity: 1 },
+  ];
+  const products = [
+    product({ id: "a", current_stock: 3 }),
+    product({ id: "b", current_stock: 10 }),
+    product({ id: "c", current_stock: 0 }),
+    product({ id: "s", current_stock: 0, is_service: true }),
+  ];
+
+  const result = catalog.capHeldItems(held, products);
+
+  assert.deepEqual(
+    result.items.map((item) => [item.product_id, item.quantity, item.held_quantity]),
+    [
+      ["a", 3, 5],
+      ["b", 2, undefined],
+      ["s", 40, undefined],
+      ["gone", 1, undefined],
+    ],
+  );
+  assert.deepEqual(result.removed, ["Buku Gambar A4"]);
+});
+
+test("scan adds the product whose SKU matches exactly, or the only result", () => {
+  const products = [
+    product({ id: "a", sku: "HVS-A4", name: "Kertas HVS A4" }),
+    product({ id: "b", sku: "HVS-F4", name: "Kertas HVS F4" }),
+    product({ id: "c", sku: "PLP-01", name: "Pulpen" }),
+  ];
+
+  assert.equal(catalog.findScanMatch(products, "hvs-f4")?.id, "b");
+  assert.equal(catalog.findScanMatch(products, " pulpen ")?.id, "c");
+  assert.equal(catalog.findScanMatch(products, "kertas"), null);
+  assert.equal(catalog.findScanMatch(products, ""), null);
+});
+
+/* -------------------------------------------------------------------------
+ * Halaman
+ * -----------------------------------------------------------------------*/
+
+test("the tab title is Kasir | Ritma", () => {
+  const page = read("app/kasir/page.tsx");
+
+  assert.match(page, /title: "Kasir \| Ritma"/);
+  assert.doesNotMatch(page, /InsightSphere/);
+});
+
+test("the Kasir pays from the order panel with one Bayar button and F2", () => {
+  const kasir = read(KASIR_FILES.page);
+  const cart = read(KASIR_FILES.cart);
+
+  assert.match(kasir, /e\.key === "F2"/);
+  assert.match(kasir, /e\.key === "F1"/);
+  assert.equal((cart.match(/t\("kasir\.pay\.button"/g) ?? []).length, 1, "one Bayar button");
+  assert.match(cart, /formatRupiah\(/);
+});
+
+test("the checkout error is shown once, next to Bayar, not as a toast", () => {
+  const checkout = read("src/app/hooks/useCheckout.ts");
+  const cart = read(KASIR_FILES.cart);
+
+  assert.doesNotMatch(checkout, /toast\.error\(/);
+  assert.doesNotMatch(checkout, /toast\.success\(/);
+  assert.match(cart, /role="alert"/);
+});
+
+test("the Kasir shows loading, empty, no-result, error, and offline states", () => {
+  const kasir = read(KASIR_FILES.page);
+
+  for (const key of [
+    "kasir.catalog.empty",
+    "kasir.catalog.no_result",
+    "kasir.catalog.clear_filter",
+    "kasir.catalog.error",
+    "kasir.catalog.retry",
+    "kasir.offline",
+  ]) {
+    assert.ok(kasir.includes(`"${key}`), `KasirPage should use ${key}`);
+  }
+  assert.match(kasir, /useOnlineStatus\(\)/);
+  assert.match(kasir, /CatalogSkeleton/);
+});
+
+test("the success screen shows the change from the server and a 58 mm receipt preview", () => {
+  const success = read(KASIR_FILES.success);
+
+  assert.match(success, /saleHeadline\(/);
+  assert.match(success, /buildReceiptHtml\(/);
+  assert.match(success, /srcDoc=/);
+  // Pratinjau tidak masuk urutan Tab, tapi punya nama untuk pembaca layar.
+  assert.match(success, /<iframe[^>]*\btitle=\{t\("kasir\.success\.preview"\)\}/);
+  assert.match(success, /<iframe[^>]*\btabIndex=\{-1\}/);
+});
+
+test("F5 stays the browser reload: no F5 shortcut anywhere in the Kasir", () => {
+  for (const file of Object.values(KASIR_FILES)) {
+    assert.doesNotMatch(read(file), /F5/, `${file} still mentions F5`);
+  }
+});
+
+test("F2 with Tunai and no cash moves focus to the cash field and shows the hint", () => {
+  const kasir = read(KASIR_FILES.page);
+  const cart = read(KASIR_FILES.cart);
+
+  assert.match(kasir, /blocked === "cash_short"/);
+  assert.match(kasir, /setFocusCashSignal\(/);
+  assert.match(cart, /focusCashSignal/);
+  assert.match(cart, /showCashHint/);
+  assert.match(cart, /nextCashInput\(/);
+});
+
+test("held orders restore only into an empty cart, and capped lines say so", () => {
+  const cart = read(KASIR_FILES.cart);
+  const hook = read("src/app/hooks/useCart.ts");
+
+  assert.match(cart, /disabled=\{!canRestoreHeld\(summary\.itemCount\)\}/);
+  assert.match(cart, /t\("kasir\.order\.capped"/);
+  assert.match(cart, /t\("kasir\.order\.restore_removed"/);
+  assert.match(hook, /capHeldItems\(/);
+});
+
+test("held-order buttons are at least 44 px", () => {
+  const tokens = read("src/app/lib/kasir-ui.ts");
+  const heldAction = tokens.match(/heldAction:\s*([\s\S]*?),\n/)?.[1] ?? "";
+
+  assert.match(heldAction, /min-h-11/);
+  assert.match(heldAction, /min-w-11/);
+});
+
+test("every kasir text exists in Indonesian and English", () => {
+  const i18n = read("src/app/i18n.tsx");
+  const keys = new Set();
+  for (const file of Object.values(KASIR_FILES)) {
+    for (const match of read(file).matchAll(/\bt\(\s*"(kasir\.[a-z0-9_.]+)"/g)) keys.add(match[1]);
+  }
+  assert.ok(keys.size > 20, "expected the Kasir to use kasir.* texts");
+  for (const key of keys) {
+    assert.equal(i18n.split(`"${key}":`).length - 1, 2, `expected ${key} in id and en`);
+  }
+});
+
+test("rewritten Kasir files use Ritma tokens, not the old palette", () => {
+  for (const file of Object.values(KASIR_FILES)) {
+    const source = read(file);
+    assert.doesNotMatch(
+      source,
+      /\b(?:bg|text|border|ring|from|to|shadow)-(?:slate|indigo|emerald|rose|amber|gray|zinc)-\d/,
+      `${file} uses a raw palette class`,
+    );
+    assert.doesNotMatch(source, /\b(?:bg|text)-(?:white|black)\b/, `${file} uses raw white or black`);
+    assert.doesNotMatch(source, /#[0-9a-fA-F]{3,8}\b/, `${file} uses a raw hex colour`);
+  }
+});

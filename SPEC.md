@@ -68,10 +68,10 @@ Status diperiksa pada 18 Desember 2026 dengan membaca kode dan menjalankan aplik
 | Login, 2FA, lupa PIN | Bug | Login dengan username dan PIN jalan. 2FA bisa diaktifkan di Pengaturan > Keamanan, tetapi layar masuk belum mendukung langkah kode 2FA, jadi akunnya terkunci. Halaman lupa PIN masih simulasi, padahal API-nya ada. Form "Ganti Password" selalu gagal karena meminta 8 karakter, sedangkan PIN maksimal 6 (dicek 20 Des) |
 | Undangan pengguna | Bug | Halaman menerima undangan tersambung, tetapi undangan belum bisa dikirim dari aplikasi. API undangan hanya mengirim tautan lewat email dan tidak mengembalikannya, jadi belum bisa dibagikan lewat WhatsApp |
 | Master cabang | Jalan | Tampilan belum mengikuti aturan nomor cabang (bagian 4.5) |
-| Checkout tunai dan QRIS | Bug | Lihat Tahap 1 |
+| Checkout tunai dan QRIS | Bug | Lihat Tahap 1. Sejak R4 pilihan bayar hanya Tunai dan QRIS (Split dihapus), dan isian diskon bebas di keranjang disembunyikan sampai PR diskon dengan PIN atasan, jadi total di layar sama dengan yang dicatat. Penjualan belum terhubung ke shift |
 | Shift kasir | Bug | API ada, tetapi halamannya mockup dan penjualan tidak terhubung ke shift |
-| Refund | Mockup | Backend belum ada |
-| Layanan dan Antrian di kasir | Mockup | Antrian menampilkan nama pelanggan fiktif |
+| Refund | Mockup | Backend belum ada. Tombol dan modal Refund tidak lagi tampil di Kasir sejak R4; kodenya disimpan untuk Tahap 3 |
+| Layanan dan Antrian di kasir | Mockup | Antrian menampilkan nama pelanggan fiktif. Tab Layanan, Antrian, dan Cek Stok tidak lagi tampil di Kasir sejak R4; kodenya disimpan untuk Tahap 4 |
 | Daftar dan ubah stok produk | Jalan | |
 | Tambah dan ubah produk | Bug | Stok awal gagal disimpan; ubah produk menimpa harga modal jadi 80% harga jual |
 | Opname, transfer, riwayat stok | Mockup | Opname dan transfer menampilkan "berhasil" tanpa menyimpan |
@@ -115,7 +115,7 @@ Status diperiksa pada 18 Desember 2026 dengan membaca kode dan menjalankan aplik
 
 - Satu transaksi disimpan utuh atau tidak sama sekali.
 - Stok tidak boleh minus. Kalau stok kurang, transaksi ditolak dengan pesan yang jelas. Satu-satunya pengecualian adalah penjualan offline: saat sinkron, penjualan itu selalu diterima walau stok jadi minus, lalu barangnya ditandai di Inventaris untuk dicek manajer stok.
-- Setiap transaksi membawa `client_txn_id`, supaya pengiriman ulang tidak mencatat penjualan dua kali.
+- Setiap transaksi membawa `client_txn_id`, supaya pengiriman ulang tidak mencatat penjualan dua kali. Kiriman ulang dengan cabang, metode bayar, dan jumlah per barang yang sama mengembalikan transaksi yang sudah tercatat. Id yang sama untuk penjualan lain ditolak (409 `TRANSAKSI_SUDAH_TERCATAT`) tanpa mencatat apa pun, dengan id dan total transaksi lama kalau cabangnya sama.
 - Kasir dan cabang diambil dari akun yang login, bukan dari kiriman browser.
 - Tanggal dan jam memakai waktu Indonesia Barat (Asia/Jakarta). Untuk penjualan biasa, server yang menentukan. Untuk penjualan offline, dipakai jam perangkat kasir saat transaksi terjadi.
 - Metode bayar hanya Tunai dan QRIS. QRIS hanya dicatat, tanpa terhubung ke bank. Bayar Split tidak dipakai.
@@ -379,7 +379,7 @@ Urutan: layar sukses dan struk dulu (selesai), lalu redesign UI/UX (Tahap 1R), l
 - [ ] Diskon ikut tercatat beserta nama pemberinya, dan kasir tidak bisa memberi diskon. Sekarang pelanggan membayar Rp 67.500 dan database mencatat Rp 75.000.
 - [x] Tanggal transaksi memakai waktu Jakarta (WIB) dan ditentukan server, termasuk ringkasan "hari ini".
 - [ ] Penjualan terhubung ke shift, dan kasir wajib membuka shift dulu. Sekarang semua transaksi tercatat tanpa shift.
-- [ ] Sembunyikan Refund, Layanan, dan Antrian sampai benar-benar berfungsi. Hapus bayar Split, yang sekarang tercatat sebagai tunai penuh.
+- [x] Sembunyikan Refund, Layanan, dan Antrian sampai benar-benar berfungsi. Hapus bayar Split, yang sekarang tercatat sebagai tunai penuh.
 
 **Selesai kalau:** buka shift → jual dengan diskon → cetak struk → tutup shift menghasilkan selisih Rp 0.
 
@@ -532,9 +532,28 @@ Dikerjakan sebelum sisa Tahap 1. Desain disepakati dulu, baru kodenya dikerjakan
     - Terima undangan memakai `GET /auth/invite-preview/{token}` dan `POST /auth/accept-invite/{token}`.
     - Butuh: proxy frontend untuk verify-2fa dan reset PIN, serta nama cabang di pratinjau undangan.
     - Baris "Login, 2FA, lupa PIN" di bagian 3 diubah jadi Jalan setelah dicoba di aplikasi.
-  - [ ] **R4. Kasir layar penuh dan sukses bayar.**
+  - [x] **R4. Kasir layar penuh dan sukses bayar.**
     - Tampilan baru untuk alur yang sudah jalan: katalog, keranjang, bayar Tunai/QRIS, sukses bayar, dan struk dengan logo hitam.
     - Butir Tahap 1 "Sembunyikan Refund, Layanan, dan Antrian; hapus bayar Split" ikut dikerjakan di sini.
+    - Hasilnya (21 Des 2026, dicoba di aplikasi: penjualan Tunai dan QRIS tercatat sama dengan struk, pembayaran ulang dengan isi berbeda ditolak 409, dan penanda bayar tertunda tetap ada setelah halaman dimuat ulang):
+      - Kasir tampil dari tepi ke tepi seperti papan "Kasir": kepala berisi tombol kembali, simbol "ri", judul, dan nama cabang dari `GET /branches`. Chip shift tidak tampil karena penjualan belum terhubung ke shift.
+      - Cari atau scan barcode (F1). Enter menambah barang yang SKU-nya sama persis, atau satu-satunya barang yang cocok. Chip kategori memakai lime untuk yang dipilih.
+      - Kartu produk punya tempat foto, nama, stok asli cabang, harga, dan tombol bulat arang "+" 44 px. Barang di pesanan menampilkan − / + di baris sendiri, dan "+" berhenti di jumlah stok. Stok 0 tampil "Habis" tanpa bisa ditambah. Tag "Sisa N" kuning muncul kalau stok sampai batas minimum cabang (`min_stock`).
+      - Panel "Pesanan" di kanan (mulai 1024 px) berisi barang dengan jumlah × harga, total, Tunai atau QRIS, uang diterima dengan tombol "Uang pas" dan dua jumlah bulat, kembalian, lalu satu tombol arang "Bayar Rp …" (F2). Di HP dan tablet, bar pesanan di bawah membuka lembar pesanan dengan jarak aman layar.
+      - F2 saat Tunai dan uang belum diisi memindahkan fokus ke kolom uang dan menampilkan kekurangannya.
+      - Uang diterima paling banyak total + Rp 1.000.000. Ketikan yang melewatinya diabaikan dan nilai sebelumnya tetap, jadi barcode yang tidak sengaja di-scan ke kolom uang tidak menghasilkan kembalian triliunan. Batas ini dipilih daripada 100 × total, karena belanja kecil (fotokopi Rp 200 dibayar Rp 100.000) wajar melewati 100 × total. Menghapus angka selalu boleh.
+      - Pesanan yang ditahan hanya bisa dipulihkan ke keranjang kosong. Saat dipulihkan, jumlah dipotong ke stok sekarang dengan catatan "Ditahan N, stok tinggal M" di barisnya, dan barang yang habis tidak ikut dipulihkan (disebut di satu catatan).
+      - Kalau hasil bayar tidak pasti (timeout, jaringan putus, 5xx), Bayar berikutnya mengirim `client_txn_id` yang sama, juga kalau pesanan sudah diubah, dan catatan "Hasil pembayaran tadi belum jelas" tetap tampil di dekat Bayar sampai server menjawab. Kalau server menjawab 409 karena penjualan lama sudah tercatat, catatannya menjadi "Pembayaran sebelumnya sudah tersimpan: Rp X (kode)" dengan tombol "Lihat di Riwayat" (untuk peran yang boleh membukanya) dan "Mulai transaksi baru", yang melepas id lama.
+      - Id yang tertunda disimpan di perangkat (localStorage) per pengguna dan cabang, beserta sidik pesanan dan jam mulainya. Id ini ditulis sebelum permintaan dikirim, jadi tetap ada kalau halaman dimuat ulang di tengah permintaan atau kasir masuk lagi, dan catatannya tampil lagi dengan jam mulainya. Id dilepas hanya setelah jawaban pasti dari server (tercatat atau ditolak) atau lewat "Mulai transaksi baru". Pengguna atau cabang lain tidak melihatnya.
+      - Baris promo dan diskon belum tampil, karena backend belum mengirim promo dan diskon menunggu PIN atasan. Isian diskon dan harga bebas di keranjang disembunyikan, karena server mengabaikannya dan totalnya jadi beda dengan yang tercatat.
+      - Gagal bayar tampil sekali di atas tombol Bayar, bukan sebagai toast, dan hilang saat pesanan diubah.
+      - Keadaan layar: kerangka abu saat katalog dimuat, satu kalimat dan satu tombol untuk katalog kosong, hasil cari kosong (Hapus filter), dan katalog gagal dimuat (Coba lagi). Kalau katalog lama masih ada, catatan kuning menyebut jam datanya. Tanpa internet, catatan merah memberi tahu bahwa penjualan belum bisa disimpan.
+      - Layar sukses bayar muncul setelah server mencatat transaksi. Kembalian tampil paling besar (40 px) dan dihitung dari total server; QRIS menampilkan totalnya, dan uang yang kurang tampil merah sebagai "Kurang bayar". "Transaksi baru" hanya tombol, tanpa pintasan F5, karena F5 adalah muat ulang browser.
+      - Pratinjau struk 58 mm memakai HTML yang sama dengan yang dicetak, dan tidak masuk urutan Tab. Cetakan tetap memakai `@page { margin: 0 }` dengan badan 48 mm, karena `size: 58mm auto` bukan CSS yang sah dan `size: 58mm` saja membuat halaman persegi. Struk mencetak nama toko kalau sudah ada pengaturannya; sampai tabel pengaturan ada (bagian 9) judulnya "Struk penjualan". Di bawahnya nama cabang, tanggal, jam, dan nama kasir, nomor transaksi 8 karakter, lalu baris kecil "dibuat dengan" dan logo hitam selebar 14 mm.
+      - Bayar Split dihapus dari tampilan, tipe, dan teks. Backend masih menerima teks metode bayar apa pun; pembatasan di server belum dibuat.
+      - Refund, Layanan, Antrian, dan Cek Stok tidak lagi tampil di Kasir. Kodenya disimpan untuk Tahap 3 dan 4.
+      - Judul tab "Kasir | Ritma". Semua teks Kasir ada dalam bahasa Indonesia dan Inggris, dan warnanya memakai token Ritma.
+      - Test baru di `tests/integration/pos-kasir.test.mjs` dan `tests/integration/pos-pending-checkout.test.mjs`, ditambah test struk dan sukses bayar. Di backend, test `client_txn_id` yang dipakai ulang ada di `tests/domains/test_checkout_integrity.py`.
   - [x] **R5. API ringkasan untuk Beranda** (backend). Isinya:
     - omzet dan transaksi hari ini per jam, ditambah kemarin sampai jam yang sama;
     - omzet per cabang untuk 7 hari, dengan "biasa" berupa median omzet sampai jam yang sama pada 4 hari sejenis terakhir (4.11);
