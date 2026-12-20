@@ -82,7 +82,7 @@ Status diperiksa pada 18 Desember 2026 dengan membaca kode dan menjalankan aplik
 | Manajemen Pengguna | Mockup | API sudah ada |
 | Dashboard | Jalan | Grafik produk terlaris masih kosong |
 | Pilihan cabang di sidebar | Mockup | Sejak R2 hanya label: "Semua cabang" untuk admin dan pemilik, nomor cabang sendiri untuk kasir dan manajer stok. Belum bisa memilih cabang (Tahap 2) |
-| Laporan dan unduh CSV/XLSX | Jalan | Grafik bulanan, donat kategori, terlaris, tab stok, dan "kirim otomatis" masih data tetap (dicek 19 Des) |
+| Laporan dan unduh CSV/XLSX | Jalan | Laporan Ritma (R7): kartu, omzet per hari, tabel per cabang, metode bayar, dan terlaris dari API asli, dibanding periode lalu sampai jam yang sama. Laba kotor, tab Laba rugi dan Barang rusak, serta porsi layanan disembunyikan (lihat R7). Rentang unduhan 7, 30, 90, atau 365 hari ke belakang, belum periode kalender. Dicek 21 Des lewat API di database lokal dan tampilan dengan data tetap, belum dengan login di aplikasi |
 | Notifikasi | Jalan | Diperbarui tiap 30 detik |
 | Pengaturan Notifikasi dan AI | Mockup | Tombol "Simpan" di halaman Pengaturan tidak menyimpan. Belum ada tabel atau API pengaturan sama sekali, baik untuk toko, struk, notifikasi, AI, maupun WhatsApp |
 | Tombol 2FA di halaman Profil | Mockup | Menampilkan "aktif" tanpa mengaktifkan apa pun |
@@ -563,10 +563,25 @@ Dikerjakan sebelum sisa Tahap 1. Desain disepakati dulu, baru kodenya dikerjakan
       - stok kritis dari `GET /inventory/stock/summary`.
     - Heatmap cabang × 7 hari, grafik omzet per jam, terlaris, dan "Perlu ditangani" untuk selisih kas dan sepi transaksi.
     - Kartu, heatmap, grafik, dan daftar dicek dengan test terhadap jawaban yang sama.
-  - [ ] **R7. Laporan.**
+  - [x] **R7. Laporan.**
     - Data tetap di halaman sekarang diganti data asli atau dihapus: grafik bulanan, donat kategori, terlaris, tab stok, dan "kirim otomatis".
     - Omzet per hari dan metode bayar memakai `GET /transactions/summary` yang sudah ada.
     - Butuh API: omzet per cabang dan terlaris per periode.
+    - Hasilnya (21 Des 2026):
+      - API baru `GET /reporting/sales-overview` (`period` week, month, quarter, atau year; `store_nbr`; `as_of`). Isinya jendela waktu, total, omzet per cabang (omzet, transaksi, rata-rata per transaksi, dan angka yang sama untuk pembanding), dan 5 barang terlaris. Aksesnya sama dengan `/transactions/summary`: role cabang hanya cabangnya. Batas `as_of` sama dengan R5, di luar itu 422.
+      - Aturan pembanding: periode sebelumnya yang sejenis, sepanjang waktu yang sudah berjalan, dengan batas hari WIB. 1–18 Des sampai 14.30 dibandingkan dengan 1–18 Nov sampai 14.30. Kuartal 1 Okt–18 Des dibandingkan dengan 1 Jul–17 Sep (sama-sama 78 hari dari awal kuartal). Kalau periode sebelumnya lebih pendek, misalnya 31 Mar dengan Februari, dipakai seluruh periode sebelumnya. Minggu dimulai Senin.
+      - Total dijumlah dari semua cabang yang berjualan, termasuk cabang nonaktif (ditandai "nonaktif"), jadi sama dengan `/transactions/summary`. Ada tiga query, dan jumlahnya tidak bertambah walaupun cabang bertambah.
+      - Halaman memakai data asli saja: kartu Omzet, Transaksi, dan Per transaksi; grafik omzet per hari (per bulan untuk Tahun) dengan garis rata-rata periode lalu; tabel per cabang urut omzet; metode bayar Tunai, QRIS, dan Lainnya; serta Terlaris. Pilihan periode Minggu ini, Bulan ini, Kuartal, dan Tahun dihitung dalam WIB. Admin dan pemilik bisa memilih cabang dari `GET /branches`.
+      - Dasar di bawah 5 transaksi ditulis abu ("Nov Rp 6.000"), tanpa data ditulis "—", dan turun 10% atau lebih berwarna merah (usulan). Tabel cabang tidak tampil kalau hanya ada satu cabang, karena isinya sama dengan kartu.
+      - Unduh laporan tetap ada, karena `/reporting/export` membuat file dari data asli: Penjualan, Laba rugi (omzet dikurangi kas kecil, belum dikurangi modal barang), dan Barang rusak. Rentang file mengikuti API, yaitu 7, 30, 90, atau 365 hari ke belakang dari hari ini, bukan periode kalender halaman, jadi panel menuliskan tanggalnya. Pesan "Terunduh" muncul setelah server mengirim file. Riwayat diambil dari `/reporting/history`, tanpa tombol unduh lagi karena file tidak disimpan.
+      - Disembunyikan:
+        - Laba kotor (kartu dan kolom), karena `transaction_items` tidak menyimpan harga modal saat barang terjual. Menghitungnya dari harga modal hari ini akan mengubah laba bulan lalu setiap kali harga modal diganti. Perlu kolom modal per baris penjualan dulu. `/reporting/dashboard-stats` masih menghitung margin dengan cara itu dan tidak dipakai lagi oleh halaman ini.
+        - Tab Laba rugi dan Barang rusak, karena baru ada unduhannya, belum ada API untuk tampilan.
+        - Layanan dan barang, karena layanan baru ada di Tahap 4.
+        - Menu Bandingkan, karena hanya ada satu pembanding, dan pembanding itu sudah ditulis di keterangan kepala halaman.
+        - Perkiraan jumlah baris dan Unduh lagi di panel unduh, karena belum ada API-nya.
+      - Belum dikerjakan: Laporan tidak punya data demo, jadi di mode demo halaman tetap membaca API. `/transactions/summary` masih memuat semua transaksi ke memori, jadi Kuartal dan Tahun bisa lambat kalau datanya besar. Unduhan Laba rugi dan Barang rusak mengambil tanggal lewat `date()` di database dari kolom waktu ber-zona, jadi batas harinya belum dipastikan WIB.
+      - Test ada di `tests/domains/test_reporting_sales_overview.py`, `tests/integration/test_reporting_sales_overview_postgres.py`, `tests/ui/laporan-view.test.mjs`, dan `tests/ui/laporan-page.test.mjs`.
   - [ ] **R8. Inventaris.**
     - Tabel barang × 10 cabang dan panel barang memakai API stok yang sudah ada.
     - Tombol palsu (ekspor, opname, transfer) disembunyikan sampai tahapnya.

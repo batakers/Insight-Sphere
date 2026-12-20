@@ -1,13 +1,17 @@
 """Domain Reporting — Pydantic schemas."""
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime, time
 from typing import Optional, List
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from domains.dashboard.schemas import BerandaAsOf
 from domains.reporting.models import ExportType, ExportFormat, ExportPeriod
+
+# Batas `as_of` sama dengan /dashboard/beranda: tahun 2000-2100, paling lambat sekarang + 1 hari.
+ReportAsOf = BerandaAsOf
 
 
 # ============================================================
@@ -45,6 +49,70 @@ class ReportingDashboardStatsResponse(BaseModel):
     gross_margin: float = 0
     inventory_value: float = 0
     low_stock_count: int = 0
+
+
+# ============================================================
+# Laporan penjualan (R7): angka mentah, format diserahkan ke frontend.
+# ============================================================
+
+class SalesWindow(BaseModel):
+    """Rentang tanggal WIB (inklusif). `until` = jam terakhir yang dihitung pada `date_to`; null = sehari penuh."""
+    date_from: date
+    date_to: date
+    until: Optional[time] = None
+
+
+class SalesWindows(BaseModel):
+    # Periode berjalan sampai `as_of`.
+    current: SalesWindow
+    # Periode sebelumnya yang sejenis, sepanjang waktu yang sudah berjalan. Kalau periode
+    # sebelumnya lebih pendek, seluruh periode sebelumnya.
+    compare: SalesWindow
+    # Seluruh periode sebelumnya, untuk rata-rata per hari atau per bulan.
+    previous: SalesWindow
+
+
+class SalesFigures(BaseModel):
+    revenue: float = 0
+    transactions: int = 0
+    # revenue / transactions; null kalau belum ada transaksi.
+    average_ticket: Optional[float] = None
+
+
+class SalesTotals(BaseModel):
+    current: SalesFigures
+    compare: SalesFigures
+    previous: SalesFigures
+
+
+class SalesBranchRow(BaseModel):
+    store_nbr: int
+    name: str
+    # False untuk cabang nonaktif atau terhapus yang masih punya penjualan di jendela ini.
+    is_active: bool
+    current: SalesFigures
+    compare: SalesFigures
+
+
+class SalesTopProduct(BaseModel):
+    product_id: str
+    name: str
+    revenue: float = 0
+    quantity: int = 0
+    # revenue / omzet barang nomor 1 (barang nomor 1 = 1.0).
+    share_of_top: float = 0
+
+
+class SalesOverviewResponse(BaseModel):
+    as_of: datetime
+    period: ExportPeriod
+    windows: SalesWindows
+    totals: SalesTotals
+    # Cabang aktif dalam cakupan, ditambah cabang lain yang punya penjualan di periode
+    # berjalan atau pembanding. Urut nomor cabang.
+    branches: List[SalesBranchRow]
+    # 5 barang dengan omzet terbesar di periode berjalan.
+    top_products: List[SalesTopProduct]
 
 
 class ExportHistoryItem(BaseModel):

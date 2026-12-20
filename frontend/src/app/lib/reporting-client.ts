@@ -4,6 +4,7 @@
  * Backend endpoints:
  *   GET  /reporting/templates
  *   GET  /reporting/dashboard-stats
+ *   GET  /reporting/sales-overview   (R7: omzet per cabang dan terlaris per periode)
  *   POST /reporting/export
  *   GET  /reporting/history
  */
@@ -12,6 +13,73 @@ import { api, toQuery } from "@/app/lib/api";
 export type ExportType = "SALES" | "PREDICTION" | "PROFIT_LOSS" | "WASTAGE";
 export type ExportFormat = "CSV" | "XLSX";
 export type ExportPeriod = "week" | "month" | "quarter" | "year";
+
+/** Periode kalender WIB untuk halaman Laporan. Minggu dimulai Senin. */
+export type ReportPeriod = ExportPeriod;
+
+/** Rentang tanggal WIB inklusif; `until` = jam terakhir yang dihitung pada `date_to` (null = sehari penuh). */
+export interface SalesWindow {
+  date_from: string;
+  date_to: string;
+  until: string | null;
+}
+
+export interface SalesFigures {
+  revenue: number;
+  transactions: number;
+  /** revenue / transactions; null kalau belum ada transaksi. */
+  average_ticket: number | null;
+}
+
+export interface SalesBranchRow {
+  store_nbr: number;
+  name: string;
+  /** False untuk cabang nonaktif yang masih punya penjualan di jendela ini. */
+  is_active: boolean;
+  current: SalesFigures;
+  compare: SalesFigures;
+}
+
+export interface SalesTopProduct {
+  product_id: string;
+  name: string;
+  revenue: number;
+  quantity: number;
+  /** revenue / omzet barang nomor 1. */
+  share_of_top: number;
+}
+
+export interface SalesOverviewResponse {
+  as_of: string;
+  period: ReportPeriod;
+  windows: {
+    /** Periode berjalan sampai `as_of`. */
+    current: SalesWindow;
+    /** Periode sebelumnya yang sejenis, sepanjang waktu yang sudah berjalan. */
+    compare: SalesWindow;
+    /** Seluruh periode sebelumnya (untuk rata-rata per hari atau per bulan). */
+    previous: SalesWindow;
+  };
+  totals: {
+    current: SalesFigures;
+    compare: SalesFigures;
+    previous: SalesFigures;
+  };
+  /** Urut nomor cabang. */
+  branches: SalesBranchRow[];
+  /** 5 barang dengan omzet terbesar di periode berjalan. */
+  top_products: SalesTopProduct[];
+}
+
+export const fetchSalesOverview = (params: {
+  period: ReportPeriod;
+  store_nbr?: number;
+  /** ISO 8601 dengan zona WIB, supaya backend memakai "sekarang" yang sama dengan halaman. */
+  as_of?: string;
+}): Promise<SalesOverviewResponse> =>
+  api<SalesOverviewResponse>("/reporting/sales-overview", {
+    query: toQuery(params),
+  });
 
 export interface TemplateInfo {
   export_type: ExportType;
