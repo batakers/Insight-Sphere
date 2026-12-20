@@ -12,6 +12,7 @@ const tablePages = [
   "src/app/components/pages/DashboardPage.tsx",
   "src/app/components/pages/InventarisPage.tsx",
   "src/app/components/pages/LaporanPage.tsx",
+  "src/app/components/laporan/BranchTable.tsx",
   "src/app/components/pages/PrediksiStokPage.tsx",
   "src/app/components/pages/StockMovementPage.tsx",
   "src/app/components/pages/TransactionHistoryPage.tsx",
