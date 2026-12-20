@@ -19,6 +19,7 @@ from domains.sales.exceptions import (
     BranchInactiveError,
     BranchMismatchError,
     CheckoutError,
+    ClientTxnIdReusedError,
     InsufficientStockError,
     ProductUnavailableError,
     StockVersionConflictError,
@@ -153,6 +154,49 @@ def deduct_item_stock(db: Session, item: TransactionItemCreate, store_nbr: Optio
     )
 
 
+def _sale_lines(items: Iterable) -> dict[str, int]:
+    """Jumlah per produk; baris yang sama dipecah atau digabung dianggap sama."""
+    lines: dict[str, int] = {}
+    for item in items:
+        key = str(item.product_id)
+        lines[key] = lines.get(key, 0) + item.quantity
+    return lines
+
+
+def is_same_sale(stored: Transaction, transaction_data: TransactionCreate) -> bool:
+    """
+    Kiriman ulang dianggap penjualan yang sama kalau cabang, metode bayar, dan
+    jumlah per produk sama. Harga dan versi stok tidak dibandingkan: harga
+    selalu dari server, dan versi stok berubah setelah penjualan pertama.
+    """
+    return (
+        stored.store_nbr == transaction_data.store_nbr
+        and stored.payment_method == transaction_data.payment_method
+        and _sale_lines(stored.items) == _sale_lines(transaction_data.items)
+    )
+
+
+def find_recorded_sale(db: Session, transaction_data: TransactionCreate) -> Optional[Transaction]:
+    """
+    Idempotency: transaksi yang sudah tercatat dengan `client_txn_id` ini, atau
+    None. Kalau id yang sama dipakai untuk penjualan lain, tolak dengan 409
+    supaya kasir tidak menerima penjualan lama sebagai penjualan barunya.
+    Id dan total penjualan lama hanya dikirim kalau cabangnya sama.
+    """
+    if not transaction_data.client_txn_id:
+        return None
+    existing = sales_repo.get_transaction_by_client_id(db, transaction_data.client_txn_id)
+    if existing is None or is_same_sale(existing, transaction_data):
+        return existing
+    detail: dict = {"client_txn_id": transaction_data.client_txn_id}
+    if existing.store_nbr == transaction_data.store_nbr:
+        detail.update(transaction_id=str(existing.id), total_amount=existing.total_amount)
+    raise ClientTxnIdReusedError(
+        "client_txn_id is already recorded for a different sale; this sale was not recorded.",
+        **detail,
+    )
+
+
 def stamp_time(transaction_data: TransactionCreate, now: datetime) -> TransactionCreate:
     """Salinan transaksi dengan tanggal dan jam dari `now` (WIB, tanpa mikrodetik)."""
     return transaction_data.model_copy(update={"date": now.date(), "time": now.time().replace(microsecond=0)})
@@ -174,11 +218,11 @@ def _create_authorized_transaction(db: Session, transaction_data: TransactionCre
     # 1. Cabang transaksi dari tabel branches; tolak branch_id milik toko lain
     transaction_data = resolve_branch(db, transaction_data)
 
-    # 2. Idempotency check 
-    if transaction_data.client_txn_id:
-        existing = sales_repo.get_transaction_by_client_id(db, transaction_data.client_txn_id)
-        if existing:
-            return existing
+    # 2. Idempotency check: kiriman ulang penjualan yang sama mengembalikan
+    #    transaksi lama; id yang sama untuk penjualan lain ditolak (409).
+    existing = find_recorded_sale(db, transaction_data)
+    if existing:
+        return existing
 
     # 3. ATOMIC PROCESS: stock deduction + transaction creation share one session.
     # Repository commit persists both operations together. Kalau satu item gagal,
@@ -213,17 +257,17 @@ def sync_offline_transactions(db: Session, batch: TransactionBatchCreate, actor:
             # Penjualan offline memakai jam perangkat; server mengisi hanya kalau kosong.
             if tx.date is None or tx.time is None:
                 tx = stamp_time(tx, now_wib())
-            # Cek idempotency dulu sebelum create
-            if tx.client_txn_id:
-                existing = sales_repo.get_transaction_by_client_id(db, tx.client_txn_id)
-                if existing:
-                    results["duplicate"] += 1
-                    results["details"].append({
-                        "status": "duplicate",
-                        "client_txn_id": tx.client_txn_id,
-                        "id": str(existing.id),
-                    })
-                    continue
+            # Cek idempotency dulu sebelum create. Cabang dipastikan dulu supaya
+            # perbandingan dengan penjualan tersimpan memakai store_nbr yang sama.
+            existing = find_recorded_sale(db, resolve_branch(db, tx)) if tx.client_txn_id else None
+            if existing:
+                results["duplicate"] += 1
+                results["details"].append({
+                    "status": "duplicate",
+                    "client_txn_id": tx.client_txn_id,
+                    "id": str(existing.id),
+                })
+                continue
             
             saved = _create_authorized_transaction(db, tx)
             results["synced"] += 1

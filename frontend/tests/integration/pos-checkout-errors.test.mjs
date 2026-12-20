@@ -162,8 +162,10 @@ test("useCheckout surfaces API errors and refreshes POS products", () => {
   assert.match(hook, /resolveCheckoutError\(/);
   assert.match(hook, /invalidateQueries\(\{ queryKey: \["pos", "products"\] \}\)/);
   assert.match(hook, /t\(`pos\.checkout\.error\.\$\{view\.kind\}\.title`/);
-  assert.match(hook, /useRef<string \| null>\(null\)/);
-  assert.match(hook, /shouldReuseClientTxnId\(error\)/);
+  // Id yang dipakai ulang sekarang diatur pos-pending-checkout (review R4);
+  // shouldReuseClientTxnId dipakai classifyCheckoutFailure.
+  assert.match(hook, /useState<\{ key: string \| null; pending: PendingCheckout \| null \}>/);
+  assert.match(hook, /classifyCheckoutFailure\(error\)/);
   assert.match(hook, /hasTotalDrift\(result\.total_amount, items\)/);
 });
 

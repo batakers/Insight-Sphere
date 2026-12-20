@@ -20,7 +20,8 @@ interface LayoutProps {
  * Kerangka aplikasi Ritma (R2).
  *
  * - public: login dan undangan, tanpa kerangka.
- * - fullscreen: Kasir, layar penuh tanpa sidebar dan bar atas (SPEC 4.11).
+ * - fullscreen: Kasir, layar penuh tanpa sidebar dan bar atas (SPEC 4.11),
+ *   dari tepi ke tepi seperti papan "Kasir" (R4).
  * - app: sidebar 248 px di >= 1024 px; di bawahnya hanya bar atas dengan
  *   tombol menu layar penuh (MobileMenu).
  *
@@ -47,7 +48,7 @@ export function Layout({ children }: LayoutProps) {
         <SkipLink />
         <RouteGuard>
           <MirrorModeBanner />
-          <main id="main-content" className="h-full flex-1 overflow-hidden p-2 text-text-primary sm:p-3 lg:p-4">
+          <main id="main-content" className="h-full min-w-0 flex-1 overflow-hidden text-text-primary">
             <ErrorBoundary>
               {children}
             </ErrorBoundary>

@@ -721,3 +721,126 @@ def test_transaction_lists_do_not_include_items(checkout_client, admin_checkout_
         assert response.status_code == 200, response.text
         assert response.json()
         assert all("items" not in row for row in response.json())
+
+
+# ---------------------------------------------------------------------------
+# client_txn_id yang sama hanya untuk penjualan yang sama (review R4).
+# Kasir yang mengubah pesanan setelah hasil bayar tidak pasti tidak boleh
+# menerima penjualan lama seolah-olah penjualan barunya tersimpan.
+# ---------------------------------------------------------------------------
+
+REUSED_CODE = "TRANSAKSI_SUDAH_TERCATAT"
+
+
+def test_checkout_replay_of_the_same_sale_returns_the_stored_transaction(checkout_client, session_factory):
+    product_id = _add_product(session_factory, sku="IDEM-1", base_price=5_000.0, stock=10)
+    first = checkout_client.post("/transactions/", json=_transaction([_item(product_id, 2)], client_txn_id="idem-same"))
+    # Produk dimuat ulang di kasir: versi stok berbeda, isi penjualannya sama.
+    replay = checkout_client.post(
+        "/transactions/", json=_transaction([_item(product_id, 2, version=2)], client_txn_id="idem-same")
+    )
+
+    assert first.status_code == 201, first.text
+    assert replay.status_code == 201, replay.text
+    assert replay.json()["id"] == first.json()["id"]
+    assert _transaction_count(session_factory) == 1
+    assert _stock(session_factory, product_id) == (8, 2)
+
+
+def test_checkout_replay_with_items_split_across_lines_is_the_same_sale(checkout_client, session_factory):
+    product_id = _add_product(session_factory, sku="IDEM-2", base_price=5_000.0, stock=10)
+    first = checkout_client.post(
+        "/transactions/", json=_transaction([_item(product_id, 3)], client_txn_id="idem-lines")
+    )
+    replay = checkout_client.post(
+        "/transactions/",
+        json=_transaction(
+            [_item(product_id, 1, version=2), _item(product_id, 2, version=2)], client_txn_id="idem-lines"
+        ),
+    )
+
+    assert first.status_code == 201, first.text
+    assert replay.status_code == 201, replay.text
+    assert replay.json()["id"] == first.json()["id"]
+
+
+@pytest.mark.parametrize(
+    "changed",
+    [
+        pytest.param({"extra_item": True}, id="added-item"),
+        pytest.param({"quantity": 3}, id="different-quantity"),
+        pytest.param({"payment_method": "QRIS"}, id="different-method"),
+    ],
+)
+def test_checkout_reused_client_txn_id_for_another_sale_returns_409_and_writes_nothing(
+    checkout_client, session_factory, changed
+):
+    product_id = _add_product(session_factory, sku="IDEM-3", base_price=5_000.0, stock=10)
+    other_id = _add_product(session_factory, sku="IDEM-4", base_price=2_000.0, stock=10)
+    first = checkout_client.post("/transactions/", json=_transaction([_item(product_id, 2)], client_txn_id="idem-diff"))
+    assert first.status_code == 201, first.text
+    stocks_before = (_stock(session_factory, product_id), _stock(session_factory, other_id))
+
+    items = [_item(product_id, changed.get("quantity", 2), version=2)]
+    if changed.get("extra_item"):
+        items.append(_item(other_id, 1))
+    payload = _transaction(items, client_txn_id="idem-diff", payment_method=changed.get("payment_method", "CASH"))
+    response = checkout_client.post("/transactions/", json=payload)
+
+    assert response.status_code == 409, response.text
+    detail = response.json()["detail"]
+    assert detail["code"] == REUSED_CODE
+    assert detail["client_txn_id"] == "idem-diff"
+    assert detail["transaction_id"] == first.json()["id"]
+    assert detail["total_amount"] == first.json()["total_amount"] == 10_000.0
+    assert _transaction_count(session_factory) == 1
+    assert (_stock(session_factory, product_id), _stock(session_factory, other_id)) == stocks_before
+
+
+def test_checkout_reused_client_txn_id_from_another_store_does_not_reveal_that_sale(
+    admin_checkout_client, session_factory
+):
+    foreign_id = _add_product(session_factory, sku="IDEM-5", base_price=5_000.0, stock=10, store_nbr=OTHER_STORE_NBR)
+    own_id = _add_product(session_factory, sku="IDEM-6", base_price=5_000.0, stock=10)
+    first = admin_checkout_client.post(
+        "/transactions/",
+        json=_transaction([_item(foreign_id, 1)], client_txn_id="idem-store", store_nbr=OTHER_STORE_NBR),
+    )
+    assert first.status_code == 201, first.text
+
+    response = admin_checkout_client.post(
+        "/transactions/", json=_transaction([_item(own_id, 1)], client_txn_id="idem-store")
+    )
+
+    assert response.status_code == 409, response.text
+    detail = response.json()["detail"]
+    assert detail["code"] == REUSED_CODE
+    assert "transaction_id" not in detail
+    assert "total_amount" not in detail
+    assert _transaction_count(session_factory) == 1
+
+
+def test_batch_sync_fails_a_reused_client_txn_id_with_another_sale(checkout_client, session_factory):
+    product_id = _add_product(session_factory, sku="IDEM-7", base_price=5_000.0, stock=10)
+    first = checkout_client.post(
+        "/transactions/", json=_transaction([_item(product_id, 2)], client_txn_id="idem-batch")
+    )
+    assert first.status_code == 201, first.text
+
+    response = checkout_client.post(
+        "/transactions/batch",
+        json={
+            "transactions": [
+                _transaction([_item(product_id, 2, version=2)], client_txn_id="idem-batch"),
+                _transaction([_item(product_id, 5, version=2)], client_txn_id="idem-batch"),
+            ]
+        },
+    )
+
+    assert response.status_code == 207, response.text
+    data = response.json()
+    assert (data["duplicate"], data["failed"], data["synced"]) == (1, 1, 0)
+    failed = [row for row in data["details"] if row["status"] == "failed"]
+    assert failed[0]["error_code"] == REUSED_CODE
+    assert _transaction_count(session_factory) == 1
+    assert _stock(session_factory, product_id) == (8, 2)

@@ -11,7 +11,7 @@ test("Phase 4 lazy-loads heavy POS panels", () => {
   const kasir = read("src/app/components/pages/KasirPage.tsx");
 
   assert.match(kasir, /import dynamic from "next\/dynamic"/);
-  for (const component of ["CartPanel", "PaymentModal", "RefundModal"]) {
+  for (const component of ["CartPanel", "PaymentModal"]) {
     assert.doesNotMatch(
       kasir,
       new RegExp(`import\\s+\\{\\s*${component}\\s*\\}\\s+from\\s+["']@/app/components/pos/${component}["']`)
@@ -21,6 +21,9 @@ test("Phase 4 lazy-loads heavy POS panels", () => {
       new RegExp(`dynamic\\(\\s*\\(\\)\\s*=>\\s*import\\(["']@/app/components/pos/${component}["']\\)`, "s")
     );
   }
+
+  // R4: Refund disembunyikan sampai Tahap 3 (SPEC 4.10), jadi tidak dimuat di Kasir.
+  assert.doesNotMatch(kasir, /RefundModal/);
 
   assert.match(kasir, /PosPanelSkeleton/);
   assert.match(kasir, /PosModalSkeleton/);
