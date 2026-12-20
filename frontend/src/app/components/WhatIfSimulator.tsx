@@ -240,7 +240,7 @@ export function WhatIfSimulator({ basePrediction, currentStock, productName, sce
           )}>
             <div className={cn(
               "w-12 h-12 rounded-full flex items-center justify-center shrink-0 shadow-sm",
-              stockSufficient ? "bg-emerald-500 text-white" : "bg-destructive text-white"
+              stockSufficient ? "bg-emerald-500 text-white" : "bg-destructive text-danger-bg"
             )}>
               {stockSufficient ? <CheckCircle2 className="w-6 h-6" /> : <AlertTriangle className="w-6 h-6 animate-pulse" />}
             </div>

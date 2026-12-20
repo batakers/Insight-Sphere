@@ -1,102 +1,243 @@
 @import "tailwindcss";
-@import "./fonts.css";
 
 @custom-variant dark (&:is(.dark *));
 
+/* ─────────────────────────────────────────────────────────────────
+   Ritma design tokens — papan "Token desain" (disetujui 20 Des 2026).
+   Warna yang sama ada sebagai hex di src/app/lib/colors.ts
+   (COLOR_TOKENS); tests/ui/ritma-tokens.test.mjs menjaga keduanya sama.
+   Mode gelap memakai kelas `.dark` dari next-themes.
+   ───────────────────────────────────────────────────────────────── */
 :root {
-  /* Core Colors - Indigo Primary / Violet AI Theme */
   --font-size: 16px;
-  --background: #f8fafc; /* slate-50 */
-  --foreground: #0f172a; /* slate-900 — softer than pure black for a11y */
-  
-  --card: #ffffff;
-  --card-foreground: #0f172a;
-  
-  --popover: #ffffff;
-  --popover-foreground: #0f172a;
-  
-  --primary: #4f46e5; /* indigo-600 */
-  --primary-foreground: #ffffff;
-  
-  --secondary: #f1f5f9; /* slate-100 */
-  --secondary-foreground: #0f172a;
-  
-  --muted: #f1f5f9;
-  --muted-foreground: #475569; /* slate-600 */
-  
-  --accent: #f1f5f9;
-  --accent-foreground: #0f172a;
-  
-  /* Semantic colors — see src/app/lib/colors.ts */
-  --destructive: #e11d48;       /* rose-600 — errors, delete, admin role */
-  --destructive-foreground: #ffffff;
-  
-  --success: #059669;           /* emerald-600 — positive, revenue, cashier role */
-  --success-foreground: #ffffff;
-  
-  --warning: #d97706;           /* amber-600 — low stock, pending, attention */
-  --warning-foreground: #ffffff;
-  
-  --info: #2563eb;              /* blue-600 — informational (use sparingly) */
-  --info-foreground: #ffffff;
-  
-  --ai-primary: #7c3aed;        /* violet-600 — AI features and predictive states */
-  --ai-foreground: #ffffff;
-  
-  /* Role accent (for inventory_manager role badge only) */
-  --role-inventory: #0d9488;    /* teal-600 */
-  --role-inventory-foreground: #ffffff;
-  
-  --border: #cbd5e1; /* slate-300 */
-  --input: #cbd5e1;
-  --ring: #4f46e5; /* indigo-600 */
-  
-  /* Rounding Strategy (Information Architecture Document) */
-  --radius-card: 1.5rem;   /* 24px (rounded-3xl) for cards */
-  --radius-input: 0.75rem; /* 12px (rounded-xl) for inputs/buttons */
 
-  /* Executive Refinement - Shadow System */
-  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
-  --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
-  --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+  /* Permukaan */
+  --ritma-bg-page: #FFFFFF;      /* latar halaman */
+  --ritma-bg-frame: #FFFFFF;     /* sidebar (garis kanan border.panel) */
+  --ritma-bg-panel: #FFFFFF;     /* kartu, tabel, panel kanan */
+  --ritma-bg-nested: #FFFFFF;    /* kotak di dalam kartu */
+  --ritma-bg-field: #FFFFFF;     /* input dan tombol outline */
+  --ritma-bg-muted: #EEEDF2;     /* pil, segmented, baris terpilih, tile ikon */
+  --ritma-bg-readonly: #F1F1F3;  /* kolom terkunci */
 
-  /* Motion tokens */
-  --duration-quick: 200ms;
-  --duration-standard: 300ms;
-  --duration-slow: 500ms;
+  /* Garis */
+  --ritma-border-panel: #E4E4E8;   /* garis tepi kartu dan panel */
+  --ritma-border-control: #E0E0E0; /* garis tombol outline dan kartu putih */
+  --ritma-border-divider: #EBEBEE; /* garis tabel dan pemisah */
+  --ritma-border-input: #8E8E91;   /* garis input dan pilihan (3:1) */
 
-  /* HSL Versions for Charts / Legacy Compatibility */
-  --primary-hsl: 243 75% 59%;
-  --emerald-hsl: 161 94% 30%;
-  --slate-400-hsl: 215 16% 47%;
+  /* Teks */
+  --ritma-text-primary: #000000;
+  --ritma-text-strong: #4A4A50;
+  --ritma-text-secondary: #66666A;
+  --ritma-text-display: #8E8E91;  /* abu besar di judul, hanya >= 24 px */
+
+  /* Merek dan aksi */
+  --ritma-brand-lime: #D8FD68;   /* hanya isian di belakang teks gelap */
+  --ritma-on-lime: #2E2D33;
+  --ritma-action-ink: #2E2D33;   /* satu tombol utama per layar */
+  --ritma-on-ink: #FFFFFF;
+  --ritma-focus-ring: #2E2D33;
+
+  /* Status dan grafik */
+  --ritma-danger-text: #C4272C;
+  --ritma-danger-bg: #FDECEC;
+  --ritma-warning-text: #8A5A00;
+  --ritma-warning-bg: #FEF3DC;
+  --ritma-neutral-text: #4A4A50;
+  --ritma-neutral-bg: #EEEDF2;
+  --ritma-chart-series: #2E2D33;
+  --ritma-chart-compare: #8E8E91;
+  --ritma-chart-track: #E0E0E0;
+
+  /* Bayangan: Ritma hampir datar, pembeda utama adalah garis.
+     e.1 menu aktif, e.2 menu tarik-turun dan popover, e.3 modal. */
+  --ritma-e1: 0 1px 3px rgb(46 45 51 / 0.07), 0 0 0 1px var(--ritma-border-divider);
+  --ritma-e2: 0 8px 24px rgb(20 20 22 / 0.12);
+  --ritma-e3: 0 16px 48px rgb(20 20 22 / 0.18);
+
+  /* Gerak */
+  --ritma-dur-fast: 120ms;
+  --ritma-dur-base: 200ms;
+  --ritma-dur-slow: 320ms;
+  --ritma-dur-pill-front: 360ms;
+  --ritma-dur-pill-back: 550ms;
+  --ritma-stagger: 45ms;
+  --ritma-count: 950ms;
+
+  /* Sudut lama yang masih dibaca komponen */
+  --radius-card: 1.5rem;   /* 24px, r.xl */
+  --radius-input: 0.75rem; /* 12px, r.md */
+
+  /* Nama shadcn/ui diarahkan ke token Ritma */
+  --background: var(--ritma-bg-page);
+  --foreground: var(--ritma-text-primary);
+  --card: var(--ritma-bg-panel);
+  --card-foreground: var(--ritma-text-primary);
+  --popover: var(--ritma-bg-panel);
+  --popover-foreground: var(--ritma-text-primary);
+  --primary: var(--ritma-action-ink);
+  --primary-foreground: var(--ritma-on-ink);
+  --secondary: var(--ritma-bg-muted);
+  --secondary-foreground: var(--ritma-text-primary);
+  --muted: var(--ritma-bg-muted);
+  --muted-foreground: var(--ritma-text-secondary);
+  --accent: var(--ritma-bg-muted);
+  --accent-foreground: var(--ritma-text-primary);
+  --destructive: var(--ritma-danger-text);
+  --destructive-foreground: var(--ritma-danger-bg);
+  --border: var(--ritma-border-panel);
+  --input: var(--ritma-border-input);
+  --ring: var(--ritma-focus-ring);
+
+  /* Nama lama di luar shadcn. Ritma tidak punya hijau, biru, ungu, atau
+     teal: sukses memakai lime, sisanya memakai arang atau abu. */
+  --success: var(--ritma-brand-lime);
+  --success-foreground: var(--ritma-on-lime);
+  --warning: var(--ritma-warning-text);
+  --warning-foreground: var(--ritma-warning-bg);
+  --info: var(--ritma-text-strong);
+  --info-foreground: var(--ritma-on-ink);
+  --ai-primary: var(--ritma-action-ink);
+  --ai-foreground: var(--ritma-on-ink);
+  --role-inventory: var(--ritma-action-ink);
+  --role-inventory-foreground: var(--ritma-on-ink);
 }
 
 .dark {
-  --background: #020617;
-  --foreground: #f8fafc;
-  --card: #0f172a;
-  --card-foreground: #f8fafc;
-  --muted: #1e293b;
-  --muted-foreground: #94a3b8;
-  --border: #1e293b;
-  --input: #1e293b;
-  --primary: #818cf8;
-  --primary-foreground: #0f172a;
-  --ring: #818cf8;
+  --ritma-bg-page: #141416;
+  --ritma-bg-frame: #1C1C1F;
+  --ritma-bg-panel: #1C1C1F;
+  --ritma-bg-nested: #26262A;
+  --ritma-bg-field: #26262A;
+  --ritma-bg-muted: #2C2C31;
+  --ritma-bg-readonly: #232327;
 
-  /* Semantic colors (dark mode — use lighter shades so they remain readable) */
-  --destructive: #fb7185;       /* rose-400 */
-  --success: #34d399;           /* emerald-400 */
-  --warning: #fbbf24;           /* amber-400 */
-  --info: #60a5fa;              /* blue-400 */
-  --ai-primary: #a78bfa;        /* violet-400 */
-  --role-inventory: #2dd4bf;    /* teal-400 */
+  --ritma-border-panel: #2C2C31;
+  --ritma-border-control: #3A3A40;
+  --ritma-border-divider: #2A2A2F;
+  --ritma-border-input: #74747C;
+
+  --ritma-text-primary: #F2F2F4;
+  --ritma-text-strong: #C9C9CF;
+  --ritma-text-secondary: #A2A2A9;
+  --ritma-text-display: #7E7E85;
+
+  --ritma-brand-lime: #D8FD68;
+  --ritma-on-lime: #2E2D33;
+  --ritma-action-ink: #ECECEF;
+  --ritma-on-ink: #141416;
+  --ritma-focus-ring: #D8FD68;
+
+  --ritma-danger-text: #FF8E92;
+  --ritma-danger-bg: #3B1D20;
+  --ritma-warning-text: #F0C266;
+  --ritma-warning-bg: #382C12;
+  --ritma-neutral-text: #C9C9CF;
+  --ritma-neutral-bg: #2C2C31;
+  --ritma-chart-series: #E4E4E8;
+  --ritma-chart-compare: #7E7E85;
+  --ritma-chart-track: #3A3A40;
+
+  /* Di mode gelap, e.2 dan e.3 diganti garis border.control
+     (latarnya bg.nested, dipasang di komponen). */
+  --ritma-e2: inset 0 0 0 1px var(--ritma-border-control);
+  --ritma-e3: inset 0 0 0 1px var(--ritma-border-control);
 }
 
+/* Huruf, ukuran huruf, sudut, dan easing. Nilainya tetap, jadi tidak
+   perlu `inline`.
+   Huruf Ritma (SPEC 4.11), di-host sendiri oleh next/font di
+   app/layout.tsx yang mengisi --font-bricolage, --font-geist, dan
+   --font-geist-mono di <html>:
+     - Bricolage Grotesque 400/800: judul halaman dan sapaan (`font-display`)
+     - Geist 400/500: semua teks UI, angka, dan tabel (`font-sans`)
+     - Geist Mono 400: SKU, nomor transaksi, dan kode (`font-mono`) */
+@theme {
+  --font-sans: var(--font-geist), "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: var(--font-geist-mono), "Cascadia Code", Consolas, "SFMono-Regular", monospace;
+  --font-display: var(--font-bricolage), var(--font-geist), "Segoe UI", sans-serif;
+
+  /* 11 gaya huruf Ritma (ukuran / tinggi baris). Berat ada di T (typography.ts). */
+  --text-display-xl: 2.5rem;              /* 40px, Bricolage 800 */
+  --text-display-xl--line-height: 1.05;
+  --text-display-xl--letter-spacing: -0.03em;
+  --text-display-lg: 2.25rem;             /* 36px, Bricolage 800 */
+  --text-display-lg--line-height: 1.05;
+  --text-display-lg--letter-spacing: -0.03em;
+  --text-display-md: 1.5rem;              /* 24px, Bricolage 800 */
+  --text-display-md--line-height: 1.1;
+  --text-display-md--letter-spacing: -0.03em;
+  --text-number-kpi: 1.75rem;             /* 28px, Geist 500 */
+  --text-number-kpi--line-height: 1;
+  --text-number-kpi--letter-spacing: -0.025em;
+  --text-title: 1.125rem;                 /* 18px, Geist 500 */
+  --text-title--line-height: 1.3;
+  --text-body-lg: 0.9375rem;              /* 15px, Geist 500 */
+  --text-body-lg--line-height: 1.45;
+  --text-body: 0.875rem;                  /* 14px, Geist 400 */
+  --text-body--line-height: 1.45;
+  --text-small: 0.8125rem;                /* 13px, Geist 400 */
+  --text-small--line-height: 1.4;
+  --text-caption: 0.75rem;                /* 12px, Geist 400 */
+  --text-caption--line-height: 1.4;
+  --text-micro: 0.6875rem;                /* 11px, Geist 500 */
+  --text-micro--line-height: 1.3;
+  --text-mono: 0.75rem;                   /* 12px, Geist Mono 400 */
+  --text-mono--line-height: 1.4;
+
+  /* Sudut Ritma: 4, 8, 12, 16, 24, 28, bulat penuh. Nama lg dan xl
+     sama-sama 12px karena komponen lama memakai rounded-lg sebagai 12px. */
+  --radius-xs: 0.25rem;  /* 4px,  r.xs  */
+  --radius-sm: 0.5rem;   /* 8px,  r.sm  */
+  --radius-md: 0.75rem;  /* 12px, dilarang lint; disamakan ke r.md */
+  --radius-lg: 0.75rem;  /* 12px */
+  --radius-xl: 0.75rem;  /* 12px, r.md  */
+  --radius-2xl: 1rem;    /* 16px, r.lg  */
+  --radius-3xl: 1.5rem;  /* 24px, r.xl  */
+  --radius-4xl: 1.75rem; /* 28px, r.2xl */
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+}
+
+/* Warna dan bayangan merujuk variabel yang berganti di `.dark`,
+   jadi kelasnya memakai `inline` agar nilainya dibaca di elemen itu. */
 @theme inline {
-  --font-inter: var(--font-inter);
-  --font-fira-code: var(--font-fira-code);
-  
+  --color-bg-page: var(--ritma-bg-page);
+  --color-bg-frame: var(--ritma-bg-frame);
+  --color-bg-panel: var(--ritma-bg-panel);
+  --color-bg-nested: var(--ritma-bg-nested);
+  --color-bg-field: var(--ritma-bg-field);
+  --color-bg-muted: var(--ritma-bg-muted);
+  --color-bg-readonly: var(--ritma-bg-readonly);
+  --color-border-panel: var(--ritma-border-panel);
+  --color-border-control: var(--ritma-border-control);
+  --color-border-divider: var(--ritma-border-divider);
+  --color-border-input: var(--ritma-border-input);
+  --color-text-primary: var(--ritma-text-primary);
+  --color-text-strong: var(--ritma-text-strong);
+  --color-text-secondary: var(--ritma-text-secondary);
+  --color-text-display: var(--ritma-text-display);
+  --color-brand-lime: var(--ritma-brand-lime);
+  --color-on-lime: var(--ritma-on-lime);
+  --color-action-ink: var(--ritma-action-ink);
+  --color-on-ink: var(--ritma-on-ink);
+  --color-focus-ring: var(--ritma-focus-ring);
+  --color-danger-text: var(--ritma-danger-text);
+  --color-danger-bg: var(--ritma-danger-bg);
+  --color-warning-text: var(--ritma-warning-text);
+  --color-warning-bg: var(--ritma-warning-bg);
+  --color-neutral-text: var(--ritma-neutral-text);
+  --color-neutral-bg: var(--ritma-neutral-bg);
+  --color-chart-series: var(--ritma-chart-series);
+  --color-chart-compare: var(--ritma-chart-compare);
+  --color-chart-track: var(--ritma-chart-track);
+
+  --shadow-e1: var(--ritma-e1);
+  --shadow-e2: var(--ritma-e2);
+  --shadow-e3: var(--ritma-e3);
+
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -126,23 +267,15 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  
-  /* Mapping documented rounding names to tailwind tokens */
-  --radius-xs: 0.25rem;
-  --radius-sm: 0.5rem;
-  --radius-md: 0.625rem;
-  --radius-lg: var(--radius-input); /* 12px for inputs/buttons */
-  --radius-xl: var(--radius-input); 
-  --radius-2xl: 1rem;
-  --radius-3xl: var(--radius-card);  /* 24px for cards */
 }
 
 @layer utilities {
+  /* Angka dan tabel memakai Geist dengan lebar angka seragam. */
   .font-data {
-    font-family: var(--font-fira-code), monospace;
-    letter-spacing: -0.02em;
+    font-family: var(--font-sans);
+    font-variant-numeric: tabular-nums;
   }
-  
+
   .glass-card {
     @apply bg-white/80 backdrop-blur-md border border-white/20 shadow-lg;
   }

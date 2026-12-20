@@ -5,13 +5,17 @@
 @custom-variant dark (&:is(.dark *));
 
 @layer base {
+  /* Token Ritma (src/styles/theme.css): garis border.panel, cincin fokus
+     focus.ring, dan gerak dur.fast. Warnanya berganti sendiri di `.dark`. */
   * {
-    @apply border-slate-200 outline-emerald-500/50 transition-colors duration-200;
+    @apply border-border-panel outline-focus-ring transition-colors duration-120;
   }
 
+  /* Latar bg.page, teks text.primary, dan angka selalu tabular.
+     Seleksi teks memakai lime di belakang teks gelap. */
   body {
-    @apply bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 antialiased selection:bg-emerald-100 selection:text-emerald-900 dark:selection:bg-emerald-900/40 dark:selection:text-emerald-300;
-    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    @apply bg-bg-page text-text-primary antialiased selection:bg-brand-lime selection:text-on-lime;
+    font-variant-numeric: tabular-nums;
   }
 
   html {

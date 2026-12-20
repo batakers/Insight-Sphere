@@ -316,7 +316,7 @@ Alur permintaan: browser → proxy Next.js (`/api/backend/...`, memasang token d
 
 Daftar endpoint tidak ditulis di sini supaya tidak usang. Lihat `http://localhost:8000/docs` saat backend berjalan.
 
-**Tampilan:** aturan warna, huruf, dan jarak berasal dari file token di `frontend/src/app/lib/` (misalnya `colors.ts`, `typography.ts`). Semua teks lewat `i18n.tsx` dalam bahasa Indonesia dan Inggris.
+**Tampilan:** aturan warna, huruf, dan jarak berasal dari file token di `frontend/src/app/lib/` (misalnya `colors.ts`, `typography.ts`). Nilai warna terang dan gelap, ukuran huruf, dan sudut ada di `frontend/src/styles/theme.css`. Semua teks lewat `i18n.tsx` dalam bahasa Indonesia dan Inggris.
 
 ## 6. Keputusan yang sudah diambil
 
@@ -403,7 +403,7 @@ Dikerjakan sebelum sisa Tahap 1. Desain disepakati dulu, baru kodenya dikerjakan
   - Sudut: 4, 8, 12, 16, 24, 28 px, dan bulat penuh. Nilai lama 14, 18, 20, dan 22 px disatukan. Jarak memakai kelipatan 4, ditambah 2 dan 6 untuk dalam komponen. Target sentuh 44 px.
   - Pembeda utama adalah garis, bukan bayangan. Tiga tingkat bayangan hanya untuk menu aktif, popover, dan modal.
   - Gerak: 120, 200, dan 320 ms, pil menu 360/550 ms, kartu bergantian 45 ms, dan angka naik 950 ms. Semua gerak mati saat pengguna memilih kurangi gerak.
-  - Saat masuk ke kode, nilai di `src/app/lib/` (`colors`, `typography`, `radii`, `spacing`, `elevation`, `motion`) diganti dengan token ini. `colors.ts` sekarang memakai indigo dan melarang lime. Pemilik project setuju larangan itu dicabut di R1 (20 Des 2026), dan test `hardcode-*` yang terkait ikut disesuaikan.
+  - Saat masuk ke kode, nilai di `src/app/lib/` (`colors`, `typography`, `radii`, `spacing`, `elevation`, `motion`) diganti dengan token ini. Sebelum R1, `colors.ts` memakai indigo dan melarang lime. Pemilik project setuju larangan itu dicabut di R1 (20 Des 2026), dan sudah dicabut.
 - [ ] Desain per halaman, termasuk layar baru: PIN atasan, buka/tutup shift, refund, layanan dan antrian, promo, saran restok. Semua contoh tampilan ada di canvas desain "Ritma — Dashboard pemilik" di claude.ai (https://claude.ai/artifact/BP3suPA12SN1mU1aXikcRv), yang baru bisa dibuka pemilik project.
   - [x] Dashboard pemilik, dengan tata letak Monitor grid (18 Des 2026).
   - [x] Kasir layar penuh (18 Des 2026). Kartu produk bertempat foto dengan tombol bulat arang "+" (44 px). Barang yang sudah di keranjang menampilkan tombol − / + berukuran 44 px di baris sendiri.
@@ -480,7 +480,7 @@ Dikerjakan sebelum sisa Tahap 1. Desain disepakati dulu, baru kodenya dikerjakan
   - Tampilan hanya dibuat kalau endpoint dan skema responsnya sudah ada (AGENTS.md), dan fitur yang belum jadi disembunyikan (4.10). Karena itu, papan yang datanya belum ada dipasang bersama PR yang menyambungkannya di tahap lain (tabel di bawah).
   - Sampai saat itu, halaman lama tetap jalan, tapi sudah memakai token (R1) dan kerangka (R2) yang baru.
   - Dua butir desain di atas dikerjakan di canvas dulu: tampilan HP dan tablet sebelum R2, dan keadaan layar sebelum R4.
-  - [ ] **R1. Token dan huruf.**
+  - [x] **R1. Token dan huruf.**
     - Nilai di `src/app/lib/` (`colors`, `typography`, `radii`, `spacing`, `elevation`, `motion`) diganti token Ritma mode terang dan gelap dari papan "Token desain".
     - Huruf Bricolage Grotesque, Geist, dan Geist Mono dipasang lewat `next/font`, menggantikan Inter dan Fira Code.
     - Larangan lime di `colors.ts`, serta larangan `font-extrabold` dan `font-mono` di aturan ESLint `design-system/no-banned-tokens`, dicabut (disetujui pemilik project 20 Des 2026, bagian 6). Larangan lain di aturan itu tetap berlaku. Test `hardcode-*` disesuaikan, tidak dihapus.
@@ -489,6 +489,17 @@ Dikerjakan sebelum sisa Tahap 1. Desain disepakati dulu, baru kodenya dikerjakan
       - typecheck, lint, dan test lulus;
       - semua pasangan warna yang dipakai lolos kontras;
       - tangkapan layar tiga halaman di mode terang dan gelap sudah dilihat.
+    - Hasilnya (20 Des 2026):
+      - 29 warna menjadi variabel CSS `--ritma-*` di `src/styles/theme.css`, dengan nilai gelap di `.dark`, lalu menjadi warna Tailwind dengan nama token: `bg.panel` → `bg-bg-panel`, `text.secondary` → `text-text-secondary`, `danger.text` → `text-danger-text`. Kelasnya berganti sendiri di mode gelap tanpa `dark:`. Nilai hex yang sama ada di `COLOR_TOKENS` (`colors.ts`) untuk grafik, dan test `tests/ui/ritma-tokens.test.mjs` menjaga keduanya sama. Nama shadcn (`--primary`, `--border`, `--ring`, ...) diarahkan ke token Ritma.
+      - Ukuran huruf menjadi kelas `text-display-lg`, `text-body`, `text-caption`, dan seterusnya. `cn()` di `utils.ts` sudah mengenal nama ini, sehingga ukuran huruf tidak terbuang saat digabung dengan warna teks.
+      - Ketiga huruf dimuat sebagai font variabel, jadi `font-bold` di komponen lama memakai tebal asli, bukan tebal palsu dari browser. Bricolage memakai sumbu ukuran optik (opsz 12–96) seperti di papan.
+      - `T.h1` tetap 24 px (display.md), karena juga dipakai untuk judul kartu dan modal. Halaman yang didesain ulang memakai `T.pageTitle` (36 px, display.lg).
+      - Test menghitung kontras semua pasangan warna papan di mode terang dan gelap. Ikon risiko di `WhatIfSimulator` diganti dari teks putih ke `text-danger-bg`, karena putih di atas merah mode gelap hanya 2,2 : 1.
+      - Keluarga warna lama di `C` dipetakan: `primary` → arang, `success` → chip lime (di mode gelap jadi chip abu bertulisan terang, karena kelas teksnya juga dipakai di atas panel gelap), `destructive` → danger, `warning` → warning, `neutral`, `info`, `ai`, dan `inventoryAccent` → netral. Warna peran: pemilik arang, kasir lime, admin dan manajer stok netral. Kode baru memakai `C.ink`, `C.lime`, `C.danger`, dan `RITMA`.
+      - Bayangan `E.sm` dan cahaya berwarna menjadi datar. Hanya `shadow-e1`, `shadow-e2`, dan `shadow-e3`, dan di mode gelap e.2 dan e.3 berganti garis `border.control`.
+      - `rounded-lg` dan `rounded-xl` tetap 12 px, karena komponen lama memakai `rounded-lg` sebagai 12 px. Token `R.sm` sekarang benar-benar 8 px dan `R.xs` 4 px. Tombol dan chip di `R_COMPONENT` berbentuk pil, dan kartu 24 px.
+      - Tidak ada test `hardcode-*` yang memuat palet atau huruf lama, jadi tidak ada yang perlu diubah.
+      - Sekitar 4.900 kelas warna mentah di komponen (`bg-slate-*`, `text-indigo-*`) belum diganti. Halaman masih tampak indigo sampai didesain ulang di PR berikutnya.
   - [ ] **R2. Kerangka sidebar dan bar atas.**
     - `Sidebar.tsx` dan `Header.tsx` mengikuti komponen Sidebar dan Topbar di canvas.
       - Sidebar: logo "Ayunan", kelompok menu per peran (tabel di 4.11), status sinkron, dan profil.

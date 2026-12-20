@@ -1,149 +1,176 @@
 /**
- * InsightSphere Elevation & Layering Tokens
- * =============================================
- * Single source of truth untuk shadows (depth) + z-index (layering).
- * Bersama mereka mengatur **perceived depth** dari flat (surface) ke overlays.
+ * Ritma Elevation & Layering Tokens
+ * =================================
+ * Single source of truth for shadows (depth) + z-index (layering).
+ * Shadow values come from the approved "Token desain" board
+ * (SPEC 4.11, 20 Des 2026).
  *
  * Architecture:
- *   - `E.*`         — Shadow tiers (7 levels: none → 2xl + colored glows)
+ *   - `E.*`         — Shadow tiers mapped onto the 3 Ritma levels (e.1–e.3)
+ *   - `RING.*`      — Ritma lines (inset rings) used instead of shadows
  *   - `E_COMPONENT.*` — Pre-mapped shadow per component type
  *   - `Z.*`         — Z-index layering registry (11 semantic layers)
  *   - `Z_NUMERIC.*` — Numeric z-index values (for inline styles)
  *   - `BANNED_Z`    — Arbitrary z-values to refuse in code review
  *
  * Usage:
- *   import { E, E_COMPONENT, Z } from "@/app/lib/elevation";
+ *   import { E, E_COMPONENT, RING, Z } from "@/app/lib/elevation";
  *   import { cn } from "@/app/lib/utils";
  *
- *   // Shadows by tier
- *   <div className={cn(E.md, "rounded-xl bg-white")}>...</div>
+ *   // A card is separated by a line, not a shadow
+ *   <div className={cn(RING.panel, "rounded-3xl bg-bg-panel")}>...</div>
  *
- *   // Shadows by component (recommended)
- *   <button className={E_COMPONENT.buttonPrimary}>Simpan</button>
- *
- *   // Z-index by semantic layer
- *   <div className={cn(Z.modal, "fixed inset-0")}>...</div>
+ *   // Popover and modal
+ *   <div className={E_COMPONENT.popover}>...</div>
+ *   <div className={cn(Z.modal, E_COMPONENT.modal, "fixed inset-0")}>...</div>
  *
  * Design principles:
- *   1. 7 shadow tiers — closed system, no arbitrary shadow strings.
- *   2. Colored glows (primary/success/etc) reserved for solid buttons only.
- *   3. Z-index LOCKED to 11 semantic layers — no z-[9999] ad-hoc values.
- *   4. Dark mode: shadows auto-lighter (dark bg absorbs too much).
+ *   1. Ritma is almost flat: thin lines separate surfaces, not shadows.
+ *   2. Only 3 shadow levels, defined in `src/styles/theme.css`:
+ *        shadow-e1 — active sidebar menu: 0 1px 3px rgba(46,45,51,.07) + divider ring
+ *        shadow-e2 — dropdown menu, popover: 0 8px 24px rgba(20,20,22,.12)
+ *        shadow-e3 — modal, full panel on phones: 0 16px 48px rgba(20,20,22,.18)
+ *   3. Dark mode: e.2 and e.3 become a border.control line (the component
+ *      sets its background to bg.nested). This happens in the CSS variables.
+ *   4. No colored glows. Buttons are flat.
+ *   5. Z-index LOCKED to 11 semantic layers — no z-[9999] ad-hoc values.
  */
 
 /* -------------------------------------------------------------------------
  * SHADOWS (Elevation tiers)
  *
- * | Tier | Class         | Use case                                       |
- * |------|---------------|------------------------------------------------|
- * | none | shadow-none   | Flat (tables, inline chips)                    |
- * | xs   | shadow-xs     | Subtle (pressed buttons, skeleton)             |
- * | sm   | shadow-sm     | **Default card at rest**                        |
- * | md   | shadow-md     | Hover-lifted card, dropdown                    |
- * | lg   | shadow-lg     | Solid buttons (brand emphasis)                 |
- * | xl   | shadow-xl     | Floating panels, popovers                      |
- * | 2xl  | shadow-2xl    | Modals, drawers (maximum elevation)            |
- * | inner| shadow-inner  | Inset (input focus, active buttons)            |
+ * The old 7 tiers are kept as names so existing imports compile, and map
+ * onto the Ritma levels:
+ *
+ * | Tier | Class        | Ritma | Use case                                  |
+ * |------|--------------|-------|-------------------------------------------|
+ * | none | shadow-none  | —     | Flat (tables, inline chips)               |
+ * | xs   | shadow-none  | —     | Flat: lines instead of shadows            |
+ * | sm   | shadow-none  | —     | Card at rest: flat, uses its border line  |
+ * | md   | shadow-e1    | e.1   | Active menu item, lifted item             |
+ * | lg   | shadow-e2    | e.2   | Dropdown, popover, toast                  |
+ * | xl   | shadow-e2    | e.2   | Floating panels, popovers                 |
+ * | 2xl  | shadow-e3    | e.3   | Modals, drawers (maximum elevation)       |
+ * | inner| shadow-none  | —     | Flat                                      |
  * -----------------------------------------------------------------------*/
 
 export const E = {
   /** Flat — no shadow. */
   none: "shadow-none",
 
-  /** Subtle — skeleton, pressed state. */
-  xs: "shadow-xs",
+  /** Flat — Ritma uses lines instead of subtle shadows. */
+  xs: "shadow-none",
 
-  /** Default card at rest. */
-  sm: "shadow-sm",
+  /** Card at rest — flat; the card's border line separates it. */
+  sm: "shadow-none",
 
-  /** Hover-lifted card, dropdown, popover resting. */
-  md: "shadow-md",
+  /** e.1 — active sidebar menu item, lifted item. */
+  md: "shadow-e1",
 
-  /** Solid buttons (brand emphasis with colored glow below). */
-  lg: "shadow-lg",
+  /** e.2 — dropdown menu, popover, toast. */
+  lg: "shadow-e2",
 
-  /** Floating panels, large popovers. */
-  xl: "shadow-xl",
+  /** e.2 — floating panels, large popovers. */
+  xl: "shadow-e2",
 
-  /** Modals, drawers (maximum elevation). */
-  "2xl": "shadow-2xl",
+  /** e.3 — modals, drawers, full panel on phones. */
+  "2xl": "shadow-e3",
 
-  /** Inset (input focus, active toggles). */
-  inner: "shadow-inner",
+  /** Flat. */
+  inner: "shadow-none",
 
-  /* ---------- Colored glows (pair with solid buttons) ---------- */
-  /**
-   * Colored glow — subtle tint below solid button to add brand presence.
-   * Only use on SOLID buttons (primary/success/warning/destructive/neutral).
-   */
-  glowPrimary: "shadow-lg shadow-indigo-100 dark:shadow-indigo-900/30",
-  glowSuccess: "shadow-lg shadow-emerald-100 dark:shadow-emerald-900/30",
-  glowWarning: "shadow-lg shadow-amber-100 dark:shadow-amber-900/30",
-  glowDestructive: "shadow-lg shadow-rose-100 dark:shadow-rose-900/30",
-  glowNeutral: "shadow-lg shadow-slate-100 dark:shadow-slate-900/30",
-  glowInfo: "shadow-lg shadow-blue-100 dark:shadow-blue-900/30",
-  glowAi: "shadow-lg shadow-violet-100 dark:shadow-violet-900/30",
+  /* ---------- Ritma levels by name ---------- */
+  e1: "shadow-e1",
+  e2: "shadow-e2",
+  e3: "shadow-e3",
+
+  /* ---------- Former colored glows ---------- */
+  /** Buttons are flat in Ritma: the former glows are no-ops. */
+  glowPrimary: "shadow-none",
+  glowSuccess: "shadow-none",
+  glowWarning: "shadow-none",
+  glowDestructive: "shadow-none",
+  glowNeutral: "shadow-none",
+  glowInfo: "shadow-none",
+  glowAi: "shadow-none",
 } as const;
 
 export type ElevationTier = keyof typeof E;
 
 /* -------------------------------------------------------------------------
+ * RITMA LINES (inset rings) — the main separator instead of shadows.
+ * An inset ring does not change the element's size.
+ * -----------------------------------------------------------------------*/
+export const RING = {
+  /** Cards, tables, right panel, sidebar — border.panel. */
+  panel: "ring-1 ring-inset ring-border-panel",
+  /** Box inside a card — border.divider. */
+  nested: "ring-1 ring-inset ring-border-divider",
+  /** Outline button, white card — border.control. */
+  control: "ring-1 ring-inset ring-border-control",
+  /** Input and select — border.input (3 : 1). */
+  input: "ring-1 ring-inset ring-border-input",
+  /** Selected card or box — 2px action.ink. */
+  selected: "ring-2 ring-inset ring-action-ink",
+} as const;
+
+/* -------------------------------------------------------------------------
  * PER-COMPONENT SHADOW (self-documenting)
  * -----------------------------------------------------------------------*/
 export const E_COMPONENT = {
-  /* ---------- Buttons ---------- */
+  /* ---------- Buttons (flat) ---------- */
   /** Solid primary button. */
-  buttonPrimary: E.glowPrimary,
+  buttonPrimary: E.none,
   /** Solid success button. */
-  buttonSuccess: E.glowSuccess,
+  buttonSuccess: E.none,
   /** Solid warning button. */
-  buttonWarning: E.glowWarning,
+  buttonWarning: E.none,
   /** Solid destructive button. */
-  buttonDestructive: E.glowDestructive,
+  buttonDestructive: E.none,
   /** Solid neutral button. */
-  buttonNeutral: E.glowNeutral,
+  buttonNeutral: E.none,
   /** Soft/outline/ghost button. */
   buttonSoft: E.none,
 
-  /* ---------- Containers ---------- */
+  /* ---------- Containers (flat, separated by lines) ---------- */
   /** Card at rest. */
-  card: E.sm,
+  card: E.none,
   /** Card on hover. */
-  cardHover: E.md,
+  cardHover: E.e1,
   /** Hero card (featured). */
-  cardHero: E.lg,
+  cardHero: E.none,
   /** KPI card. */
-  kpi: E.sm,
+  kpi: E.none,
   /** KPI on hover. */
-  kpiHover: E.md,
+  kpiHover: E.e1,
 
   /* ---------- Overlays ---------- */
   /** Dropdown menu content. */
-  dropdown: E.md,
+  dropdown: E.e2,
   /** Popover content. */
-  popover: E.md,
+  popover: E.e2,
   /** Tooltip. */
-  tooltip: E.md,
+  tooltip: E.e2,
   /** Modal (max elevation). */
-  modal: E["2xl"],
+  modal: E.e3,
   /** Drawer (max elevation). */
-  drawer: E["2xl"],
+  drawer: E.e3,
   /** Toast notification. */
-  toast: E.lg,
+  toast: E.e2,
 
   /* ---------- Form ---------- */
   /** Input at rest. */
   input: E.none,
-  /** Input focus (subtle inset). */
-  inputFocus: E.none, // focus ring handles elevation
+  /** Input focus (focus ring handles it). */
+  inputFocus: E.none,
   /** Switch thumb. */
-  switchThumb: E.xs,
+  switchThumb: E.e1,
 
   /* ---------- Navigation ---------- */
-  /** Sticky header. */
-  header: E.sm,
+  /** Sticky header (separated by a line). */
+  header: E.none,
   /** Sidebar active item. */
-  sidebarActiveItem: E.xs,
+  sidebarActiveItem: E.e1,
 } as const;
 
 /* -------------------------------------------------------------------------
@@ -242,6 +269,6 @@ export const BANNED_Z = [
 ] as const;
 
 export const BANNED_SHADOWS = [
-  "shadow-[0_0_8px_rgba(79,70,229,0.5)]",   // use E.glowPrimary
-  "shadow-[0_0_20px_rgba(var(--primary),0.05)]", // arbitrary
+  "shadow-[0_0_8px_rgba(79,70,229,0.5)]",   // colored glow; Ritma is flat
+  "shadow-[0_0_20px_rgba(var(--primary),0.05)]", // arbitrary; use E.e1–E.e3
 ] as const;

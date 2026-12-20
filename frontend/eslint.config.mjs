@@ -25,7 +25,9 @@ const designSystemPlugin = {
           if (typeof val !== 'string') return;
           if (isDesignSystemSource()) return;
           
-          const bannedClasses = ['font-black', 'rounded-md', 'font-extrabold', 'font-mono'];
+          // R1 (Ritma, 20 Des 2026): font-extrabold (Bricolage 800 for titles) and
+          // font-mono (Geist Mono for codes) are allowed again. Keep the rest.
+          const bannedClasses = ['font-black', 'rounded-md'];
           for (const cls of bannedClasses) {
             if (new RegExp(`\\b${cls}\\b`).test(val)) {
               context.report({ node, messageId: 'bannedClass', data: { class: cls } });

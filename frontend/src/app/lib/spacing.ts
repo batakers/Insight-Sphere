@@ -1,19 +1,21 @@
 /**
- * InsightSphere Spacing & Sizing Tokens
- * =========================================
- * Single source of truth untuk padding, margin, gap, icon sizes, dan size scale.
+ * Ritma Spacing & Sizing Tokens
+ * =============================
+ * Single source of truth for padding, margin, gap, icon sizes, and sizes.
+ * Values come from the approved "Token desain" board (SPEC 4.11, 20 Des 2026).
  *
  * Architecture:
- *   - `S.*`         — Base scale tokens (0 → 16) — numeric in Tailwind units (4px each)
+ *   - `S.*`         — Ritma spacing scale (11 steps) in Tailwind units (4px each)
  *   - `GAP.*`       — Semantic gap (tight/default/loose/generous)
  *   - `STACK.*`     — Vertical stack spacing (space-y)
  *   - `ROW.*`       — Horizontal row spacing (space-x or gap)
- *   - `ICON.*`      — Icon size tokens (size-3 → size-10)
+ *   - `ICON.*`      — Icon size tokens (size-2 → size-16)
  *   - `ICON_BY_CONTEXT.*` — Per-context icon size (in button, badge, etc)
  *   - `PAD.*`       — Padding presets per component type
+ *   - `SIZE.*`      — Ritma sizes: controls, icons, tiles, sidebar, top bar
  *
  * Usage:
- *   import { GAP, STACK, ICON, PAD } from "@/app/lib/spacing";
+ *   import { GAP, STACK, ICON, PAD, SIZE } from "@/app/lib/spacing";
  *   import { cn } from "@/app/lib/utils";
  *
  *   // Semantic gap
@@ -28,49 +30,52 @@
  *   // Icon
  *   <Check className={ICON.md} />
  *
- *   // Padding
+ *   // Padding and control height
  *   <div className={PAD.card}>...</div>
+ *   <button className={cn(SIZE.controlMd, "px-4")}>Simpan</button>
  *
  * Design principles:
- *   1. Tailwind spacing scale (4px base unit) — no arbitrary pixel values.
- *   2. Semantic names preferred (tight/default/loose) over numeric (gap-2).
- *   3. Icon size matches text size context (xs=size-3, sm=size-3.5, md=size-4).
+ *   1. Multiples of 4, plus 2 and 6 for small gaps inside components.
+ *      Scale: 2, 4, 6, 8, 12, 16, 20, 24, 32, 40, 48 px. No arbitrary values.
+ *   2. Controls are 8 apart, cards 12–16, card content 20, page edge 32
+ *      (16 on phones).
+ *   3. Touch targets are at least 44 px (`SIZE.controlMd`).
+ *   4. Semantic names preferred (tight/default/loose) over numeric (gap-2).
+ *   5. Icon size matches text size context (xs=size-3, sm=size-3.5, md=size-4).
+ *      Ritma icons are 16 px in text (`ICON.md`) and 18 px in buttons and
+ *      menus (`SIZE.iconMd`).
  */
 
 /* -------------------------------------------------------------------------
  * BASE SCALE (numeric classes)
  * -----------------------------------------------------------------------*/
 
-/** Base scale values (Tailwind spacing, 4px base). */
+/** Ritma spacing scale (Tailwind spacing, 4px base) — the 11 board steps. */
 export const S = {
-  /** 0px */
+  /** 0px — reset. */
   0: "0",
-  /** 2px */
+  /** 2px — s.0.5, inside components. */
   0.5: "0.5",
-  /** 4px */
+  /** 4px — s.1 */
   1: "1",
-  /** 6px */
+  /** 6px — s.1.5, inside components. */
   1.5: "1.5",
-  /** 8px */
+  /** 8px — s.2, between controls. */
   2: "2",
-  /** 10px */
-  2.5: "2.5",
-  /** 12px */
+  /** 12px — s.3, between cards. */
   3: "3",
-  /** 16px */
+  /** 16px — s.4, between cards, page edge on phones. */
   4: "4",
-  /** 20px */
+  /** 20px — s.5, card content. */
   5: "5",
-  /** 24px */
+  /** 24px — s.6 */
   6: "6",
-  /** 32px */
+  /** 32px — s.8, page edge. */
   8: "8",
-  /** 40px */
+  /** 40px — s.10 */
   10: "10",
-  /** 48px */
+  /** 48px — s.12 */
   12: "12",
-  /** 64px */
-  16: "16",
 } as const;
 
 /* -------------------------------------------------------------------------
@@ -244,8 +249,8 @@ export const PAD = {
   /* ---------- Cards ---------- */
   /** 16px — Compact card, list item. */
   cardCompact: "p-4",
-  /** 24px — **Default** card. */
-  card: "p-6",
+  /** 20px — **Default** card content (s.5). */
+  card: "p-5",
   /** 32px — Spacious card, hero. */
   cardLarge: "p-8",
 
@@ -258,20 +263,24 @@ export const PAD = {
   modalFooter: "px-6 py-4",
 
   /* ---------- Buttons (from BTN.size) ---------- */
-  buttonXs: "px-2.5 py-1",
+  buttonXs: "px-3 py-1",
   buttonSm: "px-3 py-1.5",
-  buttonMd: "px-4 py-2",
-  buttonLg: "px-5 py-2.5",
-  buttonXl: "px-6 py-3",
+  /** At least 44px tall (control.md, touch target). */
+  buttonMd: "min-h-11 px-4 py-2",
+  /** At least 52px tall (control.lg): sign-in, Bayar. */
+  buttonLg: "min-h-13 px-5 py-3",
+  buttonXl: "min-h-13 px-6 py-3",
 
   /* ---------- Inputs ---------- */
   inputSm: "px-3 py-2",
-  inputMd: "px-4 py-2.5",
-  inputLg: "px-4 py-3",
+  /** At least 44px tall (control.md). */
+  inputMd: "min-h-11 px-4 py-2",
+  /** At least 52px tall (control.lg): sign-in screen. */
+  inputLg: "min-h-13 px-4 py-3",
 
   /* ---------- Page containers ---------- */
-  /** Responsive page padding. */
-  page: "px-4 md:px-6 lg:px-8 py-4 md:py-6 lg:py-8",
+  /** Page edge: 16px on phones, 32px from md up. */
+  page: "p-4 md:p-8",
   /** Section padding. */
   section: "py-6 md:py-8 lg:py-12",
 
@@ -282,6 +291,63 @@ export const PAD = {
   tableCellCompact: "px-3 py-2",
   /** Table head cell. */
   tableHead: "px-4 py-3",
+} as const;
+
+/* -------------------------------------------------------------------------
+ * RITMA SIZES ("Ukuran" on the board)
+ *
+ * | Token          | px           | Used for                               |
+ * |----------------|--------------|----------------------------------------|
+ * | control.md     | 44           | Buttons, inputs, tabs · min touch target|
+ * | control.lg     | 52           | Sign-in screen, Bayar button           |
+ * | icon.sm/md     | 16 / 18      | Icon in text / in buttons and menus    |
+ * | tile           | 28 · 32 · 40 | Menu icon · KPI card · product         |
+ * | sidebar        | 248          | Sidebar width                          |
+ * | topbar         | 76           | Top bar height                         |
+ * | drawer         | 340 (320)    | Right panel width (320 in Inventaris)  |
+ * | content.max    | 1440         | Max page width                         |
+ * -----------------------------------------------------------------------*/
+export const SIZE = {
+  /** 44px — buttons, inputs, tabs; minimum touch target. */
+  controlMd: "min-h-11",
+  /** 52px — sign-in screen, Bayar button. */
+  controlLg: "min-h-13",
+  /** 16px — icon inside text. */
+  iconSm: "size-4",
+  /** 18px — icon in buttons and menus. */
+  iconMd: "size-4.5",
+  /** 28px — menu icon tile. */
+  tileSm: "size-7",
+  /** 32px — KPI card icon tile. */
+  tileMd: "size-8",
+  /** 40px — product tile. */
+  tileLg: "size-10",
+  /** 248px — sidebar width. */
+  sidebar: "w-62",
+  /** 76px — top bar height. */
+  topbar: "h-19",
+  /** 340px — right panel width. */
+  drawer: "w-85",
+  /** 320px — right panel width in Inventaris. */
+  drawerInventory: "w-80",
+  /** 1440px — max page width. */
+  contentMax: "max-w-360",
+
+  /** Numeric values (px) for inline styles and calculations. */
+  px: {
+    controlMd: 44,
+    controlLg: 52,
+    iconSm: 16,
+    iconMd: 18,
+    tileSm: 28,
+    tileMd: 32,
+    tileLg: 40,
+    sidebar: 248,
+    topbar: 76,
+    drawer: 340,
+    drawerInventory: 320,
+    contentMax: 1440,
+  },
 } as const;
 
 /* -------------------------------------------------------------------------
