@@ -529,13 +529,27 @@ Dikerjakan sebelum sisa Tahap 1. Desain disepakati dulu, baru kodenya dikerjakan
   - [ ] **R4. Kasir layar penuh dan sukses bayar.**
     - Tampilan baru untuk alur yang sudah jalan: katalog, keranjang, bayar Tunai/QRIS, sukses bayar, dan struk dengan logo hitam.
     - Butir Tahap 1 "Sembunyikan Refund, Layanan, dan Antrian; hapus bayar Split" ikut dikerjakan di sini.
-  - [ ] **R5. API ringkasan untuk Beranda** (backend). Isinya:
+  - [x] **R5. API ringkasan untuk Beranda** (backend). Isinya:
     - omzet dan transaksi hari ini per jam, ditambah kemarin sampai jam yang sama;
     - omzet per cabang untuk 7 hari, dengan "biasa" berupa median omzet sampai jam yang sama pada 4 hari sejenis terakhir (4.11);
     - barang terlaris hari ini;
     - jam transaksi terakhir per cabang, untuk tanda sepi transaksi.
 
     Test ditulis lebih dulu, memakai data tetap yang jawabannya dihitung terpisah, termasuk batas hari WIB.
+    - Hasilnya (20 Des 2026):
+      - Endpoint `GET /dashboard/beranda`. Aksesnya sama dengan `/dashboard/overview`: admin dan owner melihat semua cabang atau memilih `store_nbr`, role cabang hanya cabangnya sendiri. Parameter `as_of` mengatur waktu acuan untuk test. Kalau kosong, dipakai waktu sekarang, dan waktu tanpa zona dianggap WIB.
+      - `as_of` hanya boleh di tahun 2000 sampai 2100 dan paling lambat 1 hari setelah sekarang. Di luar itu jawabannya 422 dengan pesan yang menyebut batasnya.
+      - Respons berisi angka mentah; formatnya diatur frontend.
+        - `hourly`: `buckets` per jam (`hour`, `revenue`, `transactions`, `yesterday_revenue`, dan `is_partial` untuk jam berjalan), `today_total`, `today_transactions`, `yesterday_same_time_total`, dan `change_vs_yesterday`. Jam pertama adalah jam buka paling awal, atau lebih pagi kalau sudah ada transaksi, jadi jumlah semua jam sama dengan totalnya. Jam berjalan selalu ada, juga sebelum cabang buka.
+        - `branches_7d`: `dates` (6 hari tertutup dan hari ini), lalu per cabang aktif `today_revenue`, `last_sale_at` (jam transaksi terakhir hari ini, null kalau belum ada), dan `days` (`revenue`, `usual`, `ratio`, `reference_days`, `is_today`), ditambah `today_total` semua cabang.
+        - `top_products_today`: 5 barang dengan omzet terbesar hari ini (`product_id`, `name`, `revenue`, `quantity`, dan `share_of_top`, yaitu omzetnya dibagi omzet barang nomor 1).
+      - Omzet barang terlaris dihitung dari subtotal per barang. Kalau PR diskon di Tahap 1 sudah mencatat diskon, hitungan ini harus ikut memperhitungkannya.
+      - Nilai `usual` adalah median omzet pada hari yang sama di 4 minggu sebelumnya. Hari yang sudah tutup memakai omzet sehari penuh, sedangkan hari ini memakai omzet sampai jam dan menit yang sama. Karena nilainya 4, mediannya adalah rata-rata dua nilai tengah.
+      - `usual` dan `ratio` bernilai null kalau kurang dari 4 hari pembanding punya transaksi. `ratio` juga null kalau `usual` 0. UI menampilkan "—", bukan 0.
+      - Kemarin hanya dihitung sampai jam dan menit `as_of`, dan transaksi hari ini sesudah `as_of` tidak dihitung.
+      - Cabang nonaktif dan cabang yang sudah dihapus tidak ikut. Jadi kalau cabang dinonaktifkan pada hari ia sudah berjualan, total di `/dashboard/beranda` bisa berbeda dari `/dashboard/overview` dan `/transactions/summary`.
+      - Semua angka hari ini (per jam, per cabang, total, dan jam transaksi terakhir) diambil dari satu query, jadi tidak bisa saling beda walau ada checkout di tengah permintaan. Barang terlaris diambil dari query sendiri.
+      - Ada empat query agregat (cabang, omzet hari tertutup per cabang per tanggal selama 34 hari, omzet per cabang per jam untuk kemarin dan hari ini, terlaris), dan jumlahnya tidak bertambah walaupun cabang bertambah. Test ada di `tests/domains/test_dashboard_beranda.py`, dan `tests/integration/test_dashboard_beranda_postgres.py` mengecek query yang sama di Postgres.
   - [ ] **R6. Beranda.**
     - Kartu angka:
       - omzet dan transaksi dari R5;
