@@ -110,3 +110,72 @@ test("R8 phone and tablet: 44 px targets, list below 768 px, sideways scroll ins
   // Hover only through Tailwind's hover: (applies only where the device can hover).
   assert.doesNotMatch(allSources, /onMouseEnter|onMouseOver|:hover/);
 });
+
+// ---------------------------------------------------------------------------
+// R8 review fixes
+// ---------------------------------------------------------------------------
+
+test("R8 review: a branch-less stock manager is never fetched for and never sees an endless skeleton", () => {
+  const hook = read("src/app/hooks/useInventarisMatrix.ts");
+  assert.match(hook, /shouldFetchMatrix\(access\)/);
+  assert.match(hook, /errorStatus/);
+  assert.match(page, /inventarisScreen\(/);
+  assert.match(page, /screen === "no_branches"/);
+  // Facts skeleton only while the first answer is still coming.
+  const header = read("src/app/components/inventaris/InventarisHeader.tsx");
+  assert.match(header, /factsPending \?/);
+  assert.match(page, /factsPending=\{screen === "loading"\}/);
+});
+
+test("R8 review: the matrix refreshes on focus and every 5 minutes, not every minute", () => {
+  const hook = read("src/app/hooks/useInventarisMatrix.ts");
+  assert.match(hook, /REFRESH_MS = 5 \* 60_000/);
+  assert.match(hook, /refetchOnWindowFocus: true/);
+});
+
+test("R8 review: habis and kritis cells and the legend share a mark that is not colour", () => {
+  const table = read("src/app/components/inventaris/StockMatrixTable.tsx");
+  const toolbar = read("src/app/components/inventaris/InventarisToolbar.tsx");
+  const ui = read("src/app/lib/inventaris-ui.ts");
+  assert.match(table, /cellMark\(state\)/);
+  assert.match(toolbar, /cellMark\(state\)/);
+  assert.match(ui, /habis: "[^"]*ring-1 ring-inset ring-danger-text/);
+  assert.match(toolbar, /CELL_PILL\[state\]/, "legend swatches use the cell pill styles");
+});
+
+test("R8 review: search is deferred and sorting uses one collator", () => {
+  assert.match(page, /useDeferredValue\(filter\.query\)/);
+  const viewSource = read("src/app/lib/inventaris-view.ts");
+  assert.match(viewSource, /new Intl\.Collator\("id", \{ sensitivity: "base" \}\)/);
+  assert.doesNotMatch(viewSource, /localeCompare/);
+});
+
+test("R8 review: tabs support arrow keys with a roving tabindex", () => {
+  const toolbar = read("src/app/components/inventaris/InventarisToolbar.tsx");
+  assert.match(toolbar, /tabIndex=\{selected \? 0 : -1\}/);
+  assert.match(toolbar, /onKeyDown=/);
+  assert.match(toolbar, /tabKeyTarget\(/);
+});
+
+test("R8 review: small copy and dead-code fixes", () => {
+  const i18n = read("src/app/i18n.tsx");
+  assert.doesNotMatch(i18n, /"inventaris\.panel\.label"/);
+  assert.doesNotMatch(i18n, /"inventaris\.list\.more"/);
+  assert.match(i18n, /"inventaris\.panel\.total_single": "Total, 1 branch"/);
+  assert.match(i18n, /"inventaris\.legend\.tip\.habis": "Stok 0 atau kurang"/);
+  assert.match(i18n, /"inventaris\.legend\.tip\.habis": "Stock 0 or below"/);
+  assert.doesNotMatch(read("src/app/components/inventaris/StockProductList.tsx"), /limit=/);
+  assert.match(read("src/app/components/inventaris/ProductDetail.tsx"), /"inventaris\.panel\.total_single"/);
+  // The partial-value note opens on tap or keyboard too, not only on hover.
+  assert.match(read("src/app/components/inventaris/InventarisHeader.tsx"), /aria-expanded=\{showTip\}/);
+});
+
+test("R8 review: filter pills never push the page wider than a 375 px phone", () => {
+  const ui = read("src/app/lib/inventaris-ui.ts");
+  const pill = ui.match(/selectPill:\s*\n?\s*((?:"[^"]*"\s*\+?\s*)+),/)?.[1] ?? "";
+  assert.match(pill, /min-w-0/);
+  assert.match(pill, /max-w-full/);
+  assert.doesNotMatch(pill, /shrink-0/);
+  assert.match(pill, /flex-\[1_1_/, "Kategori and Urut share a row on phones when they fit");
+  assert.match(ui, /select:\s*\n?\s*"[^"]*truncate/);
+});

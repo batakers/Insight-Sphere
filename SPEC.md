@@ -153,8 +153,15 @@ Status diperiksa pada 18 Desember 2026 dengan membaca kode dan menjalankan aplik
 - Setiap perubahan stok menghasilkan catatan di `stock_movements`. Catatan itu tidak diubah atau dihapus.
 - Jenisnya: `IN` menambah, `OUT` dan `WASTE` mengurangi, `ADJUSTMENT` menetapkan jumlah baru.
 - Stock opname dicatat sebagai `ADJUSTMENT`. Transfer dicatat sebagai `OUT` dan `IN` dalam satu penyimpanan.
-- Status stok satu barang di satu cabang (R8): habis kalau stok ≤ 0, kritis kalau stok ≤ minimum (`min_stock`), pesan ulang kalau minimum < stok ≤ batas pesan (`reorder_point`), selain itu aman. Cabang tanpa baris stok untuk barang itu tidak punya status ("—").
-- "Stok kritis" di Beranda, angka menu Inventaris, dan Inventaris adalah jumlah baris stok yang habis atau kritis, hanya untuk barang aktif di cabang aktif.
+- Status stok satu barang di satu cabang (R8) memakai satu aturan di semua layar dan di backend (`determine_stock_status`, ringkasan stok):
+  - habis (`OUT_OF_STOCK`): stok ≤ 0;
+  - kritis (`CRITICAL`): stok ≤ minimum (`min_stock`);
+  - pesan ulang (`LOW`): minimum < stok ≤ batas pesan (`reorder_point`), jadi tidak pernah terjadi kalau batas pesan ≤ minimum;
+  - `OVERSTOCK`: stok ≥ maksimum dan di atas batas pesan;
+  - selain itu aman (`SAFE`).
+  - Cabang tanpa baris stok untuk barang itu tidak punya status ("—").
+  - Sebelum review R8, `LOW` berarti stok ≤ 1,5 × minimum, jadi "stok rendah" di Laporan tidak sama dengan pesan ulang di Inventaris.
+- "Stok kritis" di Beranda, angka menu Inventaris, dan Inventaris adalah jumlah baris stok yang habis atau kritis, hanya untuk barang aktif dan cabang aktif yang tidak dihapus. "Stok rendah" di Laporan adalah habis + kritis + pesan ulang dari baris yang sama.
 
 ### 4.7 AI
 
@@ -640,16 +647,22 @@ Dikerjakan sebelum sisa Tahap 1. Desain disepakati dulu, baru kodenya dikerjakan
       - Endpoint baru `GET /inventory/stock/matrix`, karena `/inventory/stock` dipotong per baris stok tanpa urutan tetap dan tidak membawa harga modal atau supplier. Isinya:
         - `branches`: cabang aktif dalam cakupan (`store_nbr`, `name`), urut nomor.
         - `products`: barang aktif urut nama, dengan `product_id`, `sku`, `name`, `category`, `unit`, `price` (harga kasir), `cost_price` (0 berarti belum diisi), `supplier`, `image_url`, dan `stocks` (`store_nbr`, `current_stock`, `min_stock`, `reorder_point`). Cabang tanpa baris stok tidak ikut di `stocks`.
-        - Dua query, berapa pun jumlah cabang dan barangnya.
-        - Aksesnya sama dengan `/inventory/stock`. Admin dan pemilik melihat semua cabang atau memilih `store_nbr`. Kasir dan manajer stok hanya cabangnya; cabang lain dan akun tanpa cabang ditolak 403.
-      - Status sel mengikuti 4.6: habis = stok ≤ 0, kritis = stok ≤ minimum, pesan ulang = minimum < stok ≤ batas pesan, selain itu aman. Sel tanpa baris stok tampil "—". Habis dan kritis memakai batas yang sama dengan `determine_stock_status` di ringkasan stok.
-      - `GET /inventory/stock/summary` kini hanya menghitung barang aktif di cabang aktif, sama dengan matriks. Sebelumnya barang yang dihapus dan cabang nonaktif ikut dihitung. Jadi jumlah sel habis + kritis di Inventaris selalu sama dengan kartu Stok kritis di Beranda dan angka menu Inventaris. Kalau angka menu yang tersimpan berbeda dari matriks yang baru datang, halaman meminta ringkasan baru.
+        - Dua query, berapa pun jumlah cabang dan barangnya. Query barang hanya mengambil kolom yang dipakai dan jawabannya dibangun sebagai dict biasa, tanpa objek ORM.
+        - Hanya untuk admin, pemilik, dan manajer stok, karena membawa harga modal dan supplier. Kasir ditolak 403. Admin dan pemilik melihat semua cabang atau memilih `store_nbr`. Manajer stok hanya cabangnya; cabang lain dan akun tanpa cabang ditolak 403.
+        - Diukur pada 3.000 barang × 10 cabang di Postgres lokal: dari 1,8 detik menjadi 0,5 detik di service, dengan jawaban sekitar 2,7 MB yang menjadi sekitar 0,18 MB setelah gzip.
+      - Status sel mengikuti 4.6: habis = stok ≤ 0, kritis = stok ≤ minimum, pesan ulang = minimum < stok ≤ batas pesan, selain itu aman. Sel tanpa baris stok tampil "—". `determine_stock_status` dan ringkasan stok memakai aturan yang sama, termasuk `LOW` = pesan ulang.
+      - Sel habis dan kritis tidak hanya ditandai warna: keduanya memakai ▾ seperti tingkat merah heatmap Beranda, dan sel habis diberi lingkaran garis. Pesan ulang berupa pil abu, aman berupa angka biasa. Keterangan warna memakai contoh pil yang sama.
+      - `GET /inventory/stock/summary` kini hanya menghitung barang aktif di cabang aktif yang tidak dihapus, sama dengan matriks. Sebelumnya barang yang dihapus dan cabang nonaktif ikut dihitung. Jadi jumlah sel habis + kritis di Inventaris selalu sama dengan kartu Stok kritis di Beranda dan angka menu Inventaris. Kalau angka menu yang tersimpan berbeda dari matriks yang baru datang, halaman meminta ringkasan baru.
+      - Ringkasan stok dihitung dengan satu query agregat (`SUM(CASE …)`), tidak lagi memuat semua baris. Pada 3.000 × 10 baris waktunya turun dari 1,4 detik menjadi 0,09 detik dengan angka yang sama.
+      - Backend mengompres jawaban di atas sekitar 1 KB dengan gzip. Proxy Next membuka kompresnya sendiri dan tidak meneruskan `Content-Encoding`, jadi JSON dan unduhan laporan tetap utuh di browser.
+      - Unduhan XLSX di Laporan ternyata selalu gagal (500) karena `openpyxl` belum tercantum sebagai dependency backend. `openpyxl` sekarang ada di `requirements.txt` dan `constraints.txt`, dan test unduhan XLSX tidak lagi dilewati.
+      - Matriks dimuat ulang saat jendela kembali aktif (paling cepat 1 menit sekali) dan setiap 5 menit, bukan setiap menit.
       - Kepala halaman: jumlah barang dan kategori, lalu nilai stok harga modal (Σ stok × harga modal, rumus yang sama dengan ringkasan). Aturannya:
         - semua barang yang punya stok sudah punya harga modal: "nilai stok Rp X harga modal";
-        - baru sebagian: nilainya tetap tampil dengan "N dari M barang", dan tooltip menyebut bahwa hanya barang berharga modal yang dihitung;
+        - baru sebagian: nilainya tetap tampil dengan "N dari M barang". Mengetuk atau memilih bagian itu dengan keyboard membuka keterangan bahwa hanya barang berharga modal yang dihitung, jadi keterangan itu juga terbaca di layar sentuh;
         - belum ada sama sekali: tidak tampil.
         - Harga modal dari form ubah produk lama bisa berupa 80 % harga jual (bagian 3), dan angka itu tidak bisa dibedakan dari harga modal asli.
-      - Tab Semua dan Perlu restok (barang dengan minimal satu sel habis, kritis, atau pesan ulang), cari nama atau SKU, Kategori dari data, dan urutan Paling kritis atau Nama A–Z. Paling kritis berarti sel terburuk lebih dulu (habis, kritis, pesan ulang, aman, tanpa stok), lalu stok terkecil dibanding minimumnya, lalu jumlah sel bermasalah, lalu nama. Keterangan warna ikut menyebut jumlah sel habis, kritis, dan pesan ulang.
+      - Tab Semua dan Perlu restok (barang dengan minimal satu sel habis, kritis, atau pesan ulang), cari nama atau SKU, Kategori dari data, dan urutan Paling kritis atau Nama A–Z. Tab bisa dipindah dengan panah, Home, dan End. Pencarian memakai teks yang sudah diubah ke huruf kecil sekali saat data datang dan satu `Intl.Collator`, dan daftar mengikuti ketikan selangkah di belakang supaya tetap lancar dengan ribuan barang. Paling kritis berarti sel terburuk lebih dulu (habis, kritis, pesan ulang, aman, tanpa stok), lalu stok terkecil dibanding minimumnya, lalu jumlah sel bermasalah, lalu nama. Keterangan warna ikut menyebut jumlah sel habis, kritis, dan pesan ulang.
       - Kolom Total menjumlahkan cabang yang punya baris stok, dan tampil "—" kalau tidak ada. Total tidak tampil kalau hanya ada satu kolom cabang (manajer stok). Halaman berisi 20 barang dan dipotong di browser, karena seluruh matriks datang dalam satu jawaban.
       - Panel barang hanya berisi data asli: nama, SKU, kategori, supplier, foto kalau ada, chip "Kritis di …" per keadaan, harga jual, harga modal ("—" dan "belum diisi"), minimum dan batas pesan (rentang kalau beda per cabang), total dengan nilai modalnya, dan stok per cabang. Mulai 1280 px panel ada di kanan tabel. Di bawahnya panel menjadi lembar: dari kanan di tablet, layar penuh di HP.
       - Disembunyikan sampai tahapnya:
@@ -659,11 +672,12 @@ Dikerjakan sebelum sisa Tahap 1. Desain disepakati dulu, baru kodenya dikerjakan
         - Barang baru dan Ubah barang (Tahap 2), karena stok awal tidak tersimpan (`POST /inventory/stock` tidak ada) dan harga modal ditimpa 80 % harga jual;
         - tombol ubah stok lama, karena jenis Keluar dan Opname malah menambah stok (jumlahnya selalu dikirim positif).
         - Kodenya disimpan untuk tahap itu.
-      - Manajer stok hanya melihat kolom cabangnya. Backend yang membatasi, dan tampilan ikut menyaring, juga di mode demo.
+      - Manajer stok hanya melihat kolom cabangnya. Backend yang membatasi, dan tampilan ikut menyaring, juga di mode demo. Manajer stok yang akunnya belum punya cabang tidak meminta data sama sekali dan langsung melihat "Belum ada cabang aktif untuk akun ini"; jawaban 403 juga ditampilkan begitu, bukan "Tidak tersambung ke server".
+      - Mode Cermin sebagai manajer stok: Inventaris menulis "Belum ada cabang aktif untuk akun ini", karena akun admin tidak punya cabang, sedangkan angka menu tetap menghitung semua cabang dari token admin. Ini diterima sampai Mode Cermin bisa memilih cabang.
       - HP dan tablet:
-        - Di bawah 768 px tabel menjadi daftar barang dengan total dan chip cabang bermasalah (paling banyak 3, sisanya "+N lagi"). Barang dibuka sebagai lembar layar penuh dengan jarak aman layar.
+        - Di bawah 768 px tabel menjadi daftar barang dengan total dan chip cabang bermasalah, satu chip per keadaan (paling banyak tiga). Lebih dari dua cabang ditulis "N cabang". Barang dibuka sebagai lembar layar penuh dengan jarak aman layar.
         - Di tablet tabel bergeser ke samping di dalam kartu dengan kolom Barang tetap. Halaman sendiri tidak pernah bergeser ke samping.
-        - Tombol, tab, isian, dan pilihan minimal 44 px, isian 16 px di layar sentuh, dan hover hanya di perangkat yang bisa hover. Kategori dan Urut memakai pilihan bawaan perangkat.
+        - Tombol, tab, isian, dan pilihan minimal 44 px, isian 16 px di layar sentuh, dan hover hanya di perangkat yang bisa hover. Kategori dan Urut memakai pilihan bawaan perangkat. Di HP kolom cari memenuhi satu baris, lalu Kategori dan Urut berdampingan kalau muat dan turun ke baris berikutnya kalau tidak. Nama kategori yang panjang dipotong, tidak melebarkan halaman.
       - Keadaan layar:
         - kerangka abu saat memuat;
         - angka lama redup saat Coba lagi berjalan;
@@ -673,10 +687,12 @@ Dikerjakan sebelum sisa Tahap 1. Desain disepakati dulu, baru kodenya dikerjakan
         - hasil filter kosong dengan Hapus filter, dan Perlu restok kosong dengan Lihat semua.
       - Data contoh (mode demo): 12 barang × 10 cabang dengan 3 habis, 4 kritis, dan nilai Rp 48,50 jt, sama dengan kartu Beranda contoh.
       - Test:
-        - Backend: `tests/domains/test_inventory_matrix.py` memakai data tetap 3 cabang aktif, 1 cabang nonaktif, 6 barang aktif, dan 1 barang nonaktif. Isinya status sel, ringkasan yang sama dengan matriks, nilai modal, peran cabang, 403, dan jumlah query paling banyak 2. `tests/integration/test_inventory_matrix_postgres.py` mengecek query yang sama di Postgres.
-        - Frontend: `tests/ui/inventaris-view.test.mjs` memakai `inventaris-fixture.mjs` dengan jawaban hitungan tangan untuk status sel, total, Perlu restok, cari, kategori, urutan, nilai modal, jumlah yang sama dengan ringkasan, peran cabang, halaman, dan keadaan kosong. `inventaris-demo.test.mjs` mengecek data contoh cocok dengan Beranda. `inventaris-page.test.mjs` mengecek tombol palsu tidak ada, data lewat client, token warna, teks ID dan EN, dan target 44 px.
+        - Backend: `tests/domains/test_inventory_matrix.py` memakai data tetap 3 cabang aktif, 1 cabang nonaktif, 1 cabang aktif yang dihapus, 6 barang aktif, 1 barang nonaktif, dan 1 barang aktif yang dihapus. Isinya status sel, ringkasan yang sama dengan matriks per status termasuk `low`, ringkasan nol untuk cabang nonaktif atau dihapus, stok minus dalam nilai modal, aturan `LOW`, kasir ditolak, peran cabang, 403, tepat 2 query untuk matriks, dan 1 query untuk ringkasan. `tests/integration/test_inventory_matrix_postgres.py` mengecek query yang sama di Postgres. `tests/test_gzip_responses.py` mengecek gzip dan unduhan CSV serta XLSX.
+        - Frontend: `tests/ui/inventaris-view.test.mjs` memakai `inventaris-fixture.mjs` dengan jawaban hitungan tangan untuk status sel, tanda ▾, total, stok minus, Perlu restok, cari, kategori, urutan, nilai modal, jumlah yang sama dengan ringkasan, peran cabang, akun tanpa cabang dan 403, tombol panah di tab, halaman, dan keadaan kosong. `tests/integration/backend-proxy-gzip.test.mjs` mengecek proxy membuka gzip dan tidak meneruskan `Content-Encoding`. `inventaris-demo.test.mjs` mengecek data contoh cocok dengan Beranda. `inventaris-page.test.mjs` mengecek tombol palsu tidak ada, data lewat client, token warna, teks ID dan EN, dan target 44 px.
       - Dicoba di aplikasi dengan database lokal sebagai admin, di lebar 375, 768, 1024, dan 1440 px serta mode gelap. Angkanya sama dengan tabel `inventory` (1 habis, 3 kritis, 2 pesan ulang) dan dengan angka menu. Masuknya memakai token uji yang dibuat lokal, bukan layar Masuk. Catatan gagal tersambung sudah terlihat; tampilan redup saat Coba lagi belum terlihat langsung.
-      - Belum dikerjakan: aksi Ctrl K "Tambah produk baru" masih ada dan hanya membuka Inventaris. Aksi ini dihapus atau disambungkan di Tahap 2.
+      - Belum dikerjakan:
+        - Aksi Ctrl K "Tambah produk baru" masih ada dan hanya membuka Inventaris. Aksi ini dihapus atau disambungkan di Tahap 2.
+        - `GET /inventory/products` masih terbuka untuk kasir dan membawa harga modal dan supplier. Harga modal perlu disembunyikan dari kasir di PR tersendiri.
   - [ ] **R9. Profil.**
     - Profil menjadi halaman sendiri di `/profil`, tidak lagi dialihkan ke Pengaturan.
     - Ganti PIN memperbaiki form yang sekarang meminta 8 karakter. Backend sudah menerima 4–6 angka.

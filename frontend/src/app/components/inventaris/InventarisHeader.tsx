@@ -1,5 +1,6 @@
 "use client";
 
+import { useId, useState } from "react";
 import { useTranslation } from "@/app/i18n";
 import { formatNumber, formatRupiahJuta } from "@/app/lib/format";
 import { INVENTARIS } from "@/app/lib/inventaris-ui";
@@ -7,9 +8,11 @@ import type { InventarisView } from "@/app/lib/inventaris-view";
 import { cn } from "@/app/lib/utils";
 
 interface InventarisHeaderProps {
-  /** null while loading: the facts line shows a grey block, never zeros. */
+  /** null while loading or without data: never zeros. */
   counts: InventarisView["counts"] | null;
   stockValue: InventarisView["stockValue"] | null;
+  /** The first answer is still coming: a grey block stands in for the facts line. */
+  factsPending: boolean;
   showDemoChip: boolean;
   refreshing: boolean;
 }
@@ -21,8 +24,11 @@ interface InventarisHeaderProps {
  * Impor Excel, Barang baru, and the Layanan count are not shown until their
  * stage (SPEC 4.10).
  */
-export function InventarisHeader({ counts, stockValue, showDemoChip, refreshing }: InventarisHeaderProps) {
+export function InventarisHeader({ counts, stockValue, factsPending, showDemoChip, refreshing }: InventarisHeaderProps) {
   const { t } = useTranslation();
+  const tipId = useId();
+  // The partial-value note opens on tap or keyboard too; `title` alone only works with a mouse.
+  const [showTip, setShowTip] = useState(false);
 
   const facts: { text: string; tip?: string }[] = [];
   if (counts) {
@@ -57,24 +63,37 @@ export function InventarisHeader({ counts, stockValue, showDemoChip, refreshing 
       <div className="min-w-0">
         <h1 className={INVENTARIS.title}>{t("inventaris.title")}</h1>
         {facts.length > 0 ? (
-          <p className={INVENTARIS.facts}>
-            {facts.map((fact, index) => (
-              <span key={fact.text}>
-                {index > 0 ? " · " : null}
-                {fact.tip ? (
-                  <span title={fact.tip} className={INVENTARIS.factsPartial}>
-                    {fact.text}
-                    <span className="sr-only"> ({fact.tip})</span>
-                  </span>
-                ) : (
-                  fact.text
-                )}
-              </span>
-            ))}
-          </p>
-        ) : (
+          <>
+            <p className={INVENTARIS.facts}>
+              {facts.map((fact, index) => (
+                <span key={fact.text}>
+                  {index > 0 ? " · " : null}
+                  {fact.tip ? (
+                    <button
+                      type="button"
+                      title={fact.tip}
+                      aria-expanded={showTip}
+                      aria-controls={tipId}
+                      onClick={() => setShowTip((open) => !open)}
+                      className={INVENTARIS.factsPartial}
+                    >
+                      {fact.text}
+                    </button>
+                  ) : (
+                    fact.text
+                  )}
+                </span>
+              ))}
+            </p>
+            {stockValue?.kind === "partial" ? (
+              <p id={tipId} hidden={!showTip} className={INVENTARIS.factsTip}>
+                {t("inventaris.facts.value_partial_tip")}
+              </p>
+            ) : null}
+          </>
+        ) : factsPending ? (
           <span aria-hidden="true" className={cn(INVENTARIS.skeletonBlock, "mt-2 h-4 w-56")} />
-        )}
+        ) : null}
       </div>
       {refreshing || showDemoChip ? (
         <div className={INVENTARIS.headerTools}>

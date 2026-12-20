@@ -1,11 +1,14 @@
 "use client";
 
+import { useRef } from "react";
 import { ChevronDown, Search } from "lucide-react";
 import { useTranslation } from "@/app/i18n";
 import { formatNumber } from "@/app/lib/format";
-import { INVENTARIS, STATE_DOT } from "@/app/lib/inventaris-ui";
+import { CELL_PILL, INVENTARIS, LEGEND_SWATCH } from "@/app/lib/inventaris-ui";
 import {
+  cellMark,
   PROBLEM_STATES,
+  tabKeyTarget,
   type InventarisFilter,
   type InventarisSort,
   type InventarisTab,
@@ -38,21 +41,34 @@ export function InventarisToolbar({ panelId, filter, counts, categories, onTab, 
     { id: "restock", label: t("inventaris.tab.restock"), count: counts.needsRestock },
   ];
   const legendCounts = { habis: counts.habis, kritis: counts.kritis, pesan_ulang: counts.pesanUlang };
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   return (
     <>
       <div role="tablist" aria-label={t("inventaris.tabs.label")} className={INVENTARIS.tabs}>
-        {tabs.map((tab) => {
+        {tabs.map((tab, index) => {
           const selected = filter.tab === tab.id;
           return (
             <button
               key={tab.id}
+              ref={(node) => {
+                tabRefs.current[index] = node;
+              }}
               type="button"
               role="tab"
               id={`${panelId}-tab-${tab.id}`}
               aria-selected={selected}
               aria-controls={panelId}
+              // Roving tabindex: Tab enters the list once; arrows, Home, and End move and select.
+              tabIndex={selected ? 0 : -1}
               onClick={() => onTab(tab.id)}
+              onKeyDown={(event) => {
+                const target = tabKeyTarget(event.key, index, tabs.length);
+                if (target == null) return;
+                event.preventDefault();
+                onTab(tabs[target].id);
+                tabRefs.current[target]?.focus();
+              }}
               className={cn(INVENTARIS.tab, selected && INVENTARIS.tabActive)}
             >
               {tab.label} <span className={INVENTARIS.tabCount}>{formatNumber(tab.count)}</span>
@@ -112,7 +128,9 @@ export function InventarisToolbar({ panelId, filter, counts, categories, onTab, 
         <ul aria-label={t("inventaris.legend.label")} className={INVENTARIS.legend}>
           {PROBLEM_STATES.map((state) => (
             <li key={state} className={INVENTARIS.legendItem} title={t(`inventaris.legend.tip.${state}`)}>
-              <span aria-hidden="true" className={cn(INVENTARIS.legendDot, STATE_DOT[state])} />
+              <span aria-hidden="true" className={cn(LEGEND_SWATCH, CELL_PILL[state])}>
+                {cellMark(state)}
+              </span>
               {t(`inventaris.legend.${state}`)}
               <span className="font-medium text-text-primary">{formatNumber(legendCounts[state])}</span>
             </li>

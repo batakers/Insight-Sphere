@@ -9,14 +9,18 @@ import { BRANCHES, emptyPayload, matrixPayload, stockSummary, stockSummaryStore3
 const view = await import("../../src/app/lib/inventaris-view.ts");
 const {
   buildInventarisView,
+  cellMark,
   cellState,
   filterRows,
   formatRange,
   INVENTARIS_RULES,
   inventarisEmptyKind,
+  inventarisScreen,
   isFiltered,
   paginate,
   problemChips,
+  shouldFetchMatrix,
+  tabKeyTarget,
 } = view;
 
 const ALL = { storeScoped: false, storeNbr: null };
@@ -267,4 +271,92 @@ test("R8 empty states: new store, no branch, empty filter result, nothing to res
   assert.equal(kind(built, { tab: "restock", query: "zzz" }, 0), "filter");
   assert.equal(kind(built, { tab: "restock" }, 0), "restock_none");
   assert.equal(kind(built, {}, 9), null);
+});
+
+test("R8 review: habis and kritis carry a mark that is not only colour (SPEC 4.11)", () => {
+  assert.equal(cellMark("habis"), "▾");
+  assert.equal(cellMark("kritis"), "▾");
+  for (const state of ["pesan_ulang", "aman", "none"]) assert.equal(cellMark(state), null);
+});
+
+test("R8 review: a branch role without a branch never fetches and sees 'no branch', not an error", () => {
+  const scopedNone = { storeScoped: true, storeNbr: null };
+  const scoped = { storeScoped: true, storeNbr: 3 };
+
+  assert.equal(shouldFetchMatrix(scopedNone), false);
+  assert.equal(shouldFetchMatrix(scoped), true);
+  assert.equal(shouldFetchMatrix(ALL), true);
+
+  const screen = (patch) =>
+    inventarisScreen({ access: ALL, hasData: false, isLoading: false, isError: false, errorStatus: null, ...patch });
+  assert.equal(screen({ access: scopedNone }), "no_branches");
+  assert.equal(screen({ access: scopedNone, isError: true, errorStatus: 403 }), "no_branches");
+  assert.equal(screen({ isError: true, errorStatus: 403 }), "no_branches"); // server says: not your branch
+  assert.equal(screen({ isError: true, errorStatus: 503 }), "error");
+  assert.equal(screen({ isError: true, errorStatus: null }), "error"); // network down
+  assert.equal(screen({ hasData: true, isError: true, errorStatus: 503 }), "data"); // old numbers stay, note on top
+  assert.equal(screen({ isLoading: true }), "loading");
+  assert.equal(screen({ hasData: true }), "data");
+});
+
+test("R8 review: tabs move with the arrow keys, Home, and End (roving tabindex)", () => {
+  assert.equal(tabKeyTarget("ArrowRight", 0, 2), 1);
+  assert.equal(tabKeyTarget("ArrowRight", 1, 2), 0);
+  assert.equal(tabKeyTarget("ArrowLeft", 0, 2), 1);
+  assert.equal(tabKeyTarget("Home", 1, 2), 0);
+  assert.equal(tabKeyTarget("End", 0, 2), 1);
+  assert.equal(tabKeyTarget("Enter", 0, 2), null);
+});
+
+test("R8 review: negative stock (offline sales, SPEC 4.2) counts in totals and the stock value", () => {
+  const payload = {
+    branches: BRANCHES.slice(0, 2),
+    products: [
+      {
+        product_id: "p-minus",
+        sku: "MINUS",
+        name: "Kertas Minus",
+        category: "Kertas",
+        unit: "rim",
+        price: 50_000,
+        cost_price: 40_000,
+        supplier: null,
+        image_url: null,
+        stocks: [
+          { store_nbr: 1, current_stock: -2, min_stock: 5, reorder_point: 10 },
+          { store_nbr: 2, current_stock: 7, min_stock: 5, reorder_point: 10 },
+        ],
+      },
+    ],
+  };
+  const built = buildInventarisView(payload, ALL);
+  const row = built.rows[0];
+
+  assert.deepEqual(row.cells.map((cell) => [cell.state, cell.current]), [
+    ["habis", -2],
+    ["pesan_ulang", 7],
+  ]);
+  assert.equal(row.total, 5); // -2 + 7
+  assert.equal(row.stockValue, 200_000); // 5 × 40.000, the summary formula
+  assert.deepEqual(built.stockValue, { kind: "full", value: 200_000 });
+  assert.equal(built.counts.alert, 1);
+});
+
+test("R8 review: chips are grouped by state, so a row has at most three", () => {
+  const built = buildInventarisView(matrixPayload, ALL);
+  for (const row of built.rows) assert.ok(problemChips(row).length <= 3);
+});
+
+test("R8 review: search and sort use precomputed keys and one collator", () => {
+  const built = buildInventarisView(matrixPayload, ALL);
+  const hvs = byName(built, "Kertas HVS A4 70 gsm");
+  assert.equal(hvs.searchName, "kertas hvs a4 70 gsm");
+  assert.equal(hvs.searchSku, "krt-a4-70");
+  // Case and accents do not split the order (sensitivity "base").
+  const rows = [
+    { ...hvs, name: "édisi", urgency: { rank: 3, ratio: 1 } },
+    { ...hvs, name: "Edisi B", urgency: { rank: 3, ratio: 1 } },
+    { ...hvs, name: "dasar", urgency: { rank: 3, ratio: 1 } },
+  ];
+  assert.deepEqual(names(filterRows(rows, { ...DEFAULT_FILTER, sort: "name" })), ["dasar", "édisi", "Edisi B"]);
 });

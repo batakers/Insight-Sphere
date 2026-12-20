@@ -27,7 +27,11 @@ export const INVENTARIS = {
   /** Page title: Bricolage 800, 28 px on phones, 36 px from tablet up. */
   title: "font-display text-number-kpi font-extrabold md:text-display-lg",
   facts: "mt-1 text-small text-text-secondary tabular-nums md:mt-1.5 md:text-body",
-  factsPartial: "underline decoration-dotted decoration-border-input underline-offset-4",
+  /** Tappable partial-value fact: the hit area grows to 44 px without moving the line. */
+  factsPartial:
+    "relative cursor-pointer rounded-xs text-left underline decoration-dotted decoration-border-input underline-offset-4 " +
+    "outline-none focus-visible:outline-2 focus-visible:outline-focus-ring after:absolute after:inset-x-0 after:-inset-y-3.5",
+  factsTip: "mt-1 text-caption text-text-secondary",
   headerTools: "flex flex-wrap items-center gap-2",
   chip: "rounded-full bg-bg-muted px-3 py-1.5 text-caption text-text-primary",
   refreshing: "flex items-center gap-2 rounded-full bg-bg-muted px-3 py-1.5 text-caption text-text-primary",
@@ -43,22 +47,28 @@ export const INVENTARIS = {
 
   /* ---------- Filter row ---------- */
   filters: "flex flex-wrap items-center gap-2",
+  /** Full row on phones; from 768 px it shares the row with the pills. */
   search:
-    "flex h-11 min-w-0 flex-[1_1_14rem] items-center gap-2 rounded-full border border-border-input bg-bg-field px-3.5 " +
-    "text-text-strong focus-within:outline-2 focus-within:outline-focus-ring md:max-w-72",
+    "flex h-11 min-w-0 flex-[1_1_100%] items-center gap-2 rounded-full border border-border-input bg-bg-field px-3.5 " +
+    "text-text-strong focus-within:outline-2 focus-within:outline-focus-ring md:max-w-72 md:flex-[1_1_14rem]",
   searchInput:
     "min-w-0 flex-1 border-0 bg-transparent text-body text-text-primary outline-none " +
     "placeholder:text-text-secondary [&::-webkit-search-cancel-button]:hidden",
   /** Pill around a native select: the phone gets its own picker. */
+  /**
+   * Kategori and Urut share a row on a 375 px phone when they fit and wrap
+   * otherwise; a long category name truncates instead of widening the page.
+   */
   selectPill:
-    "relative flex h-11 shrink-0 items-center gap-1.5 rounded-full border border-border-control bg-bg-field pr-9 pl-3.5 " +
-    "text-body text-text-primary focus-within:outline-2 focus-within:outline-focus-ring hover:bg-bg-muted",
-  selectLabel: "text-text-secondary",
-  select: "min-w-0 cursor-pointer appearance-none border-0 bg-transparent text-body text-text-primary outline-none",
-  selectIcon: "pointer-events-none absolute right-3 size-3.5 text-text-strong",
+    "relative flex h-11 min-w-0 max-w-full flex-[1_1_9.5rem] items-center gap-1 rounded-full border border-border-control " +
+    "bg-bg-field pr-8 pl-3 text-body text-text-primary focus-within:outline-2 focus-within:outline-focus-ring " +
+    "hover:bg-bg-muted md:flex-none md:gap-1.5 md:pr-9 md:pl-3.5",
+  selectLabel: "shrink-0 text-text-secondary",
+  select:
+    "min-w-0 flex-1 cursor-pointer appearance-none truncate border-0 bg-transparent text-body text-text-primary outline-none",
+  selectIcon: "pointer-events-none absolute right-2.5 size-3.5 text-text-strong md:right-3",
   legend: "flex w-full flex-wrap items-center gap-x-3 gap-y-1 text-caption text-text-strong xl:ml-auto xl:w-auto",
   legendItem: "flex items-center gap-1.5 tabular-nums",
-  legendDot: "size-3 shrink-0 rounded-full ring-1 ring-inset",
 
   /* ---------- Card, table, list ---------- */
   card: "min-w-0 rounded-3xl border border-border-panel bg-bg-panel px-2 pt-2 pb-3 md:px-4",
@@ -157,9 +167,13 @@ export const INVENTARIS = {
   emptyDetail: "text-small text-text-secondary",
 } as const;
 
-/** Cell number pill per state: colour only for problems, always with a text mark (SPEC 4.11). */
+/**
+ * Cell number pill per state. Colour only for problems, and never colour only
+ * (SPEC 4.11): habis and kritis also carry ▾ (`cellMark`), habis a ring, and
+ * pesan ulang a filled pill, so the three differ in shape as well.
+ */
 export const CELL_PILL: Record<CellState, string> = {
-  habis: "bg-danger-bg font-medium text-danger-text",
+  habis: "bg-danger-bg font-medium text-danger-text ring-1 ring-inset ring-danger-text",
   kritis: "bg-warning-bg font-medium text-warning-text",
   pesan_ulang: "bg-bg-muted text-text-strong",
   aman: "text-text-primary",
@@ -167,14 +181,13 @@ export const CELL_PILL: Record<CellState, string> = {
 };
 
 /** Number pill base: same width per column so the digits line up. */
-export const CELL_PILL_BASE = "inline-block min-w-8.5 rounded-full px-1.5 py-1 text-right";
+export const CELL_PILL_BASE = "inline-flex min-w-8.5 items-center justify-end gap-0.5 rounded-full px-1.5 py-1 tabular-nums";
 
-/** Legend dots and problem chips. */
-export const STATE_DOT: Record<ProblemState, string> = {
-  habis: "bg-danger-bg ring-danger-text",
-  kritis: "bg-warning-bg ring-warning-text",
-  pesan_ulang: "bg-bg-muted ring-border-input",
-};
+/** The ▾ in habis and kritis pills. */
+export const CELL_MARK = "text-micro leading-none";
+
+/** Legend swatch: the cell pill in small, with the same mark. */
+export const LEGEND_SWATCH = "inline-flex size-4.5 shrink-0 items-center justify-center rounded-full text-micro leading-none";
 
 export const STATE_CHIP: Record<ProblemState, string> = {
   habis: "bg-danger-bg text-danger-text",

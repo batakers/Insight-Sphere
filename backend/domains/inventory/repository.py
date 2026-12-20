@@ -2,8 +2,8 @@
 Inventory Repository — Data Access Layer.
 Query database murni. Tidak ada logika bisnis.
 """
-from sqlalchemy.orm import Session, contains_eager, joinedload
-from sqlalchemy import and_, func
+from sqlalchemy.orm import Session, joinedload
+from sqlalchemy import and_, case, func
 from typing import Optional
 from uuid import UUID
 from datetime import datetime
@@ -197,22 +197,44 @@ def _counted_branch():
     return (Branch.is_active.is_(True), Branch.deleted_at.is_(None))
 
 
-def get_all_inventory_with_products(db: Session, store_nbr: Optional[int] = None):
-    """Untuk summary: stok barang aktif di cabang aktif, beserta harga produk.
+def stock_summary_counts(db: Session, store_nbr: Optional[int] = None):
+    """Ringkasan stok dalam satu query agregat, untuk barang aktif di cabang aktif.
 
     Baris yang dihitung sama dengan sel di `list_products_with_stock` (matriks
     Inventaris), jadi angka kritis di Beranda, menu, dan Inventaris selalu sama.
+    Urutan status sama dengan `service.determine_stock_status` (SPEC 4.6):
+    habis ≤ 0, kritis ≤ minimum, pesan ulang (LOW) ≤ batas pesan, overstock ≥ maks.
     """
+    current = Inventory.current_stock
+    out = current <= 0
+    critical = and_(current > 0, current <= Inventory.min_stock)
+    low = and_(current > Inventory.min_stock, current <= Inventory.reorder_point)
+    overstock = and_(
+        current > Inventory.min_stock,
+        current > Inventory.reorder_point,
+        current >= Inventory.max_stock,
+    )
+
+    def count_when(condition):
+        return func.coalesce(func.sum(case((condition, 1), else_=0)), 0)
+
     query = (
-        db.query(Inventory)
+        db.query(
+            func.count(Inventory.id).label("total"),
+            count_when(out).label("out_of_stock"),
+            count_when(critical).label("critical"),
+            count_when(low).label("low"),
+            count_when(overstock).label("overstock"),
+            func.coalesce(func.sum(current * func.coalesce(Product.cost_price, 0)), 0).label("value"),
+        )
+        .select_from(Inventory)
         .join(Product, Inventory.product_id == Product.id)
         .join(Branch, Inventory.store_nbr == Branch.store_nbr)
         .filter(*_counted_product(), *_counted_branch())
-        .options(contains_eager(Inventory.product))
     )
     if store_nbr is not None:
         query = query.filter(Inventory.store_nbr == store_nbr)
-    return query.all()
+    return query.one()
 
 
 def list_counted_branches(db: Session, store_nbr: Optional[int] = None):
@@ -226,12 +248,30 @@ def list_counted_branches(db: Session, store_nbr: Optional[int] = None):
 def list_products_with_stock(db: Session, store_nbrs: list[int]):
     """Barang aktif beserta baris stoknya di `store_nbrs`, dalam satu query.
 
-    Baris: (Product, Inventory atau None), urut nama barang lalu nomor cabang.
-    Barang tanpa baris stok di cabang itu tetap muncul sekali dengan Inventory None.
+    Hanya kolom yang dipakai matriks (tanpa memuat objek ORM): baris
+    (id, sku, name, category, unit, default_price, base_price, cost_price, supplier,
+    image_url, store_nbr, current_stock, min_stock, reorder_point), urut nama barang
+    lalu nomor cabang. Barang tanpa baris stok di cabang itu muncul sekali dengan
+    kolom stok None.
     """
     stock_join = and_(Inventory.product_id == Product.id, Inventory.store_nbr.in_(store_nbrs))
     return (
-        db.query(Product, Inventory)
+        db.query(
+            Product.id,
+            Product.sku,
+            Product.name,
+            Product.category,
+            Product.unit,
+            Product.default_price,
+            Product.base_price,
+            Product.cost_price,
+            Product.supplier,
+            Product.image_url,
+            Inventory.store_nbr,
+            Inventory.current_stock,
+            Inventory.min_stock,
+            Inventory.reorder_point,
+        )
         .outerjoin(Inventory, stock_join)
         .filter(*_counted_product())
         .order_by(Product.name.asc(), Product.id.asc(), Inventory.store_nbr.asc())

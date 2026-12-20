@@ -3,8 +3,8 @@
 import { useTranslation } from "@/app/i18n";
 import { Z } from "@/app/lib/elevation";
 import { formatNumber } from "@/app/lib/format";
-import { CELL_PILL, CELL_PILL_BASE, INVENTARIS } from "@/app/lib/inventaris-ui";
-import { formatRange, type CellState, type ProductRow } from "@/app/lib/inventaris-view";
+import { CELL_MARK, CELL_PILL, CELL_PILL_BASE, INVENTARIS } from "@/app/lib/inventaris-ui";
+import { cellMark, formatRange, type CellState, type ProductRow } from "@/app/lib/inventaris-view";
 import type { StockMatrixBranch } from "@/app/lib/inventory-client";
 import { cn } from "@/app/lib/utils";
 
@@ -25,10 +25,14 @@ export function rowSubLabel(row: ProductRow, t: Translate): string {
   return unit ? sub : sub.replace(/^ · /, "");
 }
 
-/** Number pill for one cell; problem states also carry a screen-reader word. */
+/**
+ * Number pill for one cell. Problem states carry a screen-reader word, and
+ * habis and kritis a visible ▾ as well, so the state never rests on colour.
+ */
 export function CellPill({ state, value, selected }: { state: CellState; value: number | null; selected?: boolean }) {
   const { t } = useTranslation();
   const word = state === "aman" ? null : t(`inventaris.state.${state}`);
+  const mark = cellMark(state);
   return (
     <>
       <span
@@ -39,6 +43,11 @@ export function CellPill({ state, value, selected }: { state: CellState; value: 
           selected && state === "pesan_ulang" && "bg-bg-panel",
         )}
       >
+        {mark ? (
+          <span aria-hidden="true" className={CELL_MARK}>
+            {mark}
+          </span>
+        ) : null}
         {value == null ? "—" : formatNumber(value)}
       </span>
       {word ? <span className="sr-only">, {word}</span> : null}

@@ -31,6 +31,17 @@ export const INVENTARIS_RULES = {
 
 const STATE_RANK: Record<CellState, number> = { habis: 0, kritis: 1, pesan_ulang: 2, aman: 3, none: 4 };
 
+/** One collator for every name comparison (sorting thousands of rows stays cheap). */
+const COLLATOR = new Intl.Collator("id", { sensitivity: "base" });
+
+/**
+ * The mark that is not colour (SPEC 4.11): habis and kritis cells carry ▾, like
+ * the red tier of the Beranda heatmap; habis also has a ring around its pill.
+ */
+export function cellMark(state: CellState): "▾" | null {
+  return state === "habis" || state === "kritis" ? "▾" : null;
+}
+
 export function cellState(cell: StockMatrixCell | null | undefined): CellState {
   if (!cell) return "none";
   if (cell.current_stock <= 0) return "habis";
@@ -64,6 +75,9 @@ export interface ProductRow {
   id: string;
   sku: string;
   name: string;
+  /** Lowercased once in `buildInventarisView`, so search does not lowercase per keystroke. */
+  searchName: string;
+  searchSku: string;
   category: string | null;
   unit: string | null;
   price: number;
@@ -188,6 +202,8 @@ export function buildInventarisView(
       id: product.product_id,
       sku: product.sku,
       name: product.name,
+      searchName: product.name.toLocaleLowerCase("id"),
+      searchSku: product.sku.toLocaleLowerCase("id"),
       category: product.category?.trim() ? product.category : null,
       unit: product.unit?.trim() ? product.unit : (options.fallbackUnit ?? null),
       price: product.price,
@@ -205,8 +221,8 @@ export function buildInventarisView(
     };
   });
 
-  const categories = [...new Set(rows.map((row) => row.category).filter((c): c is string => c != null))].sort((a, b) =>
-    a.localeCompare(b, "id", { sensitivity: "base" }),
+  const categories = [...new Set(rows.map((row) => row.category).filter((c): c is string => c != null))].sort(
+    COLLATOR.compare,
   );
 
   let stockValue: StockValue;
@@ -248,7 +264,7 @@ export interface InventarisFilter {
 
 export const DEFAULT_INVENTARIS_FILTER: InventarisFilter = { tab: "all", query: "", category: null, sort: "critical" };
 
-const byName = (a: ProductRow, b: ProductRow) => a.name.localeCompare(b.name, "id", { sensitivity: "base" });
+const byName = (a: ProductRow, b: ProductRow) => COLLATOR.compare(a.name, b.name);
 
 /**
  * "Paling kritis": the worst cell first (habis, kritis, pesan ulang, aman, no
@@ -266,18 +282,22 @@ function byUrgency(a: ProductRow, b: ProductRow): number {
   );
 }
 
+/** `needle` is already trimmed and lowercased (once per filter, not per row). */
+function matchesNeedle(row: ProductRow, needle: string): boolean {
+  return !needle || row.searchName.includes(needle) || row.searchSku.includes(needle);
+}
+
 export function matchesQuery(row: ProductRow, query: string): boolean {
-  const needle = query.trim().toLocaleLowerCase("id");
-  if (!needle) return true;
-  return row.name.toLocaleLowerCase("id").includes(needle) || row.sku.toLocaleLowerCase("id").includes(needle);
+  return matchesNeedle(row, query.trim().toLocaleLowerCase("id"));
 }
 
 export function filterRows(rows: ProductRow[], filter: InventarisFilter): ProductRow[] {
+  const needle = filter.query.trim().toLocaleLowerCase("id");
   const result = rows.filter(
     (row) =>
       (filter.tab === "all" || row.needsRestock) &&
       (filter.category == null || row.category === filter.category) &&
-      matchesQuery(row, filter.query),
+      matchesNeedle(row, needle),
   );
   return result.sort(filter.sort === "name" ? byName : byUrgency);
 }
@@ -326,6 +346,44 @@ export function inventarisEmptyKind(
   if (resultCount > 0) return null;
   if (isFiltered(filter)) return "filter";
   return filter.tab === "restock" ? "restock_none" : null;
+}
+
+/** A branch role without a branch would only get 403: do not ask (review R8). */
+export function shouldFetchMatrix(access: InventarisAccess): boolean {
+  return !(access.storeScoped && access.storeNbr == null);
+}
+
+export type InventarisScreen = "loading" | "error" | "no_branches" | "data";
+
+/**
+ * What the page shows. A branch role without a branch, or a 403 from the
+ * server, is the "no active branch" state and never "cannot reach the server",
+ * because retrying cannot fix it. With data on screen a failed refresh keeps
+ * the old numbers (the page adds one note on top).
+ */
+export function inventarisScreen(input: {
+  access: InventarisAccess;
+  hasData: boolean;
+  isLoading: boolean;
+  isError: boolean;
+  /** HTTP status of the failed request; null for a network error. */
+  errorStatus: number | null;
+}): InventarisScreen {
+  if (!shouldFetchMatrix(input.access)) return "no_branches";
+  if (input.isError && input.errorStatus === 403) return "no_branches";
+  if (input.hasData) return "data";
+  if (input.isError) return "error";
+  return "loading";
+}
+
+/** Roving tabindex for the tablist: the tab to focus and select, or null. */
+export function tabKeyTarget(key: string, index: number, count: number): number | null {
+  if (count <= 0) return null;
+  if (key === "ArrowRight") return (index + 1) % count;
+  if (key === "ArrowLeft") return (index - 1 + count) % count;
+  if (key === "Home") return 0;
+  if (key === "End") return count - 1;
+  return null;
 }
 
 /* ---------------------------------------------------------------------------

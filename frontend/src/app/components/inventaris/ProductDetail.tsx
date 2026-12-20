@@ -88,7 +88,9 @@ function ProductDetail({ row, onClose, inDialog, titleId }: ProductDetailProps) 
           label={
             row.cells.length === 1
               ? t("inventaris.panel.total_one", { branch: row.cells[0].branchName })
-              : t("inventaris.panel.total", { count: stocked.length })
+              : stocked.length === 1
+                ? t("inventaris.panel.total_single")
+                : t("inventaris.panel.total", { count: stocked.length })
           }
           value={row.total == null ? "—" : `${formatNumber(row.total)}${unit}`}
           sub={row.stockValue ? t("inventaris.panel.total_value", { value: formatRupiah(row.stockValue) }) : null}

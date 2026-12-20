@@ -39,7 +39,7 @@ export function StockProductList({ rows, selectedId, onSelect }: StockProductLis
                 {row.total == null ? "—" : formatNumber(row.total)}
               </span>
             </span>
-            <ProblemChips chips={problemChips(row)} variant="list" limit={3} />
+            <ProblemChips chips={problemChips(row)} variant="list" />
           </button>
         </li>
       ))}

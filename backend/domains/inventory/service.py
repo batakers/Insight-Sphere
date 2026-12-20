@@ -9,7 +9,6 @@ from datetime import datetime, timezone
 from domains.inventory import repository as inv_repo
 from domains.inventory.schemas import (
     ProductCreate, ProductUpdate, StockMovementCreate, InventoryResponse, StockSummaryResponse,
-    StockMatrixBranch, StockMatrixCell, StockMatrixProduct, StockMatrixResponse,
 )
 
 
@@ -17,13 +16,19 @@ from domains.inventory.schemas import (
 # STOCK STATUS LOGIC
 # ========================
 
-def determine_stock_status(current: int, min_stock: int, max_stock: int) -> str:
-    """Tentukan status stok berdasarkan ambang batas. Digunakan di UI untuk badge warna."""
+def determine_stock_status(current: int, min_stock: int, max_stock: int, reorder_point: int) -> str:
+    """Status stok satu barang di satu cabang (SPEC 4.6), satu aturan untuk semua layar.
+
+    OUT_OF_STOCK = habis (stok ≤ 0), CRITICAL = kritis (stok ≤ minimum),
+    LOW = pesan ulang (minimum < stok ≤ batas pesan; tidak pernah terjadi kalau
+    batas pesan ≤ minimum), OVERSTOCK = stok ≥ maksimum, selain itu SAFE.
+    `repository.stock_summary_counts` menghitung dengan urutan yang sama di SQL.
+    """
     if current <= 0:
         return "OUT_OF_STOCK"
     if current <= min_stock:
         return "CRITICAL"
-    if current <= int(min_stock * 1.5):
+    if current <= reorder_point:
         return "LOW"
     if current >= max_stock:
         return "OVERSTOCK"
@@ -108,7 +113,7 @@ def get_stock_list(db: Session, store_nbr: Optional[int] = None, skip: int = 0, 
     
     enriched = []
     for inv in items:
-        status = determine_stock_status(inv.current_stock, inv.min_stock, inv.max_stock)
+        status = determine_stock_status(inv.current_stock, inv.min_stock, inv.max_stock, inv.reorder_point)
         days = calculate_days_remaining(inv.current_stock, 5.0)  # TODO: avg dari data nyata
         
         response = InventoryResponse(
@@ -140,74 +145,69 @@ def get_stock_list(db: Session, store_nbr: Optional[int] = None, skip: int = 0, 
 
 
 def get_stock_summary(db: Session, store_nbr: Optional[int] = None) -> StockSummaryResponse:
-    """Hitung ringkasan stok: berapa aman, menipis, kritis, dll."""
-    all_inv = inv_repo.get_all_inventory_with_products(db, store_nbr)
-    
-    counts = {"SAFE": 0, "LOW": 0, "CRITICAL": 0, "OVERSTOCK": 0, "OUT_OF_STOCK": 0}
-    total_value = 0.0
-    
-    for inv in all_inv:
-        status = determine_stock_status(inv.current_stock, inv.min_stock, inv.max_stock)
-        counts[status] = counts.get(status, 0) + 1
-        
-        if inv.product:
-            total_value += inv.current_stock * inv.product.cost_price
-    
+    """Ringkasan stok per status (SPEC 4.6) dan nilai stok harga modal, dari satu query agregat."""
+    row = inv_repo.stock_summary_counts(db, store_nbr)
+    total = int(row.total or 0)
+    out_of_stock = int(row.out_of_stock or 0)
+    critical = int(row.critical or 0)
+    low = int(row.low or 0)
+    overstock = int(row.overstock or 0)
     return StockSummaryResponse(
-        total_products=len(all_inv),
-        safe=counts["SAFE"],
-        low=counts["LOW"],
-        critical=counts["CRITICAL"],
-        overstock=counts["OVERSTOCK"],
-        out_of_stock=counts["OUT_OF_STOCK"],
-        total_inventory_value=round(total_value, 2)
+        total_products=total,
+        safe=total - out_of_stock - critical - low - overstock,
+        low=low,
+        critical=critical,
+        overstock=overstock,
+        out_of_stock=out_of_stock,
+        total_inventory_value=round(float(row.value or 0), 2),
     )
 
 
-def get_stock_matrix(db: Session, store_nbr: Optional[int] = None) -> StockMatrixResponse:
+def get_stock_matrix(db: Session, store_nbr: Optional[int] = None) -> dict:
     """Barang aktif × cabang aktif dalam cakupan, untuk tabel Inventaris (R8).
 
     Dua query, berapa pun jumlah cabang dan barangnya: cabang, lalu barang beserta
-    baris stoknya. Baris stok yang dikirim sama dengan yang dihitung
-    `get_stock_summary`, jadi jumlah sel habis + kritis = critical + out_of_stock.
+    baris stoknya (hanya kolom yang dipakai, dibangun sebagai dict biasa). Baris
+    stok yang dikirim sama dengan yang dihitung `get_stock_summary`. Bentuknya
+    mengikuti `StockMatrixResponse`.
     """
     branches = inv_repo.list_counted_branches(db, store_nbr)
     store_nbrs = [branch.store_nbr for branch in branches]
     rows = inv_repo.list_products_with_stock(db, store_nbrs)
 
-    products: list[StockMatrixProduct] = []
-    by_id: dict = {}
-    for product, inventory in rows:
-        entry = by_id.get(product.id)
-        if entry is None:
-            entry = StockMatrixProduct(
-                product_id=product.id,
-                sku=product.sku,
-                name=product.name,
-                category=product.category,
-                unit=product.unit,
-                price=product.pos_price,
-                cost_price=product.cost_price or 0.0,
-                supplier=product.supplier,
-                image_url=product.image_url,
-                stocks=[],
-            )
-            by_id[product.id] = entry
-            products.append(entry)
-        if inventory is not None:
-            entry.stocks.append(
-                StockMatrixCell(
-                    store_nbr=inventory.store_nbr,
-                    current_stock=inventory.current_stock,
-                    min_stock=inventory.min_stock,
-                    reorder_point=inventory.reorder_point,
-                )
+    products: list[dict] = []
+    current: dict | None = None
+    current_id = None
+    for row in rows:
+        if row.id != current_id:
+            current_id = row.id
+            current = {
+                "product_id": str(row.id),
+                "sku": row.sku,
+                "name": row.name,
+                "category": row.category,
+                "unit": row.unit,
+                "price": float(row.default_price or row.base_price),
+                "cost_price": float(row.cost_price or 0.0),
+                "supplier": row.supplier,
+                "image_url": row.image_url,
+                "stocks": [],
+            }
+            products.append(current)
+        if row.store_nbr is not None:
+            current["stocks"].append(
+                {
+                    "store_nbr": row.store_nbr,
+                    "current_stock": row.current_stock,
+                    "min_stock": row.min_stock,
+                    "reorder_point": row.reorder_point,
+                }
             )
 
-    return StockMatrixResponse(
-        branches=[StockMatrixBranch(store_nbr=branch.store_nbr, name=branch.name) for branch in branches],
-        products=products,
-    )
+    return {
+        "branches": [{"store_nbr": branch.store_nbr, "name": branch.name} for branch in branches],
+        "products": products,
+    }
 
 
 # ========================

@@ -45,16 +45,25 @@ def test_stock_matrix_on_postgres(pg_session: Session):
     pg_session.flush()
 
     data = get_stock_matrix(pg_session, store_nbr=second)
-    assert [(b.store_nbr, b.name) for b in data.branches] == [(second, f"Cabang {second}")]
-    by_name = {p.name: p for p in data.products}
-    assert [(c.store_nbr, c.current_stock) for c in by_name["Kertas PG"].stocks] == [(second, 7)]
-    assert by_name["Gunting PG"].stocks == []
+    assert data["branches"] == [{"store_nbr": second, "name": f"Cabang {second}"}]
+    by_name = {p["name"]: p for p in data["products"]}
+    assert [(c["store_nbr"], c["current_stock"]) for c in by_name["Kertas PG"]["stocks"]] == [(second, 7)]
+    assert by_name["Gunting PG"]["stocks"] == []
+    assert by_name["Kertas PG"]["cost_price"] == 40_000.0
 
     summary = get_stock_summary(pg_session, store_nbr=second)
     assert summary.critical + summary.out_of_stock == 1  # 7 ≤ min 10
-    assert summary.total_inventory_value == 280_000.0
+    assert summary.low == 0
+    assert summary.total_inventory_value == 280_000.0  # SUM di Postgres: numeric → float
+    assert isinstance(summary.total_inventory_value, float)
+
+    first_summary = get_stock_summary(pg_session, store_nbr=first)
+    assert (first_summary.out_of_stock, first_summary.critical, first_summary.total_products) == (1, 0, 1)
 
     # Cabang di luar data: daftar cabang kosong, barang tetap ada tanpa stok (IN kosong di Postgres).
     empty = get_stock_matrix(pg_session, store_nbr=first + 500_000)
-    assert empty.branches == []
-    assert {p.name: p.stocks for p in empty.products if p.name.endswith(" PG")} == {"Gunting PG": [], "Kertas PG": []}
+    assert empty["branches"] == []
+    stocks = {p["name"]: p["stocks"] for p in empty["products"] if p["name"].endswith(" PG")}
+    assert stocks == {"Gunting PG": [], "Kertas PG": []}
+    zero = get_stock_summary(pg_session, store_nbr=first + 500_000)
+    assert (zero.total_products, zero.total_inventory_value) == (0, 0.0)

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/app/context/AuthContext";
 import { INVENTORY_UNITS, ROLE_SETS, hasRole } from "@/app/domain/constants";
@@ -15,6 +15,7 @@ import {
   DEFAULT_INVENTARIS_FILTER,
   filterRows,
   inventarisEmptyKind,
+  inventarisScreen,
   paginate,
   type InventarisAccess,
   type InventarisFilter,
@@ -60,17 +61,25 @@ export function InventarisPage() {
     };
   }, []);
 
-  const live = useInventarisMatrix(!demo);
-  const matrix = demo ? demoMatrix : live.matrix;
-  const isError = !demo && live.isError;
-  const isRetrying = !demo && live.isRetrying;
-  const isLoading = demo ? demoMatrix == null : live.isLoading;
-
   const storeNbr = user?.storeNbr ?? null;
   const access = useMemo<InventarisAccess>(
     () => ({ storeScoped: !hasRole(ROLE_SETS.adminOwner, role), storeNbr }),
     [role, storeNbr],
   );
+  const live = useInventarisMatrix(!demo && Boolean(user), access);
+  const matrix = demo ? demoMatrix : live.matrix;
+  const isRetrying = !demo && live.isRetrying;
+  const screen =
+    !demo && !user
+      ? "loading"
+      : inventarisScreen({
+          access,
+          hasData: matrix != null,
+          isLoading: demo ? demoMatrix == null : live.isLoading,
+          isError: !demo && live.isError,
+          errorStatus: demo ? null : live.errorStatus,
+        });
+  const showErrorNote = !demo && live.isError && screen !== "no_branches";
   const view = useMemo(
     () => (matrix ? buildInventarisView(matrix, access, { fallbackUnit: FALLBACK_UNIT }) : null),
     [matrix, access],
@@ -103,9 +112,12 @@ export function InventarisPage() {
     resultsRef.current?.scrollIntoView({ block: "start" });
   };
 
-  const filtered = useMemo(() => (view ? filterRows(view.rows, filter) : []), [view, filter]);
+  // Typing stays responsive with thousands of rows: the list follows a step behind.
+  const deferredQuery = useDeferredValue(filter.query);
+  const activeFilter = useMemo(() => ({ ...filter, query: deferredQuery }), [filter, deferredQuery]);
+  const filtered = useMemo(() => (view ? filterRows(view.rows, activeFilter) : []), [view, activeFilter]);
   const slice = paginate(filtered, page);
-  const emptyKind = view ? inventarisEmptyKind(view, filter, filtered.length) : null;
+  const emptyKind = view ? inventarisEmptyKind(view, activeFilter, filtered.length) : null;
   const selectedRow = view?.rows.find((row) => row.id === selectedId) ?? null;
 
   const filterSummary = [filter.query.trim() ? `“${filter.query.trim()}”` : null, filter.category]
@@ -119,15 +131,27 @@ export function InventarisPage() {
       <div className={cn(INVENTARIS.layout, docked && selectedRow && INVENTARIS.layoutWithPanel)}>
         <div className={INVENTARIS.main}>
           <InventarisHeader
-            counts={view?.counts ?? null}
-            stockValue={view?.stockValue ?? null}
+            counts={screen === "data" ? (view?.counts ?? null) : null}
+            stockValue={screen === "data" ? (view?.stockValue ?? null) : null}
+            factsPending={screen === "loading"}
             showDemoChip={demo}
             refreshing={isRetrying}
           />
 
-          {isError ? <InventarisErrorNote lastUpdated={lastUpdated} onRetry={live.retry} retrying={isRetrying} /> : null}
+          {showErrorNote ? (
+            <InventarisErrorNote lastUpdated={lastUpdated} onRetry={live.retry} retrying={isRetrying} />
+          ) : null}
 
-          {view && !isLoading ? (
+          {screen === "no_branches" ? (
+            <section className={INVENTARIS.card}>
+              <InventarisEmpty
+                kind="no_branches"
+                filterSummary={null}
+                onClearFilters={() => updateFilter({ query: "", category: null })}
+                onShowAll={() => updateFilter({ tab: "all" })}
+              />
+            </section>
+          ) : screen === "data" && view ? (
             <div aria-busy={isRetrying} className={cn(INVENTARIS.main, isRetrying && INVENTARIS.stale)}>
               {emptyKind === "store" || emptyKind === "no_branches" ? (
                 <section className={INVENTARIS.card}>
@@ -191,9 +215,9 @@ export function InventarisPage() {
                 </>
               )}
             </div>
-          ) : isError ? null : (
+          ) : screen === "loading" ? (
             <InventarisSkeleton />
-          )}
+          ) : null}
         </div>
 
         {docked ? <ProductPanel row={selectedRow} onClose={() => setSelectedId(null)} docked /> : null}
@@ -201,7 +225,9 @@ export function InventarisPage() {
 
       {!docked ? <ProductPanel row={selectedRow} onClose={() => setSelectedId(null)} docked={false} /> : null}
       <span className="sr-only" aria-live="polite">
-        {view && !isLoading && !emptyKind ? t("inventaris.page.range", { from: slice.from, to: slice.to, total: slice.total }) : ""}
+        {screen === "data" && view && !emptyKind
+          ? t("inventaris.page.range", { from: slice.from, to: slice.to, total: slice.total })
+          : ""}
       </span>
     </div>
   );
