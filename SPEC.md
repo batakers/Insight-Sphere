@@ -245,24 +245,25 @@ Ini hasil redesign (Tahap 1R). Bagian yang belum diputuskan diberi tanda (usulan
   - Pesan untuk pelanggan, seperti WhatsApp antrian dan struk, berbicara atas nama toko dengan sapaan "Kak" (usulan). Contoh: "Halo Kak Rina, pesanan A-012 sudah selesai dan siap diambil."
 - **Palet** diambil persis dari gambar referensi "Health Records Dashboard" dengan mengukur nilai pikselnya, sesuai permintaan pemilik project, dan sudah disetujui (18 Des 2026). Kontras setiap pasangan sudah dicek dengan rumus WCAG.
 
-  | Peran | Terang (dari referensi) | Gelap (usulan, diturunkan dari terang) |
+  | Peran | Terang | Gelap |
   |---|---|---|
-  | Latar aplikasi | `#FFFFFF` | `#111113` |
-  | Kartu | `#FAFAFA` | `#1B1B1E` |
-  | Permukaan bertingkat di dalam kartu, sel tabel | `#F1F1F3` | `#232327` |
-  | Pil: menu, tanggal, tombol bersegmen, chip | `#EEEDF2` | `#26262B` |
-  | Cincin tombol ikon dan pil putih | `#E0E0E0` | `#2E2E33` |
+  | Latar aplikasi | `#FFFFFF` | `#141416` |
+  | Kartu, tabel, panel kanan, sidebar, modal | `#FFFFFF` bergaris `#E4E4E8` | `#1C1C1F` bergaris `#2C2C31` |
+  | Kotak di dalam kartu | `#FFFFFF` bergaris `#EBEBEE` | `#26262A` |
+  | Kolom isian | `#FFFFFF` bergaris `#8E8E91` (3,3:1) | `#26262A` bergaris `#74747C` |
+  | Pil: menu, tanggal, tombol bersegmen, chip, baris terpilih | `#EEEDF2` | `#2C2C31` |
+  | Cincin tombol ikon dan tombol outline | `#E0E0E0` | `#3A3A40` |
   | Garis pemisah | `#EBEBEE` | `#2A2A2F` |
-  | Teks utama | `#000000` | `#F5F5F7` |
-  | Arang: tombol utama, menu aktif, batang grafik | `#2E2D33`, teks di atasnya `#FFFFFF` | `#F5F5F7`, teks `#111113` |
-  | Teks kedua | `#66666A` (4,9:1 di pil) | `#A1A1A6` |
-  | Abu judul dua warna, hanya teks besar | `#8E8E91` (3,3:1) | — |
+  | Teks utama | `#000000` | `#F2F2F4` |
+  | Arang: tombol utama, menu aktif, batang grafik | `#2E2D33`, teks di atasnya `#FFFFFF` | `#ECECEF`, teks `#141416` |
+  | Teks kedua | `#66666A` (4,9:1 di pil) | `#A2A2A9` |
+  | Abu judul dua warna, hanya teks besar | `#8E8E91` (3,3:1) | `#7E7E85` |
   | Lime: aksen, item terpilih, kenaikan, status baik | `#D8FD68`, teks di atasnya `#2E2D33` (11,8:1) | `#D8FD68` |
-  | Merah: masalah (bukan dari referensi) | teks `#C4272C` (5,7:1), latar `#FDECEC` | teks `#FF6B6B`, latar `#2A1516` |
-  | Kuning tua: peringatan (bukan dari referensi) | teks `#8A5A00` (5,4:1), latar `#FEF3DC` | — |
+  | Merah: masalah (bukan dari referensi) | teks `#C4272C` (5,7:1), latar `#FDECEC` | teks `#FF8E92`, latar `#3B1D20` |
+  | Kuning tua: peringatan (bukan dari referensi) | teks `#8A5A00` (5,4:1), latar `#FEF3DC` | teks `#F0C266`, latar `#382C12` |
 
   - Hanya dua warna yang menyimpang dari referensi, dan keduanya karena terlalu pucat untuk teks. Abu label `#7A7A7A` (4,1:1) diganti `#66666A`. Abu judul `#9F9FA1` (2,6:1) diganti `#8E8E91`.
-  - Kartu `#FAFAFA` di atas latar putih, persis seperti referensi. Ada satu kartu sorotan lime per halaman, dan judul kartu diberi penanda kotak kecil lime. Ini menggantikan percobaan sebelumnya yang memakai abu-abu kehijauan (`#F3F4EF`) dan lime `#D4F45A`.
+  - Semua komponen berlatar putih dengan garis tepi tipis (keputusan pemilik project, 20 Des 2026). Ini menggantikan kartu `#FAFAFA` dari referensi. Ada satu kartu sorotan lime per halaman, dan judul kartu diberi penanda kotak kecil lime. Ini menggantikan percobaan sebelumnya yang memakai abu-abu kehijauan (`#F3F4EF`) dan lime `#D4F45A`.
   - Status "baik" memakai chip lime dengan teks arang (13:1), tanpa hijau terpisah. Status selalu disertai teks, tidak hanya warna.
 - **Huruf:**
   - **Bricolage Grotesque** untuk logo, judul halaman, dan sapaan.
@@ -374,7 +375,16 @@ Dikerjakan sebelum sisa Tahap 1. Desain disepakati dulu, baru kodenya dikerjakan
 - [x] Peta semua halaman: 12 halaman utama, 6 halaman akun, kerangka navigasi, dan layar baru dari keputusan bagian 4.
 - [x] Pedoman merek (bagian 4.11): nama Ritma, logo "batang menyala", huruf, palet, dan gaya bahasa.
 - [x] Kerangka navigasi: lima kelompok halaman (bagian 4.11). Menu atas berbentuk pil dan rel ikon diganti sidebar dan bar atas pada 19 Des 2026.
-- [ ] Token: warna, huruf, sudut, jarak, bayangan, dalam mode terang dan gelap.
+- [x] Token: warna, huruf, sudut, jarak, bayangan, dalam mode terang dan gelap (disetujui 20 Des 2026). Semuanya ada di papan "Token desain" di canvas.
+  - Warna jadi 29 token bernama, misalnya `bg.panel`, `text.secondary`, `action.ink`, dan `danger.text`. Mode gelap memakai latar #141416 dan panel #1C1C1F, bukan hitam pekat. Tombol utama berbalik jadi terang (#ECECEF) dengan teks gelap. Lime tidak berubah, dan cincin fokus di mode gelap memakai lime.
+  - Semua 28 pasangan warna yang dipakai lolos kontras di kedua mode: teks biasa minimal 4,5 : 1, sedangkan teks besar, garis input, fokus, dan grafik minimal 3 : 1.
+  - Token baru `border.input` (#8E8E91 terang, #74747C gelap) membuat garis input mencapai 3 : 1. Garis kartu dan tombol tetap tipis.
+  - Keputusan pemilik project (20 Des 2026): semua komponen di mode terang berlatar putih, termasuk sidebar, kartu, tabel, panel kanan, modal, kotak di dalam kartu, dan kolom isian. Pemisahnya garis tipis: `border.panel` (#E4E4E8) untuk kartu dan panel, satu garis di kanan sidebar, `border.divider` (#EBEBEE) untuk kotak di dalam kartu, dan `border.input` untuk kolom isian. Abu hanya dipakai untuk penanda keadaan: pil dan tombol bersegmen, baris terpilih, tile ikon, sel heatmap, dan kolom terkunci. Mode gelap tidak berubah. Sudah diterapkan ke semua papan di canvas.
+  - Huruf: 11 gaya, dari `display.xl` 40 px sampai `micro` 11 px. Di HP, input memakai 16 px.
+  - Sudut: 4, 8, 12, 16, 24, 28 px, dan bulat penuh. Nilai lama 14, 18, 20, dan 22 px disatukan. Jarak memakai kelipatan 4, ditambah 2 dan 6 untuk dalam komponen. Target sentuh 44 px.
+  - Pembeda utama adalah garis, bukan bayangan. Tiga tingkat bayangan hanya untuk menu aktif, popover, dan modal.
+  - Gerak: 120, 200, dan 320 ms, pil menu 360/550 ms, kartu bergantian 45 ms, dan angka naik 950 ms. Semua gerak mati saat pengguna memilih kurangi gerak.
+  - Saat masuk ke kode, nilai di `src/app/lib/` (`colors`, `typography`, `radii`, `spacing`, `elevation`, `motion`) diganti dengan token ini. `colors.ts` sekarang memakai indigo dan melarang lime, jadi aturan itu dan test `hardcode-*` yang terkait perlu diubah dengan persetujuan pemilik project.
 - [ ] Desain per halaman, termasuk layar baru: PIN atasan, buka/tutup shift, refund, layanan dan antrian, promo, saran restok. Semua contoh tampilan ada di canvas desain "Ritma — Dashboard pemilik" di claude.ai (https://claude.ai/artifact/BP3suPA12SN1mU1aXikcRv), yang baru bisa dibuka pemilik project.
   - [x] Dashboard pemilik, dengan tata letak Monitor grid (18 Des 2026).
   - [x] Kasir layar penuh (18 Des 2026). Kartu produk bertempat foto dengan tombol bulat arang "+" (44 px). Barang yang sudah di keranjang menampilkan tombol − / + berukuran 44 px di baris sendiri.
@@ -415,6 +425,14 @@ Dikerjakan sebelum sisa Tahap 1. Desain disepakati dulu, baru kodenya dikerjakan
     - Pengaturan: tab Toko & struk, WhatsApp, Notifikasi, AI, dan Hak akses. Toko & struk berisi nama toko, nama di struk, kalimat penutup, pilihan isi struk, dan pratinjau struk 58 mm di panel kanan. Aturan tetap (WIB, pembulatan rupiah, Tunai dan QRIS) tampil tanpa bisa diubah. Lencana "admin level", kode sistem, matriks akses yang ditulis tetap, daftar sesi palsu, dan zona bahaya dihapus.
     - Profil jadi halaman sendiri, karena sekarang /profil dialihkan ke Pengaturan. Isinya data diri, username terkunci, PIN untuk masuk dan menyetujui diskon atau refund, verifikasi 2 langkah, riwayat masuk, dan persetujuan hari ini. Panel kanan memandu aktivasi 2FA: pindai kode QR, masukkan kode, lalu simpan 10 kode cadangan. "Ganti Password" diganti "Ganti PIN" karena login memakai PIN. Metrik kinerja, pencapaian, dan log aktivitas palsu dihapus.
     - Butuh API baru: undangan yang mengembalikan tautannya, waktu terakhir masuk di daftar pengguna, riwayat perubahan cabang dari `audit_events`, `ml_store_nbr` di formulir cabang, tabel dan API pengaturan, serta persetujuan per atasan. Sebelum 2FA boleh diaktifkan, layar masuk harus mendukung langkah kode 2FA (didesain bersama halaman Login).
+  - [x] Layar masuk: Masuk, kode 2FA, Lupa PIN, Atur PIN baru, dan Terima undangan (disetujui 20 Des 2026).
+    - Satu halaman Masuk untuk semua peran dengan username dan PIN 4–6 angka. Halaman ini menggantikan pilihan portal pemilik, kasir, dan admin, yang sekarang hanya berbeda warna. Di kiri ada panel merek arang dengan nama toko. Di layar sempit panel itu mengecil dan pindah ke atas formulir.
+    - Kode 2FA: 6 angka dari aplikasi authenticator, atau kode cadangan, dengan sisa waktu dari batas 5 menit setelah PIN benar. Layar ini menutup bug akun terkunci setelah 2FA diaktifkan.
+    - Lupa PIN memakai API yang sudah ada. Tautan di email berlaku 1 jam, dan pesannya tidak memberi tahu apakah email itu terdaftar. Pegawai yang tidak punya email meminta admin atau pemilik mengatur ulang PIN-nya.
+    - Atur PIN baru adalah halaman tujuan tautan email. Halaman ini belum ada di kode.
+    - Terima undangan menampilkan nama, peran, cabang, dan batas waktu undangan, lalu meminta username dan PIN.
+    - Usulan: kasir yang belum membuka shift langsung diarahkan ke Buka shift setelah masuk.
+    - Butuh: proxy untuk `/auth/login/verify-2fa` dan reset PIN, halaman `/reset-password/{token}`, API bagi admin atau pemilik untuk mengatur ulang PIN pegawai, dan nama cabang di pratinjau undangan.
 - [ ] Urutan penerapan ke kode.
 
 ### Tahap 2 — Halaman operasional tersambung
