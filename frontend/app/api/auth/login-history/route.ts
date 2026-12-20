@@ -1,6 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthCookie, getBackendUrl } from "@/app/lib/auth-cookie";
 
+/** Backend accepts 1-100 (default 10); only a whole number is forwarded. */
+function clampHistoryLimit(raw: string | null): number {
+  const parsed = Number.parseInt(raw ?? "", 10);
+  if (!Number.isFinite(parsed)) return 20;
+  return Math.min(100, Math.max(1, parsed));
+}
+
 export async function GET(request: NextRequest) {
   const token = await getAuthCookie();
   if (!token) {
@@ -8,12 +15,12 @@ export async function GET(request: NextRequest) {
   }
 
   const { searchParams } = new URL(request.url);
-  const limit = searchParams.get("limit") ?? "20";
+  const limit = clampHistoryLimit(searchParams.get("limit"));
 
   let backendResponse: Response;
   try {
     backendResponse = await fetch(
-      `${getBackendUrl()}/auth/login-history?limit=${limit}`,
+      `${getBackendUrl()}/auth/login-history?${new URLSearchParams({ limit: String(limit) })}`,
       {
         method: "GET",
         headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },

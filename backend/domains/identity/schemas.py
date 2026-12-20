@@ -1,4 +1,6 @@
-from pydantic import BaseModel, Field, ConfigDict
+import re
+
+from pydantic import BaseModel, EmailStr, Field, ConfigDict, field_validator
 from typing import Optional
 from datetime import datetime
 from enum import Enum
@@ -52,12 +54,56 @@ class UserUpdate(BaseModel):
     is_active: Optional[bool] = Field(None, description="True=aktif, False=soft-deleted")
 
 
+SELF_NAME_MAX_LENGTH = 100
+SELF_PHONE_MAX_LENGTH = 20
+_PHONE_CHARS = re.compile(r"^[0-9+\-\s]+$")
+
+
+def _blank_to_none(value):
+    """Teks kosong atau spasi saja disimpan null (kolom email unik)."""
+    if isinstance(value, str):
+        value = value.strip()
+        return value or None
+    return value
+
+
 class SelfProfileUpdate(BaseModel):
-    full_name: Optional[str] = None
-    email: Optional[str] = None
-    phone: Optional[str] = None
+    """
+    Payload PATCH /auth/me (halaman Profil, R9). Hanya field yang dikirim yang
+    diubah. Peran, cabang, username, status, dan 2FA tidak ada di sini, jadi
+    tidak bisa diubah sendiri walau dikirim.
+    """
+    full_name: Optional[str] = Field(None, max_length=SELF_NAME_MAX_LENGTH)
+    email: Optional[EmailStr] = None
+    phone: Optional[str] = Field(None, max_length=SELF_PHONE_MAX_LENGTH)
     position: Optional[str] = None
     avatar_url: Optional[str] = None
+
+    @field_validator("full_name", mode="before")
+    @classmethod
+    def _name_not_blank(cls, value):
+        if isinstance(value, str):
+            value = value.strip()
+            if not value:
+                raise ValueError("Nama tidak boleh kosong")
+        return value
+
+    @field_validator("email", "phone", mode="before")
+    @classmethod
+    def _strip_optional(cls, value):
+        return _blank_to_none(value)
+
+    @field_validator("phone")
+    @classmethod
+    def _phone_digits(cls, value: Optional[str]) -> Optional[str]:
+        if value is None:
+            return value
+        if not _PHONE_CHARS.fullmatch(value):
+            raise ValueError("Nomor HP hanya boleh berisi angka, spasi, +, dan -")
+        digits = sum(1 for char in value if "0" <= char <= "9")
+        if not 8 <= digits <= 15:
+            raise ValueError("Nomor HP harus 8 sampai 15 angka")
+        return value
 
 
 class UserResponse(UserBase):
@@ -105,9 +151,6 @@ class LoginActivityRead(BaseModel):
 # ============================================================
 # Invitation (Item #7)
 # ============================================================
-
-from pydantic import EmailStr  # noqa: E402
-
 
 class InviteCreate(BaseModel):
     """Payload POST /auth/invite-user (admin/owner only)."""
@@ -166,9 +209,14 @@ class ResetPasswordRequest(BaseModel):
 
 
 class ChangePasswordRequest(BaseModel):
-    """Body POST /auth/change-password (authenticated)."""
+    """Body POST /auth/change-password (authenticated).
+
+    PIN baru harus 4-6 angka ASCII, karena layar masuk hanya punya keyboard
+    angka (R9). PIN sekarang tidak dibatasi pola supaya PIN lama tetap bisa
+    dipakai untuk menggantinya.
+    """
     current_pin: str = Field(..., min_length=4, max_length=6)
-    new_pin: str = Field(..., min_length=4, max_length=6)
+    new_pin: str = Field(..., min_length=4, max_length=6, pattern=r"^[0-9]{4,6}$")
 
 
 class GenericMessage(BaseModel):

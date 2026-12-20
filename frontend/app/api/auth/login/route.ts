@@ -56,6 +56,11 @@ export async function POST(request: NextRequest) {
   formData.append("password", body.pin);
   formData.append("grant_type", "password");
 
+  // The browser's user agent goes to the login history ("Chrome · Windows" on
+  // Profil, R9); without it the backend only sees the Next server's fetch.
+  const userAgent = request.headers.get("user-agent");
+  const forwardedUserAgent: Record<string, string> = userAgent ? { "User-Agent": userAgent } : {};
+
   let backendResponse: Response;
   try {
     backendResponse = await fetch(`${getBackendUrl()}/auth/login`, {
@@ -63,11 +68,11 @@ export async function POST(request: NextRequest) {
       headers: {
         "Content-Type": "application/x-www-form-urlencoded",
         Accept: "application/json",
+        ...forwardedUserAgent,
       },
       body: formData.toString(),
-      // Forward real client IP ke backend untuk audit trail yg akurat.
-      // Next sudah strip dulu, kita restore dengan header forwarded-for.
-      // (Best-effort; jika Vercel/Railway, LB sudah set X-Forwarded-For.)
+      // IP klien belum diteruskan: backend masih melihat alamat server Next.
+      // Itu urusan PR keamanan tersendiri (SPEC 3, "Batas percobaan login").
     });
   } catch (err) {
     console.error("[/api/auth/login] Backend unreachable:", err);

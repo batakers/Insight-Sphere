@@ -60,6 +60,8 @@ test("R2 reads the role rules of routes.tsx unchanged", () => {
       stock_movement: "inventoryAccess",
       user_management: "adminOnly",
       settings: "all",
+      // R9: Profil is its own page for every role, reached through NAV_PROFILE.
+      profile: "all",
     },
   );
 });
@@ -77,7 +79,11 @@ test("R2 menu groups follow SPEC 4.11 and cover every route in routes.tsx", () =
   );
 
   const menuRouteIds = navMenu.NAV_MENU_GROUPS.flatMap((group) => group.items.map((item) => item.routeId));
-  assert.deepEqual([...menuRouteIds].sort(), routes.map((route) => route.id).sort());
+  // Profil (R9) is not a menu group item: the sidebar profile row, the account
+  // menu, and the last phone tile open it through NAV_PROFILE.
+  assert.deepEqual([...menuRouteIds, navMenu.NAV_PROFILE.id].sort(), routes.map((route) => route.id).sort());
+  const profile = routes.find((route) => route.id === navMenu.NAV_PROFILE.id);
+  assert.equal(profile.path, navMenu.NAV_PROFILE.path);
 });
 
 test("R2 owner sees every page except MLOps and Pengguna", () => {

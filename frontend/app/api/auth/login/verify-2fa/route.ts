@@ -40,11 +40,16 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  // The browser's user agent goes to the login history ("Chrome · Windows" on
+  // Profil, R9); without it the backend only sees the Next server's fetch.
+  const userAgent = request.headers.get("user-agent");
+  const forwardedUserAgent: Record<string, string> = userAgent ? { "User-Agent": userAgent } : {};
+
   let backendResponse: Response;
   try {
     backendResponse = await fetch(`${getBackendUrl()}/auth/login/verify-2fa`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      headers: { "Content-Type": "application/json", Accept: "application/json", ...forwardedUserAgent },
       body: JSON.stringify({ challenge_token: challengeToken, code }),
       cache: "no-store",
     });

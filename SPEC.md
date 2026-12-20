@@ -65,7 +65,7 @@ Status diperiksa pada 18 Desember 2026 dengan membaca kode dan menjalankan aplik
 
 | Fitur | Status | Catatan |
 |---|---|---|
-| Login, 2FA, lupa PIN | Jalan | Dicoba 21 Des di aplikasi dengan backend dan database lokal (R3): masuk dengan username dan PIN di satu halaman `/login`, langkah kode 2FA (kode aplikasi, kode cadangan sekali pakai, dan waktu 5 menit), Lupa PIN, dan Atur PIN baru dari tautan. Yang tersisa: di lokal email tautan hanya dicatat di log karena SMTP belum diatur, jadi pengiriman email sungguhan belum dicoba. Belum ada cara bagi admin atau pemilik untuk mengatur ulang PIN pegawai yang tidak punya email. Form "Ganti Password" di Pengaturan masih meminta 8 karakter (diperbaiki di R9) |
+| Login, 2FA, lupa PIN | Jalan | Dicoba 21 Des di aplikasi dengan backend dan database lokal (R3): masuk dengan username dan PIN di satu halaman `/login`, langkah kode 2FA (kode aplikasi, kode cadangan sekali pakai, dan waktu 5 menit), Lupa PIN, dan Atur PIN baru dari tautan. Yang tersisa: di lokal email tautan hanya dicatat di log karena SMTP belum diatur, jadi pengiriman email sungguhan belum dicoba. Belum ada cara bagi admin atau pemilik untuk mengatur ulang PIN pegawai yang tidak punya email. Ganti PIN dan aktivasi 2FA ada di halaman Profil sejak R9 (baris Profil) |
 | Batas percobaan login dan IP di riwayat masuk | Bug | Batas login 5 kali per menit dihitung per alamat IP pengirim. Semua permintaan dari aplikasi sampai ke backend lewat server Next, jadi backend hanya melihat satu alamat, dan semua pengguna berbagi 5 login per menit. Satu orang yang salah PIN berkali-kali bisa membuat pegawai lain tidak bisa masuk selama satu menit. Selain itu, riwayat masuk mencatat IP dari header `X-Forwarded-For` milik siapa saja, jadi IP di riwayat bisa dipalsukan. Diperbaiki di PR keamanan tersendiri (dicek 21 Des) |
 | Undangan pengguna | Bug | Halaman menerima undangan tersambung, tetapi undangan belum bisa dikirim dari aplikasi. API undangan hanya mengirim tautan lewat email dan tidak mengembalikannya, jadi belum bisa dibagikan lewat WhatsApp |
 | Master cabang | Jalan | Tampilan belum mengikuti aturan nomor cabang (bagian 4.5) |
@@ -86,7 +86,7 @@ Status diperiksa pada 18 Desember 2026 dengan membaca kode dan menjalankan aplik
 | Laporan dan unduh CSV/XLSX | Jalan | Grafik bulanan, donat kategori, terlaris, tab stok, dan "kirim otomatis" masih data tetap (dicek 19 Des) |
 | Notifikasi | Jalan | Diperbarui tiap 30 detik |
 | Pengaturan Notifikasi dan AI | Mockup | Tombol "Simpan" di halaman Pengaturan tidak menyimpan. Belum ada tabel atau API pengaturan sama sekali, baik untuk toko, struk, notifikasi, AI, maupun WhatsApp |
-| Tombol 2FA di halaman Profil | Mockup | Menampilkan "aktif" tanpa mengaktifkan apa pun |
+| Profil: data diri, Ganti PIN, verifikasi 2 langkah, riwayat masuk | Jalan | Dicoba 21 Des di aplikasi dengan backend dan database lokal (R9), dengan akun uji yang dihapus lagi: data diri tersimpan di `users`, PIN baru cocok dengan `pin_hash`, 2FA aktif lalu mati lagi (`two_factor_enabled`, kunci, dan kode cadangan ikut kosong), dan riwayat masuk menampilkan baris `login_activities` dengan perangkat dari browser. Foto profil dan "Persetujuan kamu hari ini" belum tampil karena API-nya belum ada. IP di riwayat masih alamat server Next sampai baris "Batas percobaan login" diperbaiki. Mengganti email belum meminta PIN (lihat Hasilnya R9) |
 | Prediksi Stok | Jalan | Kosong sampai batch AI dijalankan |
 | Penjelasan AI, What-If, pelatihan di MLOps | Mockup | MLOps tetap kosong walau batch sudah jalan: backend menyimpan nama metrik huruf besar (MAE, WAPE), halaman mencari huruf kecil (accuracy, mape) |
 | Penjualan saat offline | Mockup | API sinkronisasi ada, kasir belum memakainya |
@@ -634,12 +634,49 @@ Dikerjakan sebelum sisa Tahap 1. Desain disepakati dulu, baru kodenya dikerjakan
   - [ ] **R8. Inventaris.**
     - Tabel barang × 10 cabang dan panel barang memakai API stok yang sudah ada.
     - Tombol palsu (ekspor, opname, transfer) disembunyikan sampai tahapnya.
-  - [ ] **R9. Profil.**
+  - [x] **R9. Profil.**
     - Profil menjadi halaman sendiri di `/profil`, tidak lagi dialihkan ke Pengaturan.
     - Ganti PIN memperbaiki form yang sekarang meminta 8 karakter. Backend sudah menerima 4–6 angka.
     - Aktivasi 2FA memakai `/auth/2fa/setup/init`, `/auth/2fa/setup/verify`, dan `/auth/2fa/disable`, termasuk kode cadangan. Ini sekaligus menutup tombol 2FA palsu di Tahap 2. PR ini dikerjakan setelah R3.
     - Riwayat masuk memakai `GET /auth/login-history`.
     - "Persetujuan hari ini" menunggu API persetujuan per atasan.
+    - Hasilnya (21 Des 2026, dicoba di aplikasi dengan backend dan database lokal memakai akun uji yang dihapus lagi):
+      - `/profil` sekarang halaman sendiri untuk semua peran. Route `profile` ditambahkan ke `routes.tsx` (semua peran), dan test route serta menu R2 ikut diubah. Profil tetap bukan item kelompok menu: menu akun, baris profil di sidebar, ubin terakhir menu HP, dan aksi cepat Ctrl K "Data diri" dan "Keamanan akun" yang membukanya.
+      - Kepala halaman berisi judul, nama · peran · cabang (nama cabang dari `GET /branches`, "Semua cabang" untuk admin dan pemilik), dan tombol Keluar yang memakai logout yang sudah ada.
+      - Data diri: nama lengkap, username terkunci, email untuk tautan lupa PIN, dan No. HP/WhatsApp lewat `PATCH /auth/me` yang sudah ada. Hanya isian yang berubah yang dikirim. "Data diri tersimpan" baru tampil setelah server menjawab, lalu nama di sidebar ikut berganti.
+      - Backend `PATCH /auth/me` diperketat (test di `tests/domains/test_identity_self_profile.py`):
+        - nama tidak boleh kosong dan paling banyak 100 karakter;
+        - email harus berbentuk email;
+        - nomor HP 8–15 angka, boleh dengan spasi, +, dan -;
+        - email atau HP yang dikosongkan disimpan null. Sebelumnya string kosong kedua menabrak kolom email yang unik dan menghasilkan error 500.
+        - Peran, cabang, username, status, dan 2FA tetap tidak bisa diubah sendiri walau dikirim.
+      - Ganti PIN: PIN sekarang, lalu PIN baru dua kali, 4–6 angka dengan keyboard angka (`autocomplete` current-password dan new-password), lewat `/api/auth/change-password`. Daftar syarat di bawahnya: 4–6 angka, kedua PIN sama, dan beda dari PIN sekarang. Backend sekarang menolak PIN baru yang bukan 4–6 angka (422), karena layar masuk hanya punya keyboard angka.
+      - Form "Ganti Password" lama di Pengaturan (meminta 8 karakter), daftar sesi contoh, dan wizard 2FA kedua di sana dihapus. Tab Keamanan di Pengaturan sekarang hanya tautan ke Profil.
+      - Verifikasi 2 langkah: statusnya dari `GET /auth/me`. "Aktifkan" membuka lembar 3 langkah:
+        1. kode QR dari `/auth/2fa/setup/init`, dan kuncinya per 4 huruf dengan tombol Salin;
+        2. kode 6 angka ke `/auth/2fa/setup/verify`;
+        3. 10 kode cadangan dengan "Salin semua" dan "Unduh .txt". Lembar ini baru bisa ditutup setelah "Saya sudah menyimpan kode ini" dicentang; tombol tutup dan Esc tidak berlaku sebelum itu.
+      - "Matikan" meminta PIN dan satu kode, dari aplikasi atau kode cadangan, ke `/auth/2fa/disable`.
+      - Kunci 2FA dan kode cadangan hanya ada di state lembar itu. Keduanya tidak ditulis ke console, tidak disimpan di browser, tidak masuk cache React Query (pemanggilannya bukan `useMutation`), dan hilang saat lembar ditutup. Kunci dibuang begitu 2FA aktif. File .txt dibuat di browser, dan alamat sementaranya langsung dilepas.
+      - Riwayat masuk: 5 percobaan terakhir dari `GET /auth/login-history`.
+        - Waktu dalam WIB, misalnya "Jum 18 Des 07.52".
+        - Perangkat dibaca sederhana dari user agent, misalnya "Chrome · Windows".
+        - IP hanya dua bagian depan (103.147.•.•), dan IPv6 dua grup depan.
+        - Hasil dalam kata: Berhasil, PIN salah, Kode 2FA salah, PIN benar lanjut kode 2FA, Akun nonaktif, atau Gagal.
+        - Proxy masuk dan langkah 2FA sekarang meneruskan user agent browser. Sebelumnya backend hanya melihat fetch dari server Next, jadi semua baris tercatat tanpa perangkat. Proxy riwayat hanya meneruskan `limit` berupa angka 1–100.
+      - Pesan error dari server dipetakan ke kalimat sendiri di `src/app/lib/profil-view.ts`, bukan teks mentah backend: PIN sekarang salah, PIN baru sama, kode salah, email sudah dipakai, Mode Cermin hanya untuk melihat, sesi berakhir, dan tidak tersambung.
+      - Keadaan layar: kerangka abu saat memuat, satu catatan merah dengan "Coba lagi" untuk seluruh halaman, riwayat lama yang redup kalau muat ulangnya gagal, dan satu kalimat untuk riwayat yang kosong. Profil dan riwayat dimuat ulang setiap halaman dibuka.
+      - HP dan tablet: satu kolom. Lembar Ganti PIN dan 2FA memenuhi layar di bawah 1024 px dengan jarak aman di keempat sisi, lalu menjadi panel kanan mulai 1024 px. Isian 16 px di layar sentuh, tombol minimal 44 px, keyboard angka untuk PIN dan kode, dan `autocomplete="one-time-code"` untuk kode. Riwayat masuk berupa daftar di HP dan tabel mulai 768 px. Fokus kembali ke tombol pembuka saat lembar ditutup.
+      - Disembunyikan sampai API-nya ada (4.10):
+        - "Persetujuan kamu hari ini": menunggu API persetujuan per atasan;
+        - "Ganti foto": belum ada API unggah foto, jadi yang tampil huruf depan nama;
+        - "diubah 1 Des" di baris PIN: belum ada kolom waktu ganti PIN;
+        - kalimat "untuk menyetujui diskon atau refund" di baris PIN: PIN atasan di kasir belum ada.
+      - Catatan:
+        - Tab "Profil & Akun" di Pengaturan masih punya form data diri sendiri dan log aktivitas contoh. Tab itu dijaga test `hardcode-p1`, jadi dibiarkan sampai Pengaturan didesain ulang.
+        - Mengganti email belum meminta PIN. Orang yang memegang sesi orang lain bisa mengganti email lalu memakai Lupa PIN. Usulan: minta PIN sekarang saat email diganti, di PR keamanan bersama baris "Batas percobaan login".
+        - IP di riwayat masuk masih alamat server Next (127.0.•.• di lokal) sampai PR keamanan itu.
+        - Test: `tests/ui/r9-profil.test.mjs` untuk aturan murni (perangkat, IP, hasil, waktu WIB, PIN, kunci per 4 huruf, langkah 2FA, pesan error) dan sumber (kunci dan kode tidak disimpan atau dicatat, sukses hanya setelah server menjawab). Backend: `tests/domains/test_identity_self_profile.py`.
   - Papan yang dipasang di tahap lain, bersama PR yang menyambungkan datanya:
 
     | Papan atau bagian papan | Dipasang di |
@@ -660,7 +697,7 @@ Dikerjakan sebelum sisa Tahap 1. Desain disepakati dulu, baru kodenya dikerjakan
 - [ ] Manajemen Pengguna: daftar, undang, ubah, nonaktifkan, dengan pilihan cabang dari daftar. Undangan tampil sebagai tautan yang bisa disalin.
 - [ ] Tambah produk beserta stok awal, dan harga modal diisi pengguna.
 - [ ] Cabang di tampilan: nomor terkunci saat ubah, pilihan toko acuan AI, nama cabang di dashboard, pilihan cabang di header berfungsi.
-- [ ] Hapus tombol palsu: 2FA di Profil, "Simpan" di Pengaturan, ekspor di Inventaris.
+- [ ] Hapus tombol palsu: "Simpan" di Pengaturan, ekspor di Inventaris. Tombol 2FA di Profil sudah tersambung sungguhan di R9.
 
 **Selesai kalau:** langkah 1, 2, 3, 6, dan 8 di skenario bagian 1 berjalan.
 

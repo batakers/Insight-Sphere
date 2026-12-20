@@ -97,9 +97,9 @@ export const NAV_MENU_GROUPS: readonly NavMenuGroupConfig[] = [
 ];
 
 /**
- * Profil is open to every role and is not in `routes.tsx` (the page exists at
- * `app/profil`). The sidebar reaches it through the profile row; the phone
- * menu shows it as the last tile.
+ * Profil is open to every role (route "profile" in `routes.tsx`, R9) but is
+ * not a menu group item: the sidebar reaches it through the profile row and
+ * the account menu, and the phone menu shows it as the last tile.
  */
 export const NAV_PROFILE = {
   id: "profile",
@@ -247,7 +247,7 @@ export const NAV_QUICK_ACTIONS: readonly NavQuickActionConfig[] = [
   },
   {
     id: "settings-profile",
-    routeId: "settings",
+    routeId: "profile",
     group: "settings",
     labelKey: "cmd.settings.profile",
     descriptionKey: "cmd.settings.profile_desc",
@@ -255,7 +255,7 @@ export const NAV_QUICK_ACTIONS: readonly NavQuickActionConfig[] = [
   },
   {
     id: "settings-security",
-    routeId: "settings",
+    routeId: "profile",
     group: "settings",
     labelKey: "cmd.settings.security",
     descriptionKey: "cmd.settings.security_desc",
