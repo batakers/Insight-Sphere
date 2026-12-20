@@ -1,10 +1,12 @@
+from typing import Annotated
+
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from core.database import get_db
 from core.security import get_current_user_payload, resolve_store_scope
-from domains.dashboard.schemas import DashboardOverviewResponse
-from domains.dashboard.service import get_dashboard_overview
+from domains.dashboard.schemas import BerandaAsOf, DashboardBerandaResponse, DashboardOverviewResponse
+from domains.dashboard.service import get_dashboard_beranda, get_dashboard_overview
 
 router = APIRouter(prefix="/dashboard", tags=["Dashboard"])
 
@@ -21,3 +23,28 @@ def dashboard_overview(
     """
     store_nbr = resolve_store_scope(store_nbr, payload)
     return get_dashboard_overview(db, store_nbr=store_nbr)
+
+
+@router.get("/beranda", response_model=DashboardBerandaResponse)
+def dashboard_beranda(
+    store_nbr: int | None = Query(None),
+    as_of: Annotated[
+        BerandaAsOf,
+        Query(
+            description=(
+                "Waktu acuan (ISO 8601). Kosong = sekarang. Tanpa zona waktu dianggap WIB. "
+                "Tahun 2000-2100, paling lambat sekarang + 1 hari; di luar itu 422."
+            ),
+        ),
+    ] = None,
+    db: Session = Depends(get_db),
+    payload: dict = Depends(get_current_user_payload),
+):
+    """
+    Ringkasan Beranda: omzet per jam (hari ini dan kemarin sampai jam yang sama), omzet
+    cabang 7 hari dengan "biasa" (median 4 hari sejenis sampai jam yang sama), barang
+    terlaris hari ini, dan jam transaksi terakhir per cabang. Akses cabang sama dengan
+    `/dashboard/overview`.
+    """
+    store_nbr = resolve_store_scope(store_nbr, payload)
+    return get_dashboard_beranda(db, store_nbr=store_nbr, as_of=as_of)
