@@ -66,6 +66,43 @@ export interface BackendStockSummary {
   total_inventory_value: number;
 }
 
+/** `GET /inventory/stock/matrix` (R8): active branches in scope, ordered by `store_nbr`. */
+export interface StockMatrixBranch {
+  store_nbr: number;
+  name: string;
+}
+
+/** Stock of one product at one branch. The cell state is derived in `inventaris-view.ts`. */
+export interface StockMatrixCell {
+  store_nbr: number;
+  current_stock: number;
+  min_stock: number;
+  reorder_point: number;
+}
+
+export interface StockMatrixProduct {
+  product_id: string;
+  sku: string;
+  name: string;
+  category: string | null;
+  unit: string | null;
+  /** Kasir price: `default_price` when set, otherwise `base_price`. */
+  price: number;
+  /** Cost price; 0 means not filled in. */
+  cost_price: number;
+  supplier: string | null;
+  image_url: string | null;
+  /** Rows at branches in scope, ordered by `store_nbr`. A branch without a row is absent. */
+  stocks: StockMatrixCell[];
+}
+
+/** Active products × active branches. Branch roles get only their own branch. */
+export interface StockMatrixResponse {
+  branches: StockMatrixBranch[];
+  /** Active products, ordered by name. */
+  products: StockMatrixProduct[];
+}
+
 export interface BackendFilterOptions {
   families: string[];
   categories: string[];
@@ -132,6 +169,12 @@ export const fetchInventoryStock = (params?: { store_nbr?: number; limit?: numbe
 
 export const fetchStockSummary = (store_nbr?: number) =>
   api<BackendStockSummary>("/inventory/stock/summary", {
+    query: toQuery({ store_nbr }),
+  });
+
+/** Products × branches for Inventaris (R8), in two queries on the server whatever the branch count. */
+export const fetchStockMatrix = (store_nbr?: number) =>
+  api<StockMatrixResponse>("/inventory/stock/matrix", {
     query: toQuery({ store_nbr }),
   });
 

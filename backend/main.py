@@ -141,6 +141,7 @@ from core.rate_limit import limiter
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
+from starlette.middleware.gzip import GZipMiddleware
 app = FastAPI(
     title="InsightSphere API",
     description="ERP Backend berbasis Domain-Driven Design dengan XAI & MLOps Pipeline",
@@ -192,6 +193,12 @@ def rate_limit_exceeded_handler(request: Request, exc: Exception) -> Response:
 
 
 app.add_exception_handler(RateLimitExceeded, rate_limit_exceeded_handler)
+# Jawaban JSON besar (matriks Inventaris ~2,7 MB untuk 3.000 barang × 10 cabang) dikompres;
+# jawaban di bawah ~1 KB tidak. Dipasang paling dalam: middleware berbasis BaseHTTPMiddleware
+# di luarnya mengubah jawaban jadi aliran, dan GZip lalu tidak bisa melihat ukurannya.
+# Proxy Next membuka kompresnya sendiri (undici) dan tidak meneruskan Content-Encoding,
+# jadi unduhan laporan tetap utuh di browser.
+app.add_middleware(GZipMiddleware, minimum_size=1000)
 app.add_middleware(SlowAPIMiddleware)
 app.add_middleware(MirrorReadOnlyMiddleware)
 

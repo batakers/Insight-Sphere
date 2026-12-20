@@ -8,15 +8,24 @@ from typing import List, Optional
 from datetime import datetime
 
 from core.database import get_db
-from core.security import require_owner_or_admin, require_store_access, get_current_user_payload
-from domains.identity.constants import STORE_SCOPED_ROLES
+from core.security import (
+    get_current_user_payload,
+    require_owner_or_admin,
+    require_roles,
+    require_store_access,
+    resolve_store_scope,
+)
+from domains.identity.constants import ADMIN_OWNER_ROLES, ROLE_INVENTORY_MANAGER, STORE_SCOPED_ROLES
 from domains.inventory.schemas import (
     ProductCreate, ProductUpdate, ProductResponse,
-    InventoryResponse, StockSummaryResponse,
+    InventoryResponse, StockSummaryResponse, StockMatrixResponse,
     StockMovementCreate, StockMovementResponse
 )
 from domains.inventory import service as inv_service
 from domains.inventory import repository as inv_repo
+
+# Peran yang boleh membuka Inventaris (frontend ROLE_SETS.inventoryAccess).
+STOCK_MATRIX_ROLES = [*ADMIN_OWNER_ROLES, ROLE_INVENTORY_MANAGER]
 
 router = APIRouter(
     prefix="/inventory",
@@ -137,6 +146,21 @@ def get_stock_summary(
     require_store_access(store_nbr, payload)
         
     return inv_service.get_stock_summary(db, store_nbr)
+
+
+@router.get("/stock/matrix", response_model=StockMatrixResponse)
+def get_stock_matrix(
+    store_nbr: Optional[int] = Query(None, description="Satu cabang (admin/owner); manajer stok selalu cabangnya"),
+    db: Session = Depends(get_db),
+    payload: dict = Depends(require_roles(STOCK_MATRIX_ROLES)),
+):
+    """Barang aktif × cabang aktif untuk tabel Inventaris.
+
+    Membawa harga modal dan supplier, jadi hanya untuk admin, pemilik, dan manajer
+    stok (halaman Inventaris). Manajer stok hanya melihat cabangnya.
+    """
+    store_nbr = resolve_store_scope(store_nbr, payload)
+    return inv_service.get_stock_matrix(db, store_nbr)
 
 
 @router.post("/stock/movement", response_model=StockMovementResponse, status_code=201)

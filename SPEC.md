@@ -74,17 +74,17 @@ Status diperiksa pada 18 Desember 2026 dengan membaca kode dan menjalankan aplik
 | Shift kasir | Bug | API ada, tetapi halamannya mockup dan penjualan tidak terhubung ke shift |
 | Refund | Mockup | Backend belum ada. Tombol dan modal Refund tidak lagi tampil di Kasir sejak R4; kodenya disimpan untuk Tahap 3 |
 | Layanan dan Antrian di kasir | Mockup | Antrian menampilkan nama pelanggan fiktif. Tab Layanan, Antrian, dan Cek Stok tidak lagi tampil di Kasir sejak R4; kodenya disimpan untuk Tahap 4 |
-| Daftar dan ubah stok produk | Jalan | |
-| Tambah dan ubah produk | Bug | Stok awal gagal disimpan; ubah produk menimpa harga modal jadi 80% harga jual |
-| Opname, transfer, riwayat stok | Mockup | Opname dan transfer menampilkan "berhasil" tanpa menyimpan |
-| Impor Excel dan tombol ekspor di Inventaris | Mockup | Tombol ekspor hanya menampilkan pesan sukses |
+| Daftar stok produk (Inventaris) | Jalan | R8: tabel barang × cabang, filter, dan panel barang dari `GET /inventory/stock/matrix`. Dicoba di aplikasi 21 Des dengan database lokal. Ubah stok dari Inventaris tidak tampil lagi karena jenis Keluar dan Opname malah menambah stok; pencatatan stok menyusul di Pergerakan Stok (Tahap 2) |
+| Tambah dan ubah produk | Bug | Stok awal gagal disimpan; ubah produk menimpa harga modal jadi 80% harga jual. Tombol Barang baru dan Ubah barang tidak tampil sejak R8 sampai Tahap 2 |
+| Opname, transfer, riwayat stok | Mockup | Opname dan transfer menampilkan "berhasil" tanpa menyimpan. Tidak tampil di Inventaris sejak R8 |
+| Impor Excel dan tombol ekspor di Inventaris | Mockup | Tombol ekspor hanya menampilkan pesan sukses. Keduanya tidak tampil sejak R8 |
 | Riwayat Transaksi | Mockup | API sudah ada |
 | Manajemen Kas | Mockup | API sudah ada |
 | Pergerakan Stok | Mockup | API untuk mencatat ada, API untuk daftar belum |
 | Manajemen Pengguna | Mockup | API sudah ada |
 | Dashboard | Jalan | Beranda Ritma (R6): kartu, heatmap cabang × 7 hari, omzet per jam, terlaris, dan "Perlu ditangani" dari API asli. Dicek 21 Des dengan data tetap dan database lokal, belum dicoba dengan login di aplikasi. Baris antrian dan kartu saran restok menyusul di Tahap 4 dan 6 |
 | Pilihan cabang di sidebar | Mockup | Sejak R2 hanya label: "Semua cabang" untuk admin dan pemilik, nomor cabang sendiri untuk kasir dan manajer stok. Belum bisa memilih cabang (Tahap 2) |
-| Laporan dan unduh CSV/XLSX | Jalan | Grafik bulanan, donat kategori, terlaris, tab stok, dan "kirim otomatis" masih data tetap (dicek 19 Des) |
+| Laporan dan unduh CSV/XLSX | Jalan | Laporan Ritma (R7): kartu, omzet per hari, tabel per cabang, metode bayar, dan terlaris dari satu potret `GET /reporting/sales-overview`, dibanding periode lalu di posisi kalender yang sama. Laba kotor, tab Laba rugi dan Barang rusak, serta porsi layanan disembunyikan (lihat R7). Unduhan memakai N hari terakhir termasuk hari ini, belum periode kalender. Dicek 21 Des dengan login pemilik ke database lokal |
 | Notifikasi | Jalan | Diperbarui tiap 30 detik |
 | Pengaturan Notifikasi dan AI | Mockup | Tombol "Simpan" di halaman Pengaturan tidak menyimpan. Belum ada tabel atau API pengaturan sama sekali, baik untuk toko, struk, notifikasi, AI, maupun WhatsApp |
 | Tombol 2FA di halaman Profil | Mockup | Menampilkan "aktif" tanpa mengaktifkan apa pun |
@@ -154,6 +154,15 @@ Status diperiksa pada 18 Desember 2026 dengan membaca kode dan menjalankan aplik
 - Setiap perubahan stok menghasilkan catatan di `stock_movements`. Catatan itu tidak diubah atau dihapus.
 - Jenisnya: `IN` menambah, `OUT` dan `WASTE` mengurangi, `ADJUSTMENT` menetapkan jumlah baru.
 - Stock opname dicatat sebagai `ADJUSTMENT`. Transfer dicatat sebagai `OUT` dan `IN` dalam satu penyimpanan.
+- Status stok satu barang di satu cabang (R8) memakai satu aturan di semua layar dan di backend (`determine_stock_status`, ringkasan stok):
+  - habis (`OUT_OF_STOCK`): stok ≤ 0;
+  - kritis (`CRITICAL`): stok ≤ minimum (`min_stock`);
+  - pesan ulang (`LOW`): minimum < stok ≤ batas pesan (`reorder_point`), jadi tidak pernah terjadi kalau batas pesan ≤ minimum;
+  - `OVERSTOCK`: stok ≥ maksimum dan di atas batas pesan;
+  - selain itu aman (`SAFE`).
+  - Cabang tanpa baris stok untuk barang itu tidak punya status ("—").
+  - Sebelum review R8, `LOW` berarti stok ≤ 1,5 × minimum, jadi "stok rendah" di Laporan tidak sama dengan pesan ulang di Inventaris.
+- "Stok kritis" di Beranda, angka menu Inventaris, dan Inventaris adalah jumlah baris stok yang habis atau kritis, hanya untuk barang aktif dan cabang aktif yang tidak dihapus. "Stok rendah" di Laporan adalah habis + kritis + pesan ulang dari baris yang sama.
 
 ### 4.7 AI
 
@@ -628,13 +637,84 @@ Dikerjakan sebelum sisa Tahap 1. Desain disepakati dulu, baru kodenya dikerjakan
       - Kartu AI lama, lencana "Live AI Engine", tabel konsolidasi, dan isi tetap lain dihapus dari Beranda. Komponen lamanya (`KPICards`, `TopProductsChart`, dan lain-lain) masih ada karena dijaga test `hardcode-*`. Baris Antrian (Tahap 4) dan kartu lime Saran restok (Tahap 6) belum dipasang.
       - Test: `tests/ui/beranda-view.test.mjs` memakai data tetap 10 cabang (`beranda-fixture.mjs`) dengan jawaban yang dihitung tangan untuk kartu, heatmap, grafik, terlaris, dan "Perlu ditangani". Kasus tambahannya: data sedikit, toko baru, selisih kas yang saling menghapus, cabang yang buka lewat tengah malam, uang di bawah Rp 5.000 dan di bawah Rp 1 juta, toko yang hanya punya penjualan lama, manajer stok yang baris sepinya tidak tampil, batas uang Rp 50.000, tanda data lama per sumber, dan daftar shift yang terpotong. `beranda-demo.test.mjs` mengecek data contoh saling cocok. Backend: `yesterday_same_time_transactions` dites di SQLite dan Postgres.
       - Belum dikerjakan: langkah "Undang kasir" di papan toko baru, karena jumlah pegawai belum tersedia di API untuk pemilik; status sinkron di sidebar belum ikut berubah saat gagal tersambung. Beranda belum dicoba dengan login di aplikasi yang berjalan. Tampilannya dicek lewat halaman pratinjau sementara dengan data tetap di lebar HP, tablet, desktop, dan mode gelap, dan endpoint dicek terhadap database lokal.
-  - [ ] **R7. Laporan.**
+  - [x] **R7. Laporan.**
     - Data tetap di halaman sekarang diganti data asli atau dihapus: grafik bulanan, donat kategori, terlaris, tab stok, dan "kirim otomatis".
     - Omzet per hari dan metode bayar memakai `GET /transactions/summary` yang sudah ada.
     - Butuh API: omzet per cabang dan terlaris per periode.
-  - [ ] **R8. Inventaris.**
+    - Hasilnya (21 Des 2026):
+      - API baru `GET /reporting/sales-overview` (`period` week, month, quarter, atau year; `store_nbr`; `as_of`). Isinya satu potret periode berjalan: jendela waktu, total, omzet per cabang (omzet, transaksi, rata-rata per transaksi, dan angka yang sama untuk pembanding), seri per hari (per bulan untuk year) dengan hari ini atau bulan ini ditandai belum selesai, omzet per metode bayar, dan 5 barang terlaris. Aksesnya sama dengan `/transactions/summary`: role cabang hanya cabangnya. Batas `as_of` sama dengan R5, di luar itu 422.
+      - Satu potret: total, baris cabang, seri, dan metode bayar dijumlah dari satu query periode berjalan, jadi selalu cocok satu sama lain, dan transaksi sesudah `as_of` tidak dihitung di mana pun. Halaman tidak lagi memanggil `/transactions/summary` dan tidak mengirim `as_of`. Server memakai jam sekarang miliknya, lalu kepala halaman menampilkan jam itu. `/transactions/summary` tidak diubah, karena dipakai halaman lain. Ada empat query, dan jumlahnya tidak bertambah walaupun cabang bertambah.
+      - Aturan pembanding: periode sebelumnya yang sejenis, pada posisi kalender yang sama dan jam yang sama, dengan batas hari WIB. Minggu memakai hari yang sama dalam minggu; minggu dimulai Senin. Bulan, kuartal, dan tahun memakai bulan ke-n yang sama di dalam periode dan tanggal yang sama. Contoh: 1–18 Des sampai 14.30 dibandingkan dengan 1–18 Nov sampai 14.30; kuartal 4 sampai 18 Des dengan 1 Jul–18 Sep; 31 Des 2025 dengan seluruh 2024 sampai 31 Des 14.30; 1 Mar 2025 dengan 1 Jan–1 Mar 2024. Kalau tanggal itu tidak ada di bulan pembanding (31 Mar dengan Februari, 29 Feb 2028 dengan 2027), dipakai hari terakhir bulan itu, dihitung sehari penuh. Aturan ini ditulis dua kali, di backend (`sales_windows`) dan frontend (`periodWindows`), dan keduanya dicek sama lewat `frontend/tests/ui/fixtures/period-windows.json` (868 baris).
+      - Total dijumlah dari semua cabang yang berjualan, termasuk cabang nonaktif (ditandai "nonaktif" di tabel). "N cabang" di kepala halaman hanya menghitung cabang aktif dari data yang dimuat, bukan dari filter. Kalau hanya satu cabang, yang ditulis namanya.
+      - Halaman memakai data asli saja: kartu Omzet, Transaksi, dan Per transaksi; grafik omzet per hari (per bulan untuk Tahun) dengan garis rata-rata periode lalu; tabel per cabang urut omzet; metode bayar Tunai, QRIS, dan Lainnya; serta Terlaris. Pilihan periode Minggu ini, Bulan ini, Kuartal, dan Tahun. Admin dan pemilik bisa memilih cabang dari `GET /branches`.
+      - Angka uang memakai `formatRupiahKpi` seperti kartu Beranda, jadi jumlah yang sama tampil sama di kedua halaman ("Rp 85.500", "Rp 1,32 jt"). Angka di kartu tidak pernah dipotong dengan "…"; kalau tidak muat, baris pindah di spasi.
+      - Persen dibulatkan dulu ke satu desimal, baru warnanya ditentukan, jadi warna dan tulisan selalu sama: "±0%" abu tanpa panah, dan "−10%" merah. Turun 10% atau lebih berwarna merah (usulan). Dasar di bawah 5 transaksi ditulis abu ("Nov Rp 6.000"), dan tanpa data ditulis "—". Porsi metode bayar ditulis ">99%" dan "<1%", tidak pernah "100%" di samping metode lain. Segmen metode bayar memakai arang dan dua abu yang masing-masing paling sedikit 3 : 1 terhadap kartu di mode terang dan gelap, tanpa lime.
+      - Grafik: batang yang ada omzetnya paling sedikit setinggi 2 px. "Rata-rata … per hari penuh" baru tampil setelah ada hari selesai yang berjualan. Chip "Hari ini" menempel tepat di atas batang hari ini kalau tidak menutupi batang lain; kalau tidak muat, chip pindah ke subjudul kartu. Angka pasti tiap batang bisa dibuka dengan ketuk, atau dengan Tab lalu panah kiri dan kanan, tidak hanya lewat tooltip.
+      - Keadaan muat memakai reducer yang dites: jawaban permintaan lama diabaikan dan dibatalkan, catatan gagal hilang begitu permintaan baru berhasil, dan permintaan yang lewat 30 detik ditulis "terlalu lama dimuat", bukan "tidak tersambung".
+      - Unduh laporan tetap ada, karena `/reporting/export` membuat file dari data asli: Penjualan, Laba rugi (omzet dikurangi kas kecil, belum dikurangi modal barang), dan Barang rusak. "N hari" berarti N tanggal termasuk hari ini (7, 30, 90, atau 365), sama di backend dan panel, dan panel menuliskan tanggalnya karena rentang ini bukan periode kalender halaman. Pesan "Terunduh" muncul setelah server mengirim file. Riwayat diambil dari `/reporting/history`, tanpa tombol unduh lagi karena file tidak disimpan.
+      - Disembunyikan:
+        - Laba kotor (kartu dan kolom), karena `transaction_items` tidak menyimpan harga modal saat barang terjual. Menghitungnya dari harga modal hari ini akan mengubah laba bulan lalu setiap kali harga modal diganti. Perlu kolom modal per baris penjualan dulu. `/reporting/dashboard-stats` masih menghitung margin dengan cara itu dan tidak dipakai lagi oleh halaman ini.
+        - Tab Laba rugi dan Barang rusak, karena baru ada unduhannya, belum ada API untuk tampilan.
+        - Layanan dan barang, karena layanan baru ada di Tahap 4.
+        - Menu Bandingkan, karena hanya ada satu pembanding, dan pembanding itu sudah ditulis di keterangan kepala halaman.
+        - Perkiraan jumlah baris dan Unduh lagi di panel unduh, karena belum ada API-nya.
+      - Test `hardcode-followup-p3` diubah, tidak dihapus: tinggi grafik Laporan sekarang `CHART_HEIGHT.sm` (200 px) mengikuti papan, bukan 320 px. Test `hardcode-p4` dan `ui-ux-phase2` juga disesuaikan dengan berkas baru.
+      - Dicek 21 Des: halaman dibuka dengan login pemilik ke database lokal, dan total Desember sama dengan SQL (Rp 1.320.500, 9 transaksi, rata-rata Rp 61,8 rb per hari penuh, Tunai 99% dan QRIS 1%). Tampilan juga dicek dengan data tetap di lebar HP, tablet, desktop, dan mode gelap.
+      - Belum dikerjakan: Laporan tidak punya data demo, jadi di mode demo halaman tetap membaca API. Unduhan Laba rugi dan Barang rusak mengambil tanggal lewat `date()` di database dari kolom waktu ber-zona, jadi batas harinya belum dipastikan WIB.
+      - Test ada di `tests/domains/test_reporting_sales_overview.py`, `tests/domains/test_reporting_period_parity.py`, `tests/integration/test_reporting_sales_overview_postgres.py`, `tests/ui/laporan-view.test.mjs`, dan `tests/ui/laporan-page.test.mjs`.
+  - [x] **R8. Inventaris.**
     - Tabel barang × 10 cabang dan panel barang memakai API stok yang sudah ada.
     - Tombol palsu (ekspor, opname, transfer) disembunyikan sampai tahapnya.
+    - Hasilnya (21 Des 2026):
+      - Endpoint baru `GET /inventory/stock/matrix`, karena `/inventory/stock` dipotong per baris stok tanpa urutan tetap dan tidak membawa harga modal atau supplier. Isinya:
+        - `branches`: cabang aktif dalam cakupan (`store_nbr`, `name`), urut nomor.
+        - `products`: barang aktif urut nama, dengan `product_id`, `sku`, `name`, `category`, `unit`, `price` (harga kasir), `cost_price` (0 berarti belum diisi), `supplier`, `image_url`, dan `stocks` (`store_nbr`, `current_stock`, `min_stock`, `reorder_point`). Cabang tanpa baris stok tidak ikut di `stocks`.
+        - Dua query, berapa pun jumlah cabang dan barangnya. Query barang hanya mengambil kolom yang dipakai dan jawabannya dibangun sebagai dict biasa, tanpa objek ORM.
+        - Hanya untuk admin, pemilik, dan manajer stok, karena membawa harga modal dan supplier. Kasir ditolak 403. Admin dan pemilik melihat semua cabang atau memilih `store_nbr`. Manajer stok hanya cabangnya; cabang lain dan akun tanpa cabang ditolak 403.
+        - Diukur pada 3.000 barang × 10 cabang di Postgres lokal: dari 1,8 detik menjadi 0,5 detik di service, dengan jawaban sekitar 2,7 MB yang menjadi sekitar 0,18 MB setelah gzip.
+      - Status sel mengikuti 4.6: habis = stok ≤ 0, kritis = stok ≤ minimum, pesan ulang = minimum < stok ≤ batas pesan, selain itu aman. Sel tanpa baris stok tampil "—". `determine_stock_status` dan ringkasan stok memakai aturan yang sama, termasuk `LOW` = pesan ulang.
+      - Sel habis dan kritis tidak hanya ditandai warna: keduanya memakai ▾ seperti tingkat merah heatmap Beranda, dan sel habis diberi lingkaran garis. Pesan ulang berupa pil abu, aman berupa angka biasa. Keterangan warna memakai contoh pil yang sama.
+      - `GET /inventory/stock/summary` kini hanya menghitung barang aktif di cabang aktif yang tidak dihapus, sama dengan matriks. Sebelumnya barang yang dihapus dan cabang nonaktif ikut dihitung. Jadi jumlah sel habis + kritis di Inventaris selalu sama dengan kartu Stok kritis di Beranda dan angka menu Inventaris. Kalau angka menu yang tersimpan berbeda dari matriks yang baru datang, halaman meminta ringkasan baru.
+      - Ringkasan stok dihitung dengan satu query agregat (`SUM(CASE …)`), tidak lagi memuat semua baris. Pada 3.000 × 10 baris waktunya turun dari 1,4 detik menjadi 0,09 detik dengan angka yang sama.
+      - Backend mengompres jawaban di atas sekitar 1 KB dengan gzip. Proxy Next membuka kompresnya sendiri dan tidak meneruskan `Content-Encoding`, jadi JSON dan unduhan laporan tetap utuh di browser.
+      - Unduhan XLSX di Laporan ternyata selalu gagal (500) karena `openpyxl` belum tercantum sebagai dependency backend. `openpyxl` sekarang ada di `requirements.txt` dan `constraints.txt`, dan test unduhan XLSX tidak lagi dilewati.
+      - Matriks dimuat ulang saat jendela kembali aktif (paling cepat 1 menit sekali) dan setiap 5 menit, bukan setiap menit.
+      - Kepala halaman: jumlah barang dan kategori, lalu nilai stok harga modal (Σ stok × harga modal, rumus yang sama dengan ringkasan). Aturannya:
+        - semua barang yang punya stok sudah punya harga modal: "nilai stok Rp X harga modal";
+        - baru sebagian: nilainya tetap tampil dengan "N dari M barang". Mengetuk atau memilih bagian itu dengan keyboard membuka keterangan bahwa hanya barang berharga modal yang dihitung, jadi keterangan itu juga terbaca di layar sentuh;
+        - belum ada sama sekali: tidak tampil.
+        - Harga modal dari form ubah produk lama bisa berupa 80 % harga jual (bagian 3), dan angka itu tidak bisa dibedakan dari harga modal asli.
+      - Tab Semua dan Perlu restok (barang dengan minimal satu sel habis, kritis, atau pesan ulang), cari nama atau SKU, Kategori dari data, dan urutan Paling kritis atau Nama A–Z. Tab bisa dipindah dengan panah, Home, dan End. Pencarian memakai teks yang sudah diubah ke huruf kecil sekali saat data datang dan satu `Intl.Collator`, dan daftar mengikuti ketikan selangkah di belakang supaya tetap lancar dengan ribuan barang. Paling kritis berarti sel terburuk lebih dulu (habis, kritis, pesan ulang, aman, tanpa stok), lalu stok terkecil dibanding minimumnya, lalu jumlah sel bermasalah, lalu nama. Keterangan warna ikut menyebut jumlah sel habis, kritis, dan pesan ulang.
+      - Kolom Total menjumlahkan cabang yang punya baris stok, dan tampil "—" kalau tidak ada. Total tidak tampil kalau hanya ada satu kolom cabang (manajer stok). Halaman berisi 20 barang dan dipotong di browser, karena seluruh matriks datang dalam satu jawaban.
+      - Panel barang hanya berisi data asli: nama, SKU, kategori, supplier, foto kalau ada, chip "Kritis di …" per keadaan, harga jual, harga modal ("—" dan "belum diisi"), minimum dan batas pesan (rentang kalau beda per cabang), total dengan nilai modalnya, dan stok per cabang. Mulai 1280 px panel ada di kanan tabel. Di bawahnya panel menjadi lembar: dari kanan di tablet, layar penuh di HP.
+      - Disembunyikan sampai tahapnya:
+        - Impor Excel, ekspor, Opname, dan Transfer (Tahap 3);
+        - tab Layanan (Tahap 4) dan kartu saran restok (Tahap 6);
+        - pergerakan terakhir di panel, karena API daftar pergerakan belum ada;
+        - Barang baru dan Ubah barang (Tahap 2), karena stok awal tidak tersimpan (`POST /inventory/stock` tidak ada) dan harga modal ditimpa 80 % harga jual;
+        - tombol ubah stok lama, karena jenis Keluar dan Opname malah menambah stok (jumlahnya selalu dikirim positif).
+        - Kodenya disimpan untuk tahap itu.
+      - Manajer stok hanya melihat kolom cabangnya. Backend yang membatasi, dan tampilan ikut menyaring, juga di mode demo. Manajer stok yang akunnya belum punya cabang tidak meminta data sama sekali dan langsung melihat "Belum ada cabang aktif untuk akun ini"; jawaban 403 juga ditampilkan begitu, bukan "Tidak tersambung ke server".
+      - Mode Cermin sebagai manajer stok: Inventaris menulis "Belum ada cabang aktif untuk akun ini", karena akun admin tidak punya cabang, sedangkan angka menu tetap menghitung semua cabang dari token admin. Ini diterima sampai Mode Cermin bisa memilih cabang.
+      - HP dan tablet:
+        - Di bawah 768 px tabel menjadi daftar barang dengan total dan chip cabang bermasalah, satu chip per keadaan (paling banyak tiga). Lebih dari dua cabang ditulis "N cabang". Barang dibuka sebagai lembar layar penuh dengan jarak aman layar.
+        - Di tablet tabel bergeser ke samping di dalam kartu dengan kolom Barang tetap. Halaman sendiri tidak pernah bergeser ke samping.
+        - Tombol, tab, isian, dan pilihan minimal 44 px, isian 16 px di layar sentuh, dan hover hanya di perangkat yang bisa hover. Kategori dan Urut memakai pilihan bawaan perangkat. Di HP kolom cari memenuhi satu baris, lalu Kategori dan Urut berdampingan kalau muat dan turun ke baris berikutnya kalau tidak. Nama kategori yang panjang dipotong, tidak melebarkan halaman.
+      - Keadaan layar:
+        - kerangka abu saat memuat;
+        - angka lama redup saat Coba lagi berjalan;
+        - satu catatan untuk seluruh halaman: "Tidak tersambung ke server. Stok di bawah dari pukul 14.12." dengan Coba lagi;
+        - toko tanpa barang: "Belum ada barang di toko ini.", tanpa tombol karena tambah barang baru dibuat di Tahap 2;
+        - akun tanpa cabang aktif;
+        - hasil filter kosong dengan Hapus filter, dan Perlu restok kosong dengan Lihat semua.
+      - Data contoh (mode demo): 12 barang × 10 cabang dengan 3 habis, 4 kritis, dan nilai Rp 48,50 jt, sama dengan kartu Beranda contoh.
+      - Test:
+        - Backend: `tests/domains/test_inventory_matrix.py` memakai data tetap 3 cabang aktif, 1 cabang nonaktif, 1 cabang aktif yang dihapus, 6 barang aktif, 1 barang nonaktif, dan 1 barang aktif yang dihapus. Isinya status sel, ringkasan yang sama dengan matriks per status termasuk `low`, ringkasan nol untuk cabang nonaktif atau dihapus, stok minus dalam nilai modal, aturan `LOW`, kasir ditolak, peran cabang, 403, tepat 2 query untuk matriks, dan 1 query untuk ringkasan. `tests/integration/test_inventory_matrix_postgres.py` mengecek query yang sama di Postgres. `tests/test_gzip_responses.py` mengecek gzip dan unduhan CSV serta XLSX.
+        - Frontend: `tests/ui/inventaris-view.test.mjs` memakai `inventaris-fixture.mjs` dengan jawaban hitungan tangan untuk status sel, tanda ▾, total, stok minus, Perlu restok, cari, kategori, urutan, nilai modal, jumlah yang sama dengan ringkasan, peran cabang, akun tanpa cabang dan 403, tombol panah di tab, halaman, dan keadaan kosong. `tests/integration/backend-proxy-gzip.test.mjs` mengecek proxy membuka gzip dan tidak meneruskan `Content-Encoding`. `inventaris-demo.test.mjs` mengecek data contoh cocok dengan Beranda. `inventaris-page.test.mjs` mengecek tombol palsu tidak ada, data lewat client, token warna, teks ID dan EN, dan target 44 px.
+      - Dicoba di aplikasi dengan database lokal sebagai admin, di lebar 375, 768, 1024, dan 1440 px serta mode gelap. Angkanya sama dengan tabel `inventory` (1 habis, 3 kritis, 2 pesan ulang) dan dengan angka menu. Masuknya memakai token uji yang dibuat lokal, bukan layar Masuk. Catatan gagal tersambung sudah terlihat; tampilan redup saat Coba lagi belum terlihat langsung.
+      - Belum dikerjakan:
+        - Aksi Ctrl K "Tambah produk baru" masih ada dan hanya membuka Inventaris. Aksi ini dihapus atau disambungkan di Tahap 2.
+        - `GET /inventory/products` masih terbuka untuk kasir dan membawa harga modal dan supplier. Harga modal perlu disembunyikan dari kasir di PR tersendiri.
   - [ ] **R9. Profil.**
     - Profil menjadi halaman sendiri di `/profil`, tidak lagi dialihkan ke Pengaturan.
     - Ganti PIN memperbaiki form yang sekarang meminta 8 karakter. Backend sudah menerima 4–6 angka.
@@ -661,7 +741,7 @@ Dikerjakan sebelum sisa Tahap 1. Desain disepakati dulu, baru kodenya dikerjakan
 - [ ] Manajemen Pengguna: daftar, undang, ubah, nonaktifkan, dengan pilihan cabang dari daftar. Undangan tampil sebagai tautan yang bisa disalin. Tombol "Buka kunci masuk" memakai `POST /auth/users/{id}/unlock-login` (API sudah ada sejak PR keamanan 21 Des).
 - [ ] Tambah produk beserta stok awal, dan harga modal diisi pengguna.
 - [ ] Cabang di tampilan: nomor terkunci saat ubah, pilihan toko acuan AI, nama cabang di dashboard, pilihan cabang di header berfungsi.
-- [ ] Hapus tombol palsu: 2FA di Profil, "Simpan" di Pengaturan, ekspor di Inventaris.
+- [ ] Hapus tombol palsu: 2FA di Profil, "Simpan" di Pengaturan, ekspor di Inventaris (sudah tidak tampil sejak R8).
 
 **Selesai kalau:** langkah 1, 2, 3, 6, dan 8 di skenario bagian 1 berjalan.
 
