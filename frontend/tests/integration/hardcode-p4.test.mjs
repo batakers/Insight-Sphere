@@ -17,6 +17,8 @@ const tablePages = [
   "src/app/components/pages/StockMovementPage.tsx",
   "src/app/components/pages/TransactionHistoryPage.tsx",
   "src/app/components/pages/UserManagementPage.tsx",
+  // Pengguna (Tahap 2): the user table moved to components/pengguna/.
+  "src/app/components/pengguna/UserTable.tsx",
 ];
 
 test("P4 routes sticky table columns through TABLE sticky tokens", () => {

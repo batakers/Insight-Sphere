@@ -20,15 +20,21 @@ test("FilterSelect wraps Radix select primitives for page filters", () => {
   assert.match(source, /min-w-\[10rem\]/);
 });
 
-test("user management page filters use FilterSelect instead of native selects", () => {
-  const source = read("src/app/components/pages/UserManagementPage.tsx");
+// Pengguna (Tahap 2) was rebuilt in the Ritma design: status became tabs with
+// counts (a tab pill on phones), and Peran and Cabang are Ritma pills around a
+// native select, like Inventaris (R8), so phones get their own picker. The old
+// FilterSelect (slate/indigo styling) is no longer used there.
+test("user management page: status as tabs, Peran and Cabang as Ritma select pills", () => {
+  const page = read("src/app/components/pages/UserManagementPage.tsx");
+  const toolbar = read("src/app/components/pengguna/PenggunaToolbar.tsx");
 
-  assert.match(source, /FilterSelect<"all" \| UserRole>/);
-  assert.match(source, /FilterSelect<"all" \| "active" \| "inactive">/);
-  assert.doesNotMatch(source, /<select[\s\S]*id="role-filter"/);
-  assert.doesNotMatch(source, /<select[\s\S]*id="status-filter"/);
-  assert.match(source, /id="role-filter"/);
-  assert.match(source, /id="status-filter"/);
+  assert.match(page, /<PenggunaToolbar/);
+  assert.doesNotMatch(page + toolbar, /FilterSelect/);
+  assert.doesNotMatch(page + toolbar, /id="status-filter"/);
+  assert.match(toolbar, /role="tablist"/);
+  assert.match(toolbar, /<select[^>]*\bid="role-filter"/);
+  assert.match(toolbar, /<select[^>]*\bid="branch-filter"/);
+  assert.match(toolbar, /className=\{PENGGUNA\.selectPill\}/);
 });
 
 test("cash management page filters use FilterSelect instead of native selects", () => {

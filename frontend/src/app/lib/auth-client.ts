@@ -313,6 +313,15 @@ export function deleteUser(userId: string): Promise<BackendUserListItem> {
   return deleteJson<BackendUserListItem>(`/api/auth/users/${userId}`);
 }
 
+/**
+ * Clear the failed sign-in count of one account (admin/owner), e.g. after
+ * someone locked it for 15 minutes with 10 wrong PINs. Audited as
+ * `LOGIN_UNLOCK` on the server.
+ */
+export function unlockUserLogin(userId: string): Promise<{ message: string }> {
+  return postJson<{ message: string }>(`/api/auth/users/${encodeURIComponent(userId)}/unlock-login`);
+}
+
 export function inviteUser(payload: InviteUserRequest): Promise<{ id: string; email: string }> {
   return postJson<{ id: string; email: string }>("/api/auth/invite-user", payload);
 }
