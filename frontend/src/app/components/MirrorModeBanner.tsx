@@ -6,7 +6,6 @@ import { Eye, X } from "lucide-react";
 import { useAuth } from "@/app/context/AuthContext";
 import { useTranslation } from "@/app/i18n";
 import { ROLE_CODES } from "@/app/domain/constants";
-import { A11Y } from "@/app/lib/a11y";
 import { T } from "@/app/lib/typography";
 import { Z } from "@/app/lib/elevation";
 import { cn } from "@/app/lib/utils";
@@ -53,24 +52,23 @@ export function MirrorModeBanner() {
         role="status"
         aria-live="polite"
         className={cn(
-          "w-full border-b border-amber-200 bg-amber-50 text-amber-900",
-          "dark:border-amber-700/40 dark:bg-amber-900/30 dark:text-amber-200"
+          "w-full border-b border-border-panel bg-warning-bg text-warning-text"
         )}
         data-testid="mirror-mode-banner"
       >
         <div className="mx-auto flex max-w-[1920px] items-center justify-between gap-3 px-4 py-2 sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-3">
             <span
-              className="flex size-7 shrink-0 items-center justify-center rounded-full bg-amber-200/60 text-amber-700 dark:bg-amber-800/60 dark:text-amber-200"
+              className="flex size-7 shrink-0 items-center justify-center rounded-full bg-bg-panel/60 text-warning-text"
               aria-hidden="true"
             >
               <Eye className="size-4" />
             </span>
             <div className="min-w-0">
-              <p className={cn(T.bodySm, "truncate font-bold")}>
+              <p className={cn(T.bodySm, "truncate font-medium")}>
                 {t("mirror.banner.viewing_as", { role: roleLabel })}
               </p>
-              <p className={cn(T.caption, "hidden truncate text-amber-800/80 sm:block dark:text-amber-200/80")}>
+              <p className={cn(T.caption, "hidden truncate text-warning-text/80 sm:block")}>
                 {t("mirror.banner.description", { role: roleLabel })}
               </p>
             </div>
@@ -84,9 +82,8 @@ export function MirrorModeBanner() {
               title={t("mirror.banner.exit_hint")}
               className={cn(
                 T.buttonSm,
-                A11Y.focusRing.default,
-                "inline-flex items-center gap-2 rounded-lg border border-amber-300 bg-white px-3 py-1.5 font-bold text-amber-900 shadow-sm transition-colors hover:bg-amber-100",
-                "dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-100 dark:hover:bg-amber-900/50"
+                "pressable inline-flex min-h-11 items-center gap-2 rounded-full border border-border-control bg-bg-panel px-4 font-medium text-text-primary transition-colors hover:bg-bg-muted",
+                "outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
               )}
             >
               <X className="size-3.5" aria-hidden="true" />
@@ -136,8 +133,7 @@ function MirrorCountdown({ expiresAt }: MirrorCountdownProps) {
       data-testid="mirror-mode-countdown"
       className={cn(
         T.caption,
-        "hidden items-center rounded-full border border-amber-200 bg-amber-100/60 px-2 py-1 font-bold tabular-nums sm:inline-flex",
-        "dark:border-amber-700/60 dark:bg-amber-900/30"
+        "hidden items-center rounded-full border border-border-panel bg-bg-panel/60 px-2 py-1 font-medium tabular-nums sm:inline-flex"
       )}
       title={t("mirror.banner.countdown_label", { time: formatted })}
     >
@@ -167,12 +163,11 @@ function MirrorModeWatermark({ roleLabel }: MirrorModeWatermarkProps) {
         // Banner top-of-viewport tetap muncul sebagai cue utama.
         "hidden sm:block",
         "sm:bottom-4 sm:right-4",
-        "rounded-full border border-amber-300 bg-amber-50/90 sm:px-3 sm:py-1 px-2 py-0.5 shadow-sm backdrop-blur-sm",
-        "text-amber-900",
-        "dark:border-amber-700/60 dark:bg-amber-900/40 dark:text-amber-100"
+        "rounded-full border border-border-panel bg-warning-bg/90 sm:px-3 sm:py-1 px-2 py-0.5 shadow-sm backdrop-blur-sm",
+        "text-warning-text"
       )}
     >
-      <span className={cn(T.caption, "flex items-center gap-1.5 font-bold")}>
+      <span className={cn(T.caption, "flex items-center gap-1.5 font-medium")}>
         <Eye className="size-3" />
         {t("mirror.banner.viewing_as", { role: roleLabel })}
       </span>

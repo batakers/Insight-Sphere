@@ -17,7 +17,6 @@ import {
   RefreshCcw, 
   Info, 
   AlertTriangle, 
-  ChevronDown, 
   ChevronUp, 
   BarChart3, 
   Clock, 
@@ -35,16 +34,26 @@ import { StableResponsiveContainer as ResponsiveContainer } from "@/app/componen
 import { T } from "@/app/lib/typography";
 import { C } from "@/app/lib/colors";
 import { R } from "@/app/lib/radii";
-import { E } from "@/app/lib/elevation";
 import { BADGE, TABLE } from "@/app/lib/data";
 import { GAP, ICON, STACK } from "@/app/lib/spacing";
-import { btn, BTN } from "@/app/lib/buttons";
-import { A11Y } from "@/app/lib/a11y";
+import { btn } from "@/app/lib/buttons";
 import { useTranslation } from "@/app/i18n";
 import { useAuth } from "@/app/context/AuthContext";
 import { toast } from "sonner";
 import { isDemoDataEnabled } from "@/app/lib/demo-mode";
 import { fetchPredictions, type AIPredictionLogResponse } from "@/app/lib/intelligence-client";
+import {
+  buildCategoryTotals,
+  buildForecastRows,
+  categoriesOf,
+  hasStockGap,
+} from "@/app/lib/prediksi-stok-view";
+import {
+  DEMO_MODEL_INFO,
+  demoCategoryTotals,
+  demoForecastRows,
+  demoWeeklyDemand,
+} from "@/app/lib/prediksi-stok-demo";
 import { INPUT } from "@/app/lib/forms";
 import { ChartSkeleton, PredictionTableSkeleton } from "../Skeletons";
 import { EmptyState } from "../ui/EmptyState";
@@ -79,37 +88,12 @@ const PriorityBadge = ({ level }: { level: string }) => {
 type PredictionHorizon = "7 Hari" | "14 Hari";
 const PREDICTION_HORIZONS: PredictionHorizon[] = ["7 Hari", "14 Hari"];
 
-// ─── Helper ──────────────────────────────────────────────────────────────────
-
-function mapApiPrediction(p: AIPredictionLogResponse, idx: number) {
-  const rec = p.recommended_stock ?? Math.round(p.predicted_value);
-  const forecast7d = p.horizon_days === 7 ? rec : Math.round(p.predicted_value);
-  const forecast14d = p.horizon_days === 14 ? rec : Math.round(p.predicted_value * 2);
-  const confidence =
-    p.actual_value != null && p.actual_value > 0
-      ? Math.max(60, Math.min(99, Math.round(100 * (1 - Math.abs(p.predicted_value - p.actual_value) / p.actual_value))))
-      : 80;
-  const priority = rec > 500 ? "Tinggi" : rec > 200 ? "Sedang" : "Rendah";
-  return {
-    rowKey: p.id,
-    id: p.product_id ? p.product_id.substring(0, 8) : p.id.substring(0, 8),
-    name: p.family ?? `Produk ${idx + 1}`,
-    category: p.family ?? "—",
-    stock: 0,
-    forecast7d,
-    forecast14d,
-    confidence,
-    trend: "Stabil",
-    priority,
-    deadline: p.predicted_for_date,
-  };
-}
-
 export function PrediksiStokPage() {
   const { t } = useTranslation();
   const { role, user } = useAuth();
   const { resolvedTheme } = useTheme();
   const isTechnical = role === "admin";
+  const demoMode = isDemoDataEnabled();
   const [isDataLoading, setIsDataLoading] = useState(false);
   const [showModelInfo, setShowModelInfo] = useState(false);
   const [horizon, setHorizon] = useState<PredictionHorizon>("7 Hari");
@@ -124,7 +108,7 @@ export function PrediksiStokPage() {
   const tooltipStyle = getTooltipContentStyle(chartTheme);
 
   useEffect(() => {
-    if (isDemoDataEnabled()) return;
+    if (demoMode) return;
     setIsDataLoading(true);
     setLoadError("");
     fetchPredictions({ store_nbr: user?.storeNbr ?? undefined, limit: 200 })
@@ -134,66 +118,35 @@ export function PrediksiStokPage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.storeNbr]);
 
-  // Mock Data needs to be localized for labels
-  const WEEKLY_DEMAND_DATA = useMemo(() => [
-    { name: t("day.mon"), prediksi: 450, batasAtas: 510, batasBawah: 390 },
-    { name: t("day.tue"), prediksi: 420, batasAtas: 480, batasBawah: 360 },
-    { name: t("day.wed"), prediksi: 480, batasAtas: 540, batasBawah: 420 },
-    { name: t("day.thu"), prediksi: 510, batasAtas: 580, batasBawah: 440 },
-    { name: t("day.fri"), prediksi: 680, batasAtas: 750, batasBawah: 610 },
-    { name: t("day.sat"), prediksi: 850, batasAtas: 920, batasBawah: 780 },
-    { name: t("day.sun"), prediksi: 790, batasAtas: 860, batasBawah: 720 },
-  ], [t]);
+  // Data contoh hanya saat mode demo menyala; selain itu hanya data asli dari API
+  // (SPEC 4.10). Logikanya di lib/prediksi-stok-view.ts, contohnya di lib/prediksi-stok-demo.ts.
+  const WEEKLY_DEMAND_DATA = useMemo(() => (demoMode ? demoWeeklyDemand(t) : []), [demoMode, t]);
 
-  const CATEGORY_DATA = useMemo(() => {
-    if (!isDemoDataEnabled() && apiPredictions.length > 0) {
-      const groups: Record<string, number> = {};
-      for (const p of apiPredictions) {
-        const fam = p.family ?? "Lainnya";
-        groups[fam] = (groups[fam] ?? 0) + (p.recommended_stock ?? Math.round(p.predicted_value));
-      }
-      return Object.entries(groups).map(([name, next]) => ({ name, cur: Math.round(next * 0.8), next }));
-    }
-    return [
-      { name: t("cat.sembako"), cur: 4500, next: 5200 },
-      { name: t("cat.minuman"), cur: 3200, next: 3800 },
-      { name: t("cat.snack"), cur: 2800, next: 3100 },
-      { name: t("cat.dairy"), cur: 1500, next: 1900 },
-      { name: t("cat.frozen"), cur: 900, next: 850 },
-      { name: t("cat.bakery"), cur: 1200, next: 1400 },
-    ];
-  }, [t, apiPredictions]);
+  const CATEGORY_DATA = useMemo(
+    () => (demoMode ? demoCategoryTotals(t) : buildCategoryTotals(apiPredictions)),
+    [demoMode, t, apiPredictions],
+  );
 
-  const FORECAST_PRODUCTS = useMemo(() => {
-    if (!isDemoDataEnabled() && apiPredictions.length > 0) {
-      return apiPredictions.map((p, i) => mapApiPrediction(p, i));
-    }
-    return [
-      { id: "BR123", name: "Beras Premium 5kg", category: t("cat.sembako"), stock: 120, forecast7d: 450, forecast14d: 920, confidence: 96, trend: "Naik", priority: "Tinggi", deadline: "18 Apr" },
-      { id: "ID456", name: "Indomie Goreng Spc", category: t("cat.snack"), stock: 1560, forecast7d: 1200, forecast14d: 2300, confidence: 92, trend: "Stabil", priority: "Rendah", deadline: "25 Apr" },
-      { id: "TS789", name: "Teh Botol Sosro", category: t("cat.minuman"), stock: 850, forecast7d: 900, forecast14d: 1850, confidence: 88, trend: "Naik", priority: "Tinggi", deadline: "17 Apr" },
-      { id: "SU012", name: "Susu Ultra 1L", category: t("cat.dairy"), stock: 45, forecast7d: 180, forecast14d: 350, confidence: 94, trend: "Naik", priority: "Tinggi", deadline: "17 Apr" },
-      { id: "CP345", name: "Chitato Original", category: t("cat.snack"), stock: 320, forecast7d: 310, forecast14d: 640, confidence: 85, trend: "Turun", priority: "Sedang", deadline: "21 Apr" },
-      { id: "GG678", name: "Gudang Garam Filter", category: t("cat.sembako"), stock: 110, forecast7d: 500, forecast14d: 950, confidence: 91, trend: "Naik", priority: "Tinggi", deadline: "17 Apr" },
-      { id: "MS910", name: "Minyak SunCo 2L", category: t("cat.sembako"), stock: 15, forecast7d: 120, forecast14d: 250, confidence: 98, trend: "Naik", priority: "Tinggi", deadline: "16 Apr" },
-      { id: "YB134", name: "Yakult Multipack", category: t("cat.dairy"), stock: 1200, forecast7d: 850, forecast14d: 1700, confidence: 89, trend: "Stabil", priority: "Rendah", deadline: "29 Apr" },
-    ].map((product) => ({ rowKey: product.id, ...product }));
-  }, [t, apiPredictions]);
+  const FORECAST_PRODUCTS = useMemo(
+    () => (demoMode ? demoForecastRows(t) : buildForecastRows(apiPredictions)),
+    [demoMode, t, apiPredictions],
+  );
 
-
+  const CATEGORY_OPTIONS = useMemo(() => categoriesOf(FORECAST_PRODUCTS), [FORECAST_PRODUCTS]);
 
   const filteredProducts = useMemo(() => {
-    return FORECAST_PRODUCTS.filter(p => {
-      const matchesCat = categoryFilter === "Semua" || p.category === t(`cat.${categoryFilter.toLowerCase()}`);
-      const matchesSearch = p.name.toLowerCase().includes(search.toLowerCase()) || p.id.toLowerCase().includes(search.toLowerCase());
+    const query = search.toLowerCase();
+    return FORECAST_PRODUCTS.filter((p) => {
+      const matchesCat = categoryFilter === "Semua" || p.category === categoryFilter;
+      const matchesSearch = p.name.toLowerCase().includes(query) || p.id.toLowerCase().includes(query);
       return matchesCat && matchesSearch;
     });
-  }, [categoryFilter, search, FORECAST_PRODUCTS, t]);
+  }, [categoryFilter, search, FORECAST_PRODUCTS]);
 
   const handleUpdate = () => {
     setUpdating(true);
     const toastId = toast.loading(t("pred.toast.loading"));
-    if (isDemoDataEnabled()) {
+    if (demoMode) {
       setTimeout(() => {
         setUpdating(false);
         toast.success(t("pred.toast.done"), { id: toastId });
@@ -218,13 +171,16 @@ export function PrediksiStokPage() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <button 
-            onClick={() => setShowModelInfo(!showModelInfo)}
-            className={showModelInfo ? btn("neutral", "sm") : btn("neutralSoft", "sm")}
-          >
-            {showModelInfo ? <ChevronUp className={ICON.sm} /> : <Info className={ICON.sm} />}
-            {t("pred.info.title")}
-          </button>
+          {/* Panel Info Model belum punya API: angkanya contoh, jadi hanya untuk demo. */}
+          {demoMode && (
+            <button 
+              onClick={() => setShowModelInfo(!showModelInfo)}
+              className={showModelInfo ? btn("neutral", "sm") : btn("neutralSoft", "sm")}
+            >
+              {showModelInfo ? <ChevronUp className={ICON.sm} /> : <Info className={ICON.sm} />}
+              {t("pred.info.title")}
+            </button>
+          )}
           <button 
             onClick={handleUpdate}
             disabled={updating}
@@ -236,14 +192,14 @@ export function PrediksiStokPage() {
         </div>
       </div>
 
-      {!isDemoDataEnabled() && loadError && (
+      {!demoMode && loadError && (
         <div className={cn("flex items-center gap-2 px-4 py-3 rounded-xl border text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-900/20 border-rose-100 dark:border-rose-800/50", T.bodySm)}>
           <AlertCircle className="size-4 shrink-0" /> {loadError}
         </div>
       )}
 
       {/* Model Info Panel */}
-      {showModelInfo && (
+      {demoMode && showModelInfo && (
         <div className="overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
             <div className="bg-slate-900 rounded-xl p-5 text-white relative overflow-hidden shadow-xl border border-white/5 mb-6">
                <div className="absolute top-0 right-0 w-64 h-64 bg-indigo-500/10 rounded-full blur-3xl -mr-10 -mt-10"></div>
@@ -252,7 +208,7 @@ export function PrediksiStokPage() {
                      <div className="flex items-center gap-3">
                         <div className={cn(R.sm, "p-2 bg-white/10")}><BrainCircuit className="size-5 text-indigo-400" /></div>
                         <div>
-                           <h4 className={cn(T.h2)}>{isTechnical ? "XGBoost Ensemble v3.2" : t("pred.info.biz_title")}</h4>
+                           <h4 className={cn(T.h2)}>{isTechnical ? DEMO_MODEL_INFO.modelName : t("pred.info.biz_title")}</h4>
                            <p className={cn(T.caption, "text-slate-500")}>{isTechnical ? "Active Model Status" : t("pred.info.biz_subtitle")}</p>
                         </div>
                      </div>
@@ -263,26 +219,26 @@ export function PrediksiStokPage() {
                   <div className="grid grid-cols-2 gap-6 col-span-2">
                      <div>
                         <p className={cn(T.label, "text-slate-500 mb-0.5")}>{isTechnical ? t("pred.stats.reliability") : t("pred.stats.biz_accuracy")}</p>
-                        <p className="text-xl font-bold text-emerald-400 font-data">94.3%</p>
+                        <p className="text-xl font-bold text-emerald-400 font-data">{DEMO_MODEL_INFO.accuracy}</p>
                      </div>
                      {isTechnical ? (
                        <div>
                         <p className={cn(T.label, "text-slate-500 mb-0.5")}>{t("pred.stats.dataset")}</p>
-                        <p className="text-xl font-bold font-data">128.4k</p>
+                        <p className="text-xl font-bold font-data">{DEMO_MODEL_INFO.datasetSize}</p>
                        </div>
                      ) : (
                        <div>
                         <p className={cn(T.label, "text-slate-500 mb-0.5")}>{t("pred.stats.biz_coverage")}</p>
-                        <p className="text-xl font-bold font-data">8 {t("pred.stats.biz_categories")}</p>
+                        <p className="text-xl font-bold font-data">{DEMO_MODEL_INFO.categoryCount} {t("pred.stats.biz_categories")}</p>
                        </div>
                      )}
                      <div>
                         <p className={cn(T.label, "text-slate-500 mb-0.5")}>{isTechnical ? t("pred.stats.last_trained") : t("pred.stats.biz_last_update")}</p>
-                        <p className={cn(T.dataSm, "font-bold")}>14 APR 26</p>
+                        <p className={cn(T.dataSm, "font-bold")}>{DEMO_MODEL_INFO.lastTrained}</p>
                      </div>
                      <div>
                         <p className={cn(T.label, "text-slate-500 mb-0.5")}>{isTechnical ? t("pred.stats.next_schedule") : t("pred.stats.biz_next_update")}</p>
-                        <p className={cn(T.dataSm, "font-bold text-indigo-400")}>21 APR 26</p>
+                        <p className={cn(T.dataSm, "font-bold text-indigo-400")}>{DEMO_MODEL_INFO.nextSchedule}</p>
                      </div>
                   </div>
                </div>
@@ -290,21 +246,24 @@ export function PrediksiStokPage() {
         </div>
       )}
 
-      {/* Critial Alert */}
-      <div className="bg-rose-50 dark:bg-rose-900/20 border border-rose-100 dark:border-rose-800/50 rounded-xl p-3 flex items-center justify-between gap-4 group">
-         <div className="flex items-center gap-3">
-            <div className={cn(R.sm, "size-8 bg-rose-500 text-white flex items-center justify-center shadow-md")}>
-               <AlertTriangle className="size-4" />
-            </div>
-            <div>
-               <h3 className={cn(T.buttonSm, "text-rose-900 dark:text-rose-300")}>{t("pred.alert.critical")}</h3>
-               <p className={cn(T.caption, "text-rose-700 dark:text-rose-400 opacity-80 leading-none")}>{t("pred.alert.desc")}</p>
-            </div>
-         </div>
-         <button className={cn(T.buttonSm, R.sm, "px-3 py-1.5 bg-white dark:bg-rose-900/30 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800/50 hover:bg-rose-600 hover:text-white dark:hover:bg-rose-500 transition-all cursor-pointer")}>
-            {t("pred.alert.view_all")}
-         </button>
-      </div>
+      {/* Spanduk "Kritis" hanya untuk demo: prediksi asli belum membawa stok,
+          jadi kekurangan stok belum bisa diklaim. */}
+      {demoMode && (
+        <div className="bg-rose-50 dark:bg-rose-900/20 border border-rose-100 dark:border-rose-800/50 rounded-xl p-3 flex items-center justify-between gap-4 group">
+           <div className="flex items-center gap-3">
+              <div className={cn(R.sm, "size-8 bg-rose-500 text-white flex items-center justify-center shadow-md")}>
+                 <AlertTriangle className="size-4" />
+              </div>
+              <div>
+                 <h3 className={cn(T.buttonSm, "text-rose-900 dark:text-rose-300")}>{t("pred.alert.critical")}</h3>
+                 <p className={cn(T.caption, "text-rose-700 dark:text-rose-400 opacity-80 leading-none")}>{t("pred.alert.desc")}</p>
+              </div>
+           </div>
+           <button className={cn(T.buttonSm, R.sm, "px-3 py-1.5 bg-white dark:bg-rose-900/30 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800/50 hover:bg-rose-600 hover:text-white dark:hover:bg-rose-500 transition-all cursor-pointer")}>
+              {t("pred.alert.view_all")}
+           </button>
+        </div>
+      )}
 
       {/* Analytics Grid */}
       <ErrorBoundary compact sectionName="Forecast Charts">
@@ -316,6 +275,10 @@ export function PrediksiStokPage() {
             <div style={{ height: CHART_HEIGHT.md }}>
                {isDataLoading ? (
                   <ChartSkeleton minimal />
+               ) : WEEKLY_DEMAND_DATA.length === 0 ? (
+                  <div className="flex h-full items-center justify-center">
+                     <p className={cn(T.caption, "text-text-secondary")}>{t("pred.chart.empty")}</p>
+                  </div>
                ) : (
                   <ResponsiveContainer debounce={200} width="100%" height="100%">
                      <AreaChart data={WEEKLY_DEMAND_DATA}>
@@ -345,6 +308,10 @@ export function PrediksiStokPage() {
             <div style={{ height: CHART_HEIGHT.md }}>
                {isDataLoading ? (
                  <ChartSkeleton minimal type="bar-horizontal" />
+               ) : CATEGORY_DATA.length === 0 ? (
+                 <div className="flex h-full items-center justify-center">
+                    <p className={cn(T.caption, "text-text-secondary")}>{t("pred.chart.empty")}</p>
+                 </div>
                ) : (
                  <ResponsiveContainer debounce={200} width="100%" height="100%">
                     <BarChart data={CATEGORY_DATA} layout="vertical">
@@ -394,7 +361,7 @@ export function PrediksiStokPage() {
          </div>
 
          <div className="px-4 py-2 flex items-center gap-2 overflow-x-auto no-scrollbar border-b border-slate-100 dark:border-slate-800">
-            {["Semua", "Sembako", "Minuman", "Snack", "Dairy"].map((cat) => (
+            {["Semua", ...CATEGORY_OPTIONS].map((cat) => (
               <button
                 key={cat} onClick={() => setCategoryFilter(cat)}
                 className={cn(
@@ -402,7 +369,7 @@ export function PrediksiStokPage() {
                   categoryFilter === cat ? "bg-slate-900 dark:bg-indigo-600 text-white border-slate-900 dark:border-indigo-600" : "bg-white dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-500"
                 )}
               >
-                {cat === "Semua" ? t("cat.all") : t(`cat.${cat.toLowerCase()}`)}
+                {cat === "Semua" ? t("cat.all") : cat}
               </button>
             ))}
          </div>
@@ -430,7 +397,7 @@ export function PrediksiStokPage() {
                     {filteredProducts.length > 0 ? (
                       filteredProducts.map((p) => {
                          const forecast = horizon === "7 Hari" ? p.forecast7d : p.forecast14d;
-                         const deficit = p.stock < forecast;
+                         const deficit = hasStockGap(p, forecast);
                          return (
                           <tr key={p.rowKey} className={cn(TABLE.row, TABLE.rowHover, "group", deficit && "bg-rose-50/20 dark:bg-rose-900/10")}>
                              <td className={cn(
@@ -446,7 +413,7 @@ export function PrediksiStokPage() {
                                 </div>
                              </td>
                              <td className={TABLE.cellNumeric}>
-                                <span className={cn(T.dataSm, "font-bold", p.stock < forecast ? "text-rose-500 dark:text-rose-400" : "text-slate-900 dark:text-slate-100")}>{p.stock}</span>
+                                <span className={cn(T.dataSm, "font-bold", deficit ? "text-rose-500 dark:text-rose-400" : "text-slate-900 dark:text-slate-100")}>{p.stock === null ? "—" : p.stock}</span>
                              </td>
                              <td className={TABLE.cellNumeric}>
                                 <div className="flex flex-col items-end">
@@ -456,10 +423,12 @@ export function PrediksiStokPage() {
                              </td>
                              <td className={TABLE.cell}>
                                 <div className="space-y-1">
-                                   <span className={cn(T.dataSm, "font-bold text-slate-600 dark:text-slate-400")}>{p.confidence}%</span>
-                                   <div className="w-12 h-1 bg-slate-100 dark:bg-slate-700 rounded-full overflow-hidden">
-                                      <div className={cn("h-full", p.confidence > 90 ? "bg-emerald-500" : "bg-amber-500")} style={{ width: `${p.confidence}%` }} />
-                                   </div>
+                                   <span className={cn(T.dataSm, "font-bold text-slate-600 dark:text-slate-400")}>{p.confidence === null ? "—" : `${p.confidence}%`}</span>
+                                   {p.confidence !== null && (
+                                     <div className="w-12 h-1 bg-slate-100 dark:bg-slate-700 rounded-full overflow-hidden">
+                                        <div className={cn("h-full", p.confidence > 90 ? "bg-emerald-500" : "bg-amber-500")} style={{ width: `${p.confidence}%` }} />
+                                     </div>
+                                   )}
                                 </div>
                              </td>
                              <td className={TABLE.cell}>
@@ -472,7 +441,7 @@ export function PrediksiStokPage() {
                          );
                       })
                     ) : (
-                      <tr><td className={TABLE.cell} colSpan={6}><EmptyState title={t("pred.empty.title")} description={t("pred.empty.desc")} /></td></tr>
+                      <tr><td className={TABLE.cell} colSpan={6}><EmptyState title={t("pred.empty.title")} description={FORECAST_PRODUCTS.length === 0 ? t("pred.empty.none_desc") : t("pred.empty.desc")} /></td></tr>
                     )}
                   </tbody>
                </table>
