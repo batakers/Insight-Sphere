@@ -6,8 +6,8 @@ import enum
 import uuid
 
 from sqlalchemy import (
-    Column, String, Integer, Boolean, Text, DateTime, ForeignKey, Index,
-    Enum as SQLAlchemyEnum, text,
+    BigInteger, Column, String, Integer, Boolean, Text, DateTime, ForeignKey, Index,
+    Enum as SQLAlchemyEnum, func, text,
 )
 from sqlalchemy.dialects.postgresql import UUID
 
@@ -39,6 +39,19 @@ class User(AbstractBase):
     two_factor_enabled = Column(Boolean, default=False, nullable=False)
     two_factor_secret = Column(String(255), nullable=True)
     backup_codes = Column(Text, nullable=True)  # Store as comma-separated or JSON string
+
+    # Keamanan sesi (review R9, revisi Alembic d9e8f7a6b5c4):
+    # - token_version: klaim `ver` di access token. Naik saat PIN atau 2FA
+    #   berubah, jadi sesi lama ditolak (core.security).
+    # - last_totp_step: langkah waktu TOTP terakhir yang dipakai; kode di
+    #   langkah itu atau sebelumnya ditolak (anti-replay).
+    token_version = Column(Integer, nullable=False, default=0, server_default=text("0"))
+    last_totp_step = Column(BigInteger, nullable=True)
+
+    __table_args__ = (
+        # Email unik tanpa beda huruf besar; disimpan huruf kecil oleh service.
+        Index("ux_users_email_lower", func.lower(email), unique=True),
+    )
 
 
 # ============================================================

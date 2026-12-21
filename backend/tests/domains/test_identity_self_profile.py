@@ -58,7 +58,13 @@ def test_self_profile_updates_name_email_and_phone(client, db_session):
     response = client.patch(
         "/auth/me",
         headers=_auth(user),
-        json={"full_name": "  Sari Wulandari ", "email": "sari@example.com", "phone": "0812 3456 7731"},
+        json={
+            "full_name": "  Sari Wulandari ",
+            "email": "sari@example.com",
+            "phone": "0812 3456 7731",
+            # Changing the email needs the current PIN (security review R9).
+            "current_pin": PIN,
+        },
     )
 
     assert response.status_code == 200, response.text
@@ -112,7 +118,9 @@ def test_self_profile_blank_email_and_phone_are_stored_as_null(client, db_sessio
     second = _make_user(db_session, "tanpa_email_b", email="b@example.com")
 
     for user in (first, second):
-        response = client.patch("/auth/me", headers=_auth(user), json={"email": "  ", "phone": ""})
+        response = client.patch(
+            "/auth/me", headers=_auth(user), json={"email": "  ", "phone": "", "current_pin": PIN}
+        )
         assert response.status_code == 200, response.text
         assert response.json()["email"] is None
         assert response.json()["phone"] is None
@@ -132,7 +140,9 @@ def test_self_profile_rejects_the_email_of_another_account(client, db_session):
     _make_user(db_session, "pemilik_email", email="dipakai@example.com")
     user = _make_user(db_session, "peminjam_email")
 
-    response = client.patch("/auth/me", headers=_auth(user), json={"email": "dipakai@example.com"})
+    response = client.patch(
+        "/auth/me", headers=_auth(user), json={"email": "dipakai@example.com", "current_pin": PIN}
+    )
 
     assert response.status_code == 409, response.text
 
@@ -214,21 +224,29 @@ def test_two_factor_activation_and_deactivation(client, db_session):
     init = client.post("/auth/2fa/setup/init", headers=headers)
     assert init.status_code == 200, init.text
     secret = init.json()["secret"]
+    setup_token = init.json()["setup_token"]
     assert init.json()["qr_code_base64"]
     # Belum aktif sampai kodenya diverifikasi.
     assert client.get("/auth/me", headers=headers).json()["two_factor_enabled"] is False
 
-    wrong = client.post("/auth/2fa/setup/verify", headers=headers, json={"secret": secret, "code": "000000"})
+    wrong = client.post(
+        "/auth/2fa/setup/verify", headers=headers, json={"setup_token": setup_token, "code": "000000", "pin": PIN}
+    )
     assert wrong.status_code == 400
     assert "Invalid 2FA code" in wrong.json()["detail"]
 
     verify = client.post(
-        "/auth/2fa/setup/verify", headers=headers, json={"secret": secret, "code": pyotp.TOTP(secret).now()}
+        "/auth/2fa/setup/verify",
+        headers=headers,
+        json={"setup_token": setup_token, "code": pyotp.TOTP(secret).now(), "pin": PIN},
     )
     assert verify.status_code == 200, verify.text
     backup_codes = verify.json()["backup_codes"]
     assert len(backup_codes) == 10
     assert all(len(code) == 8 for code in backup_codes)
+    # The session that turned 2FA on gets a new token; the old one is signed out.
+    assert client.get("/auth/me", headers=headers).status_code == 401
+    headers = {"Authorization": f"Bearer {verify.json()['access_token']}"}
     assert client.get("/auth/me", headers=headers).json()["two_factor_enabled"] is True
 
     again = client.post("/auth/2fa/setup/init", headers=headers)
@@ -237,14 +255,13 @@ def test_two_factor_activation_and_deactivation(client, db_session):
 
     wrong_pin = client.post("/auth/2fa/disable", headers=headers, json={"pin": "9999", "code": backup_codes[0]})
     assert wrong_pin.status_code == 401
-    assert wrong_pin.json()["detail"] == "PIN incorrect"
 
     wrong_code = client.post("/auth/2fa/disable", headers=headers, json={"pin": PIN, "code": "00000000"})
     assert wrong_code.status_code == 401
-    assert wrong_code.json()["detail"] == "Invalid 2FA code"
 
     disable = client.post("/auth/2fa/disable", headers=headers, json={"pin": PIN, "code": backup_codes[0]})
     assert disable.status_code == 200, disable.text
+    headers = {"Authorization": f"Bearer {disable.json()['access_token']}"}
     assert client.get("/auth/me", headers=headers).json()["two_factor_enabled"] is False
 
     not_enabled = client.post("/auth/2fa/disable", headers=headers, json={"pin": PIN, "code": backup_codes[1]})

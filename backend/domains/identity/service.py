@@ -11,6 +11,7 @@ import pyotp
 import qrcode
 from jose import JWTError, jwt
 import bcrypt
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 from fastapi import HTTPException, status
 
@@ -19,6 +20,7 @@ from domains.identity.models import (
 )
 from domains.identity.schemas import SelfProfileUpdate, UserCreate, UserUpdate
 from domains.identity.constants import STORE_SCOPED_ROLES
+from domains.identity import account_security
 from domains.branches import repository as branch_repo
 from core.config import settings
 from core.email import EmailService
@@ -66,6 +68,14 @@ def require_assignable_branch(db: Session, store_nbr: Optional[int]) -> None:
         )
 
 
+def normalize_email(email: Optional[str]) -> Optional[str]:
+    """Email disimpan huruf kecil tanpa spasi; kosong jadi None (indeks unik lower(email))."""
+    if email is None:
+        return None
+    email = email.strip().lower()
+    return email or None
+
+
 def create_user(db: Session, user: UserCreate):
     require_assignable_branch(db, user.store_nbr)
     db_user = User(
@@ -74,7 +84,7 @@ def create_user(db: Session, user: UserCreate):
         role=user.role.value,
         store_nbr=user.store_nbr,
         full_name=user.full_name,
-        email=user.email,
+        email=normalize_email(user.email),
         phone=user.phone,
         position=user.position,
         avatar_url=user.avatar_url
@@ -151,25 +161,41 @@ def get_user_login_history(
 
 
 def get_user_by_email(db: Session, email: str) -> Optional[User]:
-    return db.query(User).filter(User.email == email).first()
+    """Cari tanpa beda huruf besar (indeks `ux_users_email_lower`)."""
+    email = normalize_email(email)
+    if email is None:
+        return None
+    return db.query(User).filter(func.lower(User.email) == email).first()
 
 def update_user_pin(db: Session, user: User, new_pin: str) -> User:
     user.pin_hash = get_pin_hash(new_pin)
+    # PIN baru: semua sesi lama keluar (review keamanan R9).
+    account_security.bump_token_version(user)
     db.commit()
     db.refresh(user)
     return user
 
 def update_self_profile(db: Session, user: User, payload: SelfProfileUpdate) -> User:
-    updates = payload.model_dump(exclude_unset=True)
+    # current_pin dan code hanya untuk konfirmasi ulang, tidak disimpan.
+    updates = payload.model_dump(exclude_unset=True, exclude={"current_pin", "code"})
 
-    new_email = updates.get("email")
-    if new_email and new_email != user.email:
-        existing = get_user_by_email(db, new_email)
-        if existing and existing.id != user.id:
-            raise HTTPException(
-                status_code=409,
-                detail="Email already registered to another user.",
-            )
+    if "email" in updates:
+        new_email = normalize_email(updates["email"])
+        if new_email == normalize_email(user.email):
+            # Alamat yang sama (beda huruf besar saja) bukan perubahan.
+            del updates["email"]
+        else:
+            # Ganti email butuh PIN (dan kode 2FA) sebelum apa pun dicek, supaya
+            # pencuri sesi tidak bisa mengganti email lalu memakai Lupa PIN,
+            # dan tidak bisa menebak email mana yang sudah terdaftar.
+            account_security.require_reauth(db, user, payload.current_pin, payload.code)
+            updates["email"] = new_email
+            existing = get_user_by_email(db, new_email) if new_email else None
+            if existing and existing.id != user.id:
+                raise HTTPException(
+                    status_code=409,
+                    detail="Email already registered to another user.",
+                )
 
     for field, value in updates.items():
         setattr(user, field, value)
@@ -286,6 +312,8 @@ def update_user(
         )
 
     # Email uniqueness check jika email berubah
+    if "email" in updates:
+        updates["email"] = normalize_email(updates["email"])
     new_email = updates.get("email")
     if new_email and new_email != user.email:
         existing = get_user_by_email(db, new_email)
@@ -368,6 +396,7 @@ def create_invite(
     full_name: Optional[str] = None,
 ) -> UserInvite:
     """Buat undangan baru. Tolak jika email sudah dipakai user aktif."""
+    email = normalize_email(email)
     existing_user = get_user_by_email(db, email)
     if existing_user:
         raise HTTPException(
@@ -487,7 +516,7 @@ def accept_invite(
         role=invite.role,
         store_nbr=invite.store_nbr,
         full_name=invite.full_name,
-        email=invite.email,
+        email=normalize_email(invite.email),
         is_active=True,
     )
     db.add(user)
@@ -542,6 +571,7 @@ def consume_password_reset(db: Session, token: str, new_pin: str) -> User:
         raise HTTPException(status_code=404, detail="User no longer exists")
 
     user.pin_hash = get_pin_hash(new_pin)
+    account_security.bump_token_version(user)
     pr.used = True
     pr.used_at = _utcnow()
     db.commit()
@@ -662,24 +692,33 @@ def setup_2fa_init(user: User) -> dict:
         "qr_code_base64": qr_b64,
         "issuer": TOTP_ISSUER,
         "account_name": account_name,
+        # Kunci yang boleh diaktifkan di /verify hanya yang ada di token ini.
+        "setup_token": account_security.create_2fa_setup_token(user, secret),
     }
 
 
-def setup_2fa_verify(db: Session, user: User, secret: str, code: str) -> List[str]:
+def setup_2fa_verify(db: Session, user: User, setup_token: str, code: str, pin: str) -> List[str]:
     """
-    Step 2: verify code, simpan secret, generate backup codes.
+    Step 2: kunci dari setup token (bukan dari browser), PIN sekarang, dan kode
+    6 angka. Simpan kunci, buat kode cadangan, dan keluarkan sesi lain.
     Return PLAIN backup codes (1x display, hashes-nya yg disimpan).
     """
+    secret = account_security.read_2fa_setup_token(setup_token, user)
     if user.two_factor_enabled:
         raise HTTPException(status_code=400, detail="2FA already enabled")
+    if not verify_pin(pin, user.pin_hash):
+        raise HTTPException(status_code=401, detail="PIN incorrect")
 
-    if not verify_totp_code(secret, code):
+    # Kunci baru: langkah TOTP lama tidak berlaku untuknya.
+    user.last_totp_step = None
+    if not account_security.verify_totp_once(user, code, secret=secret):
         raise HTTPException(status_code=400, detail="Invalid 2FA code — make sure your device clock is accurate")
 
     backup_codes = _generate_backup_codes(10)
     user.two_factor_secret = secret
     user.two_factor_enabled = True
     user.backup_codes = _hash_backup_codes(backup_codes)
+    account_security.bump_token_version(user)
     db.commit()
     db.refresh(user)
     logger.info("2FA enabled for user=%s", user.id)
@@ -693,13 +732,15 @@ def disable_2fa(db: Session, user: User, pin: str, code: str) -> None:
     if not verify_pin(pin, user.pin_hash):
         raise HTTPException(status_code=401, detail="PIN incorrect")
 
-    valid = verify_totp_code(user.two_factor_secret, code) or _verify_and_consume_backup_code(user, code, db)
+    valid = account_security.verify_totp_once(user, code) or _verify_and_consume_backup_code(user, code, db)
     if not valid:
         raise HTTPException(status_code=401, detail="Invalid 2FA code")
 
     user.two_factor_enabled = False
     user.two_factor_secret = None
     user.backup_codes = None
+    user.last_totp_step = None
+    account_security.bump_token_version(user)
     db.commit()
     db.refresh(user)
     logger.info("2FA disabled for user=%s", user.id)
@@ -712,7 +753,8 @@ def verify_2fa_for_login(db: Session, user: User, code: str) -> bool:
     """
     if not user.two_factor_enabled or not user.two_factor_secret:
         return True  # 2FA tidak aktif, skip
-    if verify_totp_code(user.two_factor_secret, code):
+    if account_security.verify_totp_once(user, code):
+        db.commit()  # catat langkah TOTP: kode yang sama tidak bisa dipakai lagi
         return True
     return _verify_and_consume_backup_code(user, code, db)
 

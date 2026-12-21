@@ -1,12 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthCookie, getBackendUrl } from "@/app/lib/auth-cookie";
-
-/** Backend accepts 1-100 (default 10); only a whole number is forwarded. */
-function clampHistoryLimit(raw: string | null): number {
-  const parsed = Number.parseInt(raw ?? "", 10);
-  if (!Number.isFinite(parsed)) return 20;
-  return Math.min(100, Math.max(1, parsed));
-}
+import { clampHistoryLimit } from "@/app/lib/login-history-limit";
 
 export async function GET(request: NextRequest) {
   const token = await getAuthCookie();

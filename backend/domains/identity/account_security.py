@@ -1,0 +1,194 @@
+"""
+Keamanan akun sendiri (review keamanan R9).
+
+Dipisah dari `service.py` supaya aturan sesi dan 2FA ada di satu tempat:
+
+- **Versi sesi.** Access token membawa `ver` (= `users.token_version`). Ganti
+  PIN, atur PIN baru dari tautan, serta menyalakan dan mematikan 2FA menaikkan
+  versinya, jadi semua sesi lama (juga `/auth/refresh`) ditolak di
+  `core.security.get_current_user_payload`. Token tanpa `ver` dihitung 0, jadi
+  tidak ada yang keluar saat rilis.
+- **TOTP sekali pakai.** Langkah waktu (30 detik) dari kode yang diterima
+  disimpan di `users.last_totp_step`. Kode di langkah itu atau sebelumnya
+  ditolak, untuk langkah 2FA saat masuk, mematikan 2FA, dan ganti email.
+- **Setup token 2FA.** `init` memberi JWT bertanda tangan (`purpose`
+  "2fa_setup", `sub`, kunci, 10 menit). `verify` hanya memakai kunci dari token
+  itu, untuk user yang sama, ditambah PIN. Kunci kiriman browser diabaikan.
+  Token dengan `purpose` bukan sesi (`core.security.is_access_token_payload`).
+- **Konfirmasi ulang.** Mengganti email meminta PIN sekarang, ditambah kode
+  2FA atau kode cadangan kalau 2FA aktif. Alamat lama dikabari lewat jalur
+  email yang sama dengan Lupa PIN.
+
+Batas percobaan untuk PIN di sini (ganti email, aktivasi 2FA) belum ada:
+itu bagian PR keamanan tersendiri (SPEC 3, "Batas percobaan login").
+"""
+from __future__ import annotations
+
+import hmac
+import logging
+import re
+from datetime import datetime, timedelta, timezone
+from typing import Optional
+
+import pyotp
+from fastapi import HTTPException, status
+from jose import JWTError, jwt
+from sqlalchemy.orm import Session
+
+from core.config import settings
+from core.email import EmailService
+from domains.identity.models import User
+
+logger = logging.getLogger(__name__)
+
+SECRET_KEY = settings.SECRET_KEY
+ALGORITHM = "HS256"
+
+SETUP_TOKEN_PURPOSE = "2fa_setup"
+SETUP_TOKEN_EXPIRE_MINUTES = 10
+# ±1 langkah (30 detik) untuk jam perangkat yang sedikit meleset.
+TOTP_VALID_WINDOW = 1
+
+REAUTH_FAILED_DETAIL = "Re-authentication failed"
+SETUP_INVALID_DETAIL = "2FA setup expired or invalid. Start the setup again."
+
+_TOTP_CODE = re.compile(r"^[0-9]{6}$")
+
+
+def _utcnow() -> datetime:
+    """Jam untuk langkah TOTP (diganti di test supaya tidak bergantung detik)."""
+    return datetime.now(timezone.utc)
+
+
+# ============================================================
+# Versi sesi
+# ============================================================
+
+def token_version(user: User) -> int:
+    return int(user.token_version or 0)
+
+
+def session_version_matches(payload: dict, user: User) -> bool:
+    """Klaim `ver` token sama dengan versi user. Token tanpa `ver` = 0."""
+    raw = payload.get("ver", 0)
+    if isinstance(raw, bool) or not isinstance(raw, int):
+        return False
+    return raw == token_version(user)
+
+
+def bump_token_version(user: User) -> None:
+    """Keluarkan semua sesi user ini. Pemanggil yang commit."""
+    user.token_version = token_version(user) + 1
+
+
+# ============================================================
+# TOTP sekali pakai
+# ============================================================
+
+def _matching_step(secret: Optional[str], code: Optional[str]) -> Optional[int]:
+    if not secret or not code or not _TOTP_CODE.fullmatch(code):
+        return None
+    try:
+        totp = pyotp.TOTP(secret)
+        now_step = totp.timecode(_utcnow())
+        for step in range(now_step - TOTP_VALID_WINDOW, now_step + TOTP_VALID_WINDOW + 1):
+            if hmac.compare_digest(totp.generate_otp(step), code):
+                return step
+    except Exception:  # kunci rusak
+        return None
+    return None
+
+
+def verify_totp_once(user: User, code: Optional[str], secret: Optional[str] = None) -> bool:
+    """
+    Kode 6 angka untuk `secret` (default kunci user) yang belum pernah dipakai.
+    Kode di langkah waktu yang sama atau lebih lama dari kode terakhir ditolak.
+    Langkahnya dicatat di user; pemanggil yang commit.
+    """
+    step = _matching_step(secret or user.two_factor_secret, code)
+    if step is None:
+        return False
+    if user.last_totp_step is not None and step <= user.last_totp_step:
+        return False
+    user.last_totp_step = step
+    return True
+
+
+# ============================================================
+# Setup token 2FA
+# ============================================================
+
+def create_2fa_setup_token(user: User, secret: str, expires_delta: Optional[timedelta] = None) -> str:
+    now = datetime.now(timezone.utc)
+    payload = {
+        "sub": user.username,
+        "user_id": str(user.id),
+        "purpose": SETUP_TOKEN_PURPOSE,
+        "secret": secret,
+        "iat": now,
+        "exp": now + (expires_delta or timedelta(minutes=SETUP_TOKEN_EXPIRE_MINUTES)),
+    }
+    return jwt.encode(payload, SECRET_KEY, algorithm=ALGORITHM)
+
+
+def read_2fa_setup_token(token: str, user: User) -> str:
+    """Kunci dari setup token milik `user`. 400 kalau rusak, kedaluwarsa, atau milik orang lain."""
+    try:
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+    except JWTError:
+        payload = None
+    secret = payload.get("secret") if payload else None
+    valid = (
+        payload is not None
+        and payload.get("purpose") == SETUP_TOKEN_PURPOSE
+        and payload.get("sub") == user.username
+        and payload.get("user_id") == str(user.id)
+        and isinstance(secret, str)
+        and bool(secret)
+    )
+    if not valid:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=SETUP_INVALID_DETAIL)
+    return secret
+
+
+# ============================================================
+# Konfirmasi ulang untuk ganti email
+# ============================================================
+
+def require_reauth(db: Session, user: User, pin: Optional[str], code: Optional[str]) -> None:
+    """
+    PIN sekarang, ditambah kode 2FA (sekali pakai) atau kode cadangan kalau 2FA
+    aktif. Gagal karena apa pun dijawab sama: 401 tanpa menyebut bagian mana.
+    """
+    from domains.identity import service  # hindari impor melingkar
+
+    ok = bool(pin) and service.verify_pin(pin, user.pin_hash)
+    if ok and user.two_factor_enabled:
+        if verify_totp_once(user, code):
+            db.commit()
+        else:
+            ok = bool(code) and service._verify_and_consume_backup_code(user, code, db)
+    if not ok:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=REAUTH_FAILED_DETAIL)
+
+
+def mask_email(email: str) -> str:
+    """"sari@example.com" -> "s***@example.com"."""
+    local, _, domain = email.partition("@")
+    return f"{local[:1]}***@{domain}" if domain else "***"
+
+
+def send_email_changed_notice(old_email: str, new_email: Optional[str]) -> bool:
+    """Kabari alamat lama bahwa email akun diganti (jalur email yang sama dengan Lupa PIN)."""
+    app = settings.APP_NAME
+    if new_email:
+        change = f"Email akun {app} kamu diganti ke {mask_email(new_email)}."
+    else:
+        change = f"Email akun {app} kamu dihapus."
+    advice = (
+        "Kalau bukan kamu yang menggantinya, segera minta admin atau pemilik toko "
+        "menonaktifkan akunmu dan mengatur ulang PIN."
+    )
+    text = f"Halo,\n\n{change}\n\n{advice}\n"
+    html = f"<p>Halo,</p><p>{change}</p><p>{advice}</p>"
+    return EmailService.send(old_email, f"Email akun {app} diganti", text, html)

@@ -148,7 +148,9 @@ export function TwoFactorDisableSheet({ onClose, onSubmit, onDisabled }: TwoFact
           {mode === "totp" ? t("profil.twofa_off.use_backup") : t("profil.twofa_off.use_app")}
         </button>
 
-        <div className={PROFIL.box}>{t("profil.twofa_off.note")}</div>
+        <div className={PROFIL.box}>
+          {t("profil.twofa_off.note")} {t("profil.session.others_out")}
+        </div>
 
         {state.error ? <FormError id={errorId}>{t(`profil.error.${state.error}`)}</FormError> : null}
       </form>

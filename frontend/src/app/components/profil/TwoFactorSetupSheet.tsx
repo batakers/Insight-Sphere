@@ -29,7 +29,12 @@ interface TwoFactorSetupSheetProps {
   username: string;
   onClose: () => void;
   startSetup: () => Promise<ActionResult<TwoFactorSetupInitResponse>>;
-  verifySetup: (payload: { secret: string; code: string }) => Promise<ActionResult<TwoFactorEnableResponse>>;
+  /** Setup token from step 1, the 6-digit code, and the current PIN (never the key). */
+  verifySetup: (payload: {
+    setup_token: string;
+    code: string;
+    pin: string;
+  }) => Promise<ActionResult<TwoFactorEnableResponse>>;
   /** Called only after the server turned 2FA on. */
   onEnabled: () => void;
 }
@@ -47,7 +52,12 @@ async function copyText(text: string): Promise<boolean> {
   }
 }
 
-/** "Unduh .txt": a local file made in the browser; the object URL is released at once. */
+/**
+ * "Unduh .txt": a local file made in the browser. The object URL is released a
+ * moment later, after the browser started the download (releasing it in the
+ * same tick can cancel the download in some browsers). This is the one
+ * `setTimeout` allowed in Profil: it saves nothing.
+ */
 function downloadText(text: string, fileName: string) {
   const url = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
   const link = document.createElement("a");
@@ -57,7 +67,7 @@ function downloadText(text: string, fileName: string) {
   document.body.append(link);
   link.click();
   link.remove();
-  URL.revokeObjectURL(url);
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 /**
@@ -85,7 +95,12 @@ export function TwoFactorSetupSheet({ username, onClose, startSetup, verifySetup
     void startSetup().then((result) => {
       if (!active) return;
       if (result.ok) {
-        dispatch({ type: "loaded", secret: result.data.secret, qrCodeBase64: result.data.qr_code_base64 });
+        dispatch({
+          type: "loaded",
+          secret: result.data.secret,
+          qrCodeBase64: result.data.qr_code_base64,
+          setupToken: result.data.setup_token,
+        });
       } else {
         dispatch({ type: "loadFailed", error: classifySetupError(result.failure) });
       }
@@ -114,7 +129,8 @@ export function TwoFactorSetupSheet({ username, onClose, startSetup, verifySetup
     event.preventDefault();
     if (state.step !== "verify" || !canVerifySetup(state)) return;
     dispatch({ type: "submitted" });
-    const result = await verifySetup({ secret: state.secret, code: state.code });
+    // The server only trusts the key inside the signed setup token, plus the PIN.
+    const result = await verifySetup({ setup_token: state.setupToken, code: state.code, pin: state.pin });
     if (result.ok) {
       dispatch({ type: "enabled", backupCodes: result.data.backup_codes });
       setCopied(null);
@@ -240,7 +256,19 @@ export function TwoFactorSetupSheet({ username, onClose, startSetup, verifySetup
           disabled={state.submitting}
           autoFocus
         />
-        <div className={PROFIL.box}>{t("profil.twofa.verify_note")}</div>
+        <PinField
+          id="profil-twofa-pin"
+          label={t("profil.twofa.pin_label")}
+          value={state.pin}
+          onChange={(value) => dispatch({ type: "pinChanged", pin: value })}
+          autoComplete="current-password"
+          invalid={state.error === "wrong_pin"}
+          describedBy={errorId}
+          disabled={state.submitting}
+        />
+        <div className={PROFIL.box}>
+          {t("profil.twofa.verify_note")} {t("profil.session.others_out")}
+        </div>
         {state.error ? <FormError id={errorId}>{t(`profil.error.${state.error}`)}</FormError> : null}
       </form>
     );

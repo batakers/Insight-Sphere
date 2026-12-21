@@ -31,8 +31,14 @@ class UserBase(BaseModel):
     avatar_url: Optional[str] = None
 
 
+# PIN baru di mana pun dibuat: 4-6 angka ASCII, karena layar masuk hanya punya
+# keyboard angka (R9). PIN yang sedang dipakai (current_pin, pin) tidak diberi
+# pola supaya PIN lama tetap bisa dipakai untuk menggantinya.
+NEW_PIN_PATTERN = r"^[0-9]{4,6}$"
+
+
 class UserCreate(UserBase):
-    pin: str = Field(..., min_length=4, max_length=6, description="PIN angka 4-6 digit")
+    pin: str = Field(..., min_length=4, max_length=6, pattern=NEW_PIN_PATTERN, description="PIN angka 4-6 digit")
 
 
 class UserUpdate(BaseModel):
@@ -56,7 +62,12 @@ class UserUpdate(BaseModel):
 
 SELF_NAME_MAX_LENGTH = 100
 SELF_PHONE_MAX_LENGTH = 20
+SELF_POSITION_MAX_LENGTH = 100
+AVATAR_URL_MAX_LENGTH = 2048
+# Foto kecil sebagai data URL (sekitar 150 KB gambar). SVG tidak diterima.
+AVATAR_DATA_URL_MAX_LENGTH = 200_000
 _PHONE_CHARS = re.compile(r"^[0-9+\-\s]+$")
+_AVATAR_DATA_URL = re.compile(r"^data:image/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$")
 
 
 def _blank_to_none(value):
@@ -76,16 +87,39 @@ class SelfProfileUpdate(BaseModel):
     full_name: Optional[str] = Field(None, max_length=SELF_NAME_MAX_LENGTH)
     email: Optional[EmailStr] = None
     phone: Optional[str] = Field(None, max_length=SELF_PHONE_MAX_LENGTH)
-    position: Optional[str] = None
+    position: Optional[str] = Field(None, max_length=SELF_POSITION_MAX_LENGTH)
     avatar_url: Optional[str] = None
+    # Konfirmasi ulang saat email berubah (review keamanan R9). Tidak disimpan:
+    # service mengeluarkannya dari field yang diubah.
+    current_pin: Optional[str] = Field(None, min_length=4, max_length=6)
+    code: Optional[str] = Field(None, min_length=6, max_length=8, description="TOTP 6 angka atau kode cadangan")
 
     @field_validator("full_name", mode="before")
     @classmethod
     def _name_not_blank(cls, value):
+        if value is None:
+            # Dikirim null: nama tidak bisa dihapus (field yang tidak dikirim tidak divalidasi).
+            raise ValueError("Nama tidak boleh kosong")
         if isinstance(value, str):
             value = value.strip()
             if not value:
                 raise ValueError("Nama tidak boleh kosong")
+        return value
+
+    @field_validator("avatar_url", mode="before")
+    @classmethod
+    def _avatar_https_or_small_image(cls, value):
+        value = _blank_to_none(value)
+        if value is None:
+            return value
+        if not isinstance(value, str):
+            raise ValueError("Foto harus berupa alamat https atau gambar kecil")
+        if value.startswith("data:"):
+            if len(value) > AVATAR_DATA_URL_MAX_LENGTH or not _AVATAR_DATA_URL.fullmatch(value):
+                raise ValueError("Foto harus gambar PNG, JPEG, WebP, atau GIF kecil")
+            return value
+        if len(value) > AVATAR_URL_MAX_LENGTH or not value.lower().startswith("https://") or len(value) <= len("https://"):
+            raise ValueError("Foto harus berupa alamat https")
         return value
 
     @field_validator("email", "phone", mode="before")
@@ -163,7 +197,7 @@ class InviteCreate(BaseModel):
 class InviteAccept(BaseModel):
     """Payload POST /auth/accept-invite/{token} (public)."""
     username: str = Field(..., min_length=3, max_length=50)
-    pin: str = Field(..., min_length=4, max_length=6, description="PIN 4-6 digit")
+    pin: str = Field(..., min_length=4, max_length=6, pattern=NEW_PIN_PATTERN, description="PIN 4-6 digit")
 
 
 class InviteRead(BaseModel):
@@ -205,7 +239,7 @@ class ForgotPasswordRequest(BaseModel):
 
 class ResetPasswordRequest(BaseModel):
     """Body POST /auth/reset-password/{token}."""
-    new_pin: str = Field(..., min_length=4, max_length=6)
+    new_pin: str = Field(..., min_length=4, max_length=6, pattern=NEW_PIN_PATTERN)
 
 
 class ChangePasswordRequest(BaseModel):
@@ -216,11 +250,21 @@ class ChangePasswordRequest(BaseModel):
     dipakai untuk menggantinya.
     """
     current_pin: str = Field(..., min_length=4, max_length=6)
-    new_pin: str = Field(..., min_length=4, max_length=6, pattern=r"^[0-9]{4,6}$")
+    new_pin: str = Field(..., min_length=4, max_length=6, pattern=NEW_PIN_PATTERN)
 
 
 class GenericMessage(BaseModel):
     message: str
+
+
+class SessionRenewed(GenericMessage):
+    """
+    Jawaban perubahan yang mengeluarkan sesi lain (ganti PIN, 2FA): token baru
+    untuk sesi yang mengubah. Proxy Next memasangnya sebagai cookie dan tidak
+    meneruskannya ke browser.
+    """
+    access_token: str
+    token_type: str = "bearer"
 
 
 # ============================================================
@@ -234,16 +278,22 @@ class TwoFactorSetupInitResponse(BaseModel):
     qr_code_base64: str = Field(..., description="PNG QR code, base64-encoded (siap pakai di <img src>)")
     issuer: str
     account_name: str
+    setup_token: str = Field(
+        ..., description="JWT 10 menit (purpose 2fa_setup) berisi kunci ini; wajib dikirim ke /verify"
+    )
 
 
 class TwoFactorVerifyRequest(BaseModel):
-    """Step 2: user submit secret yg diterima + 6-digit code dari authenticator."""
-    secret: str = Field(..., min_length=16, max_length=64)
-    code: str = Field(..., min_length=6, max_length=6, pattern=r"^\d{6}$")
+    """
+    Step 2: setup token dari /init, kode 6 angka dari aplikasi, dan PIN sekarang.
+    Kunci hanya diambil dari setup token; `secret` kiriman browser diabaikan.
+    """
+    setup_token: str = Field(..., min_length=20)
+    code: str = Field(..., min_length=6, max_length=6, pattern=r"^[0-9]{6}$")
+    pin: str = Field(..., min_length=4, max_length=6)
 
 
-class TwoFactorEnableResponse(BaseModel):
-    message: str
+class TwoFactorEnableResponse(SessionRenewed):
     backup_codes: list[str] = Field(..., description="Simpan baik-baik — 1x display only")
 
 

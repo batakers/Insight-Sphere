@@ -111,7 +111,7 @@ export function ProfilPage() {
 
       {me ? (
         <div className={PROFIL.cards}>
-          <DataDiriCard user={me} onSave={actions.saveProfile} />
+          <DataDiriCard user={me} twoFactorEnabled={me.two_factor_enabled} onSave={actions.saveProfile} />
           <SecurityCard
             twoFactorEnabled={me.two_factor_enabled}
             notice={notice}

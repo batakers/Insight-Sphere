@@ -18,7 +18,10 @@ test("P1 localizes remaining visible UserProfile and settings copy", () => {
   assert.match(userProfile, /t\("prof\.avatar\.preview_alt"\)/);
 
   assert.doesNotMatch(profileSettings, /defaultValue="Faiz Admin"/);
-  assert.match(profileSettings, /defaultValue=\{t\("set\.profile\.display_name_mock"\)\}/);
+  // R9 security review: the Pengaturan Profil tab became read-only with a link
+  // to Profil (one data diri form), so the hidden name input is gone. The name
+  // still comes from the signed-in account, never a hardcoded value.
+  assert.match(profileSettings, /user\?\.name/);
 });
 
 test("P1 localizes XAI page narrative copy and labels", () => {

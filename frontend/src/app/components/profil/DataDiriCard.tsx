@@ -10,21 +10,25 @@ import {
   PHONE_MAX_LENGTH,
   SUBMIT_IDLE,
   classifyProfileSaveError,
+  needsReauth,
   profileChanges,
   profileFormErrors,
   profileFormFrom,
   submitReducer,
-  type ProfileChanges,
   type ProfileForm,
+  type ProfileSaveRequest,
 } from "@/app/lib/profil-view";
 import { SIZE } from "@/app/lib/spacing";
 import { cn } from "@/app/lib/utils";
 import type { ActionResult } from "@/app/hooks/useProfilActions";
+import { EmailReauthSheet } from "./EmailReauthSheet";
 import { FormError, SavedNote } from "./ProfilStates";
 
 interface DataDiriCardProps {
   user: BackendUser;
-  onSave: (changes: ProfileChanges) => Promise<ActionResult<BackendUser>>;
+  /** Whether a 2FA code is needed to confirm an email change. */
+  twoFactorEnabled: boolean;
+  onSave: (changes: ProfileSaveRequest) => Promise<ActionResult<BackendUser>>;
 }
 
 function sameForm(a: ProfileForm, b: ProfileForm): boolean {
@@ -35,16 +39,18 @@ function sameForm(a: ProfileForm, b: ProfileForm): boolean {
  * Kartu "Data diri" (papan Profil): nama lengkap, username terkunci, email
  * untuk tautan lupa PIN, dan nomor HP lewat `PATCH /auth/me`. Hanya field
  * yang berubah yang dikirim. "Tersimpan" baru tampil setelah server menjawab.
- * Foto belum bisa diganti karena belum ada API unggah foto, jadi yang tampil
- * huruf depan nama.
+ * Mengganti email membuka lembar PIN dulu (dan kode 2FA kalau aktif), karena
+ * server memintanya (review keamanan R9). Foto belum bisa diganti karena
+ * belum ada API unggah foto, jadi yang tampil huruf depan nama.
  */
-export function DataDiriCard({ user, onSave }: DataDiriCardProps) {
+export function DataDiriCard({ user, twoFactorEnabled, onSave }: DataDiriCardProps) {
   const { t } = useTranslation();
   const serverForm = profileFormFrom(user);
   const [base, setBase] = useState<ProfileForm>(serverForm);
   const [form, setForm] = useState<ProfileForm>(serverForm);
   const [showErrors, setShowErrors] = useState(false);
   const [state, dispatch] = useReducer(submitReducer, SUBMIT_IDLE);
+  const [reauthOpen, setReauthOpen] = useState(false);
 
   // New server values (a save here, or a reload) replace the form unless the
   // user is in the middle of editing it.
@@ -64,13 +70,10 @@ export function DataDiriCard({ user, onSave }: DataDiriCardProps) {
     dispatch({ type: "edited" });
   };
 
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (submitting || !hasChanges) return;
-    setShowErrors(true);
-    if (Object.keys(profileFormErrors(form)).length > 0) return;
+  /** Send the changes; `credentials` (PIN, code) only when the email changes. */
+  const save = async (credentials?: { current_pin: string; code?: string }) => {
     dispatch({ type: "submitted" });
-    const result = await onSave(changes);
+    const result = await onSave(credentials ? { ...changes, ...credentials } : changes);
     if (result.ok) {
       dispatch({ type: "confirmed" });
       // Show what the server stored (it trims the name, empties become null).
@@ -78,9 +81,24 @@ export function DataDiriCard({ user, onSave }: DataDiriCardProps) {
       setBase(saved);
       setForm(saved);
       setShowErrors(false);
+      setReauthOpen(false);
       return;
     }
     dispatch({ type: "rejected", error: classifyProfileSaveError(result.failure) });
+  };
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (submitting || !hasChanges) return;
+    setShowErrors(true);
+    if (Object.keys(profileFormErrors(form)).length > 0) return;
+    if (needsReauth(changes)) {
+      // The server asks for the PIN before changing the email.
+      dispatch({ type: "edited" });
+      setReauthOpen(true);
+      return;
+    }
+    await save();
   };
 
   const fieldError = (field: keyof ProfileForm) => {
@@ -204,7 +222,7 @@ export function DataDiriCard({ user, onSave }: DataDiriCardProps) {
           </div>
         </div>
 
-        {state.status === "failed" && state.error ? (
+        {state.status === "failed" && state.error && !reauthOpen ? (
           <div className="mt-4">
             <FormError>{t(`profil.error.${state.error}`)}</FormError>
           </div>
@@ -217,6 +235,21 @@ export function DataDiriCard({ user, onSave }: DataDiriCardProps) {
           </button>
         </div>
       </form>
+
+      {reauthOpen ? (
+        <EmailReauthSheet
+          newEmail={changes.email ?? null}
+          hasOldEmail={Boolean(user.email)}
+          twoFactorEnabled={twoFactorEnabled}
+          submitting={submitting}
+          error={state.status === "failed" ? state.error : null}
+          onClose={() => {
+            setReauthOpen(false);
+            dispatch({ type: "edited" });
+          }}
+          onConfirm={(credentials) => void save(credentials)}
+        />
+      ) : null}
     </section>
   );
 }

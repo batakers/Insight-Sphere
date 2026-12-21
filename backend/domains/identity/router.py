@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from core.database import get_db
 from core.exceptions import APIException, get_language
 from core.rate_limit import limiter
-from domains.identity import mirror_service, service, schemas
+from domains.identity import account_security, mirror_service, service, schemas
 from domains.identity.constants import ADMIN_OWNER_ROLES, ROLE_ADMIN
 from domains.identity.models import LoginStatus, User
 from core.security import ACCESS_TOKEN_TYPE, get_current_user, require_owner_or_admin
@@ -45,6 +45,8 @@ def _issue_access_token(user: User) -> dict:
         "store_nbr": user.store_nbr,
         # Bedakan dari challenge 2FA; dicek di core.security.get_current_user_payload.
         "type": ACCESS_TOKEN_TYPE,
+        # Versi sesi: naik saat PIN atau 2FA berubah (account_security).
+        "ver": account_security.token_version(user),
     }
     access_token = service.create_access_token(
         data=token_data, expires_delta=access_token_expires
@@ -179,10 +181,16 @@ def read_users_me(current_user: schemas.UserResponse = Depends(get_current_user)
 @router.patch("/me", response_model=schemas.UserResponse)
 def update_users_me(
     payload: schemas.SelfProfileUpdate,
+    background_tasks: BackgroundTasks,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    return service.update_self_profile(db, current_user, payload)
+    old_email = current_user.email
+    user = service.update_self_profile(db, current_user, payload)
+    # Email diganti (sudah dikonfirmasi dengan PIN): kabari alamat lama.
+    if old_email and user.email != old_email and service.normalize_email(old_email) != user.email:
+        background_tasks.add_task(account_security.send_email_changed_notice, old_email, user.email)
+    return user
 
 # ----------------------------------------------------------------
 # Mirror Mode (Mode Cermin) — admin server-side session + audit log
@@ -409,7 +417,7 @@ def reset_password(
 
 @router.post(
     "/change-password",
-    response_model=schemas.GenericMessage,
+    response_model=schemas.SessionRenewed,
     summary="Ubah PIN sendiri (authenticated)",
 )
 def change_password(
@@ -423,7 +431,8 @@ def change_password(
     if payload.current_pin == payload.new_pin:
         raise APIException(status.HTTP_400_BAD_REQUEST, "auth.pin_must_differ", lang=lang)
     service.update_user_pin(db, current_user, payload.new_pin)
-    return {"message": "PIN berhasil diubah."}
+    # Sesi lain keluar; sesi yang mengganti PIN mendapat token versi baru.
+    return {"message": "PIN berhasil diubah.", **_issue_access_token(current_user)}
 
 
 # ============================================================
@@ -452,17 +461,18 @@ def two_factor_setup_verify(
     db: Session = Depends(get_db),
 ):
     backup_codes = service.setup_2fa_verify(
-        db, current_user, secret=payload.secret, code=payload.code,
+        db, current_user, setup_token=payload.setup_token, code=payload.code, pin=payload.pin,
     )
     return {
         "message": "2FA enabled. Simpan backup codes berikut di tempat aman — tidak ditampilkan ulang.",
         "backup_codes": backup_codes,
+        **_issue_access_token(current_user),
     }
 
 
 @router.post(
     "/2fa/disable",
-    response_model=schemas.GenericMessage,
+    response_model=schemas.SessionRenewed,
     summary="Disable 2FA (wajib verify PIN + valid TOTP/backup code)",
 )
 def two_factor_disable(
@@ -471,7 +481,7 @@ def two_factor_disable(
     db: Session = Depends(get_db),
 ):
     service.disable_2fa(db, current_user, pin=payload.pin, code=payload.code)
-    return {"message": "2FA berhasil dinonaktifkan."}
+    return {"message": "2FA berhasil dinonaktifkan.", **_issue_access_token(current_user)}
 
 
 # ============================================================

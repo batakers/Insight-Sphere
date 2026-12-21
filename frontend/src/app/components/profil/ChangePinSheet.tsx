@@ -141,6 +141,8 @@ export function ChangePinSheet({ onClose, onSubmit, onChanged }: ChangePinSheetP
           ))}
         </ul>
 
+        <div className={PROFIL.box}>{t("profil.session.others_out")}</div>
+
         {state.error ? <FormError id={errorId}>{t(`profil.error.${state.error}`)}</FormError> : null}
       </form>
     </ProfilSheet>

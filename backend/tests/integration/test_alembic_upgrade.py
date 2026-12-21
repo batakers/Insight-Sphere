@@ -31,7 +31,7 @@ TEST_DB_NAME = os.environ.get(
     "INTEGRATION_ALEMBIC_DATABASE_NAME",
     "insightsphere_test_alembic",
 )
-HEAD_REVISION = "a7b8c9d0e1f2"
+HEAD_REVISION = "d9e8f7a6b5c4"
 PRE_BRANCH_IDENTITY_REVISION = "e5f6a7b8c9d0"
 BRANCH_IDENTITY_REVISION = "f6a7b8c9d0e1"
 

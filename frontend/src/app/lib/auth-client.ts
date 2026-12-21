@@ -10,6 +10,7 @@
  */
 
 import { ApiError } from "./api";
+import { errorDetailMessage } from "./error-detail";
 import type { UserRole as BackendRole } from "@/app/domain/constants";
 export type { UserRole as BackendRole } from "@/app/domain/constants";
 
@@ -42,6 +43,10 @@ export interface UpdateMeRequest {
   phone?: string | null;
   position?: string | null;
   avatar_url?: string | null;
+  /** Needed when the email changes (security review R9); never stored. */
+  current_pin?: string;
+  /** 6-digit or backup code, when 2FA is on and the email changes. */
+  code?: string;
 }
 
 export interface LoginSuccess {
@@ -92,11 +97,8 @@ async function requestJson<T>(
   const data = await resp.json().catch(() => ({}));
 
   if (!resp.ok) {
-    throw new ApiError(
-      resp.status,
-      data.detail || `Request failed: ${resp.status}`,
-      data
-    );
+    // A 422 `detail` is a list of field errors; show its first message, not "[object Object]".
+    throw new ApiError(resp.status, errorDetailMessage(data.detail, `Request failed: ${resp.status}`), data);
   }
 
   return data as T;
@@ -221,6 +223,8 @@ export interface TwoFactorSetupInitResponse {
   qr_code_base64: string;
   issuer: string;
   account_name: string;
+  /** Signed 10-minute token holding this key; /verify only accepts the key from it. */
+  setup_token: string;
 }
 
 export interface TwoFactorEnableResponse {
@@ -249,8 +253,9 @@ export function twoFaSetupInit(): Promise<TwoFactorSetupInitResponse> {
 }
 
 export function twoFaSetupVerify(payload: {
-  secret: string;
+  setup_token: string;
   code: string;
+  pin: string;
 }): Promise<TwoFactorEnableResponse> {
   return postJson<TwoFactorEnableResponse>("/api/auth/2fa/setup/verify", payload);
 }

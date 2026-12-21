@@ -86,7 +86,7 @@ Status diperiksa pada 18 Desember 2026 dengan membaca kode dan menjalankan aplik
 | Laporan dan unduh CSV/XLSX | Jalan | Grafik bulanan, donat kategori, terlaris, tab stok, dan "kirim otomatis" masih data tetap (dicek 19 Des) |
 | Notifikasi | Jalan | Diperbarui tiap 30 detik |
 | Pengaturan Notifikasi dan AI | Mockup | Tombol "Simpan" di halaman Pengaturan tidak menyimpan. Belum ada tabel atau API pengaturan sama sekali, baik untuk toko, struk, notifikasi, AI, maupun WhatsApp |
-| Profil: data diri, Ganti PIN, verifikasi 2 langkah, riwayat masuk | Jalan | Dicoba 21 Des di aplikasi dengan backend dan database lokal (R9), dengan akun uji yang dihapus lagi: data diri tersimpan di `users`, PIN baru cocok dengan `pin_hash`, 2FA aktif lalu mati lagi (`two_factor_enabled`, kunci, dan kode cadangan ikut kosong), dan riwayat masuk menampilkan baris `login_activities` dengan perangkat dari browser. Foto profil dan "Persetujuan kamu hari ini" belum tampil karena API-nya belum ada. IP di riwayat masih alamat server Next sampai baris "Batas percobaan login" diperbaiki. Mengganti email belum meminta PIN (lihat Hasilnya R9) |
+| Profil: data diri, Ganti PIN, verifikasi 2 langkah, riwayat masuk | Jalan | Dicoba 21 Des di aplikasi dengan backend dan database lokal (R9), dengan akun uji yang dihapus lagi: data diri tersimpan di `users`, PIN baru cocok dengan `pin_hash`, 2FA aktif lalu mati lagi (`two_factor_enabled`, kunci, dan kode cadangan ikut kosong), dan riwayat masuk menampilkan baris `login_activities` dengan perangkat dari browser. Perbaikan review keamanan (ganti email dengan PIN, aktivasi 2FA dengan setup token dan PIN, sesi lain keluar setelah PIN atau 2FA berubah, kode TOTP sekali pakai) juga dicoba di aplikasi dengan database uji sementara (lihat Hasilnya R9). Foto profil dan "Persetujuan kamu hari ini" belum tampil karena API-nya belum ada. Kolom IP di riwayat menampilkan alamat server Next sampai PR `fix/login-rate-limit` digabung |
 | Prediksi Stok | Jalan | Kosong sampai batch AI dijalankan |
 | Penjelasan AI, What-If, pelatihan di MLOps | Mockup | MLOps tetap kosong walau batch sudah jalan: backend menyimpan nama metrik huruf besar (MAE, WAPE), halaman mencari huruf kecil (accuracy, mape) |
 | Penjualan saat offline | Mockup | API sinkronisasi ada, kasir belum memakainya |
@@ -672,11 +672,21 @@ Dikerjakan sebelum sisa Tahap 1. Desain disepakati dulu, baru kodenya dikerjakan
         - "Ganti foto": belum ada API unggah foto, jadi yang tampil huruf depan nama;
         - "diubah 1 Des" di baris PIN: belum ada kolom waktu ganti PIN;
         - kalimat "untuk menyetujui diskon atau refund" di baris PIN: PIN atasan di kasir belum ada.
+      - Perbaikan dari review keamanan (21 Des 2026). Batas percobaan dan pesan error yang sama untuk PIN dan kode dikerjakan PR `fix/login-rate-limit`, bukan di sini:
+        - Ganti email: `PATCH /auth/me` meminta PIN sekarang (`current_pin`), ditambah kode dari aplikasi atau kode cadangan kalau 2FA aktif, sebelum email berubah atau dikosongkan. Gagal karena apa pun dijawab sama (401). Keduanya tidak disimpan. Alamat lama mendapat email pemberitahuan lewat jalur yang sama dengan Lupa PIN (di lokal hanya dicatat di log). Di Profil, mengganti email membuka lembar PIN dulu. Sebelumnya pencuri sesi bisa mengganti email lalu memakai Lupa PIN.
+        - Lanjutan: alamat baru belum dikonfirmasi lewat tautan sebelum dipakai untuk Lupa PIN.
+        - Aktivasi 2FA: `init` memberi setup token bertanda tangan (`purpose` "2fa_setup", berisi kunci, berlaku 10 menit). `verify` hanya memakai kunci dari token itu, untuk akun yang sama, ditambah PIN; kunci kiriman browser diabaikan. Token itu tidak bisa dipakai sebagai sesi. Langkah 2 di Profil meminta kode dan PIN. Sebelumnya `verify` tanpa `init`, dengan kunci pilihan sendiri, diterima.
+        - Sesi: access token membawa `ver` (= kolom baru `users.token_version`). Ganti PIN, atur PIN baru dari tautan, serta menyalakan dan mematikan 2FA menaikkan versinya, jadi sesi lain dan `/auth/refresh` dengan token lama ditolak 401. Sesi yang mengubah mendapat token baru: proxy Next memasangnya sebagai cookie dan tidak meneruskannya ke browser (`src/app/lib/session-renewal.ts`). Token tanpa `ver` dihitung 0, jadi tidak ada yang keluar saat rilis. Layar menulis "Perangkat lain akan keluar."
+        - Kode TOTP sekali pakai: langkah waktu kode terakhir disimpan di `users.last_totp_step`, dan kode di langkah itu atau sebelumnya ditolak untuk langkah 2FA saat masuk, mematikan 2FA, dan ganti email. Kode cadangan tetap sekali pakai.
+        - Validasi: `full_name: null` ditolak, `position` paling banyak 100 karakter, `avatar_url` hanya `https:` (paling panjang 2048) atau gambar PNG, JPEG, WebP, atau GIF kecil sebagai data URL (paling panjang 200.000 karakter, SVG ditolak). PIN baru 4–6 angka juga di Atur PIN baru, akun baru, dan Terima undangan.
+        - Email disimpan huruf kecil dan dicari tanpa beda huruf besar. Revisi Alembic `d9e8f7a6b5c4` menambah `token_version`, `last_totp_step`, dan indeks unik `lower(email)`. Kalau ada email kembar yang hanya beda huruf besar, migrasi berhenti tanpa mengubah apa pun (cek dengan query di lampiran "Cek email kembar"). PR keamanan #23 menambah revisi `b8c9d0e1f2a3` di atas `a7b8c9d0e1f2`; kalau PR itu masuk lebih dulu, `down_revision` revisi ini diganti ke `b8c9d0e1f2a3` saat digabung.
+        - Dicoba 21 Des di aplikasi dengan database uji sementara (dihapus lagi): ganti email meminta PIN (PIN salah ditolak, email tersimpan huruf kecil, alamat lama mendapat pemberitahuan di log email), langkah 2 aktivasi 2FA meminta PIN, dan setelah 2FA aktif, PIN diganti, dan 2FA mati, sesi yang mengubah tetap masuk sementara `token_version` naik. Tab Profil di Pengaturan tampil tanpa isian.
+        - Tab "Profil & Akun" di Pengaturan sekarang hanya menampilkan data diri dengan tautan ke Profil, jadi hanya ada satu form. Form lamanya mengirim semua isian sekaligus, gagal untuk email ber-domain `.local` atau `.test`, dan menampilkan "[object Object]" untuk error 422. Test `hardcode-p1` disesuaikan satu baris (nama dari akun yang masuk, bukan input tersembunyi), tidak dihapus. Pesan error `auth-client` sekarang membaca daftar error 422.
+        - Lainnya: alamat sementara file "Unduh .txt" dilepas sedetik kemudian (satu-satunya `setTimeout` di Profil), judul riwayat menyebut jumlah baris yang tampil, dan batas `limit` proxy riwayat dipindah ke `src/app/lib/login-history-limit.ts` dengan test.
       - Catatan:
-        - Tab "Profil & Akun" di Pengaturan masih punya form data diri sendiri dan log aktivitas contoh. Tab itu dijaga test `hardcode-p1`, jadi dibiarkan sampai Pengaturan didesain ulang.
-        - Mengganti email belum meminta PIN. Orang yang memegang sesi orang lain bisa mengganti email lalu memakai Lupa PIN. Usulan: minta PIN sekarang saat email diganti, di PR keamanan bersama baris "Batas percobaan login".
-        - IP di riwayat masuk masih alamat server Next (127.0.•.• di lokal) sampai PR keamanan itu.
-        - Test: `tests/ui/r9-profil.test.mjs` untuk aturan murni (perangkat, IP, hasil, waktu WIB, PIN, kunci per 4 huruf, langkah 2FA, pesan error) dan sumber (kunci dan kode tidak disimpan atau dicatat, sukses hanya setelah server menjawab). Backend: `tests/domains/test_identity_self_profile.py`.
+        - Kolom IP di riwayat masuk menampilkan alamat server Next (127.0.•.• di lokal) sampai PR `fix/login-rate-limit` digabung.
+        - Batas percobaan untuk PIN di ganti email dan aktivasi 2FA ikut PR `fix/login-rate-limit`.
+        - Test: `tests/ui/r9-profil.test.mjs` untuk aturan murni (perangkat, IP, hasil, waktu WIB, PIN, kunci per 4 huruf, langkah 2FA, konfirmasi ganti email, pesan error, `limit` riwayat) dan sumber (kunci dan kode tidak disimpan atau dicatat, sukses hanya setelah server menjawab, cookie sesi diperbarui). Backend: `tests/domains/test_identity_self_profile.py`, `tests/domains/test_account_security.py`, dan `tests/integration/test_alembic_session_version.py` (PostgreSQL).
   - Papan yang dipasang di tahap lain, bersama PR yang menyambungkan datanya:
 
     | Papan atau bagian papan | Dipasang di |
@@ -790,3 +800,19 @@ SELECT DISTINCT n FROM (
 WHERE n NOT IN (SELECT store_nbr FROM branches)
 ORDER BY n;
 ```
+
+
+## Lampiran — Cek email kembar sebelum revisi `d9e8f7a6b5c4`
+
+Revisi Alembic `d9e8f7a6b5c4` (review keamanan R9) menyimpan email dengan huruf kecil dan membuat indeks unik `lower(email)`. Kalau ada dua akun yang emailnya hanya beda huruf besar atau spasi di ujung, migrasi berhenti tanpa mengubah apa pun. Query ini hanya membaca:
+
+```sql
+-- Email yang dipakai lebih dari satu akun bila huruf besar dan spasi diabaikan.
+SELECT NULLIF(lower(btrim(email)), '') AS email_sama, array_agg(username) AS akun
+FROM users
+WHERE NULLIF(lower(btrim(email)), '') IS NOT NULL
+GROUP BY 1
+HAVING count(*) > 1;
+```
+
+Kalau hasilnya tidak kosong, ganti atau kosongkan email salah satu akun di tiap baris (lewat halaman Pengguna atau SQL), lalu ulangi migrasi.

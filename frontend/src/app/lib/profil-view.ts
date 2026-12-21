@@ -10,10 +10,13 @@
  *     Windows"), the IP cut to its first two parts, and the result in words.
  *   - PIN: 4–6 ASCII digits, typed twice, and different from the current PIN
  *     (backend `ChangePasswordRequest`, R9).
- *   - 2FA: the key from `/auth/2fa/setup/init` and the 10 backup codes from
- *     `/auth/2fa/setup/verify` live only in the setup sheet's reducer state.
- *     Closing the sheet drops them; the codes cannot be closed before the
- *     user says they saved them.
+ *   - 2FA: the key and setup token from `/auth/2fa/setup/init` and the 10
+ *     backup codes from `/auth/2fa/setup/verify` live only in the setup
+ *     sheet's reducer state. Step 2 sends the setup token, the code, and the
+ *     current PIN (never the key). Closing the sheet drops them; the codes
+ *     cannot be closed before the user says they saved them.
+ *   - Changing the email asks for the current PIN (and a 2FA code when 2FA is
+ *     on) before saving (security review R9).
  *   - Errors are mapped from the HTTP status (and backend text where the
  *     status is shared) to a code with its own i18n message, never shown as
  *     raw backend text. A "saved" state comes only from a server answer.
@@ -290,12 +293,14 @@ export type TwoFactorSetupState =
   | { step: "closed" }
   | { step: "loading" }
   | { step: "loadFailed"; error: ProfilErrorCode }
-  | { step: "scan"; secret: string; qrCodeBase64: string }
+  | { step: "scan"; secret: string; qrCodeBase64: string; setupToken: string }
   | {
       step: "verify";
       secret: string;
       qrCodeBase64: string;
+      setupToken: string;
       code: string;
+      pin: string;
       submitting: boolean;
       error: ProfilErrorCode | null;
     }
@@ -303,11 +308,12 @@ export type TwoFactorSetupState =
 
 export type TwoFactorSetupEvent =
   | { type: "opened" }
-  | { type: "loaded"; secret: string; qrCodeBase64: string }
+  | { type: "loaded"; secret: string; qrCodeBase64: string; setupToken: string }
   | { type: "loadFailed"; error: ProfilErrorCode }
   | { type: "next" }
   | { type: "back" }
   | { type: "codeChanged"; code: string }
+  | { type: "pinChanged"; pin: string }
   | { type: "submitted" }
   | { type: "rejected"; error: ProfilErrorCode }
   | { type: "enabled"; backupCodes: readonly string[] }
@@ -318,8 +324,9 @@ export const TWO_FACTOR_SETUP_CLOSED: TwoFactorSetupState = Object.freeze({ step
 
 /**
  * The 3-step activation: 1. scan the QR or type the key, 2. enter the 6-digit
- * code, 3. save the 10 backup codes. Events that do not fit the current step
- * return the same state (a late server answer after closing is ignored).
+ * code and the current PIN, 3. save the 10 backup codes. Events that do not
+ * fit the current step return the same state (a late server answer after
+ * closing is ignored). An expired setup token starts over with a new key.
  */
 export function twoFactorSetupReducer(state: TwoFactorSetupState, event: TwoFactorSetupEvent): TwoFactorSetupState {
   if (event.type === "closed") {
@@ -334,7 +341,7 @@ export function twoFactorSetupReducer(state: TwoFactorSetupState, event: TwoFact
       return event.type === "opened" ? { step: "loading" } : state;
     case "loading":
       if (event.type === "loaded") {
-        return { step: "scan", secret: event.secret, qrCodeBase64: event.qrCodeBase64 };
+        return { step: "scan", secret: event.secret, qrCodeBase64: event.qrCodeBase64, setupToken: event.setupToken };
       }
       if (event.type === "loadFailed") return { step: "loadFailed", error: event.error };
       return state;
@@ -344,19 +351,28 @@ export function twoFactorSetupReducer(state: TwoFactorSetupState, event: TwoFact
         step: "verify",
         secret: state.secret,
         qrCodeBase64: state.qrCodeBase64,
+        setupToken: state.setupToken,
         code: "",
+        pin: "",
         submitting: false,
         error: null,
       };
     case "verify":
       switch (event.type) {
         case "back":
-          return state.submitting ? state : { step: "scan", secret: state.secret, qrCodeBase64: state.qrCodeBase64 };
+          // The PIN is not kept when going back to the QR.
+          return state.submitting
+            ? state
+            : { step: "scan", secret: state.secret, qrCodeBase64: state.qrCodeBase64, setupToken: state.setupToken };
         case "codeChanged":
           return { ...state, code: sanitizeCode(event.code, "totp"), error: null };
+        case "pinChanged":
+          return { ...state, pin: sanitizePin(event.pin), error: null };
         case "submitted":
           return { ...state, submitting: true, error: null };
         case "rejected":
+          // The setup token expired: start over with a new key ("Coba lagi").
+          if (event.error === "setup_expired") return { step: "loadFailed", error: event.error };
           return { ...state, submitting: false, error: event.error };
         case "enabled":
           // The key is not needed any more: only the backup codes are kept.
@@ -383,7 +399,7 @@ export function canCloseSetup(state: TwoFactorSetupState): boolean {
 }
 
 export function canVerifySetup(state: TwoFactorSetupState): boolean {
-  return state.step === "verify" && !state.submitting && isCompleteCode(state.code, "totp");
+  return state.step === "verify" && !state.submitting && isCompleteCode(state.code, "totp") && isValidPin(state.pin);
 }
 
 /** Text of "Unduh .txt": a title line, then one code per line. */
@@ -448,6 +464,27 @@ export interface ProfileChanges {
   phone?: string | null;
 }
 
+/** What `PATCH /auth/me` receives: the changes, plus the confirmation when the email changes. */
+export interface ProfileSaveRequest extends ProfileChanges {
+  current_pin?: string;
+  code?: string;
+}
+
+/**
+ * Changing (or clearing) the email needs the current PIN first: a stolen
+ * session could otherwise set its own address and use Lupa PIN (security
+ * review R9). Name and phone do not.
+ */
+export function needsReauth(changes: ProfileChanges): boolean {
+  return "email" in changes;
+}
+
+/** The email confirmation sheet: the PIN, plus a 6-digit or backup code when 2FA is on. */
+export function canConfirmReauth(pin: string, code: string, twoFactorEnabled: boolean): boolean {
+  if (!isValidPin(pin)) return false;
+  return !twoFactorEnabled || isCompleteCode(code, "totp") || isCompleteCode(code, "backup");
+}
+
 /** Only the fields that changed (PATCH). Empty email and phone are sent as null. */
 export function profileChanges(original: ProfileForm, form: ProfileForm): ProfileChanges {
   const changes: ProfileChanges = {};
@@ -502,6 +539,8 @@ export const PROFIL_ERROR_CODES = [
   "invalid_pin",
   "wrong_pin",
   "wrong_code",
+  "reauth_failed",
+  "setup_expired",
   "already_enabled",
   "not_enabled",
   "email_taken",
@@ -537,6 +576,14 @@ function invalidFields(detail: unknown): string[] {
   });
 }
 
+/**
+ * A 401 that means the session itself is gone (proxy without a cookie, or a
+ * token the backend no longer accepts), not a wrong PIN or code.
+ */
+function isSessionError(detail: unknown): boolean {
+  return /not authenticated|could not validate credentials|invalid auth credentials/i.test(detailText(detail));
+}
+
 /** Mode Cermin, offline, and server down: the same for every call. */
 function commonError(failure: ServerFailure): ProfilErrorCode | null {
   if (failure.status === 403 && failure.code === "MIRROR_READ_ONLY") return "read_only";
@@ -548,19 +595,24 @@ function commonError(failure: ServerFailure): ProfilErrorCode | null {
 export function classifyChangePinError(failure: ServerFailure): ProfilErrorCode {
   const common = commonError(failure);
   if (common) return common;
-  if (failure.status === 401) return /PIN/i.test(detailText(failure.detail)) ? "wrong_current_pin" : "session";
+  if (failure.status === 401) return isSessionError(failure.detail) ? "session" : "wrong_current_pin";
   if (failure.status === 400) return "same_pin";
   if (failure.status === 422) return "invalid_pin";
   return "server";
 }
 
-/** `POST /auth/2fa/setup/init` and `/verify`. */
+/** `POST /auth/2fa/setup/init` and `/verify` (setup token, code, and PIN). */
 export function classifySetupError(failure: ServerFailure): ProfilErrorCode {
   const common = commonError(failure);
   if (common) return common;
-  if (failure.status === 400) return /already/i.test(detailText(failure.detail)) ? "already_enabled" : "wrong_code";
+  const text = detailText(failure.detail);
+  if (failure.status === 400) {
+    if (/already/i.test(text)) return "already_enabled";
+    if (/setup/i.test(text)) return "setup_expired";
+    return "wrong_code";
+  }
   if (failure.status === 422) return "wrong_code";
-  if (failure.status === 401) return "session";
+  if (failure.status === 401) return isSessionError(failure.detail) ? "session" : "wrong_pin";
   return "server";
 }
 
@@ -570,9 +622,11 @@ export function classifyDisableError(failure: ServerFailure): ProfilErrorCode {
   if (common) return common;
   const text = detailText(failure.detail);
   if (failure.status === 401) {
+    if (isSessionError(failure.detail)) return "session";
     if (/PIN/i.test(text)) return "wrong_pin";
     if (/code/i.test(text)) return "wrong_code";
-    return "session";
+    // The security PR answers a wrong PIN and a wrong code the same way.
+    return "reauth_failed";
   }
   if (failure.status === 400) return /not enabled/i.test(text) ? "not_enabled" : "invalid_input";
   if (failure.status === 422) return "invalid_input";
@@ -591,6 +645,6 @@ export function classifyProfileSaveError(failure: ServerFailure): ProfilErrorCod
     if (fields.includes("full_name")) return "invalid_name";
     return "invalid_input";
   }
-  if (failure.status === 401) return "session";
+  if (failure.status === 401) return isSessionError(failure.detail) ? "session" : "reauth_failed";
   return "server";
 }

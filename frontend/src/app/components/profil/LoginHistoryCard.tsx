@@ -101,7 +101,9 @@ export function LoginHistoryCard({ rows, loading, failed }: LoginHistoryCardProp
         <h2 id="profil-history-title" className={PROFIL.cardTitle}>
           {t("profil.history.title")}
         </h2>
-        {rows && rows.length > 0 ? <span className={PROFIL.cardNote}>{t("profil.history.latest")}</span> : null}
+        {rows && rows.length > 0 ? (
+          <span className={PROFIL.cardNote}>{t("profil.history.latest", { count: rows.length })}</span>
+        ) : null}
       </div>
       {body}
     </section>

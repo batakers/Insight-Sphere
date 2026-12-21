@@ -12,6 +12,8 @@ const root = fileURLToPath(new URL("../..", import.meta.url));
 const read = (path) => readFileSync(join(root, path), "utf8");
 
 const view = await import("../../src/app/lib/profil-view.ts");
+const historyLimit = await import("../../src/app/lib/login-history-limit.ts");
+const errorDetail = await import("../../src/app/lib/error-detail.ts");
 
 /* ------------------------------------------------------------------ */
 /* Riwayat masuk: perangkat, IP, hasil, waktu WIB                      */
@@ -187,6 +189,7 @@ test("R9 Ganti PIN errors map to clear messages", () => {
   assert.equal(f(401, "Current PIN is incorrect"), "wrong_current_pin");
   assert.equal(f(401, "Not authenticated"), "session");
   assert.equal(f(401, "Could not validate credentials"), "session");
+  assert.equal(f(401, "Verification failed"), "wrong_current_pin", "a generic message is still the PIN");
   assert.equal(f(400, "PIN baru harus berbeda dari PIN saat ini"), "same_pin");
   assert.equal(f(422, [{ loc: ["body", "new_pin"], msg: "x", type: "x" }]), "invalid_pin");
   assert.equal(f(403, "Mode Cermin", "MIRROR_READ_ONLY"), "read_only");
@@ -221,6 +224,7 @@ test("R9 2FA code: 6 digits, or an 8-character backup code to turn it off", () =
 
 const SECRET = "JBSWY3DPEHPK3PXP";
 const QR = "iVBORw0KGgo=";
+const SETUP_TOKEN = "eyJhbGciOiJIUzI1NiJ9.setup.signature";
 const CODES = ["A1B2C3D4", "E5F6A7B8", "C9D0E1F2", "A3B4C5D6", "E7F8A9B0", "C1D2E3F4", "A5B6C7D8", "E9F0A1B2", "C3D4E5F6", "A7B8C9D0"];
 
 test("R9 2FA setup: scan, enter the code, then save the backup codes", () => {
@@ -232,8 +236,8 @@ test("R9 2FA setup: scan, enter the code, then save the backup codes", () => {
   assert.equal(state.step, "loading");
   assert.equal(view.setupStepNumber(state), 1);
 
-  state = reduce(state, { type: "loaded", secret: SECRET, qrCodeBase64: QR });
-  assert.deepEqual(state, { step: "scan", secret: SECRET, qrCodeBase64: QR });
+  state = reduce(state, { type: "loaded", secret: SECRET, qrCodeBase64: QR, setupToken: SETUP_TOKEN });
+  assert.deepEqual(state, { step: "scan", secret: SECRET, qrCodeBase64: QR, setupToken: SETUP_TOKEN });
   assert.equal(view.setupStepNumber(state), 1);
 
   state = reduce(state, { type: "next" });
@@ -248,11 +252,14 @@ test("R9 2FA setup: scan, enter the code, then save the backup codes", () => {
   assert.equal(state.submitting, false);
   assert.equal(state.error, "wrong_code");
   assert.equal(state.secret, SECRET, "a wrong code keeps the key for the next try");
+  assert.equal(state.setupToken, SETUP_TOKEN);
 
   state = reduce(state, { type: "enabled", backupCodes: CODES });
   assert.deepEqual(state, { step: "codes", backupCodes: CODES, saved: false });
   assert.equal("secret" in state, false, "the key is dropped once 2FA is on");
   assert.equal("qrCodeBase64" in state, false);
+  assert.equal("setupToken" in state, false);
+  assert.equal("pin" in state, false, "the PIN is dropped too");
   assert.equal(view.setupStepNumber(state), 3);
 });
 
@@ -275,29 +282,57 @@ test("R9 2FA setup: backup codes cannot be closed before 'Saya sudah menyimpan'"
 test("R9 2FA setup: closing early clears the key", () => {
   const reduce = view.twoFactorSetupReducer;
   for (const state of [
-    { step: "scan", secret: SECRET, qrCodeBase64: QR },
-    { step: "verify", secret: SECRET, qrCodeBase64: QR, code: "123", submitting: false, error: null },
+    { step: "scan", secret: SECRET, qrCodeBase64: QR, setupToken: SETUP_TOKEN },
+    {
+      step: "verify", secret: SECRET, qrCodeBase64: QR, setupToken: SETUP_TOKEN,
+      code: "123", pin: "4826", submitting: false, error: null,
+    },
     { step: "loading" },
     { step: "loadFailed", error: "network" },
   ]) {
     const closed = reduce(state, { type: "closed" });
     assert.deepEqual(closed, { step: "closed" }, state.step);
     assert.equal(JSON.stringify(closed).includes(SECRET), false);
+    assert.equal(JSON.stringify(closed).includes(SETUP_TOKEN), false);
   }
   // A late answer after closing does not bring the key back.
-  assert.deepEqual(reduce({ step: "closed" }, { type: "loaded", secret: SECRET, qrCodeBase64: QR }), { step: "closed" });
+  assert.deepEqual(
+    reduce({ step: "closed" }, { type: "loaded", secret: SECRET, qrCodeBase64: QR, setupToken: SETUP_TOKEN }),
+    { step: "closed" },
+  );
   assert.deepEqual(reduce({ step: "closed" }, { type: "enabled", backupCodes: CODES }), { step: "closed" });
 });
 
-test("R9 2FA setup: the typed code is kept in the verify step only", () => {
+test("R9 2FA setup: step 2 needs the code and the current PIN", () => {
   const reduce = view.twoFactorSetupReducer;
-  let state = { step: "verify", secret: SECRET, qrCodeBase64: QR, code: "", submitting: false, error: "wrong_code" };
+  let state = {
+    step: "verify", secret: SECRET, qrCodeBase64: QR, setupToken: SETUP_TOKEN,
+    code: "", pin: "", submitting: false, error: "wrong_code",
+  };
   state = reduce(state, { type: "codeChanged", code: "12a345 6" });
   assert.equal(state.code, "123456");
   assert.equal(state.error, null, "typing clears the old error");
+  assert.equal(view.canVerifySetup(state), false, "no PIN yet");
+  state = reduce(state, { type: "pinChanged", pin: "48a26" });
+  assert.equal(state.pin, "4826");
   assert.equal(view.canVerifySetup(state), true);
   assert.equal(view.canVerifySetup({ ...state, code: "12345" }), false);
+  assert.equal(view.canVerifySetup({ ...state, pin: "482" }), false);
   assert.equal(view.canVerifySetup({ ...state, submitting: true }), false);
+  // Going back to the QR keeps the token but forgets the PIN.
+  const back = reduce(state, { type: "back" });
+  assert.deepEqual(back, { step: "scan", secret: SECRET, qrCodeBase64: QR, setupToken: SETUP_TOKEN });
+});
+
+test("R9 2FA setup: an expired setup token starts over and forgets the key", () => {
+  const reduce = view.twoFactorSetupReducer;
+  const verify = {
+    step: "verify", secret: SECRET, qrCodeBase64: QR, setupToken: SETUP_TOKEN,
+    code: "123456", pin: "4826", submitting: true, error: null,
+  };
+  const expired = reduce(verify, { type: "rejected", error: "setup_expired" });
+  assert.deepEqual(expired, { step: "loadFailed", error: "setup_expired" });
+  assert.equal(reduce(expired, { type: "opened" }).step, "loading", "Coba lagi asks for a new key");
 });
 
 test("R9 2FA setup and turn-off errors", () => {
@@ -306,6 +341,8 @@ test("R9 2FA setup and turn-off errors", () => {
   assert.equal(setup(400, "Invalid 2FA code — make sure your device clock is accurate"), "wrong_code");
   assert.equal(setup(422, [{ loc: ["body", "code"], msg: "x", type: "x" }]), "wrong_code");
   assert.equal(setup(401, "Not authenticated"), "session");
+  assert.equal(setup(401, "PIN incorrect"), "wrong_pin");
+  assert.equal(setup(400, "2FA setup expired or invalid. Start the setup again."), "setup_expired");
   assert.equal(setup(403, "x", "MIRROR_READ_ONLY"), "read_only");
   assert.equal(setup(0, undefined), "network");
   assert.equal(setup(500, "x"), "server");
@@ -314,6 +351,9 @@ test("R9 2FA setup and turn-off errors", () => {
   assert.equal(off(401, "PIN incorrect"), "wrong_pin");
   assert.equal(off(401, "Invalid 2FA code"), "wrong_code");
   assert.equal(off(401, "Not authenticated"), "session");
+  assert.equal(off(401, "Could not validate credentials"), "session");
+  // The security PR answers wrong PIN and wrong code the same way.
+  assert.equal(off(401, "Verification failed"), "reauth_failed");
   assert.equal(off(400, "2FA is not enabled"), "not_enabled");
   assert.equal(off(422, [{ loc: ["body", "code"], msg: "x", type: "x" }]), "invalid_input");
   assert.equal(off(403, "x", "MIRROR_READ_ONLY"), "read_only");
@@ -381,8 +421,22 @@ test("R9 data diri checks match the backend rules", () => {
   assert.deepEqual(view.profileFormErrors({ ...ok, phone: "1".repeat(21) }), { phone: "invalid" });
 });
 
+test("R9 changing the email asks for the PIN first; name and phone do not", () => {
+  assert.equal(view.needsReauth({ email: "baru@example.com" }), true);
+  assert.equal(view.needsReauth({ email: null }), true, "clearing the email too");
+  assert.equal(view.needsReauth({ full_name: "Sari", phone: "0812 3456 7731" }), false);
+  assert.equal(view.needsReauth({}), false);
+  assert.equal(view.canConfirmReauth("4826", "", false), true);
+  assert.equal(view.canConfirmReauth("482", "", false), false);
+  assert.equal(view.canConfirmReauth("4826", "", true), false, "2FA accounts also need a code");
+  assert.equal(view.canConfirmReauth("4826", "123456", true), true);
+  assert.equal(view.canConfirmReauth("4826", "AB12CD34", true), true, "or a backup code");
+  assert.equal(view.canConfirmReauth("4826", "12345", true), false);
+});
+
 test("R9 data diri errors", () => {
   const f = (status, detail, code) => view.classifyProfileSaveError({ status, detail, code });
+  assert.equal(f(401, "Re-authentication failed"), "reauth_failed");
   assert.equal(f(409, "Email already registered to another user."), "email_taken");
   assert.equal(f(422, [{ loc: ["body", "email"], msg: "x", type: "x" }]), "invalid_email");
   assert.equal(f(422, [{ loc: ["body", "phone"], msg: "x", type: "x" }]), "invalid_phone");
@@ -410,6 +464,35 @@ test("R9 a save is confirmed only by the server", () => {
   }
 });
 
+test("R9 the login-history limit is a whole number from 1 to 100, else 20", () => {
+  const clamp = historyLimit.clampHistoryLimit;
+  assert.equal(clamp(null), 20);
+  assert.equal(clamp(""), 20);
+  assert.equal(clamp("abc"), 20);
+  assert.equal(clamp("1e3"), 20);
+  assert.equal(clamp("-5"), 20);
+  assert.equal(clamp("5&user_id=x"), 20);
+  assert.equal(clamp(" 7"), 20);
+  assert.equal(clamp("500"), 100);
+  assert.equal(clamp("0"), 1);
+  assert.equal(clamp("5"), 5);
+  assert.equal(clamp("100"), 100);
+});
+
+test("R9 a backend error detail becomes a readable message", () => {
+  const message = errorDetail.errorDetailMessage;
+  assert.equal(message("PIN incorrect", "fallback"), "PIN incorrect");
+  assert.equal(
+    message([{ loc: ["body", "email"], msg: "value is not a valid email address", type: "value_error" }], "fallback"),
+    "value is not a valid email address",
+  );
+  assert.equal(message({ message: "Cabang tidak valid", code: "CABANG_TIDAK_VALID" }, "fallback"), "Cabang tidak valid");
+  assert.equal(message([], "fallback"), "fallback");
+  assert.equal(message(undefined, "fallback"), "fallback");
+  assert.equal(message({ code: "X" }, "fallback"), "fallback");
+  assert.doesNotMatch(message([{ loc: ["body"], msg: { nested: true } }], "fallback"), /\[object Object\]/);
+});
+
 /* ------------------------------------------------------------------ */
 /* Route, menu, and proxies                                            */
 /* ------------------------------------------------------------------ */
@@ -427,6 +510,7 @@ const PROFIL_FILES = [
   "src/app/components/profil/ChangePinSheet.tsx",
   "src/app/components/profil/TwoFactorSetupSheet.tsx",
   "src/app/components/profil/TwoFactorDisableSheet.tsx",
+  "src/app/components/profil/EmailReauthSheet.tsx",
 ];
 const PROFIL_LIBS = ["src/app/lib/profil-view.ts", "src/app/lib/profil-ui.ts"];
 
@@ -473,7 +557,71 @@ test("R9 sign-in proxies pass the browser's user agent for the login history", (
 test("R9 the login-history proxy only forwards a whole number limit", () => {
   const source = read("app/api/auth/login-history/route.ts");
   assert.doesNotMatch(source, /limit=\$\{limit\}/);
-  assert.match(source, /clampHistoryLimit|Number\.parseInt/);
+  assert.match(source, /import \{ clampHistoryLimit \} from "@\/app\/lib\/login-history-limit"/);
+});
+
+test("R9 PIN and 2FA changes renew this session's cookie; other sessions sign out", () => {
+  // The backend raises the session version and answers with a new token for
+  // the session that made the change. The proxy sets it as the httpOnly
+  // cookie and never forwards the token to the browser.
+  const helper = read("src/app/lib/session-renewal.ts");
+  assert.match(helper, /setAuthCookie\(/);
+  assert.match(helper, /delete body\.access_token|access_token: _token/);
+  for (const path of [
+    "app/api/auth/change-password/route.ts",
+    "app/api/auth/2fa/setup/verify/route.ts",
+    "app/api/auth/2fa/disable/route.ts",
+  ]) {
+    assert.match(read(path), /renewSessionCookie\(/, path);
+  }
+  const i18n = read("src/app/i18n.tsx");
+  assert.match(i18n, /"profil\.session\.others_out": "Perangkat lain akan keluar\."/);
+  for (const path of [
+    "src/app/components/profil/ChangePinSheet.tsx",
+    "src/app/components/profil/TwoFactorSetupSheet.tsx",
+    "src/app/components/profil/TwoFactorDisableSheet.tsx",
+  ]) {
+    assert.match(read(path), /t\("profil\.session\.others_out"\)/, path);
+  }
+});
+
+test("R9 auth-client turns a list of validation errors into a message", () => {
+  const client = read("src/app/lib/auth-client.ts");
+  assert.match(client, /errorDetailMessage\(data\.detail/);
+  assert.doesNotMatch(client, /data\.detail \|\| `Request failed/);
+});
+
+test("R9 2FA activation sends the setup token, the code, and the PIN, never a key", () => {
+  const setup = read("src/app/components/profil/TwoFactorSetupSheet.tsx");
+  assert.match(setup, /verifySetup\(\{ setup_token: state\.setupToken, code: state\.code, pin: state\.pin \}\)/);
+  assert.doesNotMatch(setup, /verifySetup\(\{[^}]*secret/);
+  assert.match(setup, /autoComplete="current-password"/);
+  assert.match(read("src/app/lib/auth-client.ts"), /setup_token: string;\s*code: string;\s*pin: string;/);
+});
+
+test("R9 changing the email opens a PIN sheet before saving", () => {
+  const data = read("src/app/components/profil/DataDiriCard.tsx");
+  assert.match(data, /needsReauth\(changes\)/);
+  assert.match(data, /<EmailReauthSheet/);
+  const sheet = read("src/app/components/profil/EmailReauthSheet.tsx");
+  assert.match(sheet, /autoComplete="current-password"/);
+  assert.match(sheet, /autoComplete="one-time-code"/);
+  assert.match(sheet, /twoFactorEnabled/);
+  // The old address is only told when there was one.
+  assert.match(sheet, /hasOldEmail \? \{" "\} \+ t\("profil\.reauth\.note"\)|hasOldEmail \? ` \$\{t\("profil\.reauth\.note"\)\}`/);
+  assert.match(data, /hasOldEmail=\{Boolean\(user\.email\)\}/);
+});
+
+test("R9 the history header says how many rows it shows", () => {
+  assert.match(read("src/app/components/profil/LoginHistoryCard.tsx"), /t\("profil\.history\.latest", \{ count: rows\.length \}\)/);
+  const i18n = read("src/app/i18n.tsx");
+  assert.match(i18n, /"profil\.history\.latest": "\{count\} terakhir"/);
+});
+
+test("R9 Pengaturan's Profil tab is read-only and links to Profil (one form)", () => {
+  const panel = read("src/app/components/settings/ProfileSettingsPanel.tsx");
+  assert.match(panel, /NAV_PROFILE\.path/);
+  assert.doesNotMatch(panel, /updateMe|<input|type="file"|from "sonner"|toast\./);
 });
 
 /* ------------------------------------------------------------------ */
@@ -493,13 +641,17 @@ test("R9 the 2FA key and backup codes are never stored or logged", () => {
   const setup = read("src/app/components/profil/TwoFactorSetupSheet.tsx");
   assert.match(setup, /useReducer\(twoFactorSetupReducer/);
   assert.match(setup, /type: "closed"/);
-  assert.match(setup, /URL\.revokeObjectURL/, "the .txt download URL is released at once");
+  assert.match(setup, /setTimeout\(\(\) => URL\.revokeObjectURL\(url\), /, "the .txt download URL is released soon after");
 });
 
 test("R9 success appears only after the server answers", () => {
   for (const path of PROFIL_FILES) {
     const source = read(path);
-    assert.doesNotMatch(source, /setTimeout\(/, `${path} must not simulate a save`);
+    // One exception: the .txt download releases its object URL a moment later,
+    // after the browser started the download (security review R9).
+    const timeouts = [...source.matchAll(/setTimeout\(/g)].length;
+    const revokes = [...source.matchAll(/setTimeout\(\(\) => URL\.revokeObjectURL\(url\)/g)].length;
+    assert.equal(timeouts, revokes, `${path} must not simulate a save`);
     assert.doesNotMatch(source, /from "sonner"/, `${path}: messages are inline, after the server answers`);
     const confirmed = [...source.matchAll(/type: "confirmed"/g)].length;
     const guarded = [...source.matchAll(/if \(result\.ok\) \{\s*dispatch\(\{ type: "confirmed"/g)].length;
@@ -605,6 +757,7 @@ test("R9 every Profil string exists in i18n for ID and EN", () => {
   for (const code of view.PROFIL_ERROR_CODES) keys.add(`profil.error.${code}`);
   for (const result of view.HISTORY_RESULTS) keys.add(`profil.history.result.${result}`);
   for (const error of ["network", "session", "server", "history"]) keys.add(`profil.load_error.${error}`);
+  keys.add("profil.session.others_out");
   for (const error of ["fullName.required", "fullName.too_long", "email.invalid", "phone.invalid"]) {
     keys.add(`profil.data.error.${error}`);
   }

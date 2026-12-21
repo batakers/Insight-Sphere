@@ -5,7 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "@/app/lib/api";
 import * as authClient from "@/app/lib/auth-client";
 import type { BackendUser, TwoFactorEnableResponse, TwoFactorSetupInitResponse } from "@/app/lib/auth-client";
-import type { ProfileChanges, ServerFailure } from "@/app/lib/profil-view";
+import type { ProfileSaveRequest, ServerFailure } from "@/app/lib/profil-view";
 
 /** Query keys of the Profil page (R9). `["auth", "me"]` is the shell's copy. */
 export const PROFIL_ME_KEY = ["profil", "me"] as const;
@@ -33,12 +33,17 @@ async function run<T>(call: () => Promise<T>): Promise<ActionResult<T>> {
 }
 
 export interface ProfilActions {
-  saveProfile: (changes: ProfileChanges) => Promise<ActionResult<BackendUser>>;
+  /** Changes, plus `current_pin` (and `code`) when the email changes. */
+  saveProfile: (changes: ProfileSaveRequest) => Promise<ActionResult<BackendUser>>;
   changePin: (payload: { current_pin: string; new_pin: string }) => Promise<ActionResult<{ message: string }>>;
   /** The key and QR go straight back to the setup sheet; nothing is cached. */
   startTwoFactorSetup: () => Promise<ActionResult<TwoFactorSetupInitResponse>>;
   /** The backup codes go straight back to the setup sheet; nothing is cached. */
-  verifyTwoFactorSetup: (payload: { secret: string; code: string }) => Promise<ActionResult<TwoFactorEnableResponse>>;
+  verifyTwoFactorSetup: (payload: {
+    setup_token: string;
+    code: string;
+    pin: string;
+  }) => Promise<ActionResult<TwoFactorEnableResponse>>;
   disableTwoFactor: (payload: { pin: string; code: string }) => Promise<ActionResult<{ message: string }>>;
 }
 
@@ -49,7 +54,8 @@ export interface ProfilActions {
  * and the 2FA key and backup codes must live only in the sheet's state.
  * After a confirmed change the profile is put in (or reloaded into) both
  * the page cache and the shell's `["auth", "me"]`, so the sidebar name and
- * the 2FA status follow.
+ * the 2FA status follow. PIN and 2FA changes sign out other sessions; the
+ * proxy renews this session's cookie (`session-renewal.ts`).
  */
 export function useProfilActions(): ProfilActions {
   const queryClient = useQueryClient();
