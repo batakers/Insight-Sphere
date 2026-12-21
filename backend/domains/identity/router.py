@@ -10,7 +10,7 @@ from core.client_ip import client_ip
 from core.database import get_db
 from core.exceptions import APIException, get_language
 from core.rate_limit import limiter
-from domains.identity import mirror_service, service, schemas
+from domains.identity import account_security, mirror_service, service, schemas
 from domains.identity.constants import (
     ADMIN_OWNER_ROLES,
     LOGIN_FAILURE_WINDOW_MINUTES,
@@ -64,6 +64,8 @@ def _issue_access_token(user: User) -> dict:
         "store_nbr": user.store_nbr,
         # Bedakan dari challenge 2FA; dicek di core.security.get_current_user_payload.
         "type": ACCESS_TOKEN_TYPE,
+        # Versi sesi: naik saat PIN atau 2FA berubah (account_security).
+        "ver": account_security.token_version(user),
     }
     access_token = service.create_access_token(
         data=token_data, expires_delta=access_token_expires
@@ -196,6 +198,8 @@ def login_verify_2fa(
         raise HTTPException(status_code=400, detail="2FA flow invalid")
 
     service.lock_login_attempts(db, user.username)
+    # Baca ulang setelah kunci: langkah TOTP yang baru dipakai permintaan lain (R9).
+    db.refresh(user)
     if service.is_login_locked(db, user.username):
         service.record_login_activity(
             db, username_attempted=user.username, status=LoginStatus.FAILED,
@@ -225,12 +229,39 @@ def read_users_me(current_user: schemas.UserResponse = Depends(get_current_user)
 
 
 @router.patch("/me", response_model=schemas.UserResponse)
+@limiter.limit("5/minute")
 def update_users_me(
     payload: schemas.SelfProfileUpdate,
+    request: Request,
+    background_tasks: BackgroundTasks,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
+    lang: str = Depends(get_language),
 ):
-    return service.update_self_profile(db, current_user, payload)
+    """Data diri sendiri. Ganti email butuh PIN (dan kode 2FA, R9); PIN atau kode
+    yang salah ikut dihitung di batas percobaan gagal per username."""
+    old_email = current_user.email
+    ip_address, user_agent = _extract_client_meta(request)
+    reauth = account_security.email_change_requested(current_user, payload)
+    if reauth:
+        service.lock_login_attempts(db, current_user.username)
+        db.refresh(current_user)  # langkah TOTP terbaru setelah kunci
+        if service.is_login_locked(db, current_user.username):
+            _record_locked_attempt(db, current_user, ip_address, user_agent)
+            raise _login_locked_error(lang)
+    try:
+        user = service.update_self_profile(db, current_user, payload)
+    except account_security.ReauthFailed:
+        service.record_login_activity(
+            db, username_attempted=current_user.username, status=LoginStatus.FAILED,
+            user_id=current_user.id, ip_address=ip_address, user_agent=user_agent,
+            failure_reason=account_security.EMAIL_REAUTH_FAILED_REASON,
+        )
+        raise
+    # Email diganti (sudah dikonfirmasi dengan PIN): kabari alamat lama.
+    if old_email and user.email != old_email and service.normalize_email(old_email) != user.email:
+        background_tasks.add_task(account_security.send_email_changed_notice, old_email, user.email)
+    return user
 
 # ----------------------------------------------------------------
 # Mirror Mode (Mode Cermin) — admin server-side session + audit log
@@ -460,7 +491,7 @@ def reset_password(
 
 @router.post(
     "/change-password",
-    response_model=schemas.GenericMessage,
+    response_model=schemas.SessionRenewed,
     summary="Ubah PIN sendiri (authenticated)",
 )
 @limiter.limit("5/minute")
@@ -487,7 +518,8 @@ def change_password(
     if payload.current_pin == payload.new_pin:
         raise APIException(status.HTTP_400_BAD_REQUEST, "auth.pin_must_differ", lang=lang)
     service.update_user_pin(db, current_user, payload.new_pin)
-    return {"message": "PIN berhasil diubah."}
+    # Sesi lain keluar; sesi yang mengganti PIN mendapat token versi baru.
+    return {"message": "PIN berhasil diubah.", **_issue_access_token(current_user)}
 
 
 # ============================================================
@@ -510,23 +542,42 @@ def two_factor_setup_init(
     response_model=schemas.TwoFactorEnableResponse,
     summary="Step 2: verify TOTP code & enable 2FA. Return backup codes (1x display).",
 )
+@limiter.limit("5/minute")
 def two_factor_setup_verify(
     payload: schemas.TwoFactorVerifyRequest,
+    request: Request,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
+    lang: str = Depends(get_language),
 ):
-    backup_codes = service.setup_2fa_verify(
-        db, current_user, secret=payload.secret, code=payload.code,
-    )
+    """Kunci hanya dari setup token, ditambah PIN (R9). PIN salah ikut dihitung
+    di batas percobaan gagal per username."""
+    ip_address, user_agent = _extract_client_meta(request)
+    service.lock_login_attempts(db, current_user.username)
+    if service.is_login_locked(db, current_user.username):
+        _record_locked_attempt(db, current_user, ip_address, user_agent)
+        raise _login_locked_error(lang)
+    try:
+        backup_codes = service.setup_2fa_verify(
+            db, current_user, setup_token=payload.setup_token, code=payload.code, pin=payload.pin,
+        )
+    except account_security.SetupPinIncorrect:
+        service.record_login_activity(
+            db, username_attempted=current_user.username, status=LoginStatus.FAILED,
+            user_id=current_user.id, ip_address=ip_address, user_agent=user_agent,
+            failure_reason=account_security.SETUP_PIN_FAILED_REASON,
+        )
+        raise
     return {
         "message": "2FA enabled. Simpan backup codes berikut di tempat aman — tidak ditampilkan ulang.",
         "backup_codes": backup_codes,
+        **_issue_access_token(current_user),
     }
 
 
 @router.post(
     "/2fa/disable",
-    response_model=schemas.GenericMessage,
+    response_model=schemas.SessionRenewed,
     summary="Disable 2FA (wajib verify PIN + valid TOTP/backup code)",
 )
 @limiter.limit("5/minute")
@@ -540,6 +591,8 @@ def two_factor_disable(
     """PIN atau kode salah dijawab sama dan ikut dihitung di batas per username."""
     ip_address, user_agent = _extract_client_meta(request)
     service.lock_login_attempts(db, current_user.username)
+    # Baca ulang setelah kunci: langkah TOTP yang baru dipakai permintaan lain (R9).
+    db.refresh(current_user)
     if service.is_login_locked(db, current_user.username):
         _record_locked_attempt(db, current_user, ip_address, user_agent)
         raise _login_locked_error(lang)
@@ -550,7 +603,8 @@ def two_factor_disable(
             failure_reason="2fa_disable_failed",
         )
         raise APIException(status.HTTP_401_UNAUTHORIZED, "auth.pin_or_2fa_invalid", lang=lang)
-    return {"message": "2FA berhasil dinonaktifkan."}
+    # Sesi lain keluar; sesi yang mematikan 2FA mendapat token versi baru (R9).
+    return {"message": "2FA berhasil dinonaktifkan.", **_issue_access_token(current_user)}
 
 
 # ============================================================

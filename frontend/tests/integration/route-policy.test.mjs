@@ -42,6 +42,15 @@ test("keeps auth hydration and unauthorized redirects on protected routes", () =
   assert.equal(routePolicy.shouldHandleUnauthorizedRedirect("/inventaris"), true);
 });
 
+test("R9 /profil is a signed-in page inside the app shell", () => {
+  assert.equal(routePolicy.isPublicPath("/profil"), false);
+  assert.equal(routePolicy.getShellMode("/profil"), "app");
+  assert.equal(routePolicy.shouldHydrateAuth("/profil"), true);
+  assert.equal(routePolicy.shouldHandleUnauthorizedRedirect("/profil"), true);
+  assert.equal(routePolicy.matchesRoutePrefix("/profil", "/profil"), true);
+  assert.equal(routePolicy.matchesRoutePrefix("/profile", "/profil"), false);
+});
+
 test("R3 one sign-in page: /login", () => {
   assert.equal(routePolicy.LOGIN_PATH, "/login");
 });

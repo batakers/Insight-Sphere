@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthCookie, getBackendUrl, backendFetch } from "@/app/lib/auth-cookie";
+import { clampHistoryLimit } from "@/app/lib/login-history-limit";
 
 export async function GET(request: NextRequest) {
   const token = await getAuthCookie();
@@ -8,12 +9,12 @@ export async function GET(request: NextRequest) {
   }
 
   const { searchParams } = new URL(request.url);
-  const limit = searchParams.get("limit") ?? "20";
+  const limit = clampHistoryLimit(searchParams.get("limit"));
 
   let backendResponse: Response;
   try {
     backendResponse = await backendFetch(
-      `${getBackendUrl()}/auth/login-history?limit=${limit}`,
+      `${getBackendUrl()}/auth/login-history?${new URLSearchParams({ limit: String(limit) })}`,
       {
         method: "GET",
         headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },

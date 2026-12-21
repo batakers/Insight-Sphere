@@ -122,6 +122,16 @@ export const routes = [
     icon: Settings,
     allowedRoles: ROLE_SETS.all,
   },
+  // R9: Profil is its own page for every role. The menu reaches it through
+  // NAV_PROFILE (sidebar profile row, account menu, last phone tile).
+  {
+    id: "profile",
+    group: "system",
+    path: "/profil",
+    labelKey: "menu.profile",
+    icon: User,
+    allowedRoles: ROLE_SETS.all,
+  },
 ] as const;
 
 export type RouteId = typeof routes[number]["id"];

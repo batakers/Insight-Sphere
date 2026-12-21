@@ -37,8 +37,9 @@ def get_current_user_payload(
     db: Session = Depends(get_db),
 ):
     """Payload JWT sesi yang sah. Raise 401 kalau token tidak valid, bukan access
-    token (mis. challenge 2FA), atau user-nya sudah tidak ada, nonaktif, atau dihapus."""
-    from domains.identity import service
+    token (mis. challenge atau setup 2FA), user-nya sudah tidak ada, nonaktif, atau
+    dihapus, atau versinya lebih lama dari `users.token_version`."""
+    from domains.identity import account_security, service
 
     try:
         payload = jwt.decode(credentials.credentials, SECRET_KEY, algorithms=[ALGORITHM])
@@ -49,6 +50,10 @@ def get_current_user_payload(
     username = payload.get("username") or payload.get("sub")
     user = service.get_user_by_username(db, username=username) if username else None
     if user is None or not service.is_user_active(user):
+        raise _credentials_error()
+    # Sesi dari sebelum PIN atau 2FA diganti (review keamanan R9). Token tanpa
+    # `ver` dihitung versi 0.
+    if not account_security.session_version_matches(payload, user):
         raise _credentials_error()
     return payload
 

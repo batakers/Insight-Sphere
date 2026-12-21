@@ -31,7 +31,10 @@ TEST_DB_NAME = os.environ.get(
     "INTEGRATION_ALEMBIC_DATABASE_NAME",
     "insightsphere_test_alembic",
 )
-HEAD_REVISION = "b8c9d0e1f2a3"
+# R9 `d9e8f7a6b5c4` (session version, TOTP step, lower(email)) sits on PR #23's
+# login index revision `b8c9d0e1f2a3`.
+HEAD_REVISION = "d9e8f7a6b5c4"
+LOGIN_INDEX_REVISION = "b8c9d0e1f2a3"
 PRE_LOGIN_INDEX_REVISION = "a7b8c9d0e1f2"
 PRE_BRANCH_IDENTITY_REVISION = "e5f6a7b8c9d0"
 BRANCH_IDENTITY_REVISION = "f6a7b8c9d0e1"
@@ -397,7 +400,10 @@ def test_branch_foreign_keys_downgrade_stops_when_sales_have_no_stores_row(fresh
         assert "transactions" in result.stdout + result.stderr
         with engine.connect() as conn:
             version = conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-        assert version == HEAD_REVISION
+        # The branch FK downgrade stopped, so the schema never went below it. The
+        # login index revision runs in an autocommit block, which commits the steps
+        # above it (R9's d9e8f7a6b5c4), so the version left is that revision.
+        assert version == LOGIN_INDEX_REVISION
     finally:
         engine.dispose()
 

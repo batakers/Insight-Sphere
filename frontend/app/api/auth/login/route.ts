@@ -65,8 +65,8 @@ export async function POST(request: NextRequest) {
         Accept: "application/json",
       },
       body: formData.toString(),
-      // IP browser dan rahasia proxy ikut lewat backendFetch(): backend memakainya
-      // untuk batas percobaan login per IP dan riwayat masuk.
+      // IP browser, rahasia proxy, dan User-Agent ikut lewat backendFetch(): backend
+      // memakainya untuk batas percobaan login dan riwayat masuk ("Chrome · Windows").
     });
   } catch (err) {
     console.error("[/api/auth/login] Backend unreachable:", err);
