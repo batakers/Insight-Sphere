@@ -6,8 +6,7 @@ import {
   Volume2, 
   VolumeX, 
   Trash2, 
-  CheckCheck, 
-  Share2, 
+  CheckCheck,
   Zap,
   ShieldAlert,
   BarChart3,
@@ -24,7 +23,6 @@ import { M } from "@/app/lib/motion";
 import { TOPBAR } from "@/app/lib/nav";
 import { DROPDOWN } from "@/app/lib/overlays";
 import Link from "next/link";
-import { ExportShareModal, ShareData } from "./ExportShareModal";
 import { useTranslation } from "@/app/i18n";
 import { useEscapeClose } from "@/app/hooks/useEscapeClose";
 import { isDemoDataEnabled } from "@/app/lib/demo-mode";
@@ -102,8 +100,6 @@ export function NotificationCenter() {
   const [notificationPollTemplates, setNotificationPollTemplates] = useState<Notification[]>([]);
   const [activeFilter, setActiveFilter] = useState("Semua");
   const [newNotifPing, setNewNotifPing] = useState(false);
-  const [shareModalOpen, setShareModalOpen] = useState(false);
-  const [selectedNotifForShare, setSelectedNotifForShare] = useState<ShareData | null>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const bellRef = useRef<HTMLButtonElement>(null);
 
@@ -235,16 +231,6 @@ export function NotificationCenter() {
   };
 
   const removeNotif = (id: string) => setNotifications(prev => prev.filter(n => n.id !== id));
-
-  const handleShare = (n: Notification) => {
-    setSelectedNotifForShare({
-      title: n.title,
-      type: "insight",
-      content: n.message,
-      urgency: n.urgency
-    });
-    setShareModalOpen(true);
-  };
 
   const filters = [
     { label: t("notif.filter.all"), id: "Semua" },
@@ -410,13 +396,6 @@ export function NotificationCenter() {
                                        {n.linkText || t("notif.view")} <ChevronRight className="size-3" aria-hidden="true" />
                                     </Link>
                                   )}
-                                  <button 
-                                    onClick={() => handleShare(n)}
-                                    aria-label={t("notif.share")}
-                                    className="pressable flex size-11 items-center justify-center rounded-full text-text-secondary hover:bg-bg-muted hover:text-text-primary"
-                                  >
-                                     <Share2 className="size-4" aria-hidden="true" />
-                                  </button>
                                </div>
                             </div>
                          </div>
@@ -449,14 +428,6 @@ export function NotificationCenter() {
                </Link>
             </div>
         </div>
-      )}
-
-      {selectedNotifForShare && (
-        <ExportShareModal 
-          isOpen={shareModalOpen}
-          onClose={() => setShareModalOpen(false)}
-          data={selectedNotifForShare}
-        />
       )}
     </div>
   );

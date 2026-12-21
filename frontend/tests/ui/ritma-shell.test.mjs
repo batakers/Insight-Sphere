@@ -441,7 +441,9 @@ test("R2 shell touch targets are at least 44 px and the delete button shows on t
   const notifications = read("src/app/components/NotificationCenter.tsx");
   assert.doesNotMatch(notifications, /className="[^"]*\bp-1\.5\b/);
   assert.doesNotMatch(notifications, /min-h-9/);
-  assert.equal((notifications.match(/size-11/g) ?? []).length >= 5, true, "mute, mark all, icon, delete, share");
+  // Tombol "Bagikan" dihapus (21 Des 2026): jendelanya tiruan dengan kontak karangan.
+  assert.equal((notifications.match(/size-11/g) ?? []).length >= 4, true, "mute, mark all, icon, delete");
+  assert.doesNotMatch(notifications, /ExportShareModal/);
   assert.match(notifications, /min-h-11 flex-1 rounded-full/, "filter chips");
   assert.match(notifications, /flex min-h-11 items-center gap-1\.5 rounded-full/, "View link");
   assert.match(notifications, /flex min-h-11 items-center gap-1\.5 text-text-primary hover:underline/, "settings link");
