@@ -646,3 +646,146 @@ def test_every_new_pin_is_4_to_6_digits(client, db_session, index, pin):
     reset = service.create_password_reset(db_session, user)
     response = client.post(f"/auth/reset-password/{reset.token}", json={"new_pin": pin})
     assert response.status_code == 422
+
+
+# ------------------------------------------------------------------
+# 6. Batas percobaan per username (PR keamanan #23) juga untuk PIN di R9
+# ------------------------------------------------------------------
+
+PROXY_SECRET = "test-proxy-secret-0123456789abcdef"
+_proxy_ips = iter(range(1, 10_000))
+
+
+@pytest.fixture()
+def via_proxy(monkeypatch):
+    """Tiap permintaan dari IP klien berbeda (lewat rahasia proxy), jadi hanya kunci per username yang berlaku."""
+    from core.client_ip import CLIENT_IP_HEADER, PROXY_SECRET_HEADER
+    from core.config import settings
+
+    monkeypatch.setattr(settings, "PROXY_SHARED_SECRET", PROXY_SECRET)
+
+    def headers(token=None):
+        n = next(_proxy_ips)
+        result = {PROXY_SECRET_HEADER: PROXY_SECRET, CLIENT_IP_HEADER: f"198.19.{n // 250}.{n % 250 + 1}"}
+        if token:
+            result.update(_bearer(token))
+        return result
+
+    return headers
+
+
+def _reasons(db_session, user):
+    from domains.identity.models import LoginActivity
+
+    return [row.failure_reason for row in db_session.query(LoginActivity).filter_by(user_id=user.id)]
+
+
+def _fail_logins(client, username, count, via_proxy):
+    for _ in range(count):
+        response = client.post(
+            "/auth/login", data={"username": username, "password": "0000"}, headers=via_proxy()
+        )
+        assert response.status_code == 401
+
+
+def test_wrong_pins_for_an_email_change_count_toward_the_lock(client, db_session, via_proxy, sent_mail):
+    from domains.identity.constants import LOGIN_FAILURE_LIMIT
+
+    user = _make_user(db_session, "kunci_email", email="kunci@example.com")
+    token = _session(client, user.username)
+    body = {"email": "kunci.baru@example.com", "current_pin": "0000"}
+
+    for _ in range(4):
+        response = client.patch("/auth/me", json=body, headers=via_proxy(token))
+        assert response.status_code == 401
+    _fail_logins(client, user.username, LOGIN_FAILURE_LIMIT - 4, via_proxy)
+
+    assert _reasons(db_session, user).count("email_reauth_failed") == 4
+    assert service.count_recent_login_failures(db_session, user.username) == LOGIN_FAILURE_LIMIT
+    locked = client.patch("/auth/me", json={**body, "current_pin": PIN}, headers=via_proxy(token))
+    assert locked.status_code == 429
+    db_session.refresh(user)
+    assert user.email == "kunci@example.com"
+    # Name and phone changes need no PIN, so the lock does not block them.
+    assert client.patch("/auth/me", json={"full_name": "Tetap Bisa"}, headers=via_proxy(token)).status_code == 200
+
+
+def test_email_change_is_rate_limited_per_ip(client, db_session, sent_mail):
+    user = _make_user(db_session, "email_cepat", email="cepat@example.com")
+    token = _session(client, user.username)
+    body = {"email": "cepat.baru@example.com", "current_pin": "0000"}
+
+    statuses = [client.patch("/auth/me", json=body, headers=_bearer(token)).status_code for _ in range(6)]
+
+    assert statuses == [401] * 5 + [429]
+
+
+def test_wrong_pins_at_2fa_setup_count_toward_the_lock(client, db_session, via_proxy):
+    from domains.identity.constants import LOGIN_FAILURE_LIMIT
+
+    user = _make_user(db_session, "kunci_setup")
+    token = _session(client, user.username)
+    init = client.post("/auth/2fa/setup/init", headers=_bearer(token)).json()
+    body = {"setup_token": init["setup_token"], "code": _current_code(init["secret"]), "pin": "0000"}
+
+    for _ in range(4):
+        assert client.post("/auth/2fa/setup/verify", json=body, headers=via_proxy(token)).status_code == 401
+    _fail_logins(client, user.username, LOGIN_FAILURE_LIMIT - 4, via_proxy)
+
+    assert _reasons(db_session, user).count("2fa_setup_failed") == 4
+    locked = client.post("/auth/2fa/setup/verify", json={**body, "pin": PIN}, headers=via_proxy(token))
+    assert locked.status_code == 429
+    db_session.refresh(user)
+    assert user.two_factor_enabled is False
+
+
+def test_a_wrong_code_at_2fa_setup_does_not_count(client, db_session, via_proxy):
+    """Salah ketik kode saat aktivasi tidak membuat akun terkunci; hanya PIN yang dihitung."""
+    user = _make_user(db_session, "kode_setup_salah")
+    token = _session(client, user.username)
+    init = client.post("/auth/2fa/setup/init", headers=_bearer(token)).json()
+
+    response = client.post(
+        "/auth/2fa/setup/verify",
+        json={"setup_token": init["setup_token"], "code": "000000", "pin": PIN},
+        headers=via_proxy(token),
+    )
+
+    assert response.status_code == 400
+    assert "2fa_setup_failed" not in _reasons(db_session, user)
+    assert service.count_recent_login_failures(db_session, user.username) == 0
+
+
+def test_2fa_setup_is_rate_limited_per_ip(client, db_session):
+    user = _make_user(db_session, "setup_cepat")
+    token = _session(client, user.username)
+    init = client.post("/auth/2fa/setup/init", headers=_bearer(token)).json()
+    body = {"setup_token": init["setup_token"], "code": _current_code(init["secret"]), "pin": "0000"}
+
+    statuses = [client.post("/auth/2fa/setup/verify", json=body, headers=_bearer(token)).status_code for _ in range(6)]
+
+    assert statuses == [401] * 5 + [429]
+
+
+def test_disabling_2fa_keeps_the_generic_answer_and_renews_the_session(client, db_session, via_proxy):
+    secret = pyotp.random_base32()
+    user = _make_user(db_session, "matikan_umum", two_factor_secret=secret)
+    step = _current_step(secret)
+    login = _verify_code(client, user.username, _code_for_step(secret, step - 1))
+    token = login.json()["access_token"]
+
+    wrong_pin = client.post(
+        "/auth/2fa/disable", json={"pin": "0000", "code": _code_for_step(secret, step)}, headers=via_proxy(token)
+    )
+    replayed = client.post(
+        "/auth/2fa/disable", json={"pin": PIN, "code": _code_for_step(secret, step - 1)}, headers=via_proxy(token)
+    )
+    ok = client.post(
+        "/auth/2fa/disable", json={"pin": PIN, "code": _code_for_step(secret, step)}, headers=via_proxy(token)
+    )
+
+    assert wrong_pin.status_code == replayed.status_code == 401
+    assert wrong_pin.json() == replayed.json(), "one generic answer for a wrong PIN and a used code"
+    assert ok.status_code == 200, ok.text
+    assert client.get("/auth/me", headers=_bearer(token)).status_code == 401
+    assert client.get("/auth/me", headers=_bearer(ok.json()["access_token"])).status_code == 200

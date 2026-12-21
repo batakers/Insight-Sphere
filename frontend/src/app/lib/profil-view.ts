@@ -129,7 +129,9 @@ export const HISTORY_RESULTS = [
   "success",
   "wrong_pin",
   "wrong_code",
+  "wrong_pin_or_code",
   "awaiting_code",
+  "locked",
   "inactive",
   "unknown_user",
   "failed",
@@ -137,13 +139,22 @@ export const HISTORY_RESULTS = [
 
 export type HistoryResult = (typeof HISTORY_RESULTS)[number];
 
-/** Backend `failure_reason` values (identity/router.py) as words. */
+/**
+ * Backend `failure_reason` values (identity/router.py) as words. PIN checks
+ * inside the app (Ganti PIN, ganti email, 2FA) count toward the sign-in lock
+ * and show up here too.
+ */
 const FAILURE_RESULTS: Readonly<Record<string, HistoryResult>> = {
   invalid_pin: "wrong_pin",
   invalid_2fa_code: "wrong_code",
   awaiting_2fa: "awaiting_code",
   user_inactive: "inactive",
   user_not_found: "unknown_user",
+  change_password_invalid_pin: "wrong_pin",
+  "2fa_setup_failed": "wrong_pin",
+  email_reauth_failed: "wrong_pin_or_code",
+  "2fa_disable_failed": "wrong_pin_or_code",
+  too_many_attempts: "locked",
 };
 
 export function historyResult(status: string, failureReason: string | null | undefined): HistoryResult {
@@ -549,6 +560,7 @@ export const PROFIL_ERROR_CODES = [
   "invalid_name",
   "invalid_input",
   "read_only",
+  "too_many_attempts",
   "session",
   "network",
   "server",
@@ -584,9 +596,11 @@ function isSessionError(detail: unknown): boolean {
   return /not authenticated|could not validate credentials|invalid auth credentials/i.test(detailText(detail));
 }
 
-/** Mode Cermin, offline, and server down: the same for every call. */
+/** Mode Cermin, too many attempts, offline, and server down: the same for every call. */
 function commonError(failure: ServerFailure): ProfilErrorCode | null {
   if (failure.status === 403 && failure.code === "MIRROR_READ_ONLY") return "read_only";
+  // Per-username lock (10 failures in 15 minutes) or the per-IP limit.
+  if (failure.status === 429) return "too_many_attempts";
   if (failure.status === 0 || failure.status === 503 || failure.status === 504) return "network";
   return null;
 }

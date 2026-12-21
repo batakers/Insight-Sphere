@@ -11,19 +11,18 @@
  */
 
 import { NextResponse } from "next/server";
-import { getBackendUrl, setAuthCookie } from "@/app/lib/auth-cookie";
+import { backendFetch, getBackendUrl, setAuthCookie } from "@/app/lib/auth-cookie";
 import { signedInBody } from "@/app/lib/sign-in";
 
 /** Profile for a fresh access token, or null when it could not be loaded. */
 async function fetchProfile(accessToken: string, logLabel: string): Promise<unknown | null> {
   try {
-    const response = await fetch(`${getBackendUrl()}/auth/me`, {
+    const response = await backendFetch(`${getBackendUrl()}/auth/me`, {
       method: "GET",
       headers: {
         Authorization: `Bearer ${accessToken}`,
         Accept: "application/json",
       },
-      cache: "no-store",
     });
     if (!response.ok) {
       console.error(`[${logLabel}] /auth/me answered ${response.status}; the browser will load the profile`);

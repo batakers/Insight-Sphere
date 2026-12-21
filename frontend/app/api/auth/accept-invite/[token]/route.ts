@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getBackendUrl } from "@/app/lib/auth-cookie";
+import { getBackendUrl, backendFetch } from "@/app/lib/auth-cookie";
 
 export async function POST(
   request: NextRequest,
@@ -16,7 +16,7 @@ export async function POST(
 
   let backendResponse: Response;
   try {
-    backendResponse = await fetch(`${getBackendUrl()}/auth/accept-invite/${encodeURIComponent(token)}`, {
+    backendResponse = await backendFetch(`${getBackendUrl()}/auth/accept-invite/${encodeURIComponent(token)}`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify(body),

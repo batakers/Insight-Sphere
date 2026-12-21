@@ -19,8 +19,10 @@ Dipisah dari `service.py` supaya aturan sesi dan 2FA ada di satu tempat:
   2FA atau kode cadangan kalau 2FA aktif. Alamat lama dikabari lewat jalur
   email yang sama dengan Lupa PIN.
 
-Batas percobaan untuk PIN di sini (ganti email, aktivasi 2FA) belum ada:
-itu bagian PR keamanan tersendiri (SPEC 3, "Batas percobaan login").
+PIN yang salah di sini (ganti email, aktivasi 2FA) ikut dihitung di batas
+percobaan gagal per username dari PR keamanan #23: router mengunci percobaan
+username itu, menolak saat terkunci, dan mencatat kegagalannya
+(`email_reauth_failed`, `2fa_setup_failed`).
 """
 from __future__ import annotations
 
@@ -51,6 +53,26 @@ TOTP_VALID_WINDOW = 1
 
 REAUTH_FAILED_DETAIL = "Re-authentication failed"
 SETUP_INVALID_DETAIL = "2FA setup expired or invalid. Start the setup again."
+SETUP_PIN_INCORRECT_DETAIL = "PIN incorrect"
+
+# `failure_reason` di riwayat masuk; dihitung di batas percobaan gagal
+# (domains.identity.constants.LOGIN_COUNTED_FAILURE_REASONS).
+EMAIL_REAUTH_FAILED_REASON = "email_reauth_failed"
+SETUP_PIN_FAILED_REASON = "2fa_setup_failed"
+
+
+class ReauthFailed(HTTPException):
+    """PIN atau kode salah saat ganti email (401, tanpa menyebut bagian mana)."""
+
+    def __init__(self) -> None:
+        super().__init__(status_code=status.HTTP_401_UNAUTHORIZED, detail=REAUTH_FAILED_DETAIL)
+
+
+class SetupPinIncorrect(HTTPException):
+    """PIN salah di langkah 2 aktivasi 2FA (401)."""
+
+    def __init__(self) -> None:
+        super().__init__(status_code=status.HTTP_401_UNAUTHORIZED, detail=SETUP_PIN_INCORRECT_DETAIL)
 
 _TOTP_CODE = re.compile(r"^[0-9]{6}$")
 
@@ -99,16 +121,27 @@ def _matching_step(secret: Optional[str], code: Optional[str]) -> Optional[int]:
     return None
 
 
+def fresh_totp_step(user: User, code: Optional[str], secret: Optional[str] = None) -> Optional[int]:
+    """
+    Langkah waktu kode 6 angka untuk `secret` (default kunci user), kalau kodenya
+    benar dan lebih baru dari kode terakhir yang dipakai. Tidak mengubah apa pun.
+    """
+    step = _matching_step(secret or user.two_factor_secret, code)
+    if step is None:
+        return None
+    if user.last_totp_step is not None and step <= user.last_totp_step:
+        return None
+    return step
+
+
 def verify_totp_once(user: User, code: Optional[str], secret: Optional[str] = None) -> bool:
     """
     Kode 6 angka untuk `secret` (default kunci user) yang belum pernah dipakai.
     Kode di langkah waktu yang sama atau lebih lama dari kode terakhir ditolak.
     Langkahnya dicatat di user; pemanggil yang commit.
     """
-    step = _matching_step(secret or user.two_factor_secret, code)
+    step = fresh_totp_step(user, code, secret)
     if step is None:
-        return False
-    if user.last_totp_step is not None and step <= user.last_totp_step:
         return False
     user.last_totp_step = step
     return True
@@ -155,10 +188,20 @@ def read_2fa_setup_token(token: str, user: User) -> str:
 # Konfirmasi ulang untuk ganti email
 # ============================================================
 
+def email_change_requested(user: User, payload) -> bool:
+    """`PATCH /auth/me` mengganti atau mengosongkan email (beda huruf besar saja bukan perubahan)."""
+    from domains.identity import service  # hindari impor melingkar
+
+    if "email" not in payload.model_fields_set:
+        return False
+    return service.normalize_email(payload.email) != service.normalize_email(user.email)
+
+
 def require_reauth(db: Session, user: User, pin: Optional[str], code: Optional[str]) -> None:
     """
     PIN sekarang, ditambah kode 2FA (sekali pakai) atau kode cadangan kalau 2FA
-    aktif. Gagal karena apa pun dijawab sama: 401 tanpa menyebut bagian mana.
+    aktif. Gagal karena apa pun dijawab sama: `ReauthFailed` (401) tanpa
+    menyebut bagian mana; router mencatatnya di batas percobaan gagal.
     """
     from domains.identity import service  # hindari impor melingkar
 
@@ -169,7 +212,7 @@ def require_reauth(db: Session, user: User, pin: Optional[str], code: Optional[s
         else:
             ok = bool(code) and service._verify_and_consume_backup_code(user, code, db)
     if not ok:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=REAUTH_FAILED_DETAIL)
+        raise ReauthFailed()
 
 
 def mask_email(email: str) -> str:

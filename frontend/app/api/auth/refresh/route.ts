@@ -19,6 +19,7 @@ import {
   clearAuthCookie,
   getAuthCookie,
   getBackendUrl,
+  backendFetch,
 } from "@/app/lib/auth-cookie";
 
 export async function POST() {
@@ -32,7 +33,7 @@ export async function POST() {
 
   let backendResponse: Response;
   try {
-    backendResponse = await fetch(`${getBackendUrl()}/auth/refresh`, {
+    backendResponse = await backendFetch(`${getBackendUrl()}/auth/refresh`, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${currentToken}`,

@@ -1,7 +1,7 @@
 """Versi sesi, langkah TOTP terakhir, dan email unik tanpa beda huruf besar (review keamanan R9)
 
 Revision ID: d9e8f7a6b5c4
-Revises: a7b8c9d0e1f2
+Revises: b8c9d0e1f2a3
 Create Date: 2026-12-21 05:00:00.000000
 
 - `users.token_version` (int, NOT NULL, default 0): klaim `ver` di access token.
@@ -14,9 +14,8 @@ Create Date: 2026-12-21 05:00:00.000000
   migrasi berhenti tanpa mengubah apa pun dan menyebut jumlahnya. Cek dan
   perbaiki dulu dengan query di lampiran SPEC.md ("Cek email kembar").
 
-Catatan gabung: PR keamanan #23 menambah revisi `b8c9d0e1f2a3` di atas
-`a7b8c9d0e1f2`. Kalau PR itu masuk main lebih dulu, `down_revision` revisi ini
-harus diganti ke `b8c9d0e1f2a3` supaya tetap satu head.
+Di atas revisi PR keamanan #23 (`b8c9d0e1f2a3`, indeks login_activities untuk
+batas percobaan per username), jadi tetap satu head.
 
 Idempotent: kolom dan indeks yang sudah ada (database baru dibuat dari model
 terbaru di revisi awal) dilewati. Downgrade menghapus indeks dan kedua kolom;
@@ -29,7 +28,7 @@ import sqlalchemy as sa
 
 
 revision: str = "d9e8f7a6b5c4"
-down_revision: Union[str, Sequence[str], None] = "a7b8c9d0e1f2"
+down_revision: Union[str, Sequence[str], None] = "b8c9d0e1f2a3"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

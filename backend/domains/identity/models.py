@@ -108,6 +108,8 @@ class LoginActivity(Base):
     __table_args__ = (
         # Query terpopuler: history per user, sort desc by timestamp.
         Index("ix_login_activities_user_time", "user_id", "timestamp"),
+        # Batas percobaan gagal per username (domains.identity.repository).
+        Index("ix_login_activities_username_time", "username_attempted", "timestamp"),
     )
 
     def __repr__(self) -> str:  # pragma: no cover

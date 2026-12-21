@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { clearAuthCookie, getAuthCookie, getBackendUrl } from "@/app/lib/auth-cookie";
+import { backendFetch, clearAuthCookie, getAuthCookie, getBackendUrl } from "@/app/lib/auth-cookie";
 
-function buildForwardHeaders(request: NextRequest | null, token: string, hasBody: boolean) {
+// IP browser dan User-Agent untuk audit Mode Cermin ikut lewat backendFetch()
+// (X-Ritma-Client-IP + rahasia proxy), bukan X-Forwarded-For dari browser.
+function baseHeaders(token: string, hasBody: boolean): Record<string, string> {
   const headers: Record<string, string> = {
     Authorization: `Bearer ${token}`,
     Accept: "application/json",
@@ -9,29 +11,10 @@ function buildForwardHeaders(request: NextRequest | null, token: string, hasBody
   if (hasBody) {
     headers["Content-Type"] = "application/json";
   }
-  if (request) {
-    const userAgent = request.headers.get("user-agent");
-    if (userAgent) {
-      headers["User-Agent"] = userAgent;
-    }
-    const forwardedFor = request.headers.get("x-forwarded-for");
-    if (forwardedFor) {
-      headers["X-Forwarded-For"] = forwardedFor;
-    } else {
-      const remote = request.headers.get("x-real-ip");
-      if (remote) {
-        headers["X-Forwarded-For"] = remote;
-      }
-    }
-  }
   return headers;
 }
 
-async function forwardMirror(
-  method: "GET" | "POST" | "DELETE",
-  request: NextRequest | null,
-  body?: unknown
-) {
+async function forwardMirror(method: "GET" | "POST" | "DELETE", body?: unknown) {
   const token = await getAuthCookie();
   if (!token) {
     return NextResponse.json({ detail: "Not authenticated" }, { status: 401 });
@@ -39,11 +22,10 @@ async function forwardMirror(
 
   let backendResponse: Response;
   try {
-    backendResponse = await fetch(`${getBackendUrl()}/auth/mirror`, {
+    backendResponse = await backendFetch(`${getBackendUrl()}/auth/mirror`, {
       method,
-      headers: buildForwardHeaders(request, token, body !== undefined),
+      headers: baseHeaders(token, body !== undefined),
       ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
-      cache: "no-store",
     });
   } catch (err) {
     console.error(`[/api/auth/mirror ${method}] Backend unreachable:`, err);
@@ -65,8 +47,8 @@ async function forwardMirror(
   return response;
 }
 
-export async function GET(request: NextRequest) {
-  return forwardMirror("GET", request);
+export async function GET() {
+  return forwardMirror("GET");
 }
 
 export async function POST(request: NextRequest) {
@@ -76,9 +58,9 @@ export async function POST(request: NextRequest) {
   } catch {
     return NextResponse.json({ detail: "Invalid JSON body" }, { status: 400 });
   }
-  return forwardMirror("POST", request, body);
+  return forwardMirror("POST", body);
 }
 
-export async function DELETE(request: NextRequest) {
-  return forwardMirror("DELETE", request);
+export async function DELETE() {
+  return forwardMirror("DELETE");
 }

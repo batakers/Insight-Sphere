@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getAuthCookie, getBackendUrl } from "@/app/lib/auth-cookie";
+import { getAuthCookie, getBackendUrl, backendFetch } from "@/app/lib/auth-cookie";
 import { clampHistoryLimit } from "@/app/lib/login-history-limit";
 
 export async function GET(request: NextRequest) {
@@ -13,12 +13,11 @@ export async function GET(request: NextRequest) {
 
   let backendResponse: Response;
   try {
-    backendResponse = await fetch(
+    backendResponse = await backendFetch(
       `${getBackendUrl()}/auth/login-history?${new URLSearchParams({ limit: String(limit) })}`,
       {
         method: "GET",
         headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
-        cache: "no-store",
       }
     );
   } catch (err) {

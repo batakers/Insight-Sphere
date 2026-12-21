@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getBackendUrl } from "@/app/lib/auth-cookie";
+import { getBackendUrl, backendFetch } from "@/app/lib/auth-cookie";
 
 export async function GET(
   _request: NextRequest,
@@ -9,7 +9,7 @@ export async function GET(
 
   let backendResponse: Response;
   try {
-    backendResponse = await fetch(`${getBackendUrl()}/auth/invite-preview/${encodeURIComponent(token)}`, {
+    backendResponse = await backendFetch(`${getBackendUrl()}/auth/invite-preview/${encodeURIComponent(token)}`, {
       method: "GET",
       headers: { Accept: "application/json" },
     });

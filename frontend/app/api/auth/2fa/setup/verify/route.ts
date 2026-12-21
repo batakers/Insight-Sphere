@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getAuthCookie, getBackendUrl } from "@/app/lib/auth-cookie";
+import { getAuthCookie, getBackendUrl, backendFetch, setAuthCookie } from "@/app/lib/auth-cookie";
 import { renewSessionCookie } from "@/app/lib/session-renewal";
 
 export async function POST(request: NextRequest) {
@@ -17,7 +17,7 @@ export async function POST(request: NextRequest) {
 
   let backendResponse: Response;
   try {
-    backendResponse = await fetch(`${getBackendUrl()}/auth/2fa/setup/verify`, {
+    backendResponse = await backendFetch(`${getBackendUrl()}/auth/2fa/setup/verify`, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${token}`,
@@ -25,7 +25,6 @@ export async function POST(request: NextRequest) {
         Accept: "application/json",
       },
       body: JSON.stringify(body),
-      cache: "no-store",
     });
   } catch (err) {
     console.error("[/api/auth/2fa/setup/verify] Backend unreachable:", err);
@@ -34,5 +33,5 @@ export async function POST(request: NextRequest) {
 
   const data = await backendResponse.json().catch(() => ({}));
   // PIN or 2FA changed: other sessions are signed out, this one gets the new token as its cookie.
-  return renewSessionCookie(data, backendResponse.status);
+  return renewSessionCookie(data, backendResponse.status, setAuthCookie);
 }

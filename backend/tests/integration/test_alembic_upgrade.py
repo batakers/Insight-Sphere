@@ -31,7 +31,11 @@ TEST_DB_NAME = os.environ.get(
     "INTEGRATION_ALEMBIC_DATABASE_NAME",
     "insightsphere_test_alembic",
 )
+# R9 `d9e8f7a6b5c4` (session version, TOTP step, lower(email)) sits on PR #23's
+# login index revision `b8c9d0e1f2a3`.
 HEAD_REVISION = "d9e8f7a6b5c4"
+LOGIN_INDEX_REVISION = "b8c9d0e1f2a3"
+PRE_LOGIN_INDEX_REVISION = "a7b8c9d0e1f2"
 PRE_BRANCH_IDENTITY_REVISION = "e5f6a7b8c9d0"
 BRANCH_IDENTITY_REVISION = "f6a7b8c9d0e1"
 
@@ -396,6 +400,70 @@ def test_branch_foreign_keys_downgrade_stops_when_sales_have_no_stores_row(fresh
         assert "transactions" in result.stdout + result.stderr
         with engine.connect() as conn:
             version = conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-        assert version == HEAD_REVISION
+        # The branch FK downgrade stopped, so the schema never went below it. The
+        # login index revision runs in an autocommit block, which commits the steps
+        # above it (R9's d9e8f7a6b5c4), so the version left is that revision.
+        assert version == LOGIN_INDEX_REVISION
+    finally:
+        engine.dispose()
+
+
+def _login_index_columns(engine: Engine) -> list[str] | None:
+    with engine.connect() as conn:
+        for index in inspect(conn).get_indexes("login_activities"):
+            if index["name"] == "ix_login_activities_username_time":
+                return index["column_names"]
+    return None
+
+
+def test_login_activity_username_index_upgrades_and_downgrades(fresh_alembic_database: str) -> None:
+    _assert_ok(_alembic(fresh_alembic_database, "upgrade", "head"))
+    engine = create_engine(fresh_alembic_database, pool_pre_ping=True)
+    try:
+        assert _login_index_columns(engine) == ["username_attempted", "timestamp"]
+
+        _assert_ok(_alembic(fresh_alembic_database, "downgrade", PRE_LOGIN_INDEX_REVISION))
+        assert _login_index_columns(engine) is None
+
+        _assert_ok(_alembic(fresh_alembic_database, "upgrade", "head"))
+        assert _login_index_columns(engine) == ["username_attempted", "timestamp"]
+
+        # Idempotent: indeks yang sudah ada (mis. dibuat manual) tidak menggagalkan upgrade.
+        _assert_ok(_alembic(fresh_alembic_database, "downgrade", PRE_LOGIN_INDEX_REVISION))
+        with engine.begin() as conn:
+            conn.execute(
+                text(
+                    "CREATE INDEX ix_login_activities_username_time "
+                    "ON login_activities (username_attempted, timestamp)"
+                )
+            )
+        _assert_ok(_alembic(fresh_alembic_database, "upgrade", "head"))
+        assert _login_index_columns(engine) == ["username_attempted", "timestamp"]
+
+        # Build CONCURRENTLY yang gagal meninggalkan indeks INVALID bernama sama;
+        # upgrade berikutnya membuangnya dan membangun ulang, bukan melewatinya.
+        _assert_ok(_alembic(fresh_alembic_database, "downgrade", PRE_LOGIN_INDEX_REVISION))
+        with engine.begin() as conn:
+            conn.execute(
+                text(
+                    "CREATE INDEX ix_login_activities_username_time "
+                    "ON login_activities (username_attempted, timestamp)"
+                )
+            )
+            conn.execute(
+                text(
+                    "UPDATE pg_index SET indisvalid = false "
+                    "WHERE indexrelid = 'ix_login_activities_username_time'::regclass"
+                )
+            )
+        _assert_ok(_alembic(fresh_alembic_database, "upgrade", "head"))
+        with engine.connect() as conn:
+            valid = conn.execute(
+                text(
+                    "SELECT indisvalid FROM pg_index "
+                    "WHERE indexrelid = 'ix_login_activities_username_time'::regclass"
+                )
+            ).scalar_one()
+        assert valid is True
     finally:
         engine.dispose()

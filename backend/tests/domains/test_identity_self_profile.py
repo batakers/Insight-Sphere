@@ -24,6 +24,16 @@ from tests.factories import add_branch
 PIN = "4826"
 
 
+@pytest.fixture(autouse=True)
+def _reset_rate_limits():
+    """PATCH /auth/me dan langkah PIN lain dibatasi 5/menit per IP (PR keamanan #23)."""
+    from domains.identity import router as identity_router
+
+    identity_router.limiter.reset()
+    yield
+    identity_router.limiter.reset()
+
+
 def _make_user(db_session, username, *, role=RoleEnum.ADMIN, store_nbr=None, email=None):
     if store_nbr is not None:
         add_branch(db_session, store_nbr)

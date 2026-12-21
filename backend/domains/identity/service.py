@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta, timezone
+from functools import lru_cache
 from typing import Optional, List
 from uuid import UUID as UUIDType
 import base64
@@ -19,8 +20,16 @@ from domains.identity.models import (
     User, LoginActivity, LoginStatus, UserInvite, PasswordReset,
 )
 from domains.identity.schemas import SelfProfileUpdate, UserCreate, UserUpdate
-from domains.identity.constants import STORE_SCOPED_ROLES
+from domains.identity.constants import (
+    LOGIN_COUNTED_FAILURE_REASONS,
+    LOGIN_FAILURE_LIMIT,
+    LOGIN_FAILURE_WINDOW_MINUTES,
+    LOGIN_UNLOCK_REASON,
+    STORE_SCOPED_ROLES,
+)
 from domains.identity import account_security
+from domains.identity import repository as identity_repo
+from domains.observability.models import AuditEvent
 from domains.branches import repository as branch_repo
 from core.config import settings
 from core.email import EmailService
@@ -37,9 +46,28 @@ def verify_pin(plain_pin: str, hashed_pin: str) -> bool:
     except Exception:
         return False
 
+PIN_HASH_ROUNDS = 12
+EVENT_LOGIN_UNLOCK = "LOGIN_UNLOCK"
+
+
 def get_pin_hash(pin: str) -> str:
-    salt = bcrypt.gensalt(rounds=12)
+    salt = bcrypt.gensalt(rounds=PIN_HASH_ROUNDS)
     return bcrypt.hashpw(pin.encode('utf-8'), salt).decode('utf-8')
+
+
+@lru_cache(maxsize=1)
+def _dummy_pin_hash() -> str:
+    """Hash tiruan dengan biaya bcrypt yang sama seperti PIN asli (dibuat sekali)."""
+    return bcrypt.hashpw(secrets.token_hex(16).encode("utf-8"), bcrypt.gensalt(rounds=PIN_HASH_ROUNDS)).decode("utf-8")
+
+
+def check_pin_against_dummy(pin: str) -> None:
+    """Periksa PIN terhadap hash tiruan untuk username yang tidak ada.
+
+    Tanpa ini jawaban untuk username tak dikenal sekitar 30x lebih cepat
+    (tanpa bcrypt), sehingga waktu jawab membocorkan akun mana yang ada.
+    """
+    verify_pin(pin, _dummy_pin_hash())
 
 def get_user_by_username(db: Session, username: str):
     return db.query(User).filter(User.username == username).first()
@@ -143,6 +171,89 @@ def record_login_activity(
         logger.error("Failed to record login activity for %s: %s", username_attempted, exc)
         return activity
     return activity
+
+
+def count_recent_login_failures(db: Session, username: str) -> int:
+    """Percobaan gagal untuk `username` dalam jendela batas, sejak masuk terakhir yang berhasil."""
+    since = datetime.now(timezone.utc) - timedelta(minutes=LOGIN_FAILURE_WINDOW_MINUTES)
+    return identity_repo.count_login_failures_since(
+        db, username, since, LOGIN_COUNTED_FAILURE_REASONS
+    )
+
+
+def lock_login_attempts(db: Session, username: str) -> None:
+    """Urutkan percobaan untuk satu username (Postgres advisory lock, sampai commit).
+
+    Panggil sebelum `is_login_locked`, lalu periksa PIN/kode dan catat hasilnya;
+    `record_login_activity` meng-commit dan melepas kunci.
+    """
+    identity_repo.lock_login_attempts(db, username)
+
+
+def is_login_locked(db: Session, username: str) -> bool:
+    """Username ini sudah mencapai batas percobaan gagal (dari IP mana pun).
+
+    Dicek sebelum user dicari dan PIN diperiksa, dan dihitung sama untuk
+    username yang tidak ada, jadi jawabannya tidak membocorkan akun mana yang ada.
+    """
+    return count_recent_login_failures(db, username) >= LOGIN_FAILURE_LIMIT
+
+
+def unlock_login(
+    db: Session,
+    *,
+    actor: User,
+    target: User,
+    ip_address: Optional[str] = None,
+    user_agent: Optional[str] = None,
+) -> int:
+    """Buka kunci percobaan masuk `target` (admin/pemilik). Return jumlah gagal yang dikosongkan.
+
+    Mencatat baris SUCCESS `admin_unlock` tanpa user_id (mengosongkan hitungan,
+    tidak tampil sebagai "masuk" di riwayat pengguna) dan audit LOGIN_UNLOCK.
+    """
+    lock_login_attempts(db, target.username)
+    failed = count_recent_login_failures(db, target.username)
+    db.add(
+        LoginActivity(
+            user_id=None,
+            username_attempted=target.username[:identity_repo.USERNAME_ATTEMPTED_MAX_LENGTH],
+            ip_address=ip_address,
+            user_agent=user_agent,
+            status=LoginStatus.SUCCESS,
+            failure_reason=LOGIN_UNLOCK_REASON,
+        )
+    )
+    db.add(
+        AuditEvent(
+            store_nbr=target.store_nbr,
+            event_type=EVENT_LOGIN_UNLOCK,
+            event_data={
+                "actor_user_id": str(actor.id),
+                "actor_username": actor.username,
+                "actor_role": actor.role,
+                "target_user_id": str(target.id),
+                "target_username": target.username,
+                "failed_attempts": failed,
+                "ip_address": ip_address,
+                "user_agent": user_agent,
+            },
+        )
+    )
+    db.commit()
+    logger.info("Login unlocked for user=%s by user=%s", target.id, actor.id)
+    return failed
+
+
+def bootstrap_first_admin(db: Session, user: UserCreate) -> User:
+    """Buat admin pertama, hanya selama tabel users masih kosong (403 setelahnya)."""
+    identity_repo.lock_admin_bootstrap(db)
+    if identity_repo.any_user_exists(db):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin pertama sudah ada. Akun baru dibuat lewat undangan.",
+        )
+    return create_user(db, user)
 
 
 def get_user_login_history(
@@ -707,7 +818,8 @@ def setup_2fa_verify(db: Session, user: User, setup_token: str, code: str, pin: 
     if user.two_factor_enabled:
         raise HTTPException(status_code=400, detail="2FA already enabled")
     if not verify_pin(pin, user.pin_hash):
-        raise HTTPException(status_code=401, detail="PIN incorrect")
+        # Router mencatatnya sebagai `2fa_setup_failed` di batas percobaan gagal.
+        raise account_security.SetupPinIncorrect()
 
     # Kunci baru: langkah TOTP lama tidak berlaku untuknya.
     user.last_totp_step = None
@@ -725,16 +837,39 @@ def setup_2fa_verify(db: Session, user: User, setup_token: str, code: str, pin: 
     return backup_codes
 
 
-def disable_2fa(db: Session, user: User, pin: str, code: str) -> None:
-    """Disable 2FA — wajib verify PIN + valid 2FA/backup code."""
+def _backup_code_matches(user: User, code: str) -> bool:
+    """Cocokkan backup code tanpa mengonsumsinya."""
+    if not user.backup_codes:
+        return False
+    try:
+        hashes: List[str] = json.loads(user.backup_codes)
+    except (TypeError, ValueError):
+        return False
+    matched = False
+    for h in hashes:
+        try:
+            matched = bcrypt.checkpw(code.encode(), h.encode()) or matched
+        except Exception:
+            continue
+    return matched
+
+
+def disable_2fa(db: Session, user: User, pin: str, code: str) -> bool:
+    """Disable 2FA — wajib PIN benar + kode 2FA/backup yang sah.
+
+    Return False kalau salah satu salah, tanpa menyebut yang mana; kedua faktor
+    selalu diperiksa supaya waktu jawab tidak membocorkan PIN yang benar.
+    Backup code tidak perlu dikonsumsi: semua backup code dihapus bersama 2FA.
+    """
     if not user.two_factor_enabled:
         raise HTTPException(status_code=400, detail="2FA is not enabled")
-    if not verify_pin(pin, user.pin_hash):
-        raise HTTPException(status_code=401, detail="PIN incorrect")
-
-    valid = account_security.verify_totp_once(user, code) or _verify_and_consume_backup_code(user, code, db)
-    if not valid:
-        raise HTTPException(status_code=401, detail="Invalid 2FA code")
+    pin_ok = verify_pin(pin, user.pin_hash)
+    # Kode yang sudah dipakai (mis. untuk masuk) tidak berlaku lagi (R9).
+    code_ok = bool(user.two_factor_secret) and account_security.fresh_totp_step(user, code) is not None
+    if not code_ok:
+        code_ok = _backup_code_matches(user, code)
+    if not (pin_ok and code_ok):
+        return False
 
     user.two_factor_enabled = False
     user.two_factor_secret = None
@@ -744,6 +879,7 @@ def disable_2fa(db: Session, user: User, pin: str, code: str) -> None:
     db.commit()
     db.refresh(user)
     logger.info("2FA disabled for user=%s", user.id)
+    return True
 
 
 def verify_2fa_for_login(db: Session, user: User, code: str) -> bool:

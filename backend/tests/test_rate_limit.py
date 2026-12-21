@@ -4,7 +4,11 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import sessionmaker
 
+from core.client_ip import CLIENT_IP_HEADER, PROXY_SECRET_HEADER
+from core.config import settings
 from core.database import get_db
+
+PROXY_SECRET = "test-proxy-secret-0123456789abcdef"
 
 
 @pytest.fixture(scope="module")
@@ -15,6 +19,8 @@ def fresh_client(monkeypatch_module, database):
     so ``get_db`` is pointed at the in-memory SQLite engine here as well.
     """
     monkeypatch_module.setenv("RATE_LIMIT_ENABLED", "1")
+    # Bucket per IP browser hanya lewat server Next (rahasia proxy), bukan X-Forwarded-For.
+    monkeypatch_module.setattr(settings, "PROXY_SHARED_SECRET", PROXY_SECRET)
 
     import core.rate_limit as rl_module
 
@@ -45,7 +51,7 @@ def monkeypatch_module():
 
 def test_login_endpoint_returns_429_after_burst(fresh_client):
     burst_client = "203.0.113.99"
-    headers = {"X-Forwarded-For": burst_client}
+    headers = {PROXY_SECRET_HEADER: PROXY_SECRET, CLIENT_IP_HEADER: burst_client}
     seen_429 = False
     for _ in range(8):
         resp = fresh_client.post(
@@ -61,7 +67,7 @@ def test_login_endpoint_returns_429_after_burst(fresh_client):
 
 def test_forgot_password_returns_429_after_burst(fresh_client):
     burst_client = "203.0.113.100"
-    headers = {"X-Forwarded-For": burst_client}
+    headers = {PROXY_SECRET_HEADER: PROXY_SECRET, CLIENT_IP_HEADER: burst_client}
     seen_429 = False
     for _ in range(6):
         resp = fresh_client.post(

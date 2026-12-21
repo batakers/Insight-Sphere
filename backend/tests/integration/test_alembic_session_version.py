@@ -17,7 +17,8 @@ from tests.integration.test_alembic_upgrade import (  # noqa: F401  (fixture)
 )
 
 REVISION = "d9e8f7a6b5c4"
-PREVIOUS = "a7b8c9d0e1f2"
+# Revisi PR keamanan #23 (indeks login_activities); revisi R9 ada di atasnya.
+PREVIOUS = "b8c9d0e1f2a3"
 
 
 def _user_columns(conn) -> set[str]:

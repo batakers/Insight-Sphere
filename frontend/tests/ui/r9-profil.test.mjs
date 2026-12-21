@@ -99,15 +99,24 @@ test("R9 history results are words, not codes", () => {
   assert.equal(view.historyResult("FAILED", "user_not_found"), "unknown_user");
   assert.equal(view.historyResult("FAILED", null), "failed");
   assert.equal(view.historyResult("FAILED", "something_new"), "failed");
+  // PIN checks inside the app count toward the sign-in lock (security PR #23 and R9).
+  assert.equal(view.historyResult("FAILED", "change_password_invalid_pin"), "wrong_pin");
+  assert.equal(view.historyResult("FAILED", "email_reauth_failed"), "wrong_pin_or_code");
+  assert.equal(view.historyResult("FAILED", "2fa_setup_failed"), "wrong_pin");
+  assert.equal(view.historyResult("FAILED", "2fa_disable_failed"), "wrong_pin_or_code");
+  assert.equal(view.historyResult("FAILED", "too_many_attempts"), "locked");
 
   assert.equal(view.historyResultTone("success"), "plain");
   assert.equal(view.historyResultTone("awaiting_code"), "muted");
-  for (const result of ["wrong_pin", "wrong_code", "inactive", "unknown_user", "failed"]) {
+  for (const result of ["wrong_pin", "wrong_code", "wrong_pin_or_code", "locked", "inactive", "unknown_user", "failed"]) {
     assert.equal(view.historyResultTone(result), "warning", result);
   }
   assert.deepEqual(
     [...view.HISTORY_RESULTS].sort(),
-    ["awaiting_code", "failed", "inactive", "success", "unknown_user", "wrong_code", "wrong_pin"],
+    [
+      "awaiting_code", "failed", "inactive", "locked", "success", "unknown_user",
+      "wrong_code", "wrong_pin", "wrong_pin_or_code",
+    ],
   );
 });
 
@@ -434,6 +443,15 @@ test("R9 changing the email asks for the PIN first; name and phone do not", () =
   assert.equal(view.canConfirmReauth("4826", "12345", true), false);
 });
 
+test("R9 too many PIN attempts get their own message everywhere (sign-in lock, PR #23)", () => {
+  const failure = { status: 429, detail: "Terlalu banyak percobaan" };
+  assert.equal(view.classifyChangePinError(failure), "too_many_attempts");
+  assert.equal(view.classifySetupError(failure), "too_many_attempts");
+  assert.equal(view.classifyDisableError(failure), "too_many_attempts");
+  assert.equal(view.classifyProfileSaveError(failure), "too_many_attempts");
+  assert.ok(view.PROFIL_ERROR_CODES.includes("too_many_attempts"));
+});
+
 test("R9 data diri errors", () => {
   const f = (status, detail, code) => view.classifyProfileSaveError({ status, detail, code });
   assert.equal(f(401, "Re-authentication failed"), "reauth_failed");
@@ -545,13 +563,16 @@ test("R9 Pengaturan links to Profil for security; the old 8-character form is go
 });
 
 test("R9 sign-in proxies pass the browser's user agent for the login history", () => {
+  // Since the security PR (#23) every auth route calls the backend through
+  // backendFetch(), which adds the browser's User-Agent and client IP.
   for (const path of ["app/api/auth/login/route.ts", "app/api/auth/login/verify-2fa/route.ts"]) {
     const source = read(path);
-    assert.match(source, /request\.headers\.get\("user-agent"\)/, path);
-    assert.match(source, /"User-Agent"/, path);
-    // The client IP is left to the separate security PR (SPEC 3).
-    assert.doesNotMatch(source, /X-Forwarded-For/i, path);
+    assert.match(source, /backendFetch\(/, path);
+    assert.doesNotMatch(source, /[^.\w]fetch\(/, `${path} must not call fetch directly`);
   }
+  const identity = read("src/app/lib/backend-proxy.ts");
+  assert.match(identity, /incoming\.get\("user-agent"\)/);
+  assert.match(identity, /headers\["User-Agent"\] = userAgent/);
 });
 
 test("R9 the login-history proxy only forwards a whole number limit", () => {
@@ -565,14 +586,17 @@ test("R9 PIN and 2FA changes renew this session's cookie; other sessions sign ou
   // the session that made the change. The proxy sets it as the httpOnly
   // cookie and never forwards the token to the browser.
   const helper = read("src/app/lib/session-renewal.ts");
-  assert.match(helper, /setAuthCookie\(/);
-  assert.match(helper, /delete body\.access_token|access_token: _token/);
+  assert.match(helper, /setSessionCookie\(response, token\)/);
+  assert.match(helper, /delete body\.access_token/);
+  // Only route handlers import the cookie helpers (security PR #23 rule).
+  assert.doesNotMatch(helper, /@\/app\/lib\/auth-cookie/);
   for (const path of [
     "app/api/auth/change-password/route.ts",
     "app/api/auth/2fa/setup/verify/route.ts",
     "app/api/auth/2fa/disable/route.ts",
   ]) {
-    assert.match(read(path), /renewSessionCookie\(/, path);
+    assert.match(read(path), /renewSessionCookie\(data, backendResponse\.status, setAuthCookie\)/, path);
+    assert.match(read(path), /backendFetch\(/, path);
   }
   const i18n = read("src/app/i18n.tsx");
   assert.match(i18n, /"profil\.session\.others_out": "Perangkat lain akan keluar\."/);

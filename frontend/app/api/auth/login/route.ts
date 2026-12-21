@@ -14,7 +14,7 @@
  */
 
 import { NextRequest, NextResponse } from "next/server";
-import { clearAuthCookie, getBackendUrl } from "@/app/lib/auth-cookie";
+import { clearAuthCookie, getBackendUrl, backendFetch } from "@/app/lib/auth-cookie";
 import { completeSignIn } from "@/app/lib/auth-session";
 
 interface LoginRequestBody {
@@ -56,23 +56,17 @@ export async function POST(request: NextRequest) {
   formData.append("password", body.pin);
   formData.append("grant_type", "password");
 
-  // The browser's user agent goes to the login history ("Chrome · Windows" on
-  // Profil, R9); without it the backend only sees the Next server's fetch.
-  const userAgent = request.headers.get("user-agent");
-  const forwardedUserAgent: Record<string, string> = userAgent ? { "User-Agent": userAgent } : {};
-
   let backendResponse: Response;
   try {
-    backendResponse = await fetch(`${getBackendUrl()}/auth/login`, {
+    backendResponse = await backendFetch(`${getBackendUrl()}/auth/login`, {
       method: "POST",
       headers: {
         "Content-Type": "application/x-www-form-urlencoded",
         Accept: "application/json",
-        ...forwardedUserAgent,
       },
       body: formData.toString(),
-      // IP klien belum diteruskan: backend masih melihat alamat server Next.
-      // Itu urusan PR keamanan tersendiri (SPEC 3, "Batas percobaan login").
+      // IP browser, rahasia proxy, dan User-Agent ikut lewat backendFetch(): backend
+      // memakainya untuk batas percobaan login dan riwayat masuk ("Chrome · Windows").
     });
   } catch (err) {
     console.error("[/api/auth/login] Backend unreachable:", err);

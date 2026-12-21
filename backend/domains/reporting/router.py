@@ -2,13 +2,17 @@
 Domain Reporting — HTTP Router.
 
 Endpoint:
-    GET    /reporting/templates    Metadata 4 export type (untuk dropdown UI)
-    POST   /reporting/export       Generate & stream file (CSV/XLSX)
-    GET    /reporting/history      Audit log export sebelumnya
+    GET    /reporting/templates        Metadata 4 export type (untuk dropdown UI)
+    GET    /reporting/dashboard-stats  Ringkasan KPI lama (tidak dipakai halaman Laporan R7)
+    GET    /reporting/sales-overview   Halaman Laporan (R7): satu potret periode berjalan sampai
+                                       `as_of` server (total, cabang, seri, metode bayar, terlaris)
+                                       dengan pembanding di posisi kalender yang sama
+    POST   /reporting/export           Generate & stream file (CSV/XLSX), N hari termasuk hari ini
+    GET    /reporting/history          Audit log export sebelumnya
 """
 from __future__ import annotations
 
-from typing import List, Optional
+from typing import Annotated, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
@@ -19,10 +23,12 @@ from core.security import get_current_user, get_current_user_payload, resolve_st
 from domains.branches import repository as branch_repo
 from domains.identity.constants import ADMIN_OWNER_ROLES
 from domains.identity.models import User
+from domains.reporting.models import ExportPeriod
 from domains.reporting.schemas import (
-    ExportHistoryItem, ExportRequest, ReportingDashboardStatsResponse, TemplateInfo,
+    ExportHistoryItem, ExportRequest, ReportAsOf, ReportingDashboardStatsResponse,
+    SalesOverviewResponse, TemplateInfo,
 )
-from domains.reporting.service import ReportingService, media_type_for
+from domains.reporting.service import ReportingService, get_sales_overview, media_type_for
 
 router = APIRouter(prefix="/reporting", tags=["Reporting"])
 
@@ -58,6 +64,41 @@ def dashboard_stats(
     """Role cabang hanya melihat tokonya sendiri (lihat `resolve_store_scope`)."""
     store_nbr = resolve_store_scope(store_nbr, user_payload)
     return service.get_dashboard_stats(period=period, store_nbr=store_nbr)
+
+
+@router.get(
+    "/sales-overview",
+    response_model=SalesOverviewResponse,
+    summary="Omzet per cabang dan terlaris per periode, dengan pembanding",
+)
+def sales_overview(
+    period: ExportPeriod = Query(
+        ExportPeriod.MONTH,
+        description="Periode kalender WIB: week (mulai Senin), month, quarter, year.",
+    ),
+    store_nbr: Optional[int] = Query(None),
+    as_of: Annotated[
+        ReportAsOf,
+        Query(
+            description=(
+                "Waktu acuan (ISO 8601). Kosong = sekarang. Tanpa zona waktu dianggap WIB. "
+                "Tahun 2000-2100, paling lambat sekarang + 1 hari; di luar itu 422."
+            ),
+        ),
+    ] = None,
+    db: Session = Depends(get_db),
+    user_payload: dict = Depends(get_current_user_payload),
+):
+    """
+    Halaman Laporan, satu potret sampai `as_of` (kosong = sekarang di server):
+    omzet, transaksi, dan rata-rata per transaksi per cabang; seri per hari (per bulan untuk
+    year) dengan hari ini atau bulan ini `is_partial`; omzet per metode bayar; dan 5 barang
+    terlaris. Semua angka periode berjalan berasal dari satu query, jadi selalu cocok.
+    Pembanding: periode sebelumnya di posisi kalender yang sama (lihat `sales_windows`), plus
+    total seluruh periode sebelumnya. Role cabang hanya tokonya sendiri.
+    """
+    store_nbr = resolve_store_scope(store_nbr, user_payload)
+    return get_sales_overview(db, period=period, store_nbr=store_nbr, as_of=as_of)
 
 
 @router.post(

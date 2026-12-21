@@ -8,6 +8,7 @@ from fastapi import FastAPI, Depends, BackgroundTasks, Request, Response
 from contextlib import asynccontextmanager
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 
+from core.client_ip import report_proxy_secret_status
 from core.database import get_db
 
 # Import SEMUA domain models agar SQLAlchemy mendaftarkan tabel-tabelnya
@@ -74,6 +75,10 @@ def trigger_ml_batch_task():
 # 2. Konfigurasi Lifespan (Startup/Shutdown Event Modern)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # Tanpa PROXY_SHARED_SECRET backend tetap menyala; di staging/production ini
+    # mencatat satu CRITICAL karena batas login per IP dibagi semua pengguna.
+    report_proxy_secret_status()
+
     # Jika di Vercel, kita matikan Scheduler internal.
     # Tanggung jawab scheduler akan pindah ke Hugging Face Worker (Always-on).
     if is_vercel:
@@ -130,10 +135,13 @@ async def lifespan(app: FastAPI):
 
 # 3. Inisialisasi Aplikasi Utama
 from core.mirror_middleware import MirrorReadOnlyMiddleware
+from core.security import require_roles
+from domains.identity.constants import ROLE_ADMIN
 from core.rate_limit import limiter
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
+from starlette.middleware.gzip import GZipMiddleware
 app = FastAPI(
     title="InsightSphere API",
     description="ERP Backend berbasis Domain-Driven Design dengan XAI & MLOps Pipeline",
@@ -185,6 +193,12 @@ def rate_limit_exceeded_handler(request: Request, exc: Exception) -> Response:
 
 
 app.add_exception_handler(RateLimitExceeded, rate_limit_exceeded_handler)
+# Jawaban JSON besar (matriks Inventaris ~2,7 MB untuk 3.000 barang × 10 cabang) dikompres;
+# jawaban di bawah ~1 KB tidak. Dipasang paling dalam: middleware berbasis BaseHTTPMiddleware
+# di luarnya mengubah jawaban jadi aliran, dan GZip lalu tidak bisa melihat ukurannya.
+# Proxy Next membuka kompresnya sendiri (undici) dan tidak meneruskan Content-Encoding,
+# jadi unduhan laporan tetap utuh di browser.
+app.add_middleware(GZipMiddleware, minimum_size=1000)
 app.add_middleware(SlowAPIMiddleware)
 app.add_middleware(MirrorReadOnlyMiddleware)
 
@@ -193,9 +207,12 @@ def read_root():
     return {"message": "InsightSphere API v2.0 — Domain-Driven Design. Welcome!"}
 
 @app.post("/api/ml/run-daily-batch", tags=["MLOps"])
-def run_daily_batch(background_tasks: BackgroundTasks):
+def run_daily_batch(
+    background_tasks: BackgroundTasks,
+    _admin: dict = Depends(require_roles([ROLE_ADMIN])),
+):
     """
-    Trigger kalkulasi AI Manual via HTTP.
+    Trigger kalkulasi AI Manual via HTTP (admin saja).
     Berjalan via BackgroundTasks untuk mengakomodir jika admin ingin memaksa eksekusi.
     """
     background_tasks.add_task(ml_daily_batch_task)

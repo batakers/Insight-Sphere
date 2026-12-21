@@ -1,46 +1,143 @@
-import os
+"""Buat admin, atau jadikan user yang sudah ada admin (hanya dengan --promote).
+
+Pemakaian, dari folder `backend/`:
+
+    python -m scripts.create_admin <username> [--full-name "Nama"] [--email alamat] [--promote]
+
+- PIN ditanya dua kali lewat `getpass` (4–6 angka) dan tidak pernah dicetak.
+- User yang sudah ada tidak diubah, kecuali `--promote` diberikan: perannya
+  menjadi admin dan PIN-nya diganti dengan PIN yang baru diketik.
+- Tidak ada username atau PIN bawaan.
+
+Untuk instalasi baru tanpa akses shell, admin pertama juga bisa dibuat lewat
+`POST /auth/register-admin` selama tabel users masih kosong.
+"""
+
+from __future__ import annotations
+
+import argparse
+import getpass
+import re
 import sys
+from pathlib import Path
+from typing import Callable, Optional
 
-# Add current directory to path
-sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+BACKEND_ROOT = Path(__file__).resolve().parents[1]
+if str(BACKEND_ROOT) not in sys.path:
+    sys.path.insert(0, str(BACKEND_ROOT))
 
-from core.database import SessionLocal
-from domains.identity import models, service
-from domains.identity.constants import ROLE_ADMIN
+from domains.identity import models, service  # noqa: E402
+from domains.identity.constants import ROLE_ADMIN  # noqa: E402
 
-def create_initial_admin():
-    db = SessionLocal()
-    try:
-        # Check if admin already exists
-        admin_username = "faiz"
-        admin_pass = "1234"
-        
-        existing = service.get_user_by_username(db, admin_username)
-        if existing:
-            print(f"User '{admin_username}' already exists. Updating to admin role...")
-            setattr(existing, "role", ROLE_ADMIN)
-            setattr(existing, "pin_hash", service.get_pin_hash(admin_pass))
-            db.commit()
-            print("[SUCCESS] User updated to Admin")
-        else:
-            print(f"Creating new Admin user: {admin_username}...")
-            new_admin = models.User(
-                username=admin_username,
-                pin_hash=service.get_pin_hash(admin_pass),
-                role=ROLE_ADMIN,
-                full_name="System Administrator",
-                email="admin@insightsphere.com",
-                is_active=True
+PIN_PATTERN = re.compile(r"[0-9]{4,6}")
+
+
+class AdminScriptError(Exception):
+    """Kesalahan yang dilaporkan ke operator tanpa traceback."""
+
+
+def parse_args(argv: Optional[list[str]] = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        prog="python -m scripts.create_admin",
+        description="Buat admin baru. PIN ditanya lewat prompt, tidak lewat argumen.",
+    )
+    parser.add_argument("username", help="username admin (wajib, tanpa nilai bawaan)")
+    parser.add_argument("--full-name", default=None, help="nama lengkap (default: username)")
+    parser.add_argument("--email", default=None, help="email (opsional)")
+    parser.add_argument(
+        "--promote",
+        action="store_true",
+        help="kalau username sudah ada: jadikan admin dan ganti PIN-nya",
+    )
+    args = parser.parse_args(argv)
+    args.username = args.username.strip()
+    if not args.username:
+        parser.error("username tidak boleh kosong")
+    return args
+
+
+def read_pin(prompt: Callable[[str], str] = getpass.getpass) -> str:
+    """Tanya PIN dua kali tanpa menampilkannya."""
+    pin = prompt("PIN admin (4-6 angka): ")
+    if not PIN_PATTERN.fullmatch(pin):
+        raise AdminScriptError("PIN harus 4-6 angka.")
+    if prompt("Ulangi PIN: ") != pin:
+        raise AdminScriptError("PIN tidak sama.")
+    return pin
+
+
+def create_or_promote(
+    db,
+    *,
+    username: str,
+    pin: str,
+    promote: bool,
+    full_name: Optional[str] = None,
+    email: Optional[str] = None,
+) -> str:
+    """Return "created" atau "promoted". User yang ada hanya diubah dengan `promote=True`."""
+    existing = service.get_user_by_username(db, username)
+    if existing is not None:
+        if not promote:
+            raise AdminScriptError(
+                f"User '{username}' sudah ada dan tidak diubah. Jalankan ulang dengan --promote "
+                "untuk menjadikannya admin dan mengganti PIN-nya."
             )
-            db.add(new_admin)
-            db.commit()
-            print("[SUCCESS] Admin user created successfully")
-            
-    except Exception as e:
-        print(f"[ERROR] Error: {e}")
-        db.rollback()
-    finally:
-        db.close()
+        existing.role = ROLE_ADMIN
+        existing.pin_hash = service.get_pin_hash(pin)
+        db.commit()
+        return "promoted"
+
+    db.add(
+        models.User(
+            username=username,
+            pin_hash=service.get_pin_hash(pin),
+            role=ROLE_ADMIN,
+            full_name=full_name or username,
+            email=email,
+            is_active=True,
+        )
+    )
+    db.commit()
+    return "created"
+
+
+def main(
+    argv: Optional[list[str]] = None,
+    prompt: Callable[[str], str] = getpass.getpass,
+    session_factory: Optional[Callable[[], object]] = None,
+) -> int:
+    args = parse_args(argv)
+    if session_factory is None:
+        from core.database import SessionLocal
+
+        session_factory = SessionLocal
+    try:
+        pin = read_pin(prompt)
+        db = session_factory()
+        try:
+            outcome = create_or_promote(
+                db,
+                username=args.username,
+                pin=pin,
+                promote=args.promote,
+                full_name=args.full_name,
+                email=args.email,
+            )
+        except Exception:
+            db.rollback()
+            raise
+        finally:
+            db.close()
+    except AdminScriptError as exc:
+        print(f"[ERROR] {exc}", file=sys.stderr)
+        return 1
+    if outcome == "created":
+        print(f"[OK] Admin '{args.username}' dibuat.")
+    else:
+        print(f"[OK] User '{args.username}' sekarang admin, dengan PIN baru.")
+    return 0
+
 
 if __name__ == "__main__":
-    create_initial_admin()
+    sys.exit(main())

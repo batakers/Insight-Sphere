@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getAuthCookie, getBackendUrl } from "@/app/lib/auth-cookie";
+import { getAuthCookie, getBackendUrl, backendFetch } from "@/app/lib/auth-cookie";
 
 export async function PATCH(
   request: NextRequest,
@@ -21,7 +21,7 @@ export async function PATCH(
 
   let backendResponse: Response;
   try {
-    backendResponse = await fetch(`${getBackendUrl()}/auth/users/${id}`, {
+    backendResponse = await backendFetch(`${getBackendUrl()}/auth/users/${id}`, {
       method: "PATCH",
       headers: {
         Authorization: `Bearer ${token}`,
@@ -29,7 +29,6 @@ export async function PATCH(
         Accept: "application/json",
       },
       body: JSON.stringify(body),
-      cache: "no-store",
     });
   } catch (err) {
     console.error(`[/api/auth/users/${id} PATCH] Backend unreachable:`, err);
@@ -53,13 +52,12 @@ export async function DELETE(
 
   let backendResponse: Response;
   try {
-    backendResponse = await fetch(`${getBackendUrl()}/auth/users/${id}`, {
+    backendResponse = await backendFetch(`${getBackendUrl()}/auth/users/${id}`, {
       method: "DELETE",
       headers: {
         Authorization: `Bearer ${token}`,
         Accept: "application/json",
       },
-      cache: "no-store",
     });
   } catch (err) {
     console.error(`[/api/auth/users/${id} DELETE] Backend unreachable:`, err);
