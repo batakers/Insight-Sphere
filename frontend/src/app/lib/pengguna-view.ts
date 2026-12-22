@@ -1,8 +1,8 @@
 /**
  * Pengguna view rules (Ritma, SPEC 7 Tahap 2 "Manajemen Pengguna")
  * ================================================================
- * Pure functions that turn `GET /auth/users` and the branch list into what
- * the Pengguna page shows: rows, branch names, tab counts, search and
+ * Pure functions that turn `GET /auth/users`, the waiting invites, and the
+ * branch list into what the Pengguna page shows: rows, branch names, tab counts, search and
  * filters, pages, the summary line, the pages a role can open, which actions
  * a row allows, the edit form, and the server errors. Components only format
  * and lay out; the rules live here and are tested in
@@ -11,7 +11,13 @@
  * No value imports (types only), so `node --test` can load this file.
  */
 import type { UserRole } from "@/app/domain/constants";
-import type { BackendUserListItem, UserUpdateRequest } from "./auth-client";
+import type {
+  BackendUserListItem,
+  InviteEmailStatus,
+  InviteUserRequest,
+  PendingInvite,
+  UserUpdateRequest,
+} from "./auth-client";
 import type { BranchResponse } from "./branch-client";
 
 export const PENGGUNA_RULES = {
@@ -72,6 +78,7 @@ export function branchCell(user: { role: string; store_nbr: number | null }, nam
  * -------------------------------------------------------------------------*/
 
 export interface UserRow {
+  kind: "user";
   id: string;
   username: string;
   /** Full name, trimmed; the username when there is none. */
@@ -86,10 +93,37 @@ export interface UserRow {
   phone: string | null;
   active: boolean;
   twoFactor: boolean;
+  /** Last successful sign-in (ISO), null when there was none. */
+  lastLoginAt: string | null;
+  /** Too many wrong PINs: the server refuses sign-in for now. */
+  locked: boolean;
   /** Lowercased once, so search does not lowercase per keystroke. */
   searchName: string;
   searchUsername: string;
 }
+
+/** A waiting invite: no account yet, so no username, 2FA, or sign-in. */
+export interface InviteRow {
+  kind: "invite";
+  id: string;
+  /** Full name; the email when the invite has no name. */
+  name: string;
+  hasFullName: boolean;
+  initial: string;
+  role: UserRole;
+  storeNbr: number | null;
+  branch: BranchCell;
+  email: string | null;
+  emailStatus: InviteEmailStatus;
+  link: string;
+  inviterName: string | null;
+  createdAt: string;
+  expiresAt: string;
+  searchName: string;
+  searchUsername: string;
+}
+
+export type PenggunaRow = UserRow | InviteRow;
 
 function blankToNull(value: string | null | undefined): string | null {
   const trimmed = value?.trim();
@@ -113,6 +147,7 @@ export function buildUserRows(users: readonly BackendUserListItem[], names: Bran
       const fullName = blankToNull(user.full_name);
       const name = fullName ?? user.username;
       return {
+        kind: "user",
         id: user.id,
         username: user.username,
         name,
@@ -125,6 +160,8 @@ export function buildUserRows(users: readonly BackendUserListItem[], names: Bran
         phone: blankToNull(user.phone),
         active: user.is_active,
         twoFactor: user.two_factor_enabled,
+        lastLoginAt: user.last_login_at ?? null,
+        locked: user.login_locked ?? false,
         searchName: name.toLocaleLowerCase("id"),
         searchUsername: user.username.toLocaleLowerCase("id"),
       };
@@ -132,12 +169,44 @@ export function buildUserRows(users: readonly BackendUserListItem[], names: Bran
     .sort(byStatusRoleName);
 }
 
+/** Waiting invites in the order of the server: newest first. */
+export function buildInviteRows(invites: readonly PendingInvite[], names: BranchNames): InviteRow[] {
+  return invites.map<InviteRow>((invite) => {
+    const fullName = blankToNull(invite.full_name);
+    const email = blankToNull(invite.email);
+    const name = fullName ?? email ?? "";
+    return {
+      kind: "invite",
+      id: invite.id,
+      name,
+      hasFullName: fullName != null,
+      initial: name.charAt(0).toLocaleUpperCase("id"),
+      role: invite.role,
+      storeNbr: invite.store_nbr,
+      branch: branchCell(invite, names),
+      email,
+      emailStatus: invite.email_status,
+      link: invite.link,
+      inviterName: blankToNull(invite.inviter_name),
+      createdAt: invite.created_at,
+      expiresAt: invite.expires_at,
+      searchName: name.toLocaleLowerCase("id"),
+      searchUsername: email?.toLocaleLowerCase("id") ?? "",
+    };
+  });
+}
+
+/** "Semua": active accounts, then waiting invites, then inactive accounts. */
+export function mergeRows(users: readonly UserRow[], invites: readonly InviteRow[]): PenggunaRow[] {
+  return [...users.filter((row) => row.active), ...invites, ...users.filter((row) => !row.active)];
+}
+
 /* ---------------------------------------------------------------------------
  * Tabs, filters, pages
  * -------------------------------------------------------------------------*/
 
-export type PenggunaTab = "all" | "active" | "inactive";
-export const PENGGUNA_TABS: readonly PenggunaTab[] = ["all", "active", "inactive"];
+export type PenggunaTab = "all" | "active" | "invited" | "inactive";
+export const PENGGUNA_TABS: readonly PenggunaTab[] = ["all", "active", "invited", "inactive"];
 
 export interface PenggunaFilter {
   tab: PenggunaTab;
@@ -150,13 +219,19 @@ export interface PenggunaFilter {
 
 export const DEFAULT_PENGGUNA_FILTER: PenggunaFilter = { tab: "all", query: "", role: null, storeNbr: null };
 
-export function tabCounts(rows: readonly UserRow[]): Record<PenggunaTab, number> {
-  const active = rows.filter((row) => row.active).length;
-  return { all: rows.length, active, inactive: rows.length - active };
+function tabOf(row: PenggunaRow): Exclude<PenggunaTab, "all"> {
+  if (row.kind === "invite") return "invited";
+  return row.active ? "active" : "inactive";
 }
 
-function inTab(row: UserRow, tab: PenggunaTab): boolean {
-  return tab === "all" || (tab === "active" ? row.active : !row.active);
+export function tabCounts(rows: readonly PenggunaRow[]): Record<PenggunaTab, number> {
+  const counts: Record<PenggunaTab, number> = { all: rows.length, active: 0, invited: 0, inactive: 0 };
+  for (const row of rows) counts[tabOf(row)] += 1;
+  return counts;
+}
+
+function inTab(row: PenggunaRow, tab: PenggunaTab): boolean {
+  return tab === "all" || tabOf(row) === tab;
 }
 
 /** Trimmed, lowercased, and without a leading "@" (people type "@raka"). */
@@ -164,7 +239,7 @@ function needleOf(query: string): string {
   return query.trim().replace(/^@/, "").toLocaleLowerCase("id");
 }
 
-export function filterUsers(rows: readonly UserRow[], filter: PenggunaFilter): UserRow[] {
+export function filterUsers(rows: readonly PenggunaRow[], filter: PenggunaFilter): PenggunaRow[] {
   const needle = needleOf(filter.query);
   return rows.filter(
     (row) =>
@@ -186,7 +261,7 @@ export interface BranchOption {
 }
 
 /** The Cabang filter: every branch an account is assigned to, by number (each option has rows). */
-export function branchOptions(rows: readonly UserRow[]): BranchOption[] {
+export function branchOptions(rows: readonly PenggunaRow[]): BranchOption[] {
   const seen = new Map<number, BranchOption>();
   for (const row of rows) {
     if (row.branch.kind === "branch" && !seen.has(row.branch.storeNbr)) {
@@ -235,22 +310,24 @@ export interface PenggunaSummary {
   active: number;
   /** Active stock managers and cashiers; a role without active accounts is left out. */
   roles: { role: UserRole; count: number }[];
+  /** Waiting invites; 0 is left out of the line. */
+  invites: number;
 }
 
-/** "36 akun aktif · 6 manajer stok, 28 kasir" (board). */
-export function summarize(rows: readonly UserRow[]): PenggunaSummary {
-  const active = rows.filter((row) => row.active);
+/** "36 akun aktif · 6 manajer stok, 28 kasir · 3 undangan menunggu" (board). */
+export function summarize(rows: readonly PenggunaRow[]): PenggunaSummary {
+  const active = rows.filter((row) => row.kind === "user" && row.active);
   const roles = ROLE_ORDER.filter(needsBranch)
     .map((role) => ({ role, count: active.filter((row) => row.role === role).length }))
     .filter((part) => part.count > 0);
-  return { active: active.length, roles };
+  return { active: active.length, roles, invites: rows.filter((row) => row.kind === "invite").length };
 }
 
 export type PenggunaEmptyKind = "store" | "filter" | "tab";
 
 /** Which empty state to show, or null when there are rows. */
 export function penggunaEmptyKind(
-  rows: readonly UserRow[],
+  rows: readonly PenggunaRow[],
   filter: PenggunaFilter,
   resultCount: number,
 ): PenggunaEmptyKind | null {
@@ -299,21 +376,28 @@ export interface UserActions {
   canChangeRole: boolean;
   canDeactivate: boolean;
   canReactivate: boolean;
-  /** Only active accounts sign in, so only they can be locked out. */
+  /** Only while the server refuses sign-in after too many wrong PINs. */
   canUnlock: boolean;
+  /** Same rule as the server: an active cashier or stock manager without email. */
+  canResetPin: boolean;
+  /** Store staff with an email use "Lupa PIN" themselves. */
+  pinByEmail: boolean;
 }
 
 /** `selfId` null (own account not loaded yet): role change and deactivation stay closed. */
-export function userActions(row: Pick<UserRow, "id" | "active">, selfId: string | null): UserActions {
+export function userActions(row: Pick<UserRow, "id" | "active" | "locked" | "role" | "email">, selfId: string | null): UserActions {
   const known = selfId != null;
   const isSelf = known && row.id === selfId;
+  const activeStaff = row.active && needsBranch(row.role);
   return {
     isSelf,
     canEdit: true,
     canChangeRole: known && !isSelf,
     canDeactivate: known && !isSelf && row.active,
     canReactivate: !row.active,
-    canUnlock: row.active,
+    canUnlock: row.active && row.locked,
+    canResetPin: activeStaff && row.email == null,
+    pinByEmail: activeStaff && row.email != null,
   };
 }
 
@@ -391,6 +475,28 @@ export function editChanges(row: UserRow, form: EditForm, isSelf: boolean): User
   return changes;
 }
 
+/* ---------------------------------------------------------------------------
+ * Invite form (POST /auth/invite-user)
+ * -------------------------------------------------------------------------*/
+
+export type InviteForm = Omit<EditForm, "phone">;
+
+export const EMPTY_INVITE_FORM: InviteForm = { fullName: "", role: "cashier", storeNbr: null, email: "" };
+
+/** Same checks as the edit form; the email may stay empty. */
+export function inviteFormErrors(form: InviteForm): Partial<Record<keyof InviteForm, EditFieldError>> {
+  return editFormErrors({ ...form, phone: "" });
+}
+
+export function inviteRequest(form: InviteForm): InviteUserRequest {
+  return {
+    full_name: form.fullName.trim(),
+    role: form.role,
+    store_nbr: needsBranch(form.role) ? form.storeNbr : null,
+    email: form.email.trim() || null,
+  };
+}
+
 export interface EditBranchOption {
   storeNbr: number;
   name: string | null;
@@ -425,6 +531,10 @@ export const PENGGUNA_ERROR_CODES = [
   "branch_required",
   "branch_invalid",
   "email_taken",
+  "invite_gone",
+  "has_email",
+  "inactive",
+  "not_staff",
   "invalid_input",
   "not_found",
   "forbidden",
@@ -435,9 +545,21 @@ export const PENGGUNA_ERROR_CODES = [
 
 export type PenggunaErrorCode = (typeof PENGGUNA_ERROR_CODES)[number];
 
+/** Codes the server sends as `detail.code`. */
+const CODE_BY_DETAIL: ReadonlyMap<string, PenggunaErrorCode> = new Map([
+  ["CABANG_TIDAK_VALID", "branch_invalid"],
+  ["USER_HAS_EMAIL", "has_email"],
+  ["USER_INACTIVE", "inactive"],
+  ["NOT_STORE_STAFF", "not_staff"],
+]);
+
 export function classifyUserError(failure: { status: number; detail: unknown }): PenggunaErrorCode {
   const { status, detail } = failure;
   const text = typeof detail === "string" ? detail : "";
+  const code = detail && typeof detail === "object" ? (detail as { code?: unknown }).code : null;
+  const known = typeof code === "string" ? CODE_BY_DETAIL.get(code) : undefined;
+  if (known) return known;
+  if (/^invite not found|accepted invite/i.test(text)) return "invite_gone";
   if (status === 0 || status === 503 || status === 504) return "network";
   if (status === 401) return "session";
   if (status === 403) return "forbidden";
@@ -445,9 +567,6 @@ export function classifyUserError(failure: { status: number; detail: unknown }):
   if (status === 409) return "email_taken";
   if (status === 422) return "invalid_input";
   if (status === 400) {
-    if (detail && typeof detail === "object" && (detail as { code?: unknown }).code === "CABANG_TIDAK_VALID") {
-      return "branch_invalid";
-    }
     if (/own role/i.test(text)) return "self_role";
     if (/(?:deactivate|delete) your own/i.test(text)) return "self_deactivate";
     if (/requires store_nbr/i.test(text)) return "branch_required";

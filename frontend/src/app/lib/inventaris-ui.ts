@@ -65,7 +65,7 @@ export const INVENTARIS = {
     "hover:bg-bg-muted md:flex-none md:gap-1.5 md:pr-9 md:pl-3.5",
   selectLabel: "shrink-0 text-text-secondary",
   select:
-    "min-w-0 flex-1 cursor-pointer appearance-none truncate border-0 bg-transparent text-body text-text-primary outline-none",
+    "min-w-0 flex-1 cursor-pointer self-stretch appearance-none truncate border-0 bg-transparent text-body text-text-primary outline-none",
   selectIcon: "pointer-events-none absolute right-2.5 size-3.5 text-text-strong md:right-3",
   legend: "flex w-full flex-wrap items-center gap-x-3 gap-y-1 text-caption text-text-strong xl:ml-auto xl:w-auto",
   legendItem: "flex items-center gap-1.5 tabular-nums",

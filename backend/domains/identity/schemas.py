@@ -1,6 +1,6 @@
 import re
 
-from pydantic import BaseModel, EmailStr, Field, ConfigDict, field_validator
+from pydantic import BaseModel, EmailStr, Field, ConfigDict, field_validator, model_validator
 from typing import Optional
 from datetime import datetime
 from enum import Enum
@@ -148,6 +148,12 @@ class UserResponse(UserBase):
     two_factor_enabled: bool = False
 
 
+class UserListItem(UserResponse):
+    """Baris daftar Pengguna (admin/owner): ditambah keadaan masuknya."""
+    last_login_at: Optional[datetime] = Field(None, description="Masuk terakhir yang berhasil; null kalau belum pernah")
+    login_locked: bool = Field(False, description="Terkunci karena terlalu banyak percobaan PIN salah")
+
+
 class Token(BaseModel):
     access_token: str
     token_type: str
@@ -188,10 +194,21 @@ class LoginActivityRead(BaseModel):
 
 class InviteCreate(BaseModel):
     """Payload POST /auth/invite-user (admin/owner only)."""
-    email: EmailStr
+    email: Optional[EmailStr] = Field(None, description="Boleh kosong; undangan dikirim lewat tautannya")
     role: RoleEnum = RoleEnum.CASHIER
     store_nbr: Optional[int] = None
-    full_name: Optional[str] = None
+    full_name: Optional[str] = Field(None, max_length=150)
+
+    @field_validator("email", "full_name", mode="before")
+    @classmethod
+    def _strip_optional(cls, value):
+        return _blank_to_none(value)
+
+    @model_validator(mode="after")
+    def _name_or_email(self):
+        if self.email is None and self.full_name is None:
+            raise ValueError("Isi nama pegawai kalau undangannya tanpa email")
+        return self
 
 
 class InviteAccept(BaseModel):
@@ -200,16 +217,25 @@ class InviteAccept(BaseModel):
     pin: str = Field(..., min_length=4, max_length=6, pattern=NEW_PIN_PATTERN, description="PIN 4-6 digit")
 
 
+class InviteEmailStatus(str, Enum):
+    NONE = "none"  # undangan tanpa email
+    NOT_CONFIGURED = "not_configured"  # server belum bisa mengirim email
+    QUEUED = "queued"  # diserahkan ke pengirim email; belum tentu sampai
+
+
 class InviteRead(BaseModel):
     """Output schema utk list / detail invitation."""
     model_config = ConfigDict(from_attributes=True)
 
     id: UUID
-    email: str
+    email: Optional[str] = None
+    email_status: InviteEmailStatus
+    link: str = Field(..., description="Tautan undangan yang dikirim ke pegawai")
     role: RoleEnum
     store_nbr: Optional[int] = None
     full_name: Optional[str] = None
     invited_by: Optional[UUID] = None
+    inviter_name: Optional[str] = None
     accepted: bool
     accepted_at: Optional[datetime] = None
     expires_at: datetime
@@ -220,7 +246,7 @@ class InvitePreview(BaseModel):
     """Output GET /auth/invite-preview/{token} (public): tanpa token dan id."""
     role: RoleEnum
     full_name: Optional[str] = None
-    email: str
+    email: Optional[str] = None
     store_nbr: Optional[int] = None
     branch_name: Optional[str] = Field(
         None, description="Nama cabang dari `branches`; null kalau undangan tanpa cabang",
@@ -232,6 +258,12 @@ class InvitePreview(BaseModel):
 # ============================================================
 # Password Reset (Item #8)
 # ============================================================
+
+class PinResetLink(BaseModel):
+    """Output POST /auth/users/{id}/reset-pin-link: tautan sekali pakai untuk dikirim ke pegawai."""
+    link: str
+    expires_at: datetime
+
 
 class ForgotPasswordRequest(BaseModel):
     email: EmailStr

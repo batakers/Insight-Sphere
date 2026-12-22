@@ -79,7 +79,9 @@ export function PenggunaEmpty({ kind, tab, filterSummary, onClearFilters, onShow
         ? t("pengguna.empty.filter")
         : tab === "inactive"
           ? t("pengguna.empty.tab_inactive")
-          : t("pengguna.empty.tab_active");
+          : tab === "invited"
+            ? t("pengguna.empty.tab_invited")
+            : t("pengguna.empty.tab_active");
 
   return (
     <div role="status" className={PENGGUNA.empty}>

@@ -183,14 +183,9 @@ def test_update_user_rejects_inactive_branch(admin_client, db_session):
     assert response.status_code == 400, response.text
 
 
-def test_accept_invite_rejects_branch_deactivated_after_invite(admin_client, client, db_session, monkeypatch):
-    from datetime import datetime, timezone
+def test_accept_invite_rejects_branch_deactivated_after_invite(admin_client, client, db_session):
 
-    from domains.identity import service as identity_service
     from domains.identity.models import UserInvite
-
-    # SQLite mengembalikan datetime tanpa zona waktu; samakan agar cek kedaluwarsa bisa jalan.
-    monkeypatch.setattr(identity_service, "_utcnow", lambda: datetime.now(timezone.utc).replace(tzinfo=None))
 
     branch = add_branch(db_session, 5)
     db_session.commit()

@@ -3,13 +3,20 @@
 import { useCallback, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  createPinResetLink,
   deleteUser,
   describeAuthError,
+  fetchInvitations,
   fetchUsers,
+  inviteUser,
+  revokeInvitation,
   unlockUserLogin,
   updateUser,
   type BackendUser,
   type BackendUserListItem,
+  type InviteUserRequest,
+  type PendingInvite,
+  type PinResetLink,
   type UserUpdateRequest,
 } from "@/app/lib/auth-client";
 import { fetchBranches, type BranchResponse } from "@/app/lib/branch-client";
@@ -17,6 +24,7 @@ import { PENGGUNA_RULES } from "@/app/lib/pengguna-view";
 
 /** Query keys of the Pengguna page. `["auth", "me"]` is the shell's copy of the own account. */
 export const PENGGUNA_USERS_KEY = ["pengguna", "users"] as const;
+export const PENGGUNA_INVITES_KEY = ["pengguna", "invites"] as const;
 export const PENGGUNA_BRANCHES_KEY = ["pengguna", "branches"] as const;
 const AUTH_ME_KEY = ["auth", "me"] as const;
 
@@ -26,11 +34,13 @@ export type PenggunaBranch = Pick<BranchResponse, "store_nbr" | "name" | "is_act
 export interface PenggunaDataState {
   /** null until `GET /auth/users` answered once. */
   users: BackendUserListItem[] | null;
+  /** null until the waiting invites answered once. */
+  invites: PendingInvite[] | null;
   /** null until the branch list answered once (names fall back to "Cabang N"). */
   branches: PenggunaBranch[] | null;
-  /** First load: no users and no error yet. */
+  /** First load: users or invites have not answered yet. */
   isLoading: boolean;
-  /** The latest attempt of either list failed. Old rows stay on screen. */
+  /** The latest attempt of one of the lists failed. Old rows stay on screen. */
   isError: boolean;
   /** When the users on screen arrived (device clock, ms). */
   updatedAt: number | null;
@@ -41,7 +51,7 @@ export interface PenggunaDataState {
 
 /**
  * Live data for Pengguna: every account in one request (a store has tens;
- * the API allows 500) and every branch, active or not, so an account on a
+ * the API allows 500), the waiting invites, and every branch, active or not, so an account on a
  * closed branch still shows its name. Lists refresh when the window comes
  * back into focus; after a change they are reloaded by `usePenggunaActions`.
  */
@@ -55,6 +65,13 @@ export function usePenggunaData(enabled: boolean): PenggunaDataState {
     staleTime: 30_000,
     refetchOnWindowFocus: true,
   });
+  const invites = useQuery({
+    queryKey: PENGGUNA_INVITES_KEY,
+    queryFn: () => fetchInvitations(PENGGUNA_RULES.fetchLimit),
+    enabled,
+    staleTime: 30_000,
+    refetchOnWindowFocus: true,
+  });
   const branches = useQuery({
     queryKey: PENGGUNA_BRANCHES_KEY,
     queryFn: () => fetchBranches({ status: "all", limit: 200 }),
@@ -63,17 +80,19 @@ export function usePenggunaData(enabled: boolean): PenggunaDataState {
   });
 
   const { refetch: refetchUsers } = users;
+  const { refetch: refetchInvites } = invites;
   const { refetch: refetchBranches } = branches;
   const retry = useCallback(() => {
     setIsRetrying(true);
-    void Promise.all([refetchUsers(), refetchBranches()]).finally(() => setIsRetrying(false));
-  }, [refetchBranches, refetchUsers]);
+    void Promise.all([refetchUsers(), refetchInvites(), refetchBranches()]).finally(() => setIsRetrying(false));
+  }, [refetchBranches, refetchInvites, refetchUsers]);
 
   return {
     users: users.data ?? null,
+    invites: invites.data ?? null,
     branches: branches.data ?? null,
-    isLoading: enabled && users.isPending && !users.isError,
-    isError: enabled && (users.isError || branches.isError),
+    isLoading: enabled && (users.isPending || invites.isPending),
+    isError: enabled && (users.isError || invites.isError || branches.isError),
     updatedAt: users.data !== undefined && users.dataUpdatedAt > 0 ? users.dataUpdatedAt : null,
     isRetrying,
     retry,
@@ -98,6 +117,12 @@ export interface PenggunaActions {
   reactivate: (userId: string) => Promise<PenggunaResult<BackendUserListItem>>;
   /** `POST /auth/users/{id}/unlock-login`. */
   unlock: (userId: string) => Promise<PenggunaResult<{ message: string }>>;
+  /** `POST /auth/users/{id}/reset-pin-link`: the link to send, the PIN itself is set by the employee. */
+  resetPin: (userId: string) => Promise<PenggunaResult<PinResetLink>>;
+  /** `POST /auth/invite-user`. */
+  invite: (request: InviteUserRequest) => Promise<PenggunaResult<PendingInvite>>;
+  /** `DELETE /auth/invitations/{id}`: its link stops working. */
+  revokeInvite: (inviteId: string) => Promise<PenggunaResult<void>>;
 }
 
 /**
@@ -111,10 +136,13 @@ export function usePenggunaActions(): PenggunaActions {
   const queryClient = useQueryClient();
 
   return useMemo<PenggunaActions>(() => {
-    async function run<T>(call: () => Promise<T>, reload: boolean): Promise<PenggunaResult<T>> {
+    const reloadUsers = () => queryClient.invalidateQueries({ queryKey: PENGGUNA_USERS_KEY });
+    const reloadInvites = () => queryClient.invalidateQueries({ queryKey: PENGGUNA_INVITES_KEY });
+
+    async function run<T>(call: () => Promise<T>, reload?: () => Promise<void>): Promise<PenggunaResult<T>> {
       try {
         const data = await call();
-        if (reload) await queryClient.invalidateQueries({ queryKey: PENGGUNA_USERS_KEY });
+        await reload?.();
         return { ok: true, data };
       } catch (error) {
         return { ok: false, failure: describeAuthError(error) };
@@ -129,14 +157,16 @@ export function usePenggunaActions(): PenggunaActions {
 
     return {
       update: async (userId, changes) => {
-        const result = await run(() => updateUser(userId, changes), true);
+        const result = await run(() => updateUser(userId, changes), reloadUsers);
         if (result.ok) syncOwnAccount(result.data);
         return result;
       },
-      deactivate: (userId) => run(() => deleteUser(userId), true),
-      reactivate: (userId) => run(() => updateUser(userId, { is_active: true }), true),
-      // Nothing in the list changes (there is no lock column yet).
-      unlock: (userId) => run(() => unlockUserLogin(userId), false),
+      deactivate: (userId) => run(() => deleteUser(userId), reloadUsers),
+      reactivate: (userId) => run(() => updateUser(userId, { is_active: true }), reloadUsers),
+      unlock: (userId) => run(() => unlockUserLogin(userId), reloadUsers),
+      resetPin: (userId) => run(() => createPinResetLink(userId)),
+      invite: (request) => run(() => inviteUser(request), reloadInvites),
+      revokeInvite: (inviteId) => run(() => revokeInvitation(inviteId), reloadInvites),
     };
   }, [queryClient]);
 }

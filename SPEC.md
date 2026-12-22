@@ -68,11 +68,11 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 
 | Fitur | Status | Yang belum |
 |---|---|---|
-| Login, 2FA, lupa PIN | Jalan | Email sungguhan belum dicoba (T7-04). Pegawai tanpa email belum bisa diatur ulang PIN-nya (T2-23) |
+| Login, 2FA, lupa PIN | Jalan | Email sungguhan belum dicoba (T7-04) |
 | Batas percobaan login | Jalan | Aturannya di 4.12 |
 | Profil | Jalan | Foto, waktu ganti PIN, persetujuan hari ini (K-05) |
 | Beranda | Jalan | Baris antrian (T4-03), saran restok (T6-01) |
-| Kasir: tunai, QRIS, diskon, struk | Jalan | Uang diterima dan kembalian belum tersimpan (T2-17) |
+| Kasir: tunai, QRIS, diskon, struk | Jalan | |
 | Buka dan tutup shift | Jalan | Refund tunai belum dihitung (T3-01) |
 | Shift & kas | Jalan | Refund (T3-01) |
 | Riwayat Transaksi | Jalan | Refund (T3-01), antrian (Tahap 4) |
@@ -80,7 +80,7 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 | Tambah dan ubah barang | Jalan | Foto barang belum bisa diunggah |
 | Pergerakan Stok | Jalan | Transfer dan Opname (Tahap 3) |
 | Opname, transfer, impor Excel, ekspor barang | Belum ada | Tahap 3 |
-| Pengguna | Sebagian | Undangan (T2-20), terakhir masuk dan tanda terkunci (T2-22) |
+| Pengguna | Jalan | Email undangan sungguhan (T7-04) |
 | Cabang | Sebagian | Halaman sendiri (T2-24), pilihan cabang di sidebar (T2-25) |
 | Laporan dan unduhan | Jalan | Laba kotor (K-02), tab Laba rugi dan Barang rusak (K-03) |
 | Notifikasi | Jalan | |
@@ -224,6 +224,8 @@ Pindah ke [`DESIGN.md`](DESIGN.md).
 - Masuk yang berhasil mengosongkan hitungan username itu. Percobaan saat terkunci dicatat tetapi tidak memperpanjang kunci. Admin atau pemilik bisa membuka kunci, dan itu tercatat di audit (`LOGIN_UNLOCK`).
 - Jawaban gagal tidak membocorkan apa pun: isi dan lamanya sama untuk akun yang ada dan tidak ada, dan pesan tidak menyebut faktor mana yang salah.
 - Kasir dan manajer stok wajib punya cabang aktif. Admin dan pemilik tidak terikat cabang. Admin tidak bisa mengubah peran atau menonaktifkan akunnya sendiri.
+- Undangan berlaku 7 hari dan sekali pakai. Emailnya boleh kosong, dan nama wajib diisi kalau email kosong.
+- Admin dan pemilik bisa membuat tautan atur ulang PIN untuk kasir dan manajer stok aktif yang tidak punya email. Tautan berlaku 1 jam, sekali pakai, menggantikan tautan sebelumnya, dan tercatat di audit (`PIN_RESET_LINK`) tanpa isi tautannya. Akun admin dan pemilik, serta pegawai yang punya email, tetap lewat Lupa PIN.
 - Email disimpan huruf kecil, dan satu email hanya untuk satu akun.
 - Akun yang dinonaktifkan atau dihapus langsung ditolak di semua endpoint, termasuk sesi yang sedang berjalan.
 - Ganti PIN, atur ulang PIN, serta menyalakan dan mematikan 2FA mengeluarkan semua perangkat lain. Mengganti email meminta PIN (dan kode kalau 2FA aktif), dan alamat lama mendapat pemberitahuan.

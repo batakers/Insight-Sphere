@@ -2,15 +2,11 @@
 
 /**
  * Pengguna (SPEC 7 Tahap 2, "Manajemen Pengguna"), on real data only:
- * `GET /auth/users` (all accounts in one request) and the branch list.
- *
- * Waiting for the backend, so not shown (SPEC 4.10):
- * - the "Terakhir masuk" column and a locked-state mark: the users API has
- *   no `last_login_at` and no lock state yet;
- * - the "Undangan" tab, the "Undang pegawai" button, and the invite panel:
- *   invites that return their link come with backend PR 4.
+ * `GET /auth/users` (all accounts in one request), the waiting invites, and
+ * the branch list.
  */
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { Check } from "lucide-react";
 import { useAuth } from "@/app/context/AuthContext";
 import { USER_ROLE_VALUES } from "@/app/domain/constants";
 import { usePenggunaActions, usePenggunaData, type PenggunaBranch } from "@/app/hooks/usePenggunaData";
@@ -22,11 +18,13 @@ import { PENGGUNA } from "@/app/lib/pengguna-ui";
 import {
   branchNameMap,
   branchOptions,
+  buildInviteRows,
   buildUserRows,
   DEFAULT_PENGGUNA_FILTER,
   filterUsers,
   isFiltered,
   isListTruncated,
+  mergeRows,
   pageOf,
   penggunaEmptyKind,
   penggunaScreen,
@@ -35,9 +33,10 @@ import {
   type PenggunaFilter,
 } from "@/app/lib/pengguna-view";
 import { useBreakpoint } from "@/app/lib/responsive";
+import { SIZE } from "@/app/lib/spacing";
 import { cn } from "@/app/lib/utils";
 import { PenggunaHeader } from "../pengguna/PenggunaHeader";
-import { PenggunaPanel } from "../pengguna/PenggunaPanel";
+import { PenggunaPanel, type PanelView } from "../pengguna/PenggunaPanel";
 import { PenggunaEmpty, PenggunaErrorNote, PenggunaPager, PenggunaSkeleton } from "../pengguna/PenggunaStates";
 import { PenggunaToolbar } from "../pengguna/PenggunaToolbar";
 import { roleLabel } from "../pengguna/UserTable";
@@ -89,13 +88,23 @@ export function UserManagementPage() {
   const showErrorNote = !demo && live.isError;
 
   const names = useMemo(() => branchNameMap(branches ?? []), [branches]);
-  const rows = useMemo(() => (users ? buildUserRows(users, names) : []), [users, names]);
+  const invites = demo ? null : live.invites;
+  const rows = useMemo(
+    () => (users ? mergeRows(buildUserRows(users, names), buildInviteRows(invites ?? [], names)) : []),
+    [users, invites, names],
+  );
   const counts = useMemo(() => tabCounts(rows), [rows]);
   const options = useMemo(() => branchOptions(rows), [rows]);
 
   const [filter, setFilter] = useState<PenggunaFilter>(DEFAULT_PENGGUNA_FILTER);
   const [page, setPage] = useState(1);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  /** "Undang pegawai" is open. */
+  const [inviting, setInviting] = useState(false);
+  /** The invite the form just made: its panel says so and offers the link first. */
+  const [createdId, setCreatedId] = useState<string | null>(null);
+  /** Server-confirmed message of a panel that closed itself. */
+  const [notice, setNotice] = useState<string | null>(null);
   const resultsRef = useRef<HTMLElement>(null);
 
   const updateFilter = (patch: Partial<PenggunaFilter>) => {
@@ -114,6 +123,38 @@ export function UserManagementPage() {
   const slice = pageOf(filtered, page);
   const emptyKind = users ? penggunaEmptyKind(rows, activeFilter, filtered.length) : null;
   const selectedRow = rows.find((row) => row.id === selectedId) ?? null;
+  const panelView = useMemo<PanelView | null>(() => {
+    if (inviting) return { kind: "form" };
+    return selectedRow ? { kind: "row", row: selectedRow, justCreated: selectedRow.id === createdId } : null;
+  }, [inviting, selectedRow, createdId]);
+
+  const openRow = (id: string | null) => {
+    setSelectedId(id);
+    setInviting(false);
+    setCreatedId(null);
+    setNotice(null);
+  };
+  const openInviteForm = () => {
+    openRow(null);
+    setInviting(true);
+  };
+  const showNewInvite = (inviteId: string) => {
+    openRow(inviteId);
+    setCreatedId(inviteId);
+  };
+  const panel = {
+    view: panelView,
+    onClose: () => openRow(null),
+    onInvited: showNewInvite,
+    onRevoked: (name: string) => {
+      openRow(null);
+      setNotice(t("pengguna.invite.cancelled", { name }));
+    },
+    selfId: user?.id ?? null,
+    branches,
+    server,
+    demo,
+  };
   const narrowed = isFiltered(activeFilter) ? { shown: filtered.length, total: counts[activeFilter.tab] } : null;
 
   const filterSummary = [
@@ -130,7 +171,7 @@ export function UserManagementPage() {
 
   return (
     <div className={PENGGUNA.page}>
-      <div className={cn(PENGGUNA.layout, docked && selectedRow && PENGGUNA.layoutWithPanel)}>
+      <div className={cn(PENGGUNA.layout, docked && panelView && PENGGUNA.layoutWithPanel)}>
         <div className={PENGGUNA.main}>
           <PenggunaHeader
             summary={screen === "data" && rows.length > 0 ? summarize(rows) : null}
@@ -138,7 +179,17 @@ export function UserManagementPage() {
             factsPending={screen === "loading"}
             showDemoChip={demo}
             refreshing={isRetrying}
+            onInvite={demo ? null : openInviteForm}
           />
+
+          {notice ? (
+            <p role="status" className={PENGGUNA.saved}>
+              <span aria-hidden="true" className={PENGGUNA.savedIcon}>
+                <Check className={SIZE.iconSm} />
+              </span>
+              {notice}
+            </p>
+          ) : null}
 
           {showErrorNote ? (
             <PenggunaErrorNote lastUpdated={lastUpdated} onRetry={live.retry} retrying={isRetrying} />
@@ -188,10 +239,10 @@ export function UserManagementPage() {
                     ) : (
                       <>
                         <div className="hidden md:block">
-                          <UserTable rows={slice.items} selectedId={selectedId} onSelect={setSelectedId} />
+                          <UserTable rows={slice.items} selectedId={selectedId} onSelect={openRow} />
                         </div>
                         <div className="md:hidden">
-                          <UserList rows={slice.items} selectedId={selectedId} onSelect={setSelectedId} />
+                          <UserList rows={slice.items} selectedId={selectedId} onSelect={openRow} />
                         </div>
                         <PenggunaPager
                           from={slice.from}
@@ -213,30 +264,10 @@ export function UserManagementPage() {
           ) : null}
         </div>
 
-        {docked ? (
-          <PenggunaPanel
-            row={selectedRow}
-            onClose={() => setSelectedId(null)}
-            docked
-            selfId={user?.id ?? null}
-            branches={branches}
-            server={server}
-            demo={demo}
-          />
-        ) : null}
+        {docked ? <PenggunaPanel {...panel} docked /> : null}
       </div>
 
-      {!docked ? (
-        <PenggunaPanel
-          row={selectedRow}
-          onClose={() => setSelectedId(null)}
-          docked={false}
-          selfId={user?.id ?? null}
-          branches={branches}
-          server={server}
-          demo={demo}
-        />
-      ) : null}
+      {!docked ? <PenggunaPanel {...panel} docked={false} /> : null}
       <span className="sr-only" aria-live="polite">
         {screen === "data" && !emptyKind
           ? t("pengguna.page.range", { from: slice.from, to: slice.to, total: slice.total })

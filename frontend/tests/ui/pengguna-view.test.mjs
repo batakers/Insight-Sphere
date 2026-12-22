@@ -168,8 +168,8 @@ test("urutan: aktif dulu, lalu admin, pemilik, manajer stok, kasir, lalu nama", 
  * -------------------------------------------------------------------------*/
 
 test("jumlah per tab: Semua, Aktif, Nonaktif", () => {
-  assert.deepEqual(tabCounts(rows), { all: 10, active: 8, inactive: 2 });
-  assert.deepEqual(tabCounts([]), { all: 0, active: 0, inactive: 0 });
+  assert.deepEqual(tabCounts(rows), { all: 10, active: 8, invited: 0, inactive: 2 });
+  assert.deepEqual(tabCounts([]), { all: 0, active: 0, invited: 0, inactive: 0 });
 });
 
 test("tab dan filter: cari nama atau username, peran, cabang", () => {
@@ -245,13 +245,15 @@ test("baris ringkasan: akun aktif, lalu manajer stok dan kasir yang aktif", () =
       { role: "inventory_manager", count: 2 },
       { role: "cashier", count: 4 },
     ],
+    invites: 0,
   });
   // Peran tanpa akun aktif tidak ditulis "0 manajer stok".
   assert.deepEqual(summarize(rows.filter((row) => row.role !== "inventory_manager")), {
     active: 6,
     roles: [{ role: "cashier", count: 4 }],
+    invites: 0,
   });
-  assert.deepEqual(summarize([]), { active: 0, roles: [] });
+  assert.deepEqual(summarize([]), { active: 0, roles: [], invites: 0 });
 });
 
 test("keadaan kosong: belum ada akun, filter tanpa hasil, tab kosong", () => {
@@ -309,7 +311,9 @@ test("baris sendiri: peran tidak bisa diubah dan akun tidak bisa dinonaktifkan",
     canChangeRole: false,
     canDeactivate: false,
     canReactivate: false,
-    canUnlock: true,
+    canUnlock: false,
+    canResetPin: false,
+    pinByEmail: false,
   });
   assert.deepEqual(userActions(byId("u-ayu"), "u-raka"), {
     isSelf: false,
@@ -317,7 +321,9 @@ test("baris sendiri: peran tidak bisa diubah dan akun tidak bisa dinonaktifkan",
     canChangeRole: true,
     canDeactivate: true,
     canReactivate: false,
-    canUnlock: true,
+    canUnlock: false,
+    canResetPin: false,
+    pinByEmail: true,
   });
   // Akun nonaktif: hanya Ubah dan Aktifkan kembali (tidak bisa masuk, jadi tidak ada kunci).
   assert.deepEqual(userActions(byId("u-joko"), "u-raka"), {
@@ -327,6 +333,8 @@ test("baris sendiri: peran tidak bisa diubah dan akun tidak bisa dinonaktifkan",
     canDeactivate: false,
     canReactivate: true,
     canUnlock: false,
+    canResetPin: false,
+    pinByEmail: false,
   });
   // Tanpa akun yang masuk (belum termuat) semua aksi berbahaya tertutup.
   assert.equal(userActions(byId("u-ayu"), null).canDeactivate, false);
@@ -423,4 +431,108 @@ test("error server dipetakan ke kalimat sendiri, bukan teks mentah backend", () 
   assert.equal(c(503, "Tidak dapat menghubungi server"), "network");
   assert.equal(c(500, "boom"), "server");
   assert.equal(c(400, "something else"), "server");
+});
+
+// ---- Undangan, terakhir masuk, terkunci, reset PIN (T2-20 sampai T2-23) ----
+
+const invite = (id, name, role, store, extra = {}) => ({
+  id,
+  email: null,
+  email_status: "none",
+  link: `https://toko.test/accept-invite/${id}`,
+  role,
+  store_nbr: store,
+  full_name: name,
+  inviter_name: "Raka Pratama",
+  accepted: false,
+  expires_at: "2026-12-25T07:40:00Z",
+  created_at: "2026-12-18T07:40:00Z",
+  ...extra,
+});
+const INVITES = [
+  invite("i-dewi", "Dewi Lestari", "cashier", 6),
+  invite("i-tanpa-nama", null, "owner", null, { email: "rina@example.test", email_status: "queued" }),
+];
+const everyone = view.mergeRows(rows, view.buildInviteRows(INVITES, names));
+
+test("undangan ikut di Semua: setelah akun aktif, sebelum akun nonaktif", () => {
+  assert.equal(everyone.length, 12);
+  assert.deepEqual(everyone.slice(8, 10).map((row) => row.id), ["i-dewi", "i-tanpa-nama"]);
+  assert.ok(everyone.slice(10).every((row) => row.kind === "user" && !row.active));
+  assert.deepEqual(tabCounts(everyone), { all: 12, active: 8, invited: 2, inactive: 2 });
+  assert.equal(summarize(everyone).invites, 2);
+  assert.equal(summarize(everyone).active, 8);
+});
+
+test("baris undangan: nama atau email, cabang, dan tautannya", () => {
+  const [dewi, rina] = view.buildInviteRows(INVITES, names);
+  assert.equal(dewi.kind, "invite");
+  assert.equal(dewi.name, "Dewi Lestari");
+  assert.equal(dewi.link, "https://toko.test/accept-invite/i-dewi");
+  assert.equal(dewi.inviterName, "Raka Pratama");
+  assert.equal(dewi.branch.kind, "branch");
+  assert.equal(rina.name, "rina@example.test");
+  assert.equal(rina.branch.kind, "all");
+});
+
+test("tab Undangan, pencarian, dan filter juga berlaku untuk undangan", () => {
+  const filter = view.DEFAULT_PENGGUNA_FILTER;
+  assert.deepEqual(filterUsers(everyone, { ...filter, tab: "invited" }).map((row) => row.id), ["i-dewi", "i-tanpa-nama"]);
+  assert.deepEqual(filterUsers(everyone, { ...filter, query: "dewi" }).map((row) => row.id), ["i-dewi"]);
+  assert.deepEqual(filterUsers(everyone, { ...filter, tab: "invited", role: "owner" }).map((row) => row.id), ["i-tanpa-nama"]);
+  assert.ok(filterUsers(everyone, { ...filter, tab: "active" }).every((row) => row.kind === "user"));
+});
+
+test("baris akun membawa masuk terakhir dan tanda terkunci", () => {
+  const [row] = buildUserRows(
+    [user("u-1", "satu", "Satu", "cashier", 1, true, { last_login_at: "2026-12-18T01:40:00Z", login_locked: true })],
+    names,
+  );
+  assert.equal(row.lastLoginAt, "2026-12-18T01:40:00Z");
+  assert.equal(row.locked, true);
+  assert.equal(byId("u-ayu").lastLoginAt, null);
+  assert.equal(byId("u-ayu").locked, false);
+});
+
+test("buka kunci hanya untuk akun yang memang terkunci", () => {
+  assert.equal(userActions({ ...byId("u-dimas"), locked: true }, "u-raka").canUnlock, true);
+  assert.equal(userActions(byId("u-dimas"), "u-raka").canUnlock, false);
+  assert.equal(userActions({ ...byId("u-joko"), locked: true }, "u-raka").canUnlock, false);
+});
+
+test("reset PIN hanya untuk kasir dan manajer stok aktif yang tidak punya email", () => {
+  assert.equal(userActions(byId("u-dimas"), "u-raka").canResetPin, true);
+  assert.equal(userActions(byId("u-hadi"), "u-raka").canResetPin, true);
+  assert.equal(userActions(byId("u-ayu"), "u-raka").canResetPin, false, "punya email: lewat Lupa PIN");
+  assert.equal(userActions(byId("u-sari"), "u-raka").canResetPin, false, "pemilik");
+  assert.equal(userActions(byId("u-joko"), "u-raka").canResetPin, false, "nonaktif");
+});
+
+test("formulir undangan: nama wajib, email boleh kosong, cabang wajib untuk pegawai toko", () => {
+  const empty = view.EMPTY_INVITE_FORM;
+  assert.equal(empty.role, "cashier");
+  assert.deepEqual(view.inviteFormErrors(empty), { fullName: "required", storeNbr: "required" });
+  assert.deepEqual(view.inviteFormErrors({ ...empty, fullName: "Dewi", storeNbr: 6 }), {});
+  assert.deepEqual(view.inviteFormErrors({ ...empty, fullName: "Rina", role: "owner" }), {});
+  assert.deepEqual(view.inviteFormErrors({ ...empty, fullName: "Rina", role: "owner", email: "rina" }), { email: "invalid" });
+});
+
+test("isi undangan yang dikirim: rapi, dan pemilik tanpa cabang", () => {
+  const empty = view.EMPTY_INVITE_FORM;
+  assert.deepEqual(view.inviteRequest({ ...empty, fullName: " Dewi ", storeNbr: 6, email: " " }), {
+    full_name: "Dewi",
+    role: "cashier",
+    store_nbr: 6,
+    email: null,
+  });
+  assert.equal(view.inviteRequest({ ...empty, fullName: "Rina", role: "owner", storeNbr: 6 }).store_nbr, null);
+});
+
+test("error undangan dan reset PIN punya kalimat sendiri", () => {
+  const code = (status, detail) => view.classifyUserError({ status, detail });
+  assert.equal(code(404, "Invite not found"), "invite_gone");
+  assert.equal(code(400, "Cannot revoke an accepted invite"), "invite_gone");
+  assert.equal(code(409, { code: "USER_HAS_EMAIL" }), "has_email");
+  assert.equal(code(409, { code: "USER_INACTIVE" }), "inactive");
+  assert.equal(code(403, { code: "NOT_STORE_STAFF" }), "not_staff");
 });

@@ -67,7 +67,7 @@ export const PENGGUNA = {
     "hover:bg-bg-muted md:flex-none md:gap-1.5 md:pr-9 md:pl-3.5",
   selectLabel: "shrink-0 text-text-secondary",
   select:
-    "min-w-0 flex-1 cursor-pointer appearance-none truncate border-0 bg-transparent text-body text-text-primary outline-none",
+    "min-w-0 flex-1 cursor-pointer self-stretch appearance-none truncate border-0 bg-transparent text-body text-text-primary outline-none",
   selectIcon: "pointer-events-none absolute right-2.5 size-3.5 text-text-strong md:right-3",
   /** "3 dari 41" while a filter narrows the list. */
   filterCount: "w-full text-small text-text-secondary tabular-nums md:ml-auto md:w-auto",
@@ -79,7 +79,7 @@ export const PENGGUNA = {
    * sideways. `relative` keeps the screen-reader words inside the clip.
    */
   scroller: "relative overflow-x-auto overscroll-x-contain",
-  table: "w-full min-w-140 border-separate border-spacing-0 text-body",
+  table: "w-full min-w-150 border-separate border-spacing-0 text-body",
   th: "border-b border-border-divider px-2 py-2 text-left align-bottom text-caption font-normal text-text-secondary",
   td: "border-b border-border-divider px-2 py-1.5 align-middle",
   /** Last row has no line under it. */
@@ -98,6 +98,7 @@ export const PENGGUNA = {
     "text-action-ink ring-1 ring-inset ring-border-control",
   name: "block leading-tight",
   username: "mt-0.5 block font-mono text-micro text-text-secondary",
+  inviteNote: "mt-0.5 block text-caption text-text-secondary",
   noValue: "text-text-secondary",
 
   /** Phone list (< 768 px). */
@@ -111,6 +112,8 @@ export const PENGGUNA = {
   listMeta: "mt-0.5 block truncate text-caption text-text-secondary",
   statusTag: "shrink-0 rounded-full px-2.5 py-1 text-caption whitespace-nowrap",
   statusActive: "bg-bg-muted text-text-strong",
+  /** Locked after too many wrong PINs. */
+  statusLocked: "bg-danger-bg text-danger-text",
   statusInactive: "text-text-secondary ring-1 ring-inset ring-border-control",
 
   /* ---------- Pagination and help ---------- */
@@ -174,6 +177,14 @@ export const PENGGUNA = {
   boxValue: "m-0 break-words",
   boxMono: "m-0 font-mono text-mono break-all",
   boxHelp: "m-0 text-caption leading-snug text-text-secondary",
+  /** The link to hand over: whole address, selectable. */
+  shareLink: "m-0 font-mono text-mono break-all select-all",
+  shareActions: "mt-1.5 mb-0.5 flex flex-wrap gap-2 [&>*]:flex-[1_1_auto]",
+  /** Invite steps (board): dot and one line each. */
+  steps: "m-0 flex list-none flex-col gap-2.5 rounded-2xl border border-border-panel bg-bg-panel px-3.5 py-3 text-body",
+  step: "flex items-start gap-2.5",
+  stepDot: "mt-1.5 size-2.5 shrink-0 rounded-full ring-1 ring-inset ring-border-control",
+  stepDone: "bg-action-ink ring-action-ink",
   actions: "mt-auto flex flex-wrap gap-2",
   actionHelp: "m-0 w-full text-caption leading-snug text-text-secondary",
   confirm: "flex flex-col gap-3 rounded-2xl bg-danger-bg px-4 py-3 text-body text-text-primary",

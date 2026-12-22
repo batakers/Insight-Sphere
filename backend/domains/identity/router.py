@@ -362,7 +362,7 @@ def register_admin(user: schemas.UserCreate, db: Session = Depends(get_db)):
     "/invite-user",
     response_model=schemas.InviteRead,
     status_code=status.HTTP_201_CREATED,
-    summary="Kirim undangan email ke user baru (admin/owner only)",
+    summary="Buat undangan; jawabannya berisi tautannya, dan email dikirim kalau ada (admin/owner only)",
 )
 def invite_user(
     payload: schemas.InviteCreate,
@@ -384,11 +384,12 @@ def invite_user(
         full_name=payload.full_name,
     )
     # Kirim email async via BackgroundTasks (no Celery dependency for MVP)
-    background_tasks.add_task(
-        service.send_invitation_email,
-        invite.email, invite.token, invite.full_name,
-    )
-    return invite
+    if invite.email:
+        background_tasks.add_task(
+            service.send_invitation_email,
+            invite.email, invite.token, invite.full_name,
+        )
+    return service.invite_details(invite)
 
 
 @router.get(
@@ -401,7 +402,7 @@ def list_invitations(
     db: Session = Depends(get_db),
     _auth: dict = Depends(require_owner_or_admin),
 ):
-    return service.list_pending_invites(db, limit=limit)
+    return [service.invite_details(invite) for invite in service.list_pending_invites(db, limit=limit)]
 
 
 @router.delete(
@@ -623,7 +624,7 @@ def _require_admin_or_owner_user(current_user: User = Depends(get_current_user))
 
 @router.get(
     "/users",
-    response_model=List[schemas.UserResponse],
+    response_model=List[schemas.UserListItem],
     summary="List semua users dengan filter (admin/owner only)",
 )
 def list_users_endpoint(
@@ -646,7 +647,7 @@ def list_users_endpoint(
     UI sebaiknya default pass `is_active=true` kecuali ada toggle "tampilkan nonaktif".
     """
     role_str = role.value if role else None
-    return service.list_users(
+    users = service.list_users(
         db,
         is_active=is_active,
         role=role_str,
@@ -655,6 +656,7 @@ def list_users_endpoint(
         skip=skip,
         limit=limit,
     )
+    return service.with_login_state(db, users)
 
 
 @router.patch(
@@ -715,8 +717,6 @@ def unlock_login_endpoint(
     actor: User = Depends(_require_admin_or_owner_user),
 ):
     """Kosongkan hitungan percobaan gagal (mis. akun dikunci orang lain dengan PIN salah).
-
-    Tombolnya direncanakan di halaman Pengguna (Tahap 2).
     """
     target = service.get_user_by_id(db, user_id)
     if target is None:
@@ -724,3 +724,25 @@ def unlock_login_endpoint(
     ip_address, user_agent = _extract_client_meta(request)
     service.unlock_login(db, actor=actor, target=target, ip_address=ip_address, user_agent=user_agent)
     return {"message": "Kunci masuk dibuka."}
+
+
+@router.post(
+    "/users/{user_id}/reset-pin-link",
+    response_model=schemas.PinResetLink,
+    status_code=status.HTTP_201_CREATED,
+    summary="Tautan reset PIN untuk pegawai tanpa email (admin/owner only). Diaudit.",
+)
+def create_pin_reset_link_endpoint(
+    request: Request,
+    user_id: UUID = Path(..., description="UUID pegawai yang PIN-nya direset"),
+    db: Session = Depends(get_db),
+    actor: User = Depends(_require_admin_or_owner_user),
+):
+    target = service.get_user_by_id(db, user_id)
+    if target is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+    ip_address, user_agent = _extract_client_meta(request)
+    reset = service.create_pin_reset_link(
+        db, actor=actor, target=target, ip_address=ip_address, user_agent=user_agent,
+    )
+    return {"link": service.reset_pin_link(reset.token), "expires_at": reset.expires_at}

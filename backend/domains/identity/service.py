@@ -19,7 +19,7 @@ from fastapi import HTTPException, status
 from domains.identity.models import (
     User, LoginActivity, LoginStatus, UserInvite, PasswordReset,
 )
-from domains.identity.schemas import SelfProfileUpdate, UserCreate, UserUpdate
+from domains.identity.schemas import InviteEmailStatus, SelfProfileUpdate, UserCreate, UserResponse, UserUpdate
 from domains.identity.constants import (
     LOGIN_COUNTED_FAILURE_REASONS,
     LOGIN_FAILURE_LIMIT,
@@ -48,6 +48,7 @@ def verify_pin(plain_pin: str, hashed_pin: str) -> bool:
 
 PIN_HASH_ROUNDS = 12
 EVENT_LOGIN_UNLOCK = "LOGIN_UNLOCK"
+EVENT_PIN_RESET_LINK = "PIN_RESET_LINK"
 
 
 def get_pin_hash(pin: str) -> str:
@@ -94,6 +95,12 @@ def require_assignable_branch(db: Session, store_nbr: Optional[int]) -> None:
                 "store_nbr": store_nbr,
             },
         )
+
+
+def require_branch_for_role(role: str, store_nbr: Optional[int]) -> None:
+    """Kasir dan manajer stok selalu bekerja di satu cabang."""
+    if role in STORE_SCOPED_ROLES and store_nbr is None:
+        raise HTTPException(status_code=400, detail=f"Role '{role}' requires store_nbr to be set.")
 
 
 def normalize_email(email: Optional[str]) -> Optional[str]:
@@ -374,6 +381,23 @@ def list_users(
     )
 
 
+def with_login_state(db: Session, users: List[User]) -> List[dict]:
+    """Baris daftar Pengguna: data akun ditambah masuk terakhir dan tanda terkunci (dua query)."""
+    last_logins = identity_repo.last_login_times(db, [user.id for user in users])
+    since = datetime.now(timezone.utc) - timedelta(minutes=LOGIN_FAILURE_WINDOW_MINUTES)
+    locked = identity_repo.usernames_with_login_failures(
+        db, [user.username for user in users], since, LOGIN_COUNTED_FAILURE_REASONS, LOGIN_FAILURE_LIMIT,
+    )
+    return [
+        {
+            **UserResponse.model_validate(user).model_dump(),
+            "last_login_at": last_logins.get(user.id),
+            "login_locked": user.username[:identity_repo.USERNAME_ATTEMPTED_MAX_LENGTH] in locked,
+        }
+        for user in users
+    ]
+
+
 def update_user(
     db: Session,
     user_id: UUIDType,
@@ -416,11 +440,7 @@ def update_user(
     effective_store_nbr = updates.get("store_nbr", user.store_nbr)
     if "store_nbr" in updates and updates["store_nbr"] != user.store_nbr:
         require_assignable_branch(db, updates["store_nbr"])
-    if effective_role in STORE_SCOPED_ROLES and effective_store_nbr is None:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Role '{effective_role}' requires store_nbr to be set.",
-        )
+    require_branch_for_role(effective_role, effective_store_nbr)
 
     # Email uniqueness check jika email berubah
     if "email" in updates:
@@ -497,18 +517,23 @@ def _utcnow() -> datetime:
 # Invitation (Item #7)
 # ============================================================
 
+def _as_utc(value: datetime) -> datetime:
+    """SQLite (test) mengembalikan waktu tanpa zona; PostgreSQL sudah dengan zona."""
+    return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+
+
 def create_invite(
     db: Session,
     *,
-    email: str,
+    email: Optional[str],
     role: str,
     invited_by: UUIDType,
     store_nbr: Optional[int] = None,
     full_name: Optional[str] = None,
 ) -> UserInvite:
-    """Buat undangan baru. Tolak jika email sudah dipakai user aktif."""
+    """Buat undangan baru. Email boleh kosong; ditolak kalau sudah dipakai user aktif."""
     email = normalize_email(email)
-    existing_user = get_user_by_email(db, email)
+    existing_user = get_user_by_email(db, email) if email else None
     if existing_user:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -516,6 +541,7 @@ def create_invite(
         )
 
     expires_at = _utcnow() + timedelta(hours=settings.INVITE_TOKEN_EXPIRE_HOURS)
+    require_branch_for_role(role, store_nbr)
     require_assignable_branch(db, store_nbr)
     invite = UserInvite(
         email=email,
@@ -529,8 +555,44 @@ def create_invite(
     db.add(invite)
     db.commit()
     db.refresh(invite)
-    logger.info("UserInvite created id=%s email=%s role=%s", invite.id, email, role)
+    logger.info("UserInvite created id=%s role=%s", invite.id, role)
     return invite
+
+
+def invite_link(token: str) -> str:
+    return f"{settings.FRONTEND_URL}/accept-invite/{token}"
+
+
+def reset_pin_link(token: str) -> str:
+    return f"{settings.FRONTEND_URL}/reset-password/{token}"
+
+
+def invite_email_status(invite: UserInvite) -> InviteEmailStatus:
+    if not invite.email:
+        return InviteEmailStatus.NONE
+    if not EmailService.is_smtp_configured():
+        return InviteEmailStatus.NOT_CONFIGURED
+    return InviteEmailStatus.QUEUED
+
+
+def invite_details(invite: UserInvite) -> dict:
+    """Undangan untuk admin/pemilik, lengkap dengan tautan dan nama pengundangnya."""
+    inviter = invite.inviter
+    return {
+        "id": invite.id,
+        "email": invite.email,
+        "email_status": invite_email_status(invite),
+        "link": invite_link(invite.token),
+        "role": invite.role,
+        "store_nbr": invite.store_nbr,
+        "full_name": invite.full_name,
+        "invited_by": invite.invited_by,
+        "inviter_name": (inviter.full_name or inviter.username) if inviter else None,
+        "accepted": invite.accepted,
+        "accepted_at": invite.accepted_at,
+        "expires_at": invite.expires_at,
+        "created_at": invite.created_at,
+    }
 
 
 def get_invite_by_token(db: Session, token: str) -> Optional[UserInvite]:
@@ -549,10 +611,8 @@ def get_invite_preview(db: Session, token: str) -> dict:
         raise HTTPException(status_code=404, detail="Token undangan tidak valid")
     if invite.accepted:
         raise HTTPException(status_code=400, detail="Undangan ini sudah diterima")
-    expires_at = invite.expires_at
-    if expires_at.tzinfo is None:
-        expires_at = expires_at.replace(tzinfo=timezone.utc)
-    if expires_at < datetime.now(timezone.utc):
+    expires_at = _as_utc(invite.expires_at)
+    if expires_at < _utcnow():
         raise HTTPException(status_code=400, detail="Undangan sudah kedaluwarsa")
 
     inviter = get_user_by_id(db, invite.invited_by) if invite.invited_by else None
@@ -576,14 +636,7 @@ def get_invite_preview(db: Session, token: str) -> dict:
 
 
 def list_pending_invites(db: Session, limit: int = 100) -> List[UserInvite]:
-    return (
-        db.query(UserInvite)
-        .filter(UserInvite.accepted.is_(False))
-        .filter(UserInvite.expires_at > _utcnow())
-        .order_by(UserInvite.created_at.desc())
-        .limit(limit)
-        .all()
-    )
+    return identity_repo.list_pending_invites(db, _utcnow(), limit)
 
 
 def revoke_invite(db: Session, invite_id: UUIDType) -> None:
@@ -612,7 +665,7 @@ def accept_invite(
         raise HTTPException(status_code=404, detail="Invalid invitation token")
     if invite.accepted:
         raise HTTPException(status_code=400, detail="Invitation already accepted")
-    if invite.expires_at < _utcnow():
+    if _as_utc(invite.expires_at) < _utcnow():
         raise HTTPException(status_code=400, detail="Invitation has expired")
     # Cabang bisa dinonaktifkan setelah undangan dibuat.
     require_assignable_branch(db, invite.store_nbr)
@@ -667,6 +720,53 @@ def create_password_reset(db: Session, user: User) -> PasswordReset:
     return pr
 
 
+def create_pin_reset_link(
+    db: Session,
+    *,
+    actor: User,
+    target: User,
+    ip_address: Optional[str] = None,
+    user_agent: Optional[str] = None,
+) -> PasswordReset:
+    """Tautan reset PIN untuk pegawai toko tanpa email (admin/pemilik). Diaudit.
+
+    PIN tetap dibuat pegawainya sendiri di halaman reset. Pegawai yang punya email
+    memakai "Lupa PIN", dan akun admin/pemilik tidak bisa diambil alih lewat sini.
+    """
+    if target.role not in STORE_SCOPED_ROLES:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={"code": "NOT_STORE_STAFF", "message": "Tautan reset PIN hanya untuk kasir dan manajer stok"},
+        )
+    if not is_user_active(target):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"code": "USER_INACTIVE", "message": "Akun ini nonaktif"},
+        )
+    if target.email:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"code": "USER_HAS_EMAIL", "message": "Pegawai ini punya email, jadi bisa memakai Lupa PIN"},
+        )
+    # Ikut tersimpan di commit create_password_reset. Tokennya tidak dicatat.
+    db.add(
+        AuditEvent(
+            store_nbr=target.store_nbr,
+            event_type=EVENT_PIN_RESET_LINK,
+            event_data={
+                "actor_user_id": str(actor.id),
+                "actor_username": actor.username,
+                "actor_role": actor.role,
+                "target_user_id": str(target.id),
+                "target_username": target.username,
+                "ip_address": ip_address,
+                "user_agent": user_agent,
+            },
+        )
+    )
+    return create_password_reset(db, target)
+
+
 def consume_password_reset(db: Session, token: str, new_pin: str) -> User:
     """Validate token, set new PIN, mark used."""
     pr = db.query(PasswordReset).filter(PasswordReset.token == token).first()
@@ -674,7 +774,7 @@ def consume_password_reset(db: Session, token: str, new_pin: str) -> User:
         raise HTTPException(status_code=404, detail="Invalid reset token")
     if pr.used:
         raise HTTPException(status_code=400, detail="Reset token already used")
-    if pr.expires_at < _utcnow():
+    if _as_utc(pr.expires_at) < _utcnow():
         raise HTTPException(status_code=400, detail="Reset token has expired")
 
     user = db.query(User).filter(User.id == pr.user_id).first()
@@ -696,19 +796,19 @@ def consume_password_reset(db: Session, token: str, new_pin: str) -> User:
 # ============================================================
 
 def send_invitation_email(to_email: str, token: str, full_name: Optional[str] = None) -> bool:
-    accept_link = f"{settings.FRONTEND_URL}/accept-invite/{token}"
+    accept_link = invite_link(token)
     salutation = f"Halo {full_name}," if full_name else "Halo,"
     text = (
         f"{salutation}\n\n"
-        f"Anda telah diundang untuk bergabung di {settings.APP_NAME}.\n"
-        f"Klik link berikut untuk membuat akun Anda:\n\n{accept_link}\n\n"
+        f"Kamu diundang untuk bergabung di {settings.APP_NAME}.\n"
+        f"Buka tautan ini untuk membuat akunmu:\n\n{accept_link}\n\n"
         f"Tautan ini berlaku {settings.INVITE_TOKEN_EXPIRE_HOURS // 24} hari.\n\n"
-        f"Jika ini bukan Anda, abaikan email ini."
+        f"Kalau kamu tidak merasa diundang, abaikan email ini."
     )
     html = (
         f"<p>{salutation}</p>"
-        f"<p>Anda telah diundang untuk bergabung di <b>{settings.APP_NAME}</b>.</p>"
-        f'<p><a href="{accept_link}">Klik di sini untuk membuat akun Anda</a></p>'
+        f"<p>Kamu diundang untuk bergabung di <b>{settings.APP_NAME}</b>.</p>"
+        f'<p><a href="{accept_link}">Buka di sini untuk membuat akunmu</a></p>'
         f"<p>Tautan berlaku {settings.INVITE_TOKEN_EXPIRE_HOURS // 24} hari.</p>"
     )
     return EmailService.send(to_email, f"Undangan {settings.APP_NAME}", text, html)
@@ -918,17 +1018,17 @@ def decode_2fa_challenge_token(token: str) -> dict:
 
 
 def send_password_reset_email(to_email: str, token: str) -> bool:
-    reset_link = f"{settings.FRONTEND_URL}/reset-password/{token}"
+    reset_link = reset_pin_link(token)
     text = (
         f"Halo,\n\n"
-        f"Anda meminta reset PIN untuk akun {settings.APP_NAME}.\n"
-        f"Klik link berikut untuk mengatur ulang PIN Anda:\n\n{reset_link}\n\n"
+        f"Kamu meminta reset PIN untuk akun {settings.APP_NAME}.\n"
+        f"Buka tautan ini untuk mengatur ulang PIN-mu:\n\n{reset_link}\n\n"
         f"Tautan ini berlaku {settings.RESET_TOKEN_EXPIRE_HOURS} jam.\n"
-        f"Jika ini bukan Anda, abaikan email ini — PIN Anda tetap aman."
+        f"Kalau kamu tidak memintanya, abaikan email ini. PIN-mu tidak berubah."
     )
     html = (
         f"<p>Halo,</p>"
-        f"<p>Anda meminta reset PIN untuk akun <b>{settings.APP_NAME}</b>.</p>"
+        f"<p>Kamu meminta reset PIN untuk akun <b>{settings.APP_NAME}</b>.</p>"
         f'<p><a href="{reset_link}">Klik di sini untuk reset PIN</a></p>'
         f"<p>Tautan berlaku {settings.RESET_TOKEN_EXPIRE_HOURS} jam.</p>"
     )
