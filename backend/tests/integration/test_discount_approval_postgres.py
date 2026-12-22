@@ -18,7 +18,7 @@ from domains.sales import service as sales_service
 from domains.sales.exceptions import CheckoutError
 from domains.sales.models import DiscountApproval, Transaction
 from domains.sales.schemas import DiscountApprovalRequest, DiscountedItem, TransactionCreate, TransactionItemCreate
-from tests.factories import add_branch
+from tests.factories import add_branch, add_open_shift
 from tests.integration.test_alembic_upgrade import (  # noqa: F401  (fixture)
     _alembic,
     _assert_ok,
@@ -139,6 +139,7 @@ def _seed(session: Session) -> tuple[uuid.UUID, uuid.UUID, str]:
         )
     )
     session.commit()
+    add_open_shift(session, cashier.username, STORE_NBR)
     return cashier.id, product.id, owner.username
 
 

@@ -11,6 +11,8 @@
  * - `DISKON_BUTUH_PERSETUJUAN` (403) dan `PERSETUJUAN_TIDAK_BERLAKU` (409) — diskon
  *   tanpa kode, atau kodenya sudah terpakai atau lewat 5 menit.
  * - `PERSETUJUAN_TIDAK_COCOK` (409) — barang, jumlah, atau harga berubah setelah disetujui.
+ * - `SHIFT_BELUM_DIBUKA` dan `SHIFT_CABANG_LAIN` (409) — kasir belum membuka shift,
+ *   atau shift terbukanya ada di cabang lain (SPEC 4.3).
  *
  * Modul ini sengaja tanpa import supaya bisa dites langsung dengan node:test.
  */
@@ -22,6 +24,8 @@ export type CheckoutErrorKind =
   | "already_recorded"
   | "discount_approval"
   | "discount_mismatch"
+  | "no_shift"
+  | "other_branch_shift"
   | "unknown";
 
 export const ALREADY_RECORDED_CODE = "TRANSAKSI_SUDAH_TERCATAT";
@@ -139,6 +143,12 @@ export function resolveCheckoutError(
   }
   if (detail?.code === "PERSETUJUAN_TIDAK_COCOK") {
     return { kind: "discount_mismatch", params: { product }, message, refreshProducts: true };
+  }
+  if (detail?.code === "SHIFT_BELUM_DIBUKA") {
+    return { kind: "no_shift", params: {}, message, refreshProducts: false };
+  }
+  if (detail?.code === "SHIFT_CABANG_LAIN") {
+    return { kind: "other_branch_shift", params: {}, message, refreshProducts: false };
   }
   if (detail?.code === "PRODUK_TIDAK_TERSEDIA") {
     return { kind: "product_unavailable", params: { product }, message, refreshProducts: true };

@@ -87,13 +87,13 @@ function writeStoredPending(key: string | null, next: PendingCheckout | null): v
   }
 }
 
-export function useCheckout() {
+export function useCheckout(storeNbr: number | null) {
   const { user } = useAuth();
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [lastTransaction, setLastTransaction] = useState<TransactionResponse | null>(null);
-  const storageKey = user ? pendingStorageKey(user.id, user.storeNbr) : null;
+  const storageKey = user ? pendingStorageKey(user.id, storeNbr) : null;
   const [stored, setStored] = useState<{ key: string | null; pending: PendingCheckout | null }>({
     key: null,
     pending: null,
@@ -125,7 +125,7 @@ export function useCheckout() {
     discount: AppliedDiscount | null = null,
   ): Promise<CheckoutResult | undefined> => {
     if (items.length === 0) return undefined;
-    if (!user?.storeNbr) {
+    if (!user || storeNbr == null) {
       return {
         success: false,
         error: "no_branch",
@@ -146,9 +146,8 @@ export function useCheckout() {
     try {
       // 1. Prepare Payload
       const payload = withDiscountFields({
-        // Kita kirim store_nbr karena frontend biasanya punya ini dari Auth.
-        // Backend akan menangani resolusi ke branch_id (UUID).
-        store_nbr: user.storeNbr,
+        // Cabang shift yang terbuka; server menolak cabang lain (SPEC 4.3).
+        store_nbr: storeNbr,
         payment_method: paymentMethod,
         cashier_id: user.id,
         client_txn_id: attempt.clientTxnId,

@@ -23,6 +23,9 @@ const KASIR_FILES = {
   success: "src/app/components/pos/PaymentModal.tsx",
   card: "src/app/components/pos/ProductCard.tsx",
   discount: "src/app/components/pos/DiscountDialog.tsx",
+  shiftOpen: "src/app/components/shift/OpenShiftDialog.tsx",
+  shiftClose: "src/app/components/shift/CloseShiftDialog.tsx",
+  shiftCount: "src/app/components/shift/CashCounter.tsx",
 };
 
 /* -------------------------------------------------------------------------
@@ -89,6 +92,41 @@ test("a discount only comes through the approval dialog, never from the cart its
   }
   assert.match(kasir, /<DiscountDialog/);
   assert.match(cart, /onOpenDiscount/);
+});
+
+/* -------------------------------------------------------------------------
+ * Shift (SPEC 4.3): jual hanya dengan shift terbuka, di cabang shift itu
+ * -----------------------------------------------------------------------*/
+
+test("the Kasir sells at the branch of the open shift", () => {
+  const kasir = read(KASIR_FILES.page);
+  const checkout = read("src/app/hooks/useCheckout.ts");
+
+  assert.match(kasir, /const storeNbr = shift\?\.store_nbr \?\? user\?\.storeNbr \?\? null;/);
+  assert.match(kasir, /useCheckout\(storeNbr\)/);
+  assert.match(checkout, /export function useCheckout\(storeNbr: number \| null\)/);
+  assert.match(checkout, /store_nbr: storeNbr/);
+  assert.match(checkout, /pendingStorageKey\(user\.id, storeNbr\)/);
+  assert.doesNotMatch(checkout, /user\??\.storeNbr/);
+});
+
+test("without a shift the Kasir asks to open one, but only after the server said there is none", () => {
+  const kasir = read(KASIR_FILES.page);
+
+  // `undefined` = belum tahu (memuat atau gagal): tidak ada dialog, dan server yang memutuskan saat Bayar.
+  assert.match(kasir, /const needsShift = online && shift === null/);
+  assert.match(kasir, /\{needsShift && !completedSale && \(\s*<OpenShiftDialog/);
+  assert.match(kasir, /<CloseShiftDialog/);
+  assert.match(kasir, /"kasir\.shift\.error"/);
+  // F1 dan F2 tidak bekerja di belakang dialog shift.
+  assert.match(kasir, /if \(discountOpen \|\| needsShift \|\| closingShift\)/);
+});
+
+test("a sale reloads the shift: it voids an earlier count, and a refusal means the shift is gone", () => {
+  const kasir = read(KASIR_FILES.page);
+  assert.match(kasir, /result\.kind === "no_shift" \|\| result\.kind === "other_branch_shift"/);
+  assert.match(kasir, /if \(result\.success\) \{[^}]*?void currentShift\.refresh\(\)/);
+  assert.match(kasir, /"other_branch_shift"\) void currentShift\.refresh\(\)/);
 });
 
 /* -------------------------------------------------------------------------

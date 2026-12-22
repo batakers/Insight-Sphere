@@ -30,6 +30,7 @@ from tests.domains.test_checkout_integrity import (  # noqa: F401  (fixture)
     STORE_NBR,
     _add_product,
     _item,
+    _move_shift,
     _stock,
     _transaction,
     _transaction_count,
@@ -356,6 +357,7 @@ def test_approval_code_belongs_to_the_cashier_who_asked(checkout_client, session
     approval = _approve(checkout_client, items)
 
     _login(SECOND_CASHIER, "cashier", STORE_NBR)
+    _move_shift(session_factory, SECOND_CASHIER, STORE_NBR)
     response = checkout_client.post(
         "/transactions/", json=_transaction(items, discount_approval_code=approval["approval_code"])
     )
@@ -443,6 +445,7 @@ def test_approval_code_belongs_to_the_branch_it_was_asked_for(admin_checkout_cli
     approval = _approve(admin_checkout_client, items)
 
     _login(SECOND_CASHIER, "cashier", OTHER_STORE_NBR)
+    _move_shift(session_factory, SECOND_CASHIER, OTHER_STORE_NBR)
     response = admin_checkout_client.post(
         "/transactions/",
         json=_transaction(items, store_nbr=OTHER_STORE_NBR, discount_approval_code=approval["approval_code"]),
@@ -588,6 +591,7 @@ def test_admin_gives_a_discount_without_pin(admin_checkout_client, session_facto
 def test_inventory_manager_gives_a_discount_at_the_own_branch(anonymous_client, session_factory):  # noqa: F811
     product_id = _add_product(session_factory, sku="MGR-1", base_price=10_000.0)
     _login(MANAGER, "inventory_manager", STORE_NBR)
+    _move_shift(session_factory, MANAGER, STORE_NBR)
     try:
         response = anonymous_client.post("/transactions/", json=_transaction([_discounted(product_id, 1, 10.0)]))
     finally:

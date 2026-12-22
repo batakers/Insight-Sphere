@@ -5,7 +5,7 @@ import { formatRupiah } from "@/app/lib/format";
 import { SHIFT_KAS } from "@/app/lib/shift-kas-ui";
 import { hasDifference, type ShiftRow } from "@/app/lib/shift-kas-view";
 import { cn } from "@/app/lib/utils";
-import { branchLabel, cashierLabel, shiftTimes } from "./shift-text";
+import { branchLabel, cashierLabel, shiftTimes, statusLabel } from "./shift-text";
 
 export interface ShiftRowsProps {
   rows: ShiftRow[];
@@ -39,8 +39,8 @@ function Money({ amount }: { amount: number | null }) {
 
 /**
  * Shifts of one day (tablet and desktop, board order): Cabang, Kasir, Jam, Seharusnya,
- * Dihitung, Selisih, Status. An open shift has no expected amount yet: the
- * server works it out when the shift is closed.
+ * Dihitung, Selisih, Status. Only admin and owner see the expected amount of an
+ * open shift; the server hides it from a cashier who still has to count.
  */
 export function ShiftTable({ rows, day, selectedId, onSelect, compact }: ShiftTableProps) {
   const { t, lang } = useTranslation();
@@ -132,7 +132,7 @@ export function ShiftTable({ rows, day, selectedId, onSelect, compact }: ShiftTa
                 </td>
                 {compact ? null : (
                   <td className={cn(cell, SHIFT_KAS.statusCell, "text-text-strong")}>
-                    {row.open ? t("shiftkas.status.open") : t("shiftkas.status.closed")}
+                    {statusLabel(t, row)}
                   </td>
                 )}
               </tr>

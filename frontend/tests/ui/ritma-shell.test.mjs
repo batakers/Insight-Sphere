@@ -57,7 +57,8 @@ test("R2 reads the role rules of routes.tsx unchanged", () => {
       transactions: "operational",
       reports: "inventoryAccess",
       mlops: "adminOnly",
-      cash_management: "adminOwner",
+      // T2-15: a cashier opens Shift & kas for their own shifts; the server decides which.
+      cash_management: "operational",
       stock_movement: "inventoryAccess",
       user_management: "adminOnly",
       settings: "all",
@@ -110,7 +111,7 @@ test("R2 admin sees every page, including MLOps and Pengguna", () => {
 test("R2 cashier sees Beranda, Kasir, Riwayat transaksi, and Pengaturan (SPEC 2)", () => {
   assert.deepEqual(ids(navMenu.buildNavMenu(routes, ROLE_CODES.cashier)), [
     ["home", ["dashboard"]],
-    ["sales", ["kasir", "transactions"]],
+    ["sales", ["kasir", "transactions", "cash_management"]],
     ["settings", ["settings"]],
   ]);
 });
@@ -183,7 +184,7 @@ test("R2 phone menu merges the groups into three sections with Profil last", () 
   assert.deepEqual(
     cashier.map((section) => [section.id, section.items.map((item) => item.id)]),
     [
-      ["home_sales", ["dashboard", "kasir", "transactions"]],
+      ["home_sales", ["dashboard", "kasir", "transactions", "cash_management"]],
       ["reports_settings", ["settings", "profile"]],
     ],
   );

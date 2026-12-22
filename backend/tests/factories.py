@@ -57,3 +57,21 @@ def add_sale_today(db_session, store_nbr: int, amount: float, product=None, quan
         )
         db_session.flush()
     return transaction
+
+
+def add_open_shift(db_session, username: str, store_nbr: int, opening_balance: float = 0):
+    """
+    Shift terbuka milik `username` di cabang `store_nbr`: penjualan ditolak tanpa shift
+    (SPEC 4.3). Kalau orangnya sudah punya shift, shift itu dipindah ke cabang ini.
+    """
+    from domains.finance.models import CashSession
+    from domains.identity.models import User
+
+    user_id = db_session.query(User.id).filter(User.username == username).scalar()
+    shift = db_session.query(CashSession).filter_by(cashier_id=user_id, status="open").first()
+    if shift is None:
+        shift = CashSession(cashier_id=user_id, opening_balance=opening_balance)
+        db_session.add(shift)
+    shift.store_nbr = store_nbr
+    db_session.commit()
+    return shift

@@ -228,7 +228,8 @@ test("damaged or foreign stored values are ignored", () => {
 test("useCheckout restores the pending checkout of this user and store on load", () => {
   const hook = read("src/app/hooks/useCheckout.ts");
 
-  assert.match(hook, /pendingStorageKey\(user\.id, user\.storeNbr\)/);
+  // Cabangnya cabang shift yang terbuka (SPEC 4.3), diberikan oleh halaman Kasir.
+  assert.match(hook, /pendingStorageKey\(user\.id, storeNbr\)/);
   assert.match(hook, /parseStoredPending\(window\.localStorage\.getItem\(/);
   assert.match(hook, /window\.localStorage\.setItem\(key, serializePending\(/);
   assert.match(hook, /window\.localStorage\.removeItem\(key\)/);

@@ -97,7 +97,8 @@ export const routes = [
     path: "/manajemen-kas",
     labelKey: "nav.cash_management",
     icon: Wallet,
-    allowedRoles: ROLE_SETS.adminOwner,
+    // The server gives a cashier only their own shifts (SPEC 4.3).
+    allowedRoles: ROLE_SETS.operational,
   },
   {
     id: "stock_movement",

@@ -48,7 +48,7 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 
 | Peran | Kode | Kebutuhan utama | Halaman |
 |---|---|---|---|
-| Kasir | `cashier` | Melayani cepat dan menutup shift dengan benar | Dashboard, Kasir, Riwayat Transaksi (miliknya sendiri), Pengaturan |
+| Kasir | `cashier` | Melayani cepat dan menutup shift dengan benar | Dashboard, Kasir, Riwayat Transaksi dan Shift & kas (miliknya sendiri), Pengaturan |
 | Manajer stok | `inventory_manager` | Stok akurat di cabangnya | Dashboard, Inventaris, Pergerakan Stok, Prediksi Stok, Laporan, Pengaturan |
 | Pemilik | `owner` | Melihat performa semua cabang | Semua, kecuali MLOps dan Manajemen Pengguna |
 | Admin | `admin` | Mengelola pengguna, cabang, dan sistem | Semua |
@@ -72,9 +72,9 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 | Batas percobaan login | Jalan | Aturannya di 4.12 |
 | Profil | Jalan | Foto, waktu ganti PIN, persetujuan hari ini (K-05) |
 | Beranda | Jalan | Baris antrian (T4-03), saran restok (T6-01) |
-| Kasir: tunai, QRIS, diskon, struk | Bug | Penjualan belum terhubung ke shift (T2-10) |
-| Buka dan tutup shift | Bug | API ada, layar belum ada (T2-12) |
-| Shift & kas | Bug | Selisih belum menghitung penjualan tunai (T2-10), rincian dan kas kecil (T2-14) |
+| Kasir: tunai, QRIS, diskon, struk | Jalan | Uang diterima dan kembalian belum tersimpan (T2-17) |
+| Buka dan tutup shift | Jalan | Refund tunai belum dihitung (T3-01) |
+| Shift & kas | Jalan | Daftar transaksi per shift (T2-18), refund (T3-01) |
 | Riwayat Transaksi | Sebagian | Rincian barang (T2-16), cetak ulang struk (T2-17) |
 | Inventaris: daftar stok | Jalan | Saran restok di panel (T6-01) |
 | Tambah dan ubah barang | Jalan | Foto barang belum bisa diunggah |
@@ -125,12 +125,17 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 
 ### 4.3 Shift dan kas
 
-- Kasir harus membuka shift sebelum berjualan. Satu kasir hanya punya satu shift terbuka.
+- Siapa pun yang berjualan, termasuk admin dan pemilik, harus membuka shift atas namanya sendiri di cabang itu. Satu orang hanya punya satu shift terbuka.
 - Satu shift untuk satu orang dan satu laci. Kalau orang yang melayani berganti, shift ditutup dulu, lalu orang berikutnya membuka shift baru.
 - Setiap penjualan terhubung ke shift kasirnya (`transactions.cash_session_id`).
-- Saldo seharusnya = saldo awal + penjualan tunai + pemasukan kas kecil − pengeluaran kas kecil − refund tunai. Rumus di kode sekarang belum menghitung pemasukan kas kecil dan refund.
+- Saldo seharusnya = saldo awal + penjualan tunai + pemasukan kas kecil − pengeluaran kas kecil − refund tunai. Refund tunai baru dihitung setelah refund dibangun (T3-01).
 - Tutup shift memakai hitung buta: kasir mengisi jumlah uang fisik tanpa melihat saldo seharusnya. Selisih baru ditampilkan setelah disimpan.
 - Selisih = uang fisik − saldo seharusnya. Selisih selalu dicatat di log audit, dan catatan wajib diisi kalau selisihnya tidak nol.
+- Tutup shift dua langkah: simpan hitungan, lalu tutup. Hitungan batal kalau setelahnya ada penjualan atau kas kecil, dan laci dihitung lagi.
+- Laci boleh dihitung ulang. Setiap hitungan tercatat di log audit, dan selisih pertama tetap disimpan.
+- Uang shift yang masih buka (penjualan tunai dan saldo seharusnya) hanya dikirim ke admin dan pemilik. Yang lain melihatnya setelah laci dihitung.
+- Kasir hanya melihat dan menutup shiftnya sendiri. Admin dan pemilik boleh semua shift, dan hanya mereka yang bisa menandai shift yang sudah ditutup sebagai sudah dicek.
+- Kas kecil dicatat dalam rupiah bulat, dengan keperluan dan nama pencatat dari akun yang masuk, dan hanya ke shift yang masih buka.
 
 ### 4.4 Refund
 

@@ -19,6 +19,7 @@ from domains.inventory.models import Inventory, Product
 from domains.sales import repository as sales_repo
 from domains.sales import service as sales_service
 from domains.sales.schemas import TransactionBatchCreate, TransactionCreate, TransactionItemCreate
+from tests.factories import add_open_shift
 
 
 def _seed_inventory(session: Session, stock: int) -> tuple[str, int]:
@@ -117,6 +118,7 @@ def _seed_cashier(session: Session, store_nbr: int) -> sales_service.CheckoutAct
     user = User(username=f"pg-kasir-{suffix}", role="cashier", store_nbr=store_nbr, pin_hash="hashed_pin")
     session.add(user)
     session.commit()
+    add_open_shift(session, user.username, store_nbr)
     return sales_service.CheckoutActor(user_id=user.id, role=user.role, store_nbr=store_nbr)
 
 

@@ -34,6 +34,12 @@ export const SHIFT_KAS = {
     "inline-block rounded-full bg-danger-bg px-2 py-1 text-caption whitespace-nowrap text-danger-text tabular-nums",
   listEnd: "flex shrink-0 flex-col items-end gap-1 text-body tabular-nums",
 
+  /* ---------- Kas kecil (card under the shifts) ---------- */
+  sectionHead: "flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-2 px-2 pb-1",
+  sectionTitle: "m-0 text-body font-medium text-text-primary",
+  sectionFacts: "m-0 mt-0.5 text-small text-text-secondary tabular-nums",
+  sectionEmpty: "m-0 px-2 py-3 text-body text-text-secondary",
+
   /** One warning line under the header. */
   note: "flex items-start gap-2.5 rounded-2xl bg-warning-bg px-4 py-2.5 text-small leading-snug text-text-primary",
   noteDot: "mt-1.5 size-2 shrink-0 rounded-full bg-warning-text",
@@ -49,7 +55,8 @@ export const SHIFT_KAS = {
   stepHead: "flex justify-between gap-2 text-body",
   stepTime: "text-right text-small whitespace-nowrap text-text-secondary tabular-nums",
   stepDetail: "block text-caption text-text-secondary tabular-nums",
-  sums: "m-0 flex flex-col gap-1.5 rounded-2xl border border-border-panel bg-bg-panel px-3.5 py-3 text-body",
+  sums: "flex flex-col gap-2 rounded-2xl border border-border-panel bg-bg-panel px-3.5 py-3 text-body",
+  sumList: "m-0 flex flex-col gap-1.5",
   sumRow: "flex items-baseline justify-between gap-2",
   sumLabel: "text-text-secondary",
   sumValue: "m-0 whitespace-nowrap tabular-nums",

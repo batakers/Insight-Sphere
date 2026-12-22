@@ -1,22 +1,35 @@
 """
-Finance Service — Business Logic Layer.
-Logika hitungan keuangan kasir: selisih, deteksi fraud, validasi sesi.
-Bisa di-test secara murni tanpa database.
-"""
-from fastapi import HTTPException
-from sqlalchemy.orm import Session
-from datetime import datetime, timezone
-from uuid import UUID
+Finance Service — aturan shift dan kas (SPEC 4.3).
 
+Satu orang punya satu shift terbuka. Semua yang mengubah uang shift (penjualan, kas kecil,
+hitungan, tutup) mengunci baris shift-nya dulu, jadi tidak ada yang masuk di tengah penutupan.
+"""
+from datetime import date, datetime, time, timedelta, timezone
+from typing import Iterable, Optional
+from uuid import UUID, uuid4
+
+from fastapi import HTTPException
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from core import clock
 from core.security import require_store_access, resolve_store_scope
 from domains.finance import repository as finance_repo
-from domains.finance.schemas import CashSessionCreate, CashSessionClose, PettyCashCreate
+from domains.finance.exceptions import (
+    NoteRequiredError, PettyCashIdReusedError, ShiftAlreadyOpenError, ShiftBranchError, ShiftClosedError,
+    ShiftNotCountedError, ShiftNotFoundError, ShiftStillOpenError,
+)
+from domains.finance.models import CashSession, PettyCashTransaction
+from domains.finance.schemas import (
+    CashSessionClose, CashSessionCount, CashSessionCreate, CashSessionResponse, PettyCashCreate, PettyCashResponse,
+)
+from domains.identity.constants import ADMIN_OWNER_ROLES, ROLE_CASHIER
 from domains.identity.models import User
 
 
-def calculate_expected_balance(opening: float, cash_sales: float, petty_expenses: float) -> float:
-    """Hitung saldo yang SEHARUSNYA ada di laci."""
-    return opening + cash_sales - petty_expenses
+def calculate_expected_balance(opening: float, cash_sales: float, petty_income: float, petty_expense: float) -> float:
+    """Uang yang seharusnya ada di laci."""
+    return opening + cash_sales + petty_income - petty_expense
 
 
 def detect_fraud_type(difference: float) -> str:
@@ -28,12 +41,183 @@ def detect_fraud_type(difference: float) -> str:
     return "CASH_SESSION_CLOSED_NORMAL"
 
 
-def require_session_store_access(db: Session, cash_session, payload: dict) -> None:
-    """
-    Sesi kas milik cabangnya (`cash_sessions.store_nbr`). Admin/owner semua toko,
-    role lain hanya tokonya sendiri (403).
-    """
+def _name(user: Optional[User]) -> Optional[str]:
+    return None if user is None else user.full_name or user.username
+
+
+def _day_range(day: date) -> tuple[datetime, datetime]:
+    """Awal hari WIB dan awal hari berikutnya, dalam UTC."""
+    start = datetime.combine(day, time.min, clock.WIB).astimezone(timezone.utc)
+    return start, start + timedelta(days=1)
+
+
+# --- Hak akses ---
+
+
+def require_session_access(cash_session: CashSession, user: User, payload: dict) -> None:
+    """Admin/owner semua shift, manajer stok shift cabangnya, kasir hanya shift miliknya (403)."""
     require_store_access(cash_session.store_nbr, payload)
+    if payload.get("role") == ROLE_CASHIER and cash_session.cashier_id != user.id:
+        raise HTTPException(status_code=403, detail="Akses Ditolak. Anda hanya bisa membuka shift Anda sendiri.")
+
+
+def _own_only(user: User, payload: dict) -> Optional[UUID]:
+    return user.id if payload.get("role") == ROLE_CASHIER else None
+
+
+# --- Isi jawaban ---
+
+
+def _money_in_shift(db: Session, sessions: Iterable[CashSession]) -> dict[UUID, dict[str, float]]:
+    ids = [session.id for session in sessions]
+    if not ids:
+        return {}
+    sales = finance_repo.sum_sales_by_method(db, ids)
+    petty = finance_repo.sum_petty_by_type(db, ids)
+    return {
+        session_id: {
+            "cash_sales": sales.get((session_id, "CASH"), 0.0),
+            "qris_sales": sales.get((session_id, "QRIS"), 0.0),
+            "petty_income": petty.get((session_id, "income"), 0.0),
+            "petty_expense": petty.get((session_id, "expense"), 0.0),
+        }
+        for session_id in ids
+    }
+
+
+def _expected(session: CashSession, money: dict[str, float]) -> float:
+    return round(
+        calculate_expected_balance(
+            session.opening_balance, money["cash_sales"], money["petty_income"], money["petty_expense"]
+        ), 2,
+    )
+
+
+def describe_sessions(db: Session, sessions: list[CashSession], payload: dict) -> list[CashSessionResponse]:
+    """Shift beserta nama dan rincian uangnya. Hitung buta: lihat `CashSessionResponse`."""
+    sees_open_money = payload.get("role") in ADMIN_OWNER_ROLES
+    shown = [
+        session for session in sessions
+        if sees_open_money or session.status == "closed" or session.counted_at is not None
+    ]
+    money = _money_in_shift(db, shown)
+    described = []
+    for session in sessions:
+        parts = money.get(session.id)
+        expected = session.expected_closing_balance
+        if parts is not None and expected is None and session.status == "open":
+            expected = _expected(session, parts)
+        described.append(
+            CashSessionResponse(
+                id=session.id,
+                cashier_id=session.cashier_id,
+                cashier_name=_name(session.cashier),
+                store_nbr=session.store_nbr,
+                branch_name=session.branch.name if session.branch else None,
+                start_time=session.start_time,
+                end_time=session.end_time,
+                opening_balance=session.opening_balance,
+                expected_closing_balance=expected,
+                actual_closing_balance=session.actual_closing_balance,
+                difference=session.difference,
+                counted_at=session.counted_at,
+                count_attempts=session.count_attempts,
+                # Selisih lama juga membocorkan saldo, jadi ikut aturan hitung buta.
+                first_difference=session.first_difference if parts is not None else None,
+                difference_note=session.difference_note,
+                status=session.status,
+                checked_by_name=_name(session.checker),
+                checked_at=session.checked_at,
+                **(parts or {}),
+            )
+        )
+    return described
+
+
+def _describe(db: Session, session_id: UUID, payload: dict) -> CashSessionResponse:
+    return describe_sessions(db, [finance_repo.get_cash_session_by_id(db, session_id)], payload)[0]
+
+
+def _describe_petty(record: PettyCashTransaction) -> PettyCashResponse:
+    session = record.cash_session
+    return PettyCashResponse(
+        id=record.id,
+        cash_session_id=record.cash_session_id,
+        amount=record.amount,
+        description=record.description,
+        type=record.type,
+        created_at=record.created_at,
+        recorded_by_name=_name(record.recorder),
+        store_nbr=session.store_nbr,
+        branch_name=session.branch.name if session.branch else None,
+    )
+
+
+# --- Membaca ---
+
+
+def get_current_shift(db: Session, user: User, payload: dict) -> Optional[CashSessionResponse]:
+    """Shift terbuka milik pengguna yang login, atau None."""
+    session = finance_repo.get_open_session_by_cashier(db, user.id)
+    return None if session is None else describe_sessions(db, [session], payload)[0]
+
+
+def list_cash_sessions(
+    db: Session,
+    user: User,
+    payload: dict,
+    *,
+    limit: int,
+    offset: int,
+    day: Optional[date] = None,
+    status: Optional[str] = None,
+    store_nbr: Optional[int] = None,
+) -> dict:
+    """Shift yang boleh dilihat pengguna ini. `day` (WIB): semua shift yang berjalan di hari itu."""
+    items, total = finance_repo.list_cash_sessions(
+        db,
+        limit=limit,
+        offset=offset,
+        store_nbr=resolve_store_scope(store_nbr, payload),
+        cashier_id=_own_only(user, payload),
+        status=status,
+        ran_between=_day_range(day) if day else None,
+    )
+    return {"items": describe_sessions(db, items, payload), "total": total}
+
+
+def get_cash_session_detail(db: Session, session_id: UUID, user: User, payload: dict) -> CashSessionResponse:
+    session = finance_repo.get_cash_session_by_id(db, session_id)
+    if session is None:
+        raise ShiftNotFoundError("Cash session not found.")
+    require_session_access(session, user, payload)
+    return describe_sessions(db, [session], payload)[0]
+
+
+def list_petty_cash(
+    db: Session,
+    user: User,
+    payload: dict,
+    *,
+    limit: int,
+    offset: int,
+    day: Optional[date] = None,
+    store_nbr: Optional[int] = None,
+    cash_session_id: Optional[UUID] = None,
+) -> dict:
+    items, total = finance_repo.list_petty_cash(
+        db,
+        limit=limit,
+        offset=offset,
+        store_nbr=resolve_store_scope(store_nbr, payload),
+        cashier_id=_own_only(user, payload),
+        session_id=cash_session_id,
+        created_between=_day_range(day) if day else None,
+    )
+    return {"items": [_describe_petty(item) for item in items], "total": total}
+
+
+# --- Buka shift ---
 
 
 def resolve_session_store_nbr(db: Session, session_data: CashSessionCreate, cashier: User, payload: dict) -> int:
@@ -49,113 +233,203 @@ def resolve_session_store_nbr(db: Session, session_data: CashSessionCreate, cash
     )
     require_store_access(store_nbr, payload)
     if store_nbr is None:
-        raise ValueError("store_nbr is required to open a cash session.")
+        raise ShiftBranchError("store_nbr is required to open a cash session.")
     branch = finance_repo.get_branch(db, store_nbr)
     if branch is None or not branch.is_active:
-        raise ValueError(f"Branch {store_nbr} not found or inactive.")
+        raise ShiftBranchError(f"Branch {store_nbr} not found or inactive.", store_nbr=store_nbr)
     return store_nbr
 
 
-def open_shift(db: Session, session_data: CashSessionCreate, cashier: User, payload: dict):
-    """
-    Buka shift kasir baru untuk `cashier` (user yang login) di cabang hasil
-    `resolve_session_store_nbr`. `session_data.cashier_id` diabaikan. Role cabang tanpa
-    toko ditolak (403). Tolak jika kasir masih punya sesi menggantung.
-    """
+def open_shift(db: Session, session_data: CashSessionCreate, cashier: User, payload: dict) -> CashSessionResponse:
+    """Buka shift untuk pengguna yang login (`cashier_id` kiriman diabaikan). Satu orang, satu shift terbuka."""
     require_store_access(cashier.store_nbr, payload)
     store_nbr = resolve_session_store_nbr(db, session_data, cashier, payload)
-    existing = finance_repo.get_open_session_by_cashier(db, cashier.id)
-    if existing:
-        raise ValueError("Cannot open new session. Cashier has an active open session.")
+    finance_repo.lock_user(db, cashier.id)
+    if finance_repo.get_open_session_by_cashier(db, cashier.id):
+        db.rollback()
+        raise ShiftAlreadyOpenError("This user already has an open shift.")
+    try:
+        session = finance_repo.create_session(
+            db, cashier.id, store_nbr, session_data.store_id, session_data.opening_balance
+        )
+        finance_repo.create_audit_event(db, store_nbr=store_nbr, event_type="CASH_SESSION_OPENED", event_data={
+            "cashier_id": str(cashier.id),
+            "opening_balance": session_data.opening_balance,
+        })
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    return _describe(db, session.id, payload)
 
-    finance_repo.create_session(db, cashier.id, store_nbr, session_data.store_id, session_data.opening_balance)
-    finance_repo.create_audit_event(db, store_nbr=store_nbr, event_type="CASH_SESSION_OPENED", event_data={
-        "cashier_id": str(cashier.id),
-        "opening_balance": session_data.opening_balance
-    })
-    
-    db.commit()
-    # Re-query the session to return it fresh
-    session = finance_repo.get_open_session_by_cashier(db, cashier.id)
+
+# --- Uang masuk dan keluar ---
+
+
+def note_money_moved(session: CashSession) -> None:
+    """Uang di laci berubah: hitungan yang sudah ada tidak berlaku lagi. Pemanggil mengunci barisnya."""
+    session.expected_closing_balance = None
+    session.actual_closing_balance = None
+    session.difference = None
+    session.counted_at = None
+
+
+def _lock_open(db: Session, session_id: UUID, user: User, payload: dict) -> CashSession:
+    session = finance_repo.lock_session(db, session_id)
+    if session is None:
+        raise ShiftNotFoundError("Cash session not found.")
+    require_session_access(session, user, payload)
+    if session.status != "open":
+        raise ShiftClosedError("Cash session is already closed.")
     return session
 
 
-def list_cash_sessions(db: Session, payload: dict, limit: int = 50, offset: int = 0):
-    """
-    Admin/owner melihat sesi semua toko; role cabang hanya sesi kasir tokonya sendiri,
-    tanpa toko ditolak 403 (lihat `resolve_store_scope`). `total` ikut terfilter.
-    """
-    store_nbr = resolve_store_scope(None, payload)
-    items, total = finance_repo.list_cash_sessions(db, limit=limit, offset=offset, store_nbr=store_nbr)
-    return {"items": items, "total": total}
-
-
-def get_cash_session_detail(db: Session, session_id: UUID, payload: dict):
-    """Detail sesi kas: 404 bila tidak ada, 403 bila milik toko lain (`require_session_store_access`)."""
-    session = finance_repo.get_cash_session_by_id(db, session_id)
-    if not session:
-        raise HTTPException(status_code=404, detail="Cash session not found")
-    require_session_store_access(db, session, payload)
-    return session
-
-
-def record_petty_cash(db: Session, expense_data: PettyCashCreate, payload: dict):
-    """Catat pengeluaran petty cash. Pastikan sesi masih aktif dan milik toko user (403)."""
-    db_session = finance_repo.get_open_session_by_id(db, expense_data.cash_session_id)
-    if not db_session:
-        raise ValueError("Active cash session not found.")
-    require_session_store_access(db, db_session, payload)
-    
-    finance_repo.create_petty_cash(
-        db, expense_data.cash_session_id, 
-        expense_data.amount, expense_data.description, expense_data.type
+def _same_petty_cash(stored: PettyCashTransaction, data: PettyCashCreate, user: User) -> bool:
+    return (
+        stored.recorded_by == user.id
+        and stored.cash_session_id == data.cash_session_id
+        and stored.type == data.type
+        and stored.amount == data.amount
+        and stored.description == data.description
     )
-    finance_repo.create_audit_event(db, store_nbr=db_session.store_nbr, event_type="PETTY_CASH_DEDUCTION", event_data={
-        "cash_session_id": str(expense_data.cash_session_id),
-        "amount": expense_data.amount,
-        "desc": expense_data.description
-    })
-    
-    db.commit()
-    # Re-query to return refreshed petty cash
-    return db.query(finance_repo.PettyCashTransaction).filter(
-        finance_repo.PettyCashTransaction.cash_session_id == expense_data.cash_session_id
-    ).order_by(finance_repo.PettyCashTransaction.created_at.desc()).first()
 
 
-def close_shift(db: Session, session_id: str, close_data: CashSessionClose, payload: dict):
+def _recorded_petty_cash(db: Session, data: PettyCashCreate, user: User) -> Optional[PettyCashResponse]:
+    """Catatan yang sudah tersimpan dengan `client_id` ini, atau None. Isi yang berbeda ditolak (409)."""
+    stored = finance_repo.get_petty_cash(db, data.client_id) if data.client_id else None
+    if stored is None:
+        return None
+    if not _same_petty_cash(stored, data, user):
+        raise PettyCashIdReusedError("client_id is already used by a different petty cash record.")
+    return _describe_petty(stored)
+
+
+def record_petty_cash(db: Session, data: PettyCashCreate, user: User, payload: dict) -> PettyCashResponse:
+    """Catat uang masuk atau keluar laci di luar penjualan, atas nama pengguna yang login."""
+    try:
+        recorded = _recorded_petty_cash(db, data, user)
+        if recorded is not None:
+            return recorded
+        session = _lock_open(db, data.cash_session_id, user, payload)
+        # Kiriman kembar yang menunggu kunci tadi.
+        recorded = _recorded_petty_cash(db, data, user)
+        if recorded is not None:
+            db.rollback()
+            return recorded
+
+        note_money_moved(session)
+        record = finance_repo.create_petty_cash(
+            db,
+            id=data.client_id or uuid4(),
+            cash_session_id=session.id,
+            amount=data.amount,
+            description=data.description,
+            type=data.type,
+            recorded_by=user.id,
+        )
+        event_type = "PETTY_CASH_DEDUCTION" if data.type == "expense" else "PETTY_CASH_INCOME"
+        finance_repo.create_audit_event(db, store_nbr=session.store_nbr, event_type=event_type, event_data={
+            "cash_session_id": str(session.id),
+            "amount": data.amount,
+            "desc": data.description,
+            "recorded_by": str(user.id),
+        })
+        record_id = record.id
+        db.commit()
+    except IntegrityError as error:
+        db.rollback()
+        raise PettyCashIdReusedError("client_id is already used by a different petty cash record.") from error
+    except Exception:
+        db.rollback()
+        raise
+    return _describe_petty(finance_repo.get_petty_cash(db, record_id))
+
+
+# --- Hitung, tutup, periksa ---
+
+
+def count_shift(
+    db: Session, session_id: UUID, data: CashSessionCount, user: User, payload: dict
+) -> CashSessionResponse:
     """
-    Tutup shift kasir dengan hitungan audit kaku. Sesi harus milik toko user (403).
-    Expected = Opening + Cash Sales - Petty Cash Expenses
-    Difference = Actual - Expected → detect fraud
+    Simpan hitungan uang fisik, lalu tampilkan saldo seharusnya dan selisihnya. Shift belum
+    ditutup, dan setiap hitungan tercatat di audit supaya hitung ulang tetap terlihat.
     """
-    db_session = finance_repo.get_open_session_by_id(db, session_id)
-    if not db_session:
-        raise ValueError("Cash session not found or already closed.")
-    require_session_store_access(db, db_session, payload)
-    
-    cash_sales = finance_repo.sum_cash_sales(db, db_session.id)
-    petty_expenses = finance_repo.sum_petty_expenses(db, db_session.id)
-    
-    expected = calculate_expected_balance(db_session.opening_balance, cash_sales, petty_expenses)
-    difference = close_data.actual_closing_balance - expected
-    fraud_type = detect_fraud_type(difference)
-    
-    finance_repo.close_session(
-        db, db_session, 
-        end_time=datetime.now(timezone.utc),
-        expected=expected,
-        actual=close_data.actual_closing_balance,
-        difference=difference
-    )
-    
-    finance_repo.create_audit_event(db, store_nbr=db_session.store_nbr, event_type=fraud_type, event_data={
-        "session_id": session_id,
-        "expected": expected,
-        "actual": close_data.actual_closing_balance,
-        "difference": difference
-    })
-    
-    db.commit()
-    db.refresh(db_session)
-    return db_session
+    try:
+        session = _lock_open(db, session_id, user, payload)
+        expected = _expected(session, _money_in_shift(db, [session])[session.id])
+        difference = round(data.actual_closing_balance - expected, 2)
+
+        session.expected_closing_balance = expected
+        session.actual_closing_balance = data.actual_closing_balance
+        session.difference = difference
+        session.counted_at = datetime.now(timezone.utc)
+        session.count_attempts = (session.count_attempts or 0) + 1
+        if session.count_attempts == 1:
+            session.first_difference = difference
+        finance_repo.create_audit_event(db, store_nbr=session.store_nbr, event_type="CASH_COUNTED", event_data={
+            "session_id": str(session.id),
+            "attempt": session.count_attempts,
+            "expected": expected,
+            "actual": data.actual_closing_balance,
+            "difference": difference,
+            "counted_by": str(user.id),
+        })
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    return _describe(db, session_id, payload)
+
+
+def close_shift(
+    db: Session, session_id: UUID, data: CashSessionClose, user: User, payload: dict
+) -> CashSessionResponse:
+    """Tutup shift dengan hitungan terakhir. Selisih selalu masuk audit dan wajib bercatatan."""
+    note = data.note or None
+    try:
+        session = _lock_open(db, session_id, user, payload)
+        if session.counted_at is None:
+            raise ShiftNotCountedError("Count the drawer before closing the shift.")
+        if session.difference and note is None:
+            raise NoteRequiredError("A note is required when the count differs.", difference=session.difference)
+
+        session.difference_note = note
+        session.end_time = datetime.now(timezone.utc)
+        session.status = "closed"
+        event_type = detect_fraud_type(session.difference)
+        finance_repo.create_audit_event(db, store_nbr=session.store_nbr, event_type=event_type, event_data={
+            "session_id": str(session.id),
+            "expected": session.expected_closing_balance,
+            "actual": session.actual_closing_balance,
+            "difference": session.difference,
+            "note": note,
+            "closed_by": str(user.id),
+        })
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    return _describe(db, session_id, payload)
+
+
+def check_shift(db: Session, session_id: UUID, user: User, payload: dict) -> CashSessionResponse:
+    """Tandai shift yang sudah ditutup sebagai sudah dicek. Pemeriksa pertama yang tercatat."""
+    try:
+        session = finance_repo.lock_session(db, session_id)
+        if session is None:
+            raise ShiftNotFoundError("Cash session not found.")
+        if session.status == "open":
+            raise ShiftStillOpenError("Only a closed shift can be checked.")
+        if session.checked_at is None:
+            session.checked_by = user.id
+            session.checked_at = datetime.now(timezone.utc)
+            finance_repo.create_audit_event(
+                db, store_nbr=session.store_nbr, event_type="CASH_SESSION_CHECKED",
+                event_data={"session_id": str(session.id), "checked_by": str(user.id)},
+            )
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    return _describe(db, session_id, payload)

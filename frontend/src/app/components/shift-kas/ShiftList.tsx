@@ -4,7 +4,7 @@ import { useTranslation } from "@/app/i18n";
 import { formatRupiah } from "@/app/lib/format";
 import { SHIFT_KAS } from "@/app/lib/shift-kas-ui";
 import { cn } from "@/app/lib/utils";
-import { branchLabel, cashierLabel, differenceLabel, shiftTimes } from "./shift-text";
+import { branchLabel, cashierLabel, differenceLabel, shiftTimes, statusLabel } from "./shift-text";
 import type { ShiftRowsProps } from "./ShiftTable";
 
 /**
@@ -47,7 +47,7 @@ export function ShiftList({ rows, day, selectedId, onSelect }: ShiftRowsProps) {
                   <span className={SHIFT_KAS.differenceTag}>{difference}</span>
                 ) : (
                   <span className={cn(SHIFT_KAS.statusTag, row.open ? SHIFT_KAS.statusActive : SHIFT_KAS.statusInactive)}>
-                    {row.open ? t("shiftkas.status.open") : t("shiftkas.status.closed")}
+                    {statusLabel(t, row)}
                   </span>
                 )}
               </span>

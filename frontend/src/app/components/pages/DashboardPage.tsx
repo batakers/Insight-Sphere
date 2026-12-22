@@ -53,7 +53,8 @@ export function DashboardPage() {
 
   const access = useMemo<BerandaAccess>(
     () => ({
-      cash: canOpen(role, "/manajemen-kas"),
+      // Not the route rule: a cashier opens the page for their own shifts, the card is about every branch.
+      cash: hasRole(ROLE_SETS.adminOwner, role),
       stock: canOpen(role, "/inventaris"),
       // Not the route rule: a cashier may open the page, but `GET /transactions/`
       // (every sale) is for admin and owner only.

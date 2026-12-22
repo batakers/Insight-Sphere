@@ -68,6 +68,23 @@ test("unavailable product asks the cashier to remove it", () => {
   assert.equal(view.refreshProducts, true);
 });
 
+test("a sale without an open shift, or with a shift at another branch, has its own message", () => {
+  for (const [code, kind] of [
+    ["SHIFT_BELUM_DIBUKA", "no_shift"],
+    ["SHIFT_CABANG_LAIN", "other_branch_shift"],
+  ]) {
+    const view = checkoutErrors.resolveCheckoutError(apiError(409, { code, message: "shift" }), names, "produk ini");
+    assert.equal(view.kind, kind);
+    assert.equal(view.refreshProducts, false);
+    // Ditolak pasti: Bayar berikutnya memakai id baru.
+    assert.equal(checkoutErrors.classifyCheckoutFailure(apiError(409, { code })).outcome, "rejected");
+    const i18n = read("src/app/i18n.tsx");
+    for (const part of ["title", "desc"]) {
+      assert.equal(i18n.split(`"pos.checkout.error.${kind}.${part}":`).length - 1, 2, `${kind}.${part}`);
+    }
+  }
+});
+
 test("other errors keep their message", () => {
   const view = checkoutErrors.resolveCheckoutError(apiError(500, "Internal Server Error during checkout."), names, "x");
 

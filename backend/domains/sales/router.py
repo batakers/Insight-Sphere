@@ -68,7 +68,8 @@ def create_transaction(
     """
     Endpoint Kasir:
     Mencatat totalan keranjang transaksi baru. Memfilter input kotor via Pydantic Data Contracts.
-    `cashier_id` diambil dari user yang login; kasir hanya boleh mencatat untuk tokonya sendiri (403).
+    `cashier_id` dan shift diambil dari user yang login (409 `SHIFT_BELUM_DIBUKA` tanpa shift);
+    kasir hanya boleh mencatat untuk tokonya sendiri (403).
     Diskon dikirim sebagai persen (`discount_pct` per barang dan per transaksi) dan nilainya dihitung
     server. Diskon dari kasir wajib membawa `discount_approval_code` (lihat `/discount-approvals`).
     """

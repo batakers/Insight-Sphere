@@ -11,7 +11,7 @@ Apa yang sedang dan akan dikerjakan. Aturan bisnis ada di [`SPEC.md`](SPEC.md), 
 
 ## Sekarang
 
-Tahap 2, bagian C: Shift dan kas. Rencana Tahap 2 disetujui pemilik pada 22 Desember 2026, termasuk semua tugas bertanda (izin).
+Tahap 2, bagian D: Riwayat Transaksi. Rencana Tahap 2 disetujui pemilik pada 22 Desember 2026, termasuk semua tugas bertanda (izin).
 
 ## Tahap 2 — Halaman operasional tersambung
 
@@ -34,12 +34,12 @@ Sisa Tahap 1 (shift) ikut di bagian C, karena halaman Shift & kas baru benar set
 
 ### C. Shift dan kas
 
-- [ ] **T2-10** **(izin)** Kasir wajib membuka shift sebelum berjualan, dan setiap penjualan tersimpan dengan `cash_session_id`.
-- [ ] **T2-11** **(izin)** Saldo seharusnya ikut menghitung pemasukan kas kecil (SPEC 4.3). Catatan wajib diisi kalau ada selisih.
-- [ ] **T2-12** Layar Buka shift dan Tutup shift dengan hitung buta, dan chip shift di Kasir.
-- [ ] **T2-13** API daftar shift: filter tanggal dan status, rincian penjualan tunai dan kas kecil per shift, dan daftar kas kecil.
-- [ ] **T2-14** Shift & kas menampilkan rincian itu, formulir kas kecil, catatan selisih, dan "Tandai sudah dicek".
-- [ ] **T2-15** **(izin)** Kasir membuka Shift & kas untuk shift miliknya saja. Sekarang API memberi kasir semua shift di cabangnya.
+- [x] **T2-10** **(izin)** Kasir wajib membuka shift sebelum berjualan, dan setiap penjualan tersimpan dengan `cash_session_id`. ([PR 35](https://github.com/batakers/Insight-Sphere/pull/35))
+- [x] **T2-11** **(izin)** Saldo seharusnya ikut menghitung pemasukan kas kecil (SPEC 4.3). Catatan wajib diisi kalau ada selisih. ([PR 35](https://github.com/batakers/Insight-Sphere/pull/35))
+- [x] **T2-12** Layar Buka shift dan Tutup shift dengan hitung buta, dan chip shift di Kasir. ([PR 35](https://github.com/batakers/Insight-Sphere/pull/35))
+- [x] **T2-13** API daftar shift: filter tanggal dan status, rincian penjualan tunai dan kas kecil per shift, dan daftar kas kecil. ([PR 35](https://github.com/batakers/Insight-Sphere/pull/35))
+- [x] **T2-14** Shift & kas menampilkan rincian itu, formulir kas kecil, catatan selisih, dan "Tandai sudah dicek". ([PR 35](https://github.com/batakers/Insight-Sphere/pull/35))
+- [x] **T2-15** **(izin)** Kasir membuka Shift & kas untuk shift miliknya saja. Sekarang API memberi kasir semua shift di cabangnya. ([PR 35](https://github.com/batakers/Insight-Sphere/pull/35))
 
 ### D. Riwayat Transaksi
 
@@ -118,7 +118,7 @@ Sisa Tahap 1 (shift) ikut di bagian C, karena halaman Shift & kas baru benar set
 
 ## Tahap 7 — Siap dipakai toko
 
-- [ ] **T7-01** Kasir bisa berjualan saat offline lalu tersinkron otomatis, sesuai pengecualian stok minus di SPEC 4.2.
+- [ ] **T7-01** Kasir bisa berjualan saat offline lalu tersinkron otomatis, sesuai pengecualian stok minus di SPEC 4.2 dan masuk ke shift saat penjualan terjadi (sekarang ke shift yang sedang buka).
 - [ ] **T7-02** Situs Lisna membaca produk, harga, promo, dan stok dari InsightSphere.
 - [ ] **T7-03** Situs Lisna mengirim penjualan online yang sudah dibayar ke InsightSphere.
 - [ ] **T7-04** Email sungguhan (undangan, Lupa PIN) lewat Resend setelah domain toko diverifikasi. Sekarang di lokal hanya dicatat di log.

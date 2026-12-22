@@ -7,27 +7,24 @@ import test from "node:test";
 
 const {
   DEFAULT_SHIFT_FILTER,
-  SHIFT_RULES,
   branchChoices,
+  buildPettyRows,
   buildShiftRows,
   filterShifts,
   isFiltered,
   parseDay,
   shiftEmptyKind,
   shiftScreen,
+  summarizePetty,
   summarizeShifts,
   tabCounts,
   todayWib,
-  windowStartMs,
 } = await import("../../src/app/lib/shift-kas-view.ts");
 
 const TODAY = "2026-12-18";
 
-const users = [
-  { id: "u-dimas", full_name: "Dimas Prasetyo", username: "dimas" },
-  { id: "u-wulan", full_name: "Wulan Sari", username: "wulan" },
-  { id: "u-ayu", full_name: "  ", username: "ayu" },
-];
+const NAMES = { "u-dimas": "Dimas Prasetyo", "u-wulan": "Wulan Sari", "u-ayu": "ayu" };
+const BRANCH_NAMES = { 1: "Cempaka Putih", 2: "Rawamangun", 5: "Bekasi Barat" };
 const branches = [
   { store_nbr: 1, name: "Cempaka Putih", is_active: true },
   { store_nbr: 2, name: "Rawamangun", is_active: true },
@@ -35,32 +32,46 @@ const branches = [
   { store_nbr: 9, name: "Cabang Lama", is_active: false },
 ];
 
-const closed = (id, cashier, store, start, end, opening, expected, actual) => ({
+const base = (id, cashier, store, start, opening) => ({
   id,
   cashier_id: cashier,
+  cashier_name: NAMES[cashier] ?? null,
   store_nbr: store,
-  store_id: null,
-  start_time: start,
-  end_time: end,
-  opening_balance: opening,
-  expected_closing_balance: expected,
-  actual_closing_balance: actual,
-  difference: actual - expected,
-  status: "closed",
-});
-const open = (id, cashier, store, start, opening) => ({
-  id,
-  cashier_id: cashier,
-  store_nbr: store,
-  store_id: null,
+  branch_name: BRANCH_NAMES[store] ?? null,
   start_time: start,
   end_time: null,
   opening_balance: opening,
+  cash_sales: null,
+  petty_income: null,
+  petty_expense: null,
+  qris_sales: null,
   expected_closing_balance: null,
   actual_closing_balance: null,
   difference: null,
+  counted_at: null,
+  count_attempts: 0,
+  first_difference: null,
+  difference_note: null,
   status: "open",
+  checked_by_name: null,
+  checked_at: null,
 });
+const closed = (id, cashier, store, start, end, opening, expected, actual) => ({
+  ...base(id, cashier, store, start, opening),
+  end_time: end,
+  cash_sales: expected - opening,
+  petty_income: 0,
+  petty_expense: 0,
+  qris_sales: 0,
+  expected_closing_balance: expected,
+  actual_closing_balance: actual,
+  difference: actual - expected,
+  counted_at: end,
+  count_attempts: 1,
+  first_difference: actual - expected,
+  status: "closed",
+});
+const open = base;
 
 // Urutan API: mulai terbaru dulu.
 const sessions = [
@@ -76,7 +87,7 @@ const sessions = [
 ];
 
 const build = (day = TODAY, input = sessions) =>
-  buildShiftRows({ sessions: input, users, branches, day, today: TODAY });
+  buildShiftRows({ sessions: input, day, today: TODAY });
 const ids = (rows) => rows.map((row) => row.id);
 
 test("hari ini: shift yang berjalan di hari itu, termasuk shift malam dan yang lupa ditutup", () => {
@@ -99,7 +110,6 @@ test("baris: nama, cabang, jam WIB, dan uang dari server", () => {
   assert.deepEqual(dimas, {
     id: "s-dimas",
     cashier: "Dimas Prasetyo",
-    username: "dimas",
     initial: "D",
     storeNbr: 2,
     branch: "Rawamangun",
@@ -109,18 +119,22 @@ test("baris: nama, cabang, jam WIB, dan uang dari server", () => {
     endDay: "2026-12-18",
     endMinutes: 842, // 14.02
     opening: 300_000,
-    movement: 1_000_000, // 1.300.000 − 300.000
+    // Bahan `moneyLines` (shift-cash.test.mjs) untuk rincian di panel.
+    money: { opening_balance: 300_000, cash_sales: 1_000_000, petty_income: 0, petty_expense: 0 },
+    qris: 0,
     expected: 1_300_000,
     counted: 1_255_000,
     difference: -45_000,
+    countPending: false,
+    recount: null,
+    note: null,
+    check: null,
   });
 });
 
-test("baris: nama kosong memakai username, akun dan cabang tak dikenal tetap jujur", () => {
+test("baris: akun dan cabang yang tidak dikenal server tetap jujur", () => {
   const rows = build();
-  const ayu = rows.find((row) => row.id === "s-ayu");
-  assert.equal(ayu.cashier, "ayu");
-  assert.equal(ayu.initial, "A");
+  assert.equal(rows.find((row) => row.id === "s-ayu").initial, "A");
   const lost = rows.find((row) => row.id === "s-lupa");
   assert.equal(lost.cashier, null);
   assert.equal(lost.initial, "?");
@@ -131,9 +145,49 @@ test("baris: nama kosong memakai username, akun dan cabang tak dikenal tetap juj
 test("shift buka: angka yang belum ada tetap null, bukan nol", () => {
   const ayu = build().find((row) => row.id === "s-ayu");
   assert.equal(ayu.open, true);
-  for (const key of ["endDay", "endMinutes", "movement", "expected", "counted", "difference"]) {
+  for (const key of ["endDay", "endMinutes", "qris", "expected", "counted", "difference"]) {
     assert.equal(ayu[key], null, key);
   }
+  assert.equal(ayu.money.cash_sales, null);
+});
+
+test("shift yang dihitung tapi belum ditutup: selisih sementara tidak dianggap selisih", () => {
+  const counted = {
+    ...sessions[0],
+    cash_sales: 100_000,
+    petty_expense: 0,
+    expected_closing_balance: 400_000,
+    actual_closing_balance: 390_000,
+    difference: -10_000,
+    counted_at: "2026-12-18T07:00:00Z",
+    count_attempts: 1,
+    first_difference: -10_000,
+  };
+  const [row] = build(TODAY, [counted]);
+  assert.equal(row.countPending, true);
+  assert.equal(row.expected, 400_000, "pemilik tetap melihat saldo seharusnya");
+  assert.equal(row.counted, null);
+  assert.equal(row.difference, null);
+  assert.equal(tabCounts([row]).difference, 0);
+});
+
+test("hitung ulang: jumlah hitungan dan selisih pertamanya tetap terlihat", () => {
+  const recounted = { ...sessions[1], count_attempts: 3, first_difference: -145_000 };
+  assert.deepEqual(build(TODAY, [recounted])[0].recount, { attempts: 3, first: -145_000 });
+  assert.equal(build(TODAY, [sessions[1]])[0].recount, null);
+});
+
+test("catatan selisih dan siapa yang memeriksa", () => {
+  const [row] = build(TODAY, [
+    {
+      ...sessions[1],
+      difference_note: "Salah kembalian",
+      checked_by_name: "Sari Pemilik",
+      checked_at: "2026-12-18T08:05:00Z",
+    },
+  ]);
+  assert.equal(row.note, "Salah kembalian");
+  assert.deepEqual(row.check, { by: "Sari Pemilik", day: "2026-12-18", minutes: 905 }); // 15.05 WIB
 });
 
 test("selisih dibulatkan ke rupiah: sisa pecahan float bukan selisih, dan tidak pernah −0", () => {
@@ -173,6 +227,8 @@ test("pilihan cabang: cabang aktif, cabang di daftar, dan cabang yang sedang dip
   // Cabang Lama nonaktif dan tanpa shift: tidak ditawarkan.
   assert.deepEqual(names(branchChoices(branches, build(), null)), ["Bekasi Barat", "Cempaka Putih", "Rawamangun", 77]);
   // Pindah hari: pilihan yang sedang dipakai tidak hilang dari daftar.
+  // Kasir tidak memuat daftar cabang; namanya dari shift itu sendiri.
+  assert.deepEqual(names(branchChoices([], build().filter((row) => row.storeNbr === 2), null)), ["Rawamangun"]);
   assert.deepEqual(names(branchChoices(branches, [], 9)), [
     "Bekasi Barat",
     "Cabang Lama",
@@ -193,9 +249,44 @@ test("tanggal: hanya tanggal nyata sampai hari ini", () => {
 test("waktu WIB: hari berganti pukul 17.00 UTC", () => {
   assert.equal(todayWib(Date.parse("2026-12-18T16:59:59Z")), "2026-12-18");
   assert.equal(todayWib(Date.parse("2026-12-18T17:00:00Z")), "2026-12-19");
-  // 30 hari sebelum Jumat 18 Des 00.00 WIB.
-  assert.equal(SHIFT_RULES.lookbackDays, 30);
-  assert.equal(new Date(windowStartMs(TODAY)).toISOString(), "2026-11-17T17:00:00.000Z");
+});
+
+const petty = (id, store, time, type, amount, by = "Ayu") => ({
+  id,
+  cash_session_id: "s-ayu",
+  amount,
+  description: `Catatan ${id}`,
+  type,
+  created_at: time,
+  recorded_by_name: by,
+  store_nbr: store,
+  branch_name: BRANCH_NAMES[store] ?? null,
+});
+const pettyItems = [
+  petty("p-1", 1, "2026-12-18T02:10:00Z", "expense", 15_000),
+  petty("p-3", 2, "2026-12-18T05:00:00Z", "income", 50_000, null),
+  petty("p-2", 1, "2026-12-18T04:30:00Z", "expense", 25_500),
+];
+
+test("kas kecil: terbaru dulu, uang keluar bertanda minus, dan mengikuti pilihan cabang", () => {
+  const rows = buildPettyRows(pettyItems, null);
+  assert.deepEqual(ids(rows), ["p-3", "p-2", "p-1"]);
+  assert.deepEqual(rows[2], {
+    id: "p-1",
+    sessionId: "s-ayu",
+    day: "2026-12-18",
+    minutes: 550, // 09.10
+    description: "Catatan p-1",
+    storeNbr: 1,
+    branch: "Cempaka Putih",
+    by: "Ayu",
+    amount: -15_000,
+  });
+  assert.equal(rows[0].amount, 50_000);
+  assert.equal(rows[0].by, null);
+  assert.deepEqual(ids(buildPettyRows(pettyItems, 1)), ["p-2", "p-1"]);
+  // Keluar 15.000 + 25.500, masuk 50.000: tidak dijumlahkan jadi satu angka.
+  assert.deepEqual(summarizePetty(rows), { count: 3, expense: 40_500, income: 50_000 });
 });
 
 test("keadaan kosong dan layar", () => {

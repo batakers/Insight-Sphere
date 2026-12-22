@@ -26,6 +26,8 @@ interface ShiftToolbarProps {
   branches: BranchChoice[];
   day: string;
   today: string;
+  /** False for a cashier: every row is their own, so there is no name to look for. */
+  searchable: boolean;
   /** "3 dari 12" while search or Cabang narrows the list; null otherwise. */
   narrowed: { shown: number; total: number } | null;
   onTab: (tab: ShiftTab) => void;
@@ -48,6 +50,7 @@ export function ShiftToolbar({
   branches,
   day,
   today,
+  searchable,
   narrowed,
   onTab,
   onQuery,
@@ -122,43 +125,47 @@ export function ShiftToolbar({
           <ChevronDown className={SHIFT_KAS.selectIcon} aria-hidden="true" />
         </label>
 
-        <label className={SHIFT_KAS.search}>
-          <Search className="size-4 shrink-0" aria-hidden="true" />
-          <span className="sr-only">{t("shiftkas.search.label")}</span>
-          <input
-            type="search"
-            value={filter.query}
-            onChange={(event) => onQuery(event.target.value)}
-            placeholder={t("shiftkas.search.label")}
-            enterKeyHint="search"
-            autoComplete="off"
-            autoCorrect="off"
-            autoCapitalize="none"
-            spellCheck={false}
-            className={SHIFT_KAS.searchInput}
-          />
-        </label>
+        {searchable ? (
+          <label className={SHIFT_KAS.search}>
+            <Search className="size-4 shrink-0" aria-hidden="true" />
+            <span className="sr-only">{t("shiftkas.search.label")}</span>
+            <input
+              type="search"
+              value={filter.query}
+              onChange={(event) => onQuery(event.target.value)}
+              placeholder={t("shiftkas.search.label")}
+              enterKeyHint="search"
+              autoComplete="off"
+              autoCorrect="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              className={SHIFT_KAS.searchInput}
+            />
+          </label>
+        ) : null}
 
-        <label className={SHIFT_KAS.selectPill}>
-          <span className={SHIFT_KAS.selectLabel}>{t("shiftkas.filter.branch")}</span>
-          <select
-            id="branch-filter"
-            value={filter.storeNbr == null ? ALL : String(filter.storeNbr)}
-            onChange={(event) => {
-              const value = event.target.value;
-              onBranch(value === ALL ? null : Number(value));
-            }}
-            className={SHIFT_KAS.select}
-          >
-            <option value={ALL}>{t("shiftkas.filter.all")}</option>
-            {branches.map((branch) => (
-              <option key={branch.storeNbr} value={String(branch.storeNbr)}>
-                {branchLabel(t, branch)}
-              </option>
-            ))}
-          </select>
-          <ChevronDown className={SHIFT_KAS.selectIcon} aria-hidden="true" />
-        </label>
+        {branches.length > 1 || filter.storeNbr != null ? (
+          <label className={SHIFT_KAS.selectPill}>
+            <span className={SHIFT_KAS.selectLabel}>{t("shiftkas.filter.branch")}</span>
+            <select
+              id="branch-filter"
+              value={filter.storeNbr == null ? ALL : String(filter.storeNbr)}
+              onChange={(event) => {
+                const value = event.target.value;
+                onBranch(value === ALL ? null : Number(value));
+              }}
+              className={SHIFT_KAS.select}
+            >
+              <option value={ALL}>{t("shiftkas.filter.all")}</option>
+              {branches.map((branch) => (
+                <option key={branch.storeNbr} value={String(branch.storeNbr)}>
+                  {branchLabel(t, branch)}
+                </option>
+              ))}
+            </select>
+            <ChevronDown className={SHIFT_KAS.selectIcon} aria-hidden="true" />
+          </label>
+        ) : null}
 
         <label className={SHIFT_KAS.datePill}>
           <span className="sr-only">{t("shiftkas.filter.day")}</span>
