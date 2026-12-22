@@ -215,8 +215,6 @@ def test_history_pages_are_counted_by_the_server(admin_client, a_day):
     ({"tab": "cash"}, ["discount", "first"]),
     ({"tab": "qris"}, ["qris"]),
     ({"tab": "discount"}, ["discount"]),
-    ({"store_nbr": 1}, ["qris", "first"]),
-    ({"store_nbr": 1, "tab": "cash"}, ["first"]),
     ({"query": "#BB22"}, ["qris"]),
     ({"query": " cccc3333-0000-4000 "}, ["discount"]),
     ({"query": "0000"}, []),
@@ -263,6 +261,22 @@ def test_history_without_a_day_is_today_in_wib(admin_client, db_session, a_day):
     response = admin_client.get("/transactions/history")
 
     assert _ids(response.json()) == [str(today.id)]
+
+
+def test_history_numbers_follow_the_chosen_branch(admin_client, a_day):
+    """Pilihan cabang berlaku di semua halaman, jadi kepala halaman tidak boleh menulis angka cabang lain."""
+    body = _history(admin_client, store_nbr=1)
+
+    assert _ids(body) == [str(a_day["qris"].id), str(a_day["first"].id)]
+    assert body["total"] == body["counts"]["all"] == body["summary"]["count"] == 2
+    assert body["counts"]["cash"] == body["counts"]["qris"] == 1
+    assert body["summary"]["branches"] == 1
+    assert body["summary"]["revenue"] == sum(item["total_amount"] for item in body["items"])
+    assert [branch["store_nbr"] for branch in body["branches"]] == [1, 2], "cabang lain tetap bisa dipilih"
+
+    cash = _history(admin_client, store_nbr=1, tab="cash")
+    assert _ids(cash) == [str(a_day["first"].id)]
+    assert cash["counts"]["all"] == 2
 
 
 def test_history_of_one_shift_covers_all_its_days(admin_client, db_session, a_day):

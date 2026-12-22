@@ -219,7 +219,7 @@ test("filter: tab, cari kasir, dan cabang", () => {
   assert.equal(isFiltered(DEFAULT_SHIFT_FILTER), false);
   assert.equal(isFiltered({ ...DEFAULT_SHIFT_FILTER, tab: "open" }), false, "tab bukan filter");
   assert.equal(isFiltered({ ...DEFAULT_SHIFT_FILTER, query: " a" }), true);
-  assert.equal(isFiltered({ ...DEFAULT_SHIFT_FILTER, storeNbr: 1 }), true);
+  assert.equal(isFiltered({ ...DEFAULT_SHIFT_FILTER, storeNbr: 1 }), false, "cabang adalah dasar hitungan (SPEC 4.5)");
 });
 
 test("pilihan cabang: cabang aktif, cabang di daftar, dan cabang yang sedang dipilih", () => {

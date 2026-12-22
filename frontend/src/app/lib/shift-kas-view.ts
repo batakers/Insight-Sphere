@@ -194,9 +194,14 @@ export function filterShifts(rows: readonly ShiftRow[], filter: ShiftFilter): Sh
   );
 }
 
-/** Search or branch narrows the list; the tab is not a filter, it has its own count. */
+/** The chosen branch is what the page counts, not a filter of its list (SPEC 4.5). */
+export function rowsOfBranch<R extends { storeNbr: number }>(rows: readonly R[], storeNbr: number | null): readonly R[] {
+  return storeNbr == null ? rows : rows.filter((row) => row.storeNbr === storeNbr);
+}
+
+/** Search narrows the list; the tab is not a filter, it has its own count. */
 export function isFiltered(filter: ShiftFilter): boolean {
-  return filter.query.trim() !== "" || filter.storeNbr != null;
+  return filter.query.trim() !== "";
 }
 
 export interface BranchChoice {
@@ -298,7 +303,8 @@ export type ShiftEmptyKind = "day" | "filter" | "tab";
 
 export function shiftEmptyKind(rows: readonly ShiftRow[], filter: ShiftFilter, shown: number): ShiftEmptyKind | null {
   if (shown > 0) return null;
-  if (rows.length === 0) return "day";
+  // Another branch may have a shift: "filter" offers the way back to all branches.
+  if (rows.length === 0) return filter.storeNbr != null ? "filter" : "day";
   return isFiltered(filter) ? "filter" : "tab";
 }
 

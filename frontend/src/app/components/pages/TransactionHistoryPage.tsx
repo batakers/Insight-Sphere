@@ -110,7 +110,7 @@ function RiwayatView({ shiftId }: { shiftId: string | null }) {
     patchFilter(patch);
     setPage(1);
   };
-  const clearFilters = () => updateFilter({ query: "", storeNbr: null, cashierId: null });
+  const clearFilters = () => updateFilter({ query: "", cashierId: null, ...(inDay === 0 ? { storeNbr: null } : {}) });
   const showDay = (next: string) => {
     setPickedDay(next === today ? null : next);
     setPage(1);
