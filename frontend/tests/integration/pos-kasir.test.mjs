@@ -102,7 +102,9 @@ test("the Kasir sells at the branch of the open shift", () => {
   const kasir = read(KASIR_FILES.page);
   const checkout = read("src/app/hooks/useCheckout.ts");
 
-  assert.match(kasir, /const storeNbr = shift\?\.store_nbr \?\? user\?\.storeNbr \?\? null;/);
+  // T2-25: cabang shift dulu, lalu cabang yang dipilih di sidebar (aturannya diuji di pilihan-cabang.test.mjs).
+  assert.match(kasir, /tillBranch\(\{\s*shiftStore: shift\?\.store_nbr \?\? null,\s*storeNbr: scope\.storeNbr,/);
+  assert.match(kasir, /useProducts\(storeNbr \?\? undefined, storeNbr !== null\)/);
   assert.match(kasir, /useCheckout\(storeNbr\)/);
   assert.match(checkout, /export function useCheckout\(storeNbr: number \| null\)/);
   assert.match(checkout, /store_nbr: storeNbr/);

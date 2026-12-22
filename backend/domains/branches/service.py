@@ -8,10 +8,26 @@ from sqlalchemy.orm import Session
 
 from domains.branches import repository as branch_repo
 from domains.branches.models import Branch
-from domains.branches.schemas import BranchCreate, BranchStatus, BranchUpdate
+from domains.branches.schemas import (
+    BranchChange,
+    BranchCreate,
+    BranchHistoryItem,
+    BranchListItem,
+    BranchStatus,
+    BranchUpdate,
+)
+from domains.dataset.models import Store
 from domains.identity.constants import ADMIN_OWNER_ROLES, STORE_SCOPED_ROLES
 from domains.identity.models import User
 from domains.observability.models import AuditEvent
+
+
+EVENT_CREATED = "BRANCH_CREATED"
+EVENT_UPDATED = "BRANCH_UPDATED"
+EVENT_DEACTIVATED = "BRANCH_DEACTIVATED"
+EVENT_REACTIVATED = "BRANCH_REACTIVATED"
+BRANCH_EVENTS = (EVENT_CREATED, EVENT_UPDATED, EVENT_DEACTIVATED, EVENT_REACTIVATED)
+HISTORY_LIMIT = 50
 
 
 class BranchNotFoundError(ValueError):
@@ -85,6 +101,11 @@ def _record_audit(
 
 def _require_mutation_role(actor: User) -> None:
     if actor.role not in ADMIN_OWNER_ROLES:
+        raise BranchForbiddenError("Requires owner or admin privileges")
+
+
+def _require_read_all(payload: dict[str, Any]) -> None:
+    if payload.get("role") not in ADMIN_OWNER_ROLES:
         raise BranchForbiddenError("Requires owner or admin privileges")
 
 
@@ -176,15 +197,54 @@ def list_branches(
     search: Optional[str] = None,
     skip: int = 0,
     limit: int = 100,
-) -> list[Branch]:
-    return branch_repo.list_branches(
+) -> list[BranchListItem]:
+    scoped_store_nbr = _scope_store_nbr(payload)
+    branches = branch_repo.list_branches(
         db,
         status=status,
         search=search,
         skip=skip,
         limit=limit,
-        store_nbr=_scope_store_nbr(payload),
+        store_nbr=scoped_store_nbr,
     )
+    items = [BranchListItem.model_validate(branch) for branch in branches]
+    if scoped_store_nbr is None:
+        counts = branch_repo.active_user_counts(db, [branch.store_nbr for branch in branches])
+        for item in items:
+            item.active_user_count = counts.get(item.store_nbr, 0)
+    return items
+
+
+def list_ml_stores(db: Session, *, payload: dict[str, Any]) -> list[Store]:
+    _require_read_all(payload)
+    return branch_repo.list_kaggle_stores(db)
+
+
+def branch_history(db: Session, *, branch_id: UUID, payload: dict[str, Any]) -> list[BranchHistoryItem]:
+    """Riwayat perubahan dari catatan audit, terbaru dulu."""
+    _require_read_all(payload)
+    if branch_repo.get_branch_by_id(db, branch_id) is None:
+        raise BranchNotFoundError("Branch not found")
+    events = branch_repo.list_branch_events(
+        db, branch_id=branch_id, event_types=BRANCH_EVENTS, limit=HISTORY_LIMIT
+    )
+    actor_ids = {event.event_data.get("actor_user_id") for event in events} - {None}
+    names = branch_repo.user_names(db, {UUID(actor_id) for actor_id in actor_ids})
+    return [
+        BranchHistoryItem(
+            id=event.id,
+            event_type=event.event_type,
+            timestamp=event.timestamp,
+            actor_name=names.get(event.event_data.get("actor_user_id")),
+            changes=[
+                BranchChange(field=field, old=change.get("old"), new=change.get("new"))
+                for field, change in (event.event_data.get("changed_fields") or {}).items()
+            ]
+            if event.event_type == EVENT_UPDATED
+            else [],
+        )
+        for event in events
+    ]
 
 
 def get_branch(db: Session, *, branch_id: UUID, payload: dict[str, Any]) -> Branch:
@@ -218,7 +278,7 @@ def create_branch(db: Session, *, payload: BranchCreate, actor: User) -> Branch:
         db,
         branch=branch,
         actor=actor,
-        event_type="BRANCH_CREATED",
+        event_type=EVENT_CREATED,
         changed_fields=_changed_fields_for_create(payload),
     )
     db.commit()
@@ -271,7 +331,7 @@ def update_branch(
         setattr(branch, key, value)
 
     if changed_fields:
-        event_type = "BRANCH_REACTIVATED" if values.get("is_active") is True else "BRANCH_UPDATED"
+        event_type = EVENT_REACTIVATED if values.get("is_active") is True else EVENT_UPDATED
         _record_audit(
             db,
             branch=branch,
@@ -315,7 +375,7 @@ def deactivate_branch(db: Session, *, branch_id: UUID, actor: User) -> Branch:
         db,
         branch=branch,
         actor=actor,
-        event_type="BRANCH_DEACTIVATED",
+        event_type=EVENT_DEACTIVATED,
         changed_fields=changed_fields,
     )
     db.commit()

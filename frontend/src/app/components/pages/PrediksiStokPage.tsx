@@ -39,6 +39,7 @@ import { GAP, ICON, STACK } from "@/app/lib/spacing";
 import { btn } from "@/app/lib/buttons";
 import { useTranslation } from "@/app/i18n";
 import { useAuth } from "@/app/context/AuthContext";
+import { useBranchScope } from "@/app/hooks/useBranchScope";
 import { toast } from "sonner";
 import { isDemoDataEnabled } from "@/app/lib/demo-mode";
 import { fetchPredictions, type AIPredictionLogResponse } from "@/app/lib/intelligence-client";
@@ -90,10 +91,11 @@ const PREDICTION_HORIZONS: PredictionHorizon[] = ["7 Hari", "14 Hari"];
 
 export function PrediksiStokPage() {
   const { t } = useTranslation();
-  const { role, user } = useAuth();
+  const { role } = useAuth();
   const { resolvedTheme } = useTheme();
   const isTechnical = role === "admin";
   const demoMode = isDemoDataEnabled();
+  const { storeNbr } = useBranchScope();
   const [isDataLoading, setIsDataLoading] = useState(false);
   const [showModelInfo, setShowModelInfo] = useState(false);
   const [horizon, setHorizon] = useState<PredictionHorizon>("7 Hari");
@@ -111,12 +113,12 @@ export function PrediksiStokPage() {
     if (demoMode) return;
     setIsDataLoading(true);
     setLoadError("");
-    fetchPredictions({ store_nbr: user?.storeNbr ?? undefined, limit: 200 })
+    fetchPredictions({ store_nbr: storeNbr ?? undefined, limit: 200 })
       .then((data) => setApiPredictions(data))
       .catch(() => setLoadError(t("common.error_loading")))
       .finally(() => setIsDataLoading(false));
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.storeNbr]);
+  }, [storeNbr]);
 
   // Data contoh hanya saat mode demo menyala; selain itu hanya data asli dari API
   // (SPEC 4.10). Logikanya di lib/prediksi-stok-view.ts, contohnya di lib/prediksi-stok-demo.ts.
@@ -153,7 +155,7 @@ export function PrediksiStokPage() {
       }, 2000);
       return;
     }
-    fetchPredictions({ store_nbr: user?.storeNbr ?? undefined, limit: 200 })
+    fetchPredictions({ store_nbr: storeNbr ?? undefined, limit: 200 })
       .then((data) => { setApiPredictions(data); toast.success(t("pred.toast.done"), { id: toastId }); })
       .catch(() => { toast.error(t("common.error_loading"), { id: toastId }); })
       .finally(() => setUpdating(false));

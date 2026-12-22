@@ -4,6 +4,7 @@ import { Suspense, useDeferredValue, useEffect, useMemo, useRef, useState } from
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/app/context/AuthContext";
+import { useBranchScope } from "@/app/hooks/useBranchScope";
 import { INVENTORY_UNITS, ROLE_SETS, hasRole } from "@/app/domain/constants";
 import { useBarangSave } from "@/app/hooks/useBarangSave";
 import { useInventarisMatrix } from "@/app/hooks/useInventarisMatrix";
@@ -104,9 +105,10 @@ export function InventarisPage() {
   }, []);
 
   const storeNbr = user?.storeNbr ?? null;
+  const { picked, storeNbr: scopeStore } = useBranchScope();
   const access = useMemo<InventarisAccess>(
-    () => ({ storeScoped: !hasRole(ROLE_SETS.adminOwner, role), storeNbr }),
-    [role, storeNbr],
+    () => ({ storeScoped: !hasRole(ROLE_SETS.adminOwner, role), storeNbr, picked }),
+    [role, storeNbr, picked],
   );
   const live = useInventarisMatrix(!demo && Boolean(user), access);
   const matrix = demo ? demoMatrix : live.matrix;
@@ -126,6 +128,11 @@ export function InventarisPage() {
     () => (matrix ? buildInventarisView(matrix, access, { fallbackUnit: FALLBACK_UNIT }) : null),
     [matrix, access],
   );
+  // The form edits an item in every branch of the account, whatever branch the sidebar shows.
+  const formView = useMemo(
+    () => (matrix ? buildInventarisView(matrix, { ...access, picked: null }, { fallbackUnit: FALLBACK_UNIT }) : null),
+    [matrix, access],
+  );
 
   // The sidebar badge reads the stock summary. When it disagrees with the
   // matrix that just arrived (stock changed in between), refresh it so the
@@ -133,12 +140,12 @@ export function InventarisPage() {
   const alertCount = view?.counts.alert ?? null;
   useEffect(() => {
     if (demo || alertCount == null) return;
-    const key = ["inventory", "stock-summary", storeNbr ?? "all"];
+    const key = ["inventory", "stock-summary", scopeStore ?? "all"];
     const cached = queryClient.getQueryData<StockSummaryResponse>(key);
     if (cached && cached.critical + cached.out_of_stock !== alertCount) {
       void queryClient.invalidateQueries({ queryKey: key });
     }
-  }, [alertCount, demo, queryClient, storeNbr]);
+  }, [alertCount, demo, queryClient, scopeStore]);
 
   const [filter, setFilter] = useState<InventarisFilter>(DEFAULT_INVENTARIS_FILTER);
   const [page, setPage] = useState(1);
@@ -191,7 +198,7 @@ export function InventarisPage() {
   const slice = paginate(filtered, page);
   const emptyKind = view ? inventarisEmptyKind(view, activeFilter, filtered.length) : null;
   const selectedRow = view?.rows.find((row) => row.id === selectedId) ?? null;
-  const liveRecent = useRecentMovements(selectedRow?.id ?? null, access.storeScoped ? storeNbr : null, !demo);
+  const liveRecent = useRecentMovements(selectedRow?.id ?? null, access.storeScoped ? storeNbr : picked, !demo);
   const recent: RecentMovementsState =
     demo && selectedRow
       ? {
@@ -206,10 +213,10 @@ export function InventarisPage() {
     () => [...new Set((view?.rows ?? []).flatMap((row) => (row.supplier ? [row.supplier] : [])))].sort(),
     [view],
   );
-  const editedRow = editor.row ? (view?.rows.find((row) => row.id === editor.row?.id) ?? editor.row) : null;
+  const editedRow = editor.row ? (formView?.rows.find((row) => row.id === editor.row?.id) ?? editor.row) : null;
   const startBranches = editedRow
     ? openBranches(editedRow)
-    : (view?.branches.map((branch) => ({ storeNbr: branch.store_nbr, name: branch.name })) ?? null);
+    : (formView?.branches.map((branch) => ({ storeNbr: branch.store_nbr, name: branch.name })) ?? null);
   const savedNote = saved && saved.productId === selectedId ? t(`inventaris.saved.${saved.mode}`) : null;
   const detail = {
     row: editing ? null : selectedRow,

@@ -6,11 +6,9 @@ import {
   ChevronRight,
   Lock,
   LogOut,
-  Store,
   User,
 } from "lucide-react";
 import { useAuth } from "@/app/context/AuthContext";
-import { ROLE_SETS, hasRole } from "@/app/domain/constants";
 import { useTranslation } from "@/app/i18n";
 import { BTN } from "@/app/lib/buttons";
 import { cn } from "@/app/lib/utils";
@@ -18,16 +16,12 @@ import { T } from "@/app/lib/typography";
 import { ICON } from "@/app/lib/spacing";
 import { SettingsShellSkeleton } from "@/app/components/Skeletons";
 
-type SettingsTab = "profile" | "store" | "security" | "logout";
+type SettingsTab = "profile" | "security" | "logout";
 
 const settingsPanelLoading = () => <SettingsShellSkeleton />;
 
 const ProfileSettingsPanel = dynamic(
   () => import("@/app/components/settings/ProfileSettingsPanel").then((mod) => mod.ProfileSettingsPanel),
-  { loading: settingsPanelLoading }
-);
-const StoreSettingsPanel = dynamic(
-  () => import("@/app/components/settings/StoreSettingsPanel").then((mod) => mod.StoreSettingsPanel),
   { loading: settingsPanelLoading }
 );
 const SecuritySettingsPanel = dynamic(
@@ -46,17 +40,14 @@ const LogoutSettingsPanel = dynamic(
  */
 export function PengaturanPage() {
   const { t } = useTranslation();
-  const { logout, role } = useAuth();
+  const { logout } = useAuth();
   // Server menolak perubahan cabang dari peran lain.
-  const canManageBranches = hasRole(ROLE_SETS.adminOwner, role);
-  const [selectedTab, setActiveTab] = useState<SettingsTab>("profile");
-  const activeTab = selectedTab === "store" && !canManageBranches ? "profile" : selectedTab;
+  const [activeTab, setActiveTab] = useState<SettingsTab>("profile");
 
   const handleGoBack = useCallback(() => setActiveTab("profile"), []);
 
   const tabs: { id: SettingsTab; label: string; icon: ElementType }[] = [
     { id: "profile", label: t("set.tab.profile"), icon: User },
-    ...(canManageBranches ? [{ id: "store", label: t("set.tab.store"), icon: Store } as const] : []),
     { id: "security", label: t("set.tab.security"), icon: Lock },
     { id: "logout", label: t("set.tab.logout"), icon: LogOut },
   ];
@@ -107,7 +98,6 @@ export function PengaturanPage() {
               className="flex-1"
             >
               {activeTab === "profile" && <ProfileSettingsPanel t={t} />}
-              {activeTab === "store" && <StoreSettingsPanel t={t} />}
               {activeTab === "security" && <SecuritySettingsPanel t={t} />}
               {activeTab === "logout" && <LogoutSettingsPanel t={t} onBack={handleGoBack} onLogout={logout} />}
             </div>

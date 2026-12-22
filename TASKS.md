@@ -11,7 +11,7 @@ Apa yang sedang dan akan dikerjakan. Aturan bisnis ada di [`SPEC.md`](SPEC.md), 
 
 ## Sekarang
 
-Tahap 2, bagian F: Cabang. Rencana Tahap 2 disetujui pemilik pada 22 Desember 2026, termasuk semua tugas bertanda (izin).
+Tahap 2, bagian G: coba skenario dari awal sampai akhir. Rencana Tahap 2 disetujui pemilik pada 22 Desember 2026, termasuk semua tugas bertanda (izin).
 
 ## Tahap 2 — Halaman operasional tersambung
 
@@ -57,8 +57,8 @@ Sisa Tahap 1 (shift) ikut di bagian C, karena halaman Shift & kas baru benar set
 
 ### F. Cabang
 
-- [ ] **T2-24** Halaman Cabang: nomor terkunci saat diubah, toko acuan AI bisa dipilih, dan riwayat perubahan.
-- [ ] **T2-25** Pilihan cabang di sidebar berfungsi untuk admin dan pemilik, juga di Kasir (sekarang barang dua cabang tampil ganda).
+- [x] **T2-24** Halaman Cabang: nomor terkunci saat diubah, toko acuan AI bisa dipilih, dan riwayat perubahan. ([PR 38](https://github.com/batakers/Insight-Sphere/pull/38))
+- [x] **T2-25** Pilihan cabang di sidebar berfungsi untuk admin dan pemilik, juga di Kasir. ([PR 38](https://github.com/batakers/Insight-Sphere/pull/38))
 
 ### G. Penutup tahap
 

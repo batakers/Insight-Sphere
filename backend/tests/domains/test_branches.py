@@ -269,3 +269,98 @@ def test_update_branch_changes_or_clears_ml_store(admin_client, db_session):
     assert cleared.status_code == 200, cleared.text
     assert cleared.json()["ml_store_nbr"] is None
     assert rejected.status_code == 400, rejected.text
+
+
+def _user(db_session, username: str, *, store_nbr=None, role="cashier", is_active=True, full_name=None):
+    user = User(
+        username=username,
+        email=f"{username}@example.com",
+        full_name=full_name or username,
+        role=role,
+        store_nbr=store_nbr,
+        pin_hash="hashed",
+        is_active=is_active,
+    )
+    db_session.add(user)
+    db_session.commit()
+    return user
+
+
+def _as_role(role: str, store_nbr=None):
+    app.dependency_overrides[get_current_user_payload] = lambda: {
+        "sub": f"{role}_scope",
+        "username": f"{role}_scope",
+        "role": role,
+        "store_nbr": store_nbr,
+    }
+
+
+def test_list_branches_counts_active_staff_for_admin(admin_client, db_session):
+    first = admin_client.post("/branches", json=_payload(store_nbr=140, branch_code="CNT-140")).json()
+    empty = admin_client.post("/branches", json=_payload(store_nbr=141, branch_code="CNT-141")).json()
+    _user(db_session, "cnt_a", store_nbr=140)
+    _user(db_session, "cnt_b", store_nbr=140, role="inventory_manager")
+    _user(db_session, "cnt_off", store_nbr=140, is_active=False)
+
+    rows = {row["id"]: row for row in admin_client.get("/branches?status=all").json()}
+
+    assert rows[first["id"]]["active_user_count"] == 2
+    assert rows[empty["id"]]["active_user_count"] == 0
+
+
+def test_list_branches_hides_staff_count_from_store_roles(admin_client, client):
+    admin_client.post("/branches", json=_payload(store_nbr=142, branch_code="CNT-142"))
+    _as_role("cashier", 142)
+
+    rows = client.get("/branches").json()
+
+    assert [row["store_nbr"] for row in rows] == [142]
+    assert rows[0]["active_user_count"] is None
+
+
+def test_ml_stores_lists_forecasting_stores_in_order(admin_client, client, db_session):
+    _kaggle_store(db_session, 9)
+    _kaggle_store(db_session, 3)
+
+    response = admin_client.get("/branches/ml-stores")
+
+    assert response.status_code == 200, response.text
+    assert [row["store_nbr"] for row in response.json()] == [3, 9]
+    assert set(response.json()[0]) == {"store_nbr", "city", "type"}
+
+    _as_role("cashier", 3)
+    assert client.get("/branches/ml-stores").status_code == 403
+
+
+def test_branch_history_names_the_actor_and_lists_real_changes(admin_client):
+    branch = admin_client.post("/branches", json=_payload(store_nbr=143, branch_code="HIS-143")).json()
+    other = admin_client.post("/branches", json=_payload(store_nbr=144, branch_code="HIS-144")).json()
+    admin_client.patch(f"/branches/{other['id']}", json={"name": "Cabang Lain"})
+    admin_client.patch(f"/branches/{branch['id']}", json={"closing_time": "22:00:00", "name": branch["name"]})
+    admin_client.patch(f"/branches/{branch['id']}", json={"is_active": False})
+    admin_client.patch(f"/branches/{branch['id']}", json={"is_active": True})
+
+    response = admin_client.get(f"/branches/{branch['id']}/history")
+
+    assert response.status_code == 200, response.text
+    events = response.json()
+    assert [event["event_type"] for event in events] == [
+        "BRANCH_REACTIVATED",
+        "BRANCH_DEACTIVATED",
+        "BRANCH_UPDATED",
+        "BRANCH_CREATED",
+    ]
+    assert {event["actor_name"] for event in events} == {"Admin Test"}
+    assert events[2]["changes"] == [{"field": "closing_time", "old": "21:00:00", "new": "22:00:00"}]
+    # Dibuat, dinonaktifkan, dan diaktifkan sudah dijelaskan jenis kejadiannya.
+    assert [events[index]["changes"] for index in (0, 1, 3)] == [[], [], []]
+
+
+def test_branch_history_is_for_admin_and_owner_only(admin_client, client):
+    branch = admin_client.post("/branches", json=_payload(store_nbr=145, branch_code="HIS-145")).json()
+
+    assert admin_client.get(f"/branches/{uuid.uuid4()}/history").status_code == 404
+    _as_role("owner")
+    assert client.get(f"/branches/{branch['id']}/history").status_code == 200
+    _as_role("cashier", 145)
+    assert client.get(f"/branches/{branch['id']}/history").status_code == 403

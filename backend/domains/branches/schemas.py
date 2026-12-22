@@ -1,7 +1,7 @@
 """Pydantic contracts for operational branch management."""
 
 from datetime import datetime, time
-from typing import Literal, Optional
+from typing import Any, Literal, Optional
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
@@ -121,3 +121,35 @@ class BranchResponse(BaseModel):
     deleted_at: Optional[datetime]
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class BranchListItem(BranchResponse):
+    active_user_count: Optional[int] = Field(
+        default=None, description="Hanya diisi untuk admin dan pemilik."
+    )
+
+
+class MlStoreItem(BaseModel):
+    """Toko di data latih yang bisa dipilih sebagai acuan prediksi."""
+
+    store_nbr: int
+    city: str
+    type: str
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class BranchChange(BaseModel):
+    field: str
+    old: Any = None
+    new: Any = None
+
+
+class BranchHistoryItem(BaseModel):
+    id: UUID
+    event_type: str
+    timestamp: datetime
+    actor_name: Optional[str] = None
+    changes: list[BranchChange] = Field(
+        default_factory=list, description="Hanya untuk BRANCH_UPDATED."
+    )

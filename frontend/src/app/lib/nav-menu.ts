@@ -91,6 +91,7 @@ export const NAV_MENU_GROUPS: readonly NavMenuGroupConfig[] = [
     showLabel: true,
     items: [
       { routeId: "user_management", labelKey: "menu.users" },
+      { routeId: "branches", labelKey: "menu.branches" },
       { routeId: "settings", labelKey: "menu.settings" },
     ],
   },
@@ -303,7 +304,7 @@ export function syncMenuSheet(state: MenuSheetState, pathname: string): MenuShee
 }
 
 /* -------------------------------------------------------------------------
- * Branch label (static until Tahap 2)
+ * Branch label
  * -----------------------------------------------------------------------*/
 
 export type BranchLabel =

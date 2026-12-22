@@ -16,15 +16,17 @@ test("Pengaturan has no save button that only waits and reports success", () => 
 
 test("Pengaturan shows only tabs that work", () => {
   const ids = [...page().matchAll(/\{ id: "([a-z]+)", label:/g)].map((match) => match[1]);
-  assert.deepEqual(ids, ["profile", "store", "security", "logout"]);
+  assert.deepEqual(ids, ["profile", "security", "logout"]);
   for (const panel of ["NotificationsSettingsPanel", "AISettingsPanel", "AccessSettingsPanel"]) {
     assert.equal(existsSync(join(root, SETTINGS_DIR, `${panel}.tsx`)), false, `${panel} is a mockup`);
   }
 });
 
-test("Pengaturan shows branches only to roles the server lets change them", () => {
-  assert.match(page(), /hasRole\(ROLE_SETS\.adminOwner, role\)/);
-  assert.match(page(), /canManageBranches \? \[\{ id: "store"/);
+// Tab Cabang pindah ke halaman Cabang (T2-24); hanya admin dan pemilik yang membukanya.
+test("branches have their own page, open only to roles the server lets change them", () => {
+  const route = read("src/app/routes.tsx").match(/id: "branches",[\s\S]*?\}/)?.[0] ?? "";
+  assert.match(route, /path: "\/cabang"/);
+  assert.match(route, /allowedRoles: ROLE_SETS\.adminOwner/);
 });
 
 test("Pengaturan has no invented system or session details", () => {

@@ -51,6 +51,12 @@ test("R9 /profil is a signed-in page inside the app shell", () => {
   assert.equal(routePolicy.matchesRoutePrefix("/profile", "/profil"), false);
 });
 
+test("T2-24 /cabang is a signed-in page inside the app shell", () => {
+  assert.equal(routePolicy.isPublicPath("/cabang"), false);
+  assert.equal(routePolicy.getShellMode("/cabang"), "app");
+  assert.equal(routePolicy.shouldHydrateAuth("/cabang"), true);
+});
+
 test("R3 one sign-in page: /login", () => {
   assert.equal(routePolicy.LOGIN_PATH, "/login");
 });

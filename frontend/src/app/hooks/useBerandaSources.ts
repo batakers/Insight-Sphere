@@ -3,7 +3,8 @@
 import { useCallback, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/app/context/AuthContext";
-import { fetchBranches } from "@/app/lib/branch-client";
+import { useActiveBranchesQuery } from "@/app/hooks/useBranchName";
+import { useBranchScope } from "@/app/hooks/useBranchScope";
 import { hasWindowData, type BerandaAccess, type BerandaSources, type SourceStatus } from "@/app/lib/beranda-view";
 import { fetchDashboardBeranda, fetchHasAnyTransaction, fetchStockSummary } from "@/app/lib/dashboard-client";
 import { fetchCashSessionsSince } from "@/app/lib/finance-client";
@@ -44,7 +45,7 @@ const statusOf = (query: { isError: boolean; dataUpdatedAt: number; data?: unkno
  */
 export function useBerandaSources(access: BerandaAccess, enabled: boolean): BerandaSourcesState {
   const { user } = useAuth();
-  const storeNbr = user?.storeNbr ?? undefined;
+  const storeNbr = useBranchScope().storeNbr ?? undefined;
   const live = enabled && Boolean(user);
   const [isRetrying, setIsRetrying] = useState(false);
 
@@ -54,12 +55,7 @@ export function useBerandaSources(access: BerandaAccess, enabled: boolean): Bera
     enabled: live,
     refetchInterval: REFRESH_MS,
   });
-  const branches = useQuery({
-    queryKey: ["branches", "active", "beranda"],
-    queryFn: () => fetchBranches({ status: "active", limit: 200 }),
-    enabled: live,
-    staleTime: 5 * 60_000,
-  });
+  const branches = useActiveBranchesQuery(live);
   const stock = useQuery({
     queryKey: ["inventory", "stock-summary", storeNbr ?? "all"],
     queryFn: () => fetchStockSummary(storeNbr),

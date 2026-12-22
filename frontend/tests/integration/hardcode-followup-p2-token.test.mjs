@@ -13,8 +13,8 @@ const p2TableFiles = [
   "src/app/components/inventory/StockTransferModal.tsx",
   "src/app/components/inventory/StockHistoryTable.tsx",
   "src/app/components/inventory/StockOpnameModal.tsx",
-  // AccessSettingsPanel dihapus di Tahap 2 (tab tiruan); tabel cabang menggantikannya.
-  "src/app/components/settings/StoreSettingsPanel.tsx",
+  // Tab Cabang di Pengaturan diganti halaman Cabang di Tahap 2 (T2-24).
+  "src/app/components/cabang/CabangRows.tsx",
   "src/app/components/settings/SecuritySettingsPanel.tsx",
 ];
 

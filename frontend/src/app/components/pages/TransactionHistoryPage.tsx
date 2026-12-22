@@ -12,6 +12,7 @@
 import { Suspense, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/app/context/AuthContext";
+import { usePageOfBranch, useScopedFilter } from "@/app/hooks/useBranchScope";
 import { hasRole, ROLE_SETS } from "@/app/domain/constants";
 import { useRiwayatData, useShiftOfAddress, useTransactionDetail } from "@/app/hooks/useRiwayatData";
 import { useTodayWib } from "@/app/hooks/useShiftKasData";
@@ -77,8 +78,8 @@ function RiwayatView({ shiftId }: { shiftId: string | null }) {
   // null follows today, also past midnight.
   const [pickedDay, setPickedDay] = useState<string | null>(null);
   const day = pickedDay ?? today;
-  const [filter, setFilter] = useState<RiwayatFilter>(DEFAULT_RIWAYAT_FILTER);
-  const [page, setPage] = useState(1);
+  const [filter, patchFilter] = useScopedFilter(DEFAULT_RIWAYAT_FILTER);
+  const [page, setPage] = usePageOfBranch(filter.storeNbr);
   // The opened sale stays known while the sheet closes, and on another page of the list.
   const [opened, setOpened] = useState<RiwayatRow | null>(null);
   const [panelOpen, setPanelOpen] = useState(false);
@@ -106,7 +107,7 @@ function RiwayatView({ shiftId }: { shiftId: string | null }) {
       : null;
 
   const updateFilter = (patch: Partial<RiwayatFilter>) => {
-    setFilter((current) => ({ ...current, ...patch }));
+    patchFilter(patch);
     setPage(1);
   };
   const clearFilters = () => updateFilter({ query: "", storeNbr: null, cashierId: null });

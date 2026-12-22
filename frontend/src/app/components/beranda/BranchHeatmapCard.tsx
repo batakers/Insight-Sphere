@@ -76,6 +76,9 @@ export function BranchHeatmapCard({ heatmap, lang }: BranchHeatmapCardProps) {
     </span>
   );
 
+  // One branch (own, or chosen in the sidebar): its row is already the total, and "Semua cabang" would be wrong.
+  const showTotal = heatmap.rows.length > 1;
+
   return (
     <section className={cn(BERANDA.card, BERANDA.cardPad)} aria-labelledby="beranda-heat-title">
       <div className={BERANDA.cardHead}>
@@ -151,15 +154,17 @@ export function BranchHeatmapCard({ heatmap, lang }: BranchHeatmapCardProps) {
               </tr>
             ))}
           </tbody>
-          <tfoot>
-            <tr>
-              <th scope="row" className="pt-2.5 pl-1 text-left text-small font-medium">
-                {t("beranda.heat.total")}
-              </th>
-              <td colSpan={heatmap.days.length} />
-              <td className="pt-2.5 pr-1 text-right font-medium tabular-nums">{formatRupiahJuta(heatmap.total)}</td>
-            </tr>
-          </tfoot>
+          {showTotal ? (
+            <tfoot>
+              <tr>
+                <th scope="row" className="pt-2.5 pl-1 text-left text-small font-medium">
+                  {t("beranda.heat.total")}
+                </th>
+                <td colSpan={heatmap.days.length} />
+                <td className="pt-2.5 pr-1 text-right font-medium tabular-nums">{formatRupiahJuta(heatmap.total)}</td>
+              </tr>
+            </tfoot>
+          ) : null}
         </table>
       </div>
 
@@ -180,10 +185,12 @@ export function BranchHeatmapCard({ heatmap, lang }: BranchHeatmapCardProps) {
           );
         })}
       </ul>
-      <div className="flex justify-between border-t border-border-divider pt-3 text-body font-medium md:hidden">
-        <span>{t("beranda.heat.total")}</span>
-        <span className="tabular-nums">{formatRupiahJuta(heatmap.total)}</span>
-      </div>
+      {showTotal ? (
+        <div className="flex justify-between border-t border-border-divider pt-3 text-body font-medium md:hidden">
+          <span>{t("beranda.heat.total")}</span>
+          <span className="tabular-nums">{formatRupiahJuta(heatmap.total)}</span>
+        </div>
+      ) : null}
     </section>
   );
 }

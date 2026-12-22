@@ -11,9 +11,12 @@ from core.security import get_current_user, get_current_user_payload
 from domains.branches import service
 from domains.branches.schemas import (
     BranchCreate,
+    BranchHistoryItem,
+    BranchListItem,
     BranchResponse,
     BranchStatus,
     BranchUpdate,
+    MlStoreItem,
 )
 from domains.identity.models import User
 
@@ -37,7 +40,7 @@ def _raise_invalid(exc: service.BranchValidationError) -> None:
     raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=exc.detail) from exc
 
 
-@router.get("", response_model=list[BranchResponse])
+@router.get("", response_model=list[BranchListItem])
 def list_branches(
     status_filter: BranchStatus = Query(default="active", alias="status"),
     search: Optional[str] = Query(default=None, max_length=150),
@@ -55,6 +58,31 @@ def list_branches(
             skip=skip,
             limit=limit,
         )
+    except service.BranchForbiddenError as exc:
+        _raise_forbidden(exc)
+
+
+@router.get("/ml-stores", response_model=list[MlStoreItem])
+def list_ml_stores(
+    payload: dict = Depends(get_current_user_payload),
+    db: Session = Depends(get_db),
+):
+    try:
+        return service.list_ml_stores(db, payload=payload)
+    except service.BranchForbiddenError as exc:
+        _raise_forbidden(exc)
+
+
+@router.get("/{branch_id}/history", response_model=list[BranchHistoryItem])
+def get_branch_history(
+    branch_id: UUID,
+    payload: dict = Depends(get_current_user_payload),
+    db: Session = Depends(get_db),
+):
+    try:
+        return service.branch_history(db, branch_id=branch_id, payload=payload)
+    except service.BranchNotFoundError as exc:
+        _raise_not_found(exc)
     except service.BranchForbiddenError as exc:
         _raise_forbidden(exc)
 

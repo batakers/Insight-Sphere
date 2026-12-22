@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/app/context/AuthContext";
 import { ROLE_SETS, hasRole } from "@/app/domain/constants";
 import { fetchStockSummary } from "@/app/lib/dashboard-client";
+import { useBranchScope } from "@/app/hooks/useBranchScope";
 import { isDemoDataEnabled } from "@/app/lib/demo-mode";
 
 /**
@@ -19,7 +20,7 @@ import { isDemoDataEnabled } from "@/app/lib/demo-mode";
  */
 export function useStockAlertCount(): number | null {
   const { user, role } = useAuth();
-  const storeNbr = user?.storeNbr ?? undefined;
+  const storeNbr = useBranchScope().storeNbr ?? undefined;
   const enabled = Boolean(user) && hasRole(ROLE_SETS.inventoryAccess, role) && !isDemoDataEnabled();
 
   const { data } = useQuery({

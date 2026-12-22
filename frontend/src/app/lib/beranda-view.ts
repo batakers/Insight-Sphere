@@ -646,7 +646,7 @@ function buildAttention(
           done: first != null,
           name: first?.name ?? null,
           storeNbr: first?.store_nbr ?? null,
-          href: first == null && access.branches ? "/pengaturan" : null,
+          href: first == null && access.branches ? "/cabang" : null,
         },
         {
           id: "products",
