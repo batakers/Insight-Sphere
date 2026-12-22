@@ -419,13 +419,6 @@ export function NotificationCenter() {
                   <span className="size-1.5 rounded-full bg-action-ink" aria-hidden="true" />
                   {isDemoDataEnabled() ? t("notif.polling") : t("notif.live")} · {lastPolled.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
                </p>
-               <Link 
-                 href="/pengaturan" 
-                 onClick={() => setIsOpen(false)}
-                 className={cn(T.buttonSm, "flex min-h-11 items-center gap-1.5 text-text-primary hover:underline")}
-               >
-                  {t("notif.settings")} <ChevronRight className="w-3 h-3" />
-               </Link>
             </div>
         </div>
       )}

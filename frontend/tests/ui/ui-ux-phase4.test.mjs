@@ -34,9 +34,8 @@ test("Phase 4 code-splits Pengaturan tab panels into dynamic chunks", () => {
   const panelFiles = [
     "src/app/components/settings/ProfileSettingsPanel.tsx",
     "src/app/components/settings/StoreSettingsPanel.tsx",
-    "src/app/components/settings/NotificationsSettingsPanel.tsx",
-    "src/app/components/settings/AISettingsPanel.tsx",
-    "src/app/components/settings/AccessSettingsPanel.tsx",
+    // Tab Notifikasi, AI, dan Hak akses hanya tiruan dan dihapus di Tahap 2
+    // (lihat pengaturan-tanpa-palsu.test.mjs).
     "src/app/components/settings/SecuritySettingsPanel.tsx",
     "src/app/components/settings/LogoutSettingsPanel.tsx",
   ];

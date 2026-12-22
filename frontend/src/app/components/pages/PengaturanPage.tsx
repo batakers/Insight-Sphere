@@ -3,30 +3,22 @@
 import dynamic from "next/dynamic";
 import { useCallback, useState, type ElementType } from "react";
 import {
-  Bell,
-  BrainCircuit,
   ChevronRight,
-  Globe,
   Lock,
   LogOut,
-  ShieldCheck,
   Store,
   User,
-  Users,
-  Zap,
 } from "lucide-react";
-import { toast } from "sonner";
 import { useAuth } from "@/app/context/AuthContext";
+import { ROLE_SETS, hasRole } from "@/app/domain/constants";
 import { useTranslation } from "@/app/i18n";
-import { btn, BTN } from "@/app/lib/buttons";
-import { C } from "@/app/lib/colors";
-import { R } from "@/app/lib/radii";
+import { BTN } from "@/app/lib/buttons";
 import { cn } from "@/app/lib/utils";
 import { T } from "@/app/lib/typography";
-import { GAP, ICON, STACK } from "@/app/lib/spacing";
+import { ICON } from "@/app/lib/spacing";
 import { SettingsShellSkeleton } from "@/app/components/Skeletons";
 
-type SettingsTab = "profile" | "store" | "notifications" | "ai" | "access" | "security" | "logout";
+type SettingsTab = "profile" | "store" | "security" | "logout";
 
 const settingsPanelLoading = () => <SettingsShellSkeleton />;
 
@@ -38,18 +30,6 @@ const StoreSettingsPanel = dynamic(
   () => import("@/app/components/settings/StoreSettingsPanel").then((mod) => mod.StoreSettingsPanel),
   { loading: settingsPanelLoading }
 );
-const NotificationsSettingsPanel = dynamic(
-  () => import("@/app/components/settings/NotificationsSettingsPanel").then((mod) => mod.NotificationsSettingsPanel),
-  { loading: settingsPanelLoading }
-);
-const AISettingsPanel = dynamic(
-  () => import("@/app/components/settings/AISettingsPanel").then((mod) => mod.AISettingsPanel),
-  { loading: settingsPanelLoading }
-);
-const AccessSettingsPanel = dynamic(
-  () => import("@/app/components/settings/AccessSettingsPanel").then((mod) => mod.AccessSettingsPanel),
-  { loading: settingsPanelLoading }
-);
 const SecuritySettingsPanel = dynamic(
   () => import("@/app/components/settings/SecuritySettingsPanel").then((mod) => mod.SecuritySettingsPanel),
   { loading: settingsPanelLoading }
@@ -59,56 +39,31 @@ const LogoutSettingsPanel = dynamic(
   { loading: settingsPanelLoading }
 );
 
+/**
+ * Pengaturan hanya menampilkan yang sudah tersambung (SPEC 4.10): data diri dan
+ * keamanan sebagai tautan ke Profil, cabang, dan keluar. Toko dan struk,
+ * notifikasi, AI, dan WhatsApp menyusul setelah tabel dan API pengaturannya ada.
+ */
 export function PengaturanPage() {
   const { t } = useTranslation();
-  const { logout } = useAuth();
-  const [activeTab, setActiveTab] = useState<SettingsTab>("profile");
-  const [isSaving, setIsSaving] = useState(false);
-
-  const handleSave = () => {
-    if (isSaving) return;
-    setIsSaving(true);
-    setTimeout(() => {
-      setIsSaving(false);
-      toast.success(t("set.toast.success"));
-    }, 1500);
-  };
+  const { logout, role } = useAuth();
+  // Server menolak perubahan cabang dari peran lain.
+  const canManageBranches = hasRole(ROLE_SETS.adminOwner, role);
+  const [selectedTab, setActiveTab] = useState<SettingsTab>("profile");
+  const activeTab = selectedTab === "store" && !canManageBranches ? "profile" : selectedTab;
 
   const handleGoBack = useCallback(() => setActiveTab("profile"), []);
 
   const tabs: { id: SettingsTab; label: string; icon: ElementType }[] = [
     { id: "profile", label: t("set.tab.profile"), icon: User },
-    { id: "store", label: t("set.tab.store"), icon: Store },
-    { id: "notifications", label: t("set.tab.notifications"), icon: Bell },
-    { id: "ai", label: t("set.tab.ai"), icon: BrainCircuit },
-    { id: "access", label: t("set.tab.access"), icon: Users },
+    ...(canManageBranches ? [{ id: "store", label: t("set.tab.store"), icon: Store } as const] : []),
     { id: "security", label: t("set.tab.security"), icon: Lock },
     { id: "logout", label: t("set.tab.logout"), icon: LogOut },
   ];
 
   return (
     <div className="space-y-6 pb-6">
-      <div className={cn("flex flex-col md:flex-row md:items-center justify-between", GAP.default)}>
-        <div className={STACK.tight}>
-          <h1 className={cn(T.h1, "text-slate-900 dark:text-slate-100")}>{t("set.header")}</h1>
-          <div className="flex items-center gap-2">
-            <p className={cn(T.body, "text-slate-500 dark:text-slate-400 flex items-center gap-1.5")}>
-              <ShieldCheck className={cn(ICON.sm, C.primary.icon)} />
-              {t("set.subheader")}
-            </p>
-            <span className={cn(T.micro, R.xs, "px-1.5 py-0.5 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 border border-indigo-100/50 dark:border-indigo-800/50")}>{t("set.access.admin_level")}</span>
-          </div>
-        </div>
-        <button
-          onClick={handleSave}
-          disabled={isSaving}
-          aria-busy={isSaving}
-          className={cn(btn("neutral", "md"), "shadow-lg shadow-slate-100/50")}
-        >
-          {isSaving ? <span className="size-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" /> : <Zap className={cn(ICON.sm, "text-amber-400")} />}
-          {isSaving ? t("set.btn.saving") : t("set.btn.save")}
-        </button>
-      </div>
+      <h1 className={cn(T.h1, "text-slate-900 dark:text-slate-100")}>{t("set.header")}</h1>
 
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
         <div
@@ -153,16 +108,8 @@ export function PengaturanPage() {
             >
               {activeTab === "profile" && <ProfileSettingsPanel t={t} />}
               {activeTab === "store" && <StoreSettingsPanel t={t} />}
-              {activeTab === "notifications" && <NotificationsSettingsPanel t={t} />}
-              {activeTab === "ai" && <AISettingsPanel t={t} />}
-              {activeTab === "access" && <AccessSettingsPanel t={t} />}
               {activeTab === "security" && <SecuritySettingsPanel t={t} />}
               {activeTab === "logout" && <LogoutSettingsPanel t={t} onBack={handleGoBack} onLogout={logout} />}
-            </div>
-
-            <div className={cn("px-8 py-4 bg-slate-50 dark:bg-slate-800 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between font-data text-slate-500 dark:text-slate-400", T.caption)}>
-              <span>System Hash: IS-A92-F1X</span>
-              <span className="flex items-center gap-1.5"><Globe className="w-3 h-3" /> Region: US-EAST-1</span>
             </div>
           </div>
         </div>

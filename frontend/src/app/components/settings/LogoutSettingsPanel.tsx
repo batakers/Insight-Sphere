@@ -26,18 +26,6 @@ export function LogoutSettingsPanel({ t, onBack, onLogout }: LogoutSettingsPanel
         <p className={cn(T.caption, "text-slate-400")}>{t("set.logout.desc")}</p>
       </div>
 
-      {/* Session Info */}
-      <div className="bg-slate-50 dark:bg-slate-800 rounded-xl p-4 border border-slate-100 dark:border-slate-700 w-full max-w-xs space-y-2">
-        <div className="flex justify-between">
-          <span className={cn(T.label, "text-slate-400")}>{t("set.logout.session_info")}</span>
-          <span className={cn(T.dataSm, "font-bold text-slate-600 dark:text-slate-400")}>21 Apr 2026, 22:58</span>
-        </div>
-        <div className="flex justify-between">
-          <span className={cn(T.label, "text-slate-400")}>{t("set.logout.last_activity")}</span>
-          <span className={cn(T.caption, "font-bold text-slate-600 dark:text-slate-400")}>{t("set.logout.just_now")}</span>
-        </div>
-      </div>
-
       <div className="flex items-center gap-3">
         <button onClick={onBack} className={btn("neutralSoft", "md")}>
           {t("set.logout.cancel")}
