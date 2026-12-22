@@ -24,10 +24,12 @@ test("P2 removes manual Rupiah literals from audited POS components", () => {
   assert.deepEqual(offenders, []);
 });
 
-test("P2 builds transaction CSV headers through i18n", () => {
+test("P2 transaction history has no CSV headers written in the page", () => {
+  // Riwayat transaksi (Tahap 2): the CSV button is gone with the old page (the
+  // board has none; Laporan has the download), so no header may come back
+  // hardcoded. A new export must take its headers from i18n again.
   const transactionHistory = read("src/app/components/pages/TransactionHistoryPage.tsx");
 
   assert.doesNotMatch(transactionHistory, /"Total \(Rp\)"/);
-  assert.match(transactionHistory, /exportToCSV\(filtered, `transaksi-\$\{new Date\(\)\.toISOString\(\)\.slice\(0,10\)\}\.csv`, t\)/);
-  assert.match(transactionHistory, /t\("txn\.export\.headers\.total", \{ currency: t\("common\.currency\.rupiah"\) \}\)/);
+  assert.doesNotMatch(transactionHistory, /exportToCSV|\.csv/);
 });

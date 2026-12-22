@@ -4,6 +4,7 @@ import {
   DiscountApprovalResponse,
   StoreTransactionCreate,
   TransactionCreate,
+  TransactionListItem,
   TransactionResponse,
 } from "../types/pos";
 
@@ -81,8 +82,8 @@ export const transactionService = {
     date_from?: string;
     date_to?: string;
     cashier_id?: string;
-  }): Promise<TransactionResponse[]> {
-    return await api<TransactionResponse[]>("/transactions/", {
+  }): Promise<TransactionListItem[]> {
+    return await api<TransactionListItem[]>("/transactions/", {
       query: toQuery(params ?? {}),
     });
   },
@@ -96,8 +97,8 @@ export const transactionService = {
     limit?: number;
     date_from?: string;
     date_to?: string;
-  }): Promise<TransactionResponse[]> {
-    return await api<TransactionResponse[]>("/transactions/mine", {
+  }): Promise<TransactionListItem[]> {
+    return await api<TransactionListItem[]>("/transactions/mine", {
       query: toQuery(params ?? {}),
     });
   },

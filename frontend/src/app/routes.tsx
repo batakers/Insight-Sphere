@@ -72,7 +72,8 @@ export const routes = [
     path: "/riwayat-transaksi",
     labelKey: "nav.transactions",
     icon: Receipt,
-    allowedRoles: ROLE_SETS.adminOwner,
+    // A cashier sees only their own sales (`GET /transactions/mine`).
+    allowedRoles: ROLE_SETS.operational,
   },
   {
     id: "reports",

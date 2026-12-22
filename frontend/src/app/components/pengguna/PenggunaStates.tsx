@@ -106,13 +106,15 @@ interface PenggunaPagerProps {
   page: number;
   pageCount: number;
   onPage: (page: number) => void;
+  /** Name of the page list for screen readers; the user list by default. */
+  label?: string;
 }
 
 /** "1–8 dari 41" with Sebelumnya / Berikutnya (44 px). */
-export function PenggunaPager({ from, to, total, page, pageCount, onPage }: PenggunaPagerProps) {
+export function PenggunaPager({ from, to, total, page, pageCount, onPage, label }: PenggunaPagerProps) {
   const { t } = useTranslation();
   return (
-    <nav aria-label={t("pengguna.page.label")} className={PENGGUNA.pager}>
+    <nav aria-label={label ?? t("pengguna.page.label")} className={PENGGUNA.pager}>
       <span className={PENGGUNA.pagerFacts}>
         {t("pengguna.page.range", { from: formatNumber(from), to: formatNumber(to), total: formatNumber(total) })}
       </span>

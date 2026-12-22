@@ -46,13 +46,13 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 
 | Peran | Kode | Kebutuhan utama | Halaman |
 |---|---|---|---|
-| Kasir | `cashier` | Melayani cepat dan menutup shift dengan benar | Dashboard, Kasir, Pengaturan |
+| Kasir | `cashier` | Melayani cepat dan menutup shift dengan benar | Dashboard, Kasir, Riwayat Transaksi (miliknya sendiri), Pengaturan |
 | Manajer stok | `inventory_manager` | Stok akurat di cabangnya | Dashboard, Inventaris, Pergerakan Stok, Prediksi Stok, Laporan, Pengaturan |
 | Pemilik | `owner` | Melihat performa semua cabang | Semua, kecuali MLOps dan Manajemen Pengguna |
 | Admin | `admin` | Mengelola pengguna, cabang, dan sistem | Semua |
 
 - Kasir dan manajer stok hanya boleh membaca dan mengubah data cabangnya sendiri. Backend yang menegakkan aturan ini, bukan hanya tampilan.
-- Tahap 2 menambah dua hal untuk kasir: buka/tutup shift dan riwayat transaksinya sendiri.
+- Tahap 2 menambah dua hal untuk kasir: riwayat transaksinya sendiri (sudah, 22 Des) dan buka/tutup shift (belum).
 - **Mode Cermin:** admin bisa melihat aplikasi sebagai peran lain selama maksimal 30 menit. Mode ini hanya baca. Semua percobaan mengubah data ditolak dan dicatat.
 
 ## 3. Kondisi fitur
@@ -78,7 +78,7 @@ Status diperiksa pada 18 Desember 2026 dengan membaca kode dan menjalankan aplik
 | Tambah dan ubah produk | Bug | Stok awal gagal disimpan; ubah produk menimpa harga modal jadi 80% harga jual. Tombol Barang baru dan Ubah barang tidak tampil sejak R8 sampai Tahap 2 |
 | Opname, transfer, riwayat stok | Mockup | Opname dan transfer menampilkan "berhasil" tanpa menyimpan. Tidak tampil di Inventaris sejak R8 |
 | Impor Excel dan tombol ekspor di Inventaris | Mockup | Tombol ekspor hanya menampilkan pesan sukses. Keduanya tidak tampil sejak R8 |
-| Riwayat Transaksi | Mockup | API sudah ada |
+| Riwayat Transaksi | Jalan | Tahap 2: halaman Ritma membaca `GET /transactions/` (admin dan pemilik) dan `GET /transactions/mine` (kasir), satu hari per tampilan (lihat catatan di Tahap 2). Dicoba 22 Des dengan login admin, pemilik, dan kasir ke database lokal. Rincian barang, uang diterima dan kembalian, cetak ulang struk, refund, dan antrian menunggu backend |
 | Manajemen Kas | Bug | Tahap 2: halaman Shift & kas Ritma membaca `GET /finance/cash-sessions` (lihat catatan di Tahap 2). Selisihnya belum menghitung penjualan tunai karena penjualan belum terhubung ke shift, dan halaman menulis itu. Dicoba 22 Des dengan login admin ke database lokal. Kas kecil, catatan, dan tanda sudah dicek menunggu backend |
 | Pergerakan Stok | Mockup | API untuk mencatat ada, API untuk daftar belum |
 | Manajemen Pengguna | Jalan | Tahap 2: halaman Pengguna Ritma tersambung ke `GET /auth/users` dan daftar cabang, dengan Ubah, Nonaktifkan, Aktifkan kembali, dan Buka kunci masuk (lihat catatan di Tahap 2). Dicoba 21 Des dengan login admin ke database lokal. Undangan, kolom Terakhir masuk, dan tanda terkunci menunggu backend |
@@ -791,7 +791,7 @@ Dikerjakan sebelum sisa Tahap 1. Desain disepakati dulu, baru kodenya dikerjakan
     | Pengaturan | Tombol palsu dihapus di Tahap 2. Isinya menunggu tabel dan API pengaturan (bagian 9) |
   - Sisa desain lama (dicek 21 Des 2026 lewat kode dan aplikasi yang berjalan):
     - Diperbaiki di PR yang sama dengan catatan ini: garis loading di atas layar (dulu indigo), kotak memuat (`Skeletons.tsx`, juga saat Laporan dimuat), layar memuat global (`app/loading.tsx`), halaman 404, 403, dan error (gaya Ritma lewat `src/app/lib/status-page-ui.ts`, tanpa baris "InsightSphere — Sistem Aktif" dan klaim "data tetap aman"), dan spanduk Mode Cermin (token peringatan Ritma). Tombol "Bagikan" di notifikasi dihapus, dan data contoh Prediksi Stok dipindah ke `prediksi-stok-demo.ts` (lihat tabel bagian 3). Test: `tests/ui/sisa-desain-lama.test.mjs`.
-    - Masih desain lama, karena halamannya dibangun ulang saat disambungkan (tabel di atas): Riwayat Transaksi, Pergerakan Stok (Tahap 2), kerangka, tab Cabang, dan tab Keluar di Pengaturan, Prediksi Stok, MLOps, dan Penjelasan AI (Tahap 6). Ciri lamanya: tombol dan angka indigo, kalimat di bawah judul, dan "Rp 0" berwarna merah atau kuning. Manajemen Pengguna dan Manajemen Kas sudah dibangun ulang dalam desain Ritma (catatan di Tahap 2).
+    - Masih desain lama, karena halamannya dibangun ulang saat disambungkan (tabel di atas): Pergerakan Stok (Tahap 2), kerangka, tab Cabang, dan tab Keluar di Pengaturan, Prediksi Stok, MLOps, dan Penjelasan AI (Tahap 6). Ciri lamanya: tombol dan angka indigo, kalimat di bawah judul, dan "Rp 0" berwarna merah atau kuning. Manajemen Pengguna, Manajemen Kas, dan Riwayat Transaksi sudah dibangun ulang dalam desain Ritma (catatan di Tahap 2).
     - Token lama yang hanya dipakai halaman-halaman itu: `buttons.ts`, `forms.ts`, `data.ts` (`TABLE`, `BADGE`), `containers.ts`, `feedback.ts`, `TABS` di `nav.ts`, tooltip di `charts.ts`, dan cincin fokus di `a11y.ts`. Ganti per halaman saat diredesign; jangan dipakai di komponen Ritma.
     - Komponen lama yang tidak tampil: `ExportShareModal` (jendela Bagikan tiruan), modal opname, transfer, impor, dan ubah stok di `components/inventory/`, serta Refund, Layanan, Antrian, dan Cek Stok di `components/pos/` (dibangun ulang di Tahap 3 dan 4). Yang tidak dipakai di mana pun dan bisa dihapus: `PageHeader`, `KPICards`, `FilterBar`, `Breadcrumbs`, `LowStockAlert`, `UserProfilePage`, dan `app/page_old.tsx`.
 
@@ -813,7 +813,22 @@ Dikerjakan sebelum sisa Tahap 1. Desain disepakati dulu, baru kodenya dikerjakan
       - filter tanggal dan status di `GET /finance/cash-sessions`;
       - kasir hanya melihat shiftnya sendiri. API sekarang memberi kasir semua shift di cabangnya, jadi halaman tetap untuk admin dan pemilik.
     - Test: `tests/ui/shift-kas-view.test.mjs` (aturan) dan `tests/ui/shift-kas-page.test.mjs` (sumber). Test `hardcode-followup-p1`, `hardcode-followup-p4-styling`, `hardcode-p4`, dan `filter-select-standardization` disesuaikan dengan berkas baru, tidak dihapus.
-- [ ] Riwayat Transaksi: semua cabang untuk admin dan pemilik, milik sendiri untuk kasir.
+- [x] Riwayat Transaksi: semua cabang untuk admin dan pemilik, milik sendiri untuk kasir.
+  - Hasilnya (22 Des 2026). Dicoba di aplikasi dengan database lokal: 24 transaksi uji di 2 cabang (dihapus lagi sesudahnya) sama baris demi baris dengan tabel `transactions`, begitu juga jumlah, omzet, dan diskonnya. Kasir hanya melihat miliknya (11 dari 24) dan halamannya hanya memanggil `/transactions/mine`. Tab, cari nomor, cabang, halaman, tanggal, hari tanpa transaksi, server mati, Coba lagi, dan mode gelap berjalan. Lebar HP, tablet, 1280, dan 1366 px tidak bergeser ke samping. Belum dicoba di HP sungguhan.
+    - Sudah dibangun, hanya dengan data asli:
+      - Satu hari (WIB) per tampilan, bawaan hari ini, dengan pilihan tanggal dan tombol "Hari ini". Baris keterangan menulis jumlah transaksi, cabang, omzet, dan diskon hari itu.
+      - Tab Semua, Tunai, QRIS, dan Dengan diskon dengan jumlah; cari nomor transaksi (8 huruf seperti di struk, boleh sebagian); pilihan Cabang dan Kasir. 10 baris per halaman, yang terbaru di atas.
+      - Kolom Waktu, No., Cabang, Kasir, Metode, Total, Tanda. Tanda menulis "Diskon 10%" hanya kalau persen itu menjelaskan seluruh diskon, selain itu nominalnya, dengan nama penyetuju. Di tablet dan saat panel terbuka, cabang pindah ke bawah nama kasir dan tanda ke bawah total.
+      - Panel transaksi: lunas dan metodenya, subtotal, diskon, total, kasir, dan penyetuju diskon. HP memakai lembar dari bawah, tablet dari kanan.
+      - Kasir membuka halaman ini dari menu Penjualan, tanpa kolom dan pilihan Cabang dan Kasir. Beranda kasir tidak memanggil `GET /transactions/` karena API itu untuk admin dan pemilik.
+      - Data diambil per 500, paling banyak 10 halaman. Kalau batas tercapai, halaman menulisnya dan tidak menampilkan omzet, karena jumlahnya akan kurang. Hari ini dimuat ulang tiap menit.
+    - Tombol unduh CSV halaman lama dihapus karena tidak ada di papan desain; unduhan ada di Laporan.
+    - Menunggu backend, jadi tidak tampil:
+      - rincian barang per transaksi (daftar belum memuatnya dan belum ada API detail);
+      - uang diterima dan kembalian (belum disimpan), dan cetak ulang struk yang butuh keduanya;
+      - refund: tab, tanda, dan panel (Tahap 3); tanda dan linimasa antrian serta nama pelanggan (Tahap 4);
+      - jumlah total dan filter cabang, metode, dan nomor di server. Sekarang disaring di browser dari data satu hari.
+    - Test: `tests/ui/riwayat-view.test.mjs` (aturan) dan `tests/ui/riwayat-page.test.mjs` (sumber). Test `hardcode-p2`, `hardcode-p4`, `hardcode-followup-p4-styling`, `ritma-shell`, dan `pengguna-view` disesuaikan, tidak dihapus.
 - [ ] Pergerakan Stok: daftar dan pencatatan.
 - [ ] Manajemen Pengguna: daftar, undang, ubah, nonaktifkan, dengan pilihan cabang dari daftar. Undangan tampil sebagai tautan yang bisa disalin. Tombol "Buka kunci masuk" memakai `POST /auth/users/{id}/unlock-login` (API sudah ada sejak PR keamanan 21 Des).
   - Kemajuan (21 Des 2026, PR halaman Pengguna). Dicoba di aplikasi dengan login admin ke database lokal: jumlah akun, peran, 2FA, dan nama cabang sama dengan tabel `users`; Ubah nomor HP tersimpan; Nonaktifkan lalu Aktifkan kembali mengubah `is_active`; Buka kunci masuk mencatat `LOGIN_UNLOCK`; akun sendiri tanpa tombol Nonaktifkan. Lebar HP (lembar dari bawah) dan tablet (lembar dari kanan) tidak bergeser ke samping.

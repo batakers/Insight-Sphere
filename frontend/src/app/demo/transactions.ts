@@ -1,188 +1,68 @@
-export type DemoPaymentMethod = "CASH" | "QRIS";
+/**
+ * Data contoh Riwayat transaksi, hanya untuk mode demo (`isDemoDataEnabled()`).
+ *
+ * Bentuknya sama dengan jawaban `GET /transactions/`, jadi halaman memakai
+ * aturan yang sama dengan data asli. Kasir dan cabang diambil dari contoh
+ * Pengguna, dan harinya mengikuti hari ini (WIB).
+ */
+import { todayWib } from "@/app/lib/shift-kas-view";
+import type { TransactionListItem } from "@/app/types/pos";
+import { DEMO_USER_BRANCHES, DEMO_USERS } from "./users";
 
-export interface DemoTransaction {
-  id: string;
-  date: string;
+export const DEMO_TRANSACTION_USERS = DEMO_USERS;
+export const DEMO_TRANSACTION_BRANCHES = DEMO_USER_BRANCHES;
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** Pemberi diskon di contoh: pemilik. */
+const APPROVER = DEMO_USERS.find((user) => user.username === "sari");
+
+interface DemoSale {
+  code: string;
+  username: string;
+  daysAgo: number;
   time: string;
-  items: Array<{
-    productName: string;
-    sku: string;
-    quantity: number;
-    unitPrice: number;
-    subtotal: number;
-  }>;
-  totalItems: number;
-  total: number;
-  paymentMethod: DemoPaymentMethod;
-  cashReceived: number;
-  change: number;
-  cashierName: string;
-  branchName: string;
+  method: "CASH" | "QRIS";
+  subtotal: number;
+  /** Diskon pesanan dalam persen. */
+  pct?: number;
+  /** Diskon per barang dalam rupiah. */
+  itemDiscount?: number;
 }
 
-export const DEMO_TRANSACTIONS: DemoTransaction[] = [
-  {
-    id: "TXN-20260422-001",
-    date: "2026-04-22",
-    time: "14:32:15",
-    items: [
-      { productName: "Print Dokumen B&W A4", sku: "PR-BW", quantity: 25, unitPrice: 500, subtotal: 12500 },
-      { productName: "Fotokopi A4", sku: "FK-A4", quantity: 15, unitPrice: 300, subtotal: 4500 },
-    ],
-    totalItems: 40,
-    total: 17000,
-    paymentMethod: "CASH",
-    cashReceived: 20000,
-    change: 3000,
-    cashierName: "Kasir-01",
-    branchName: "Cabang #1 - Pusat",
-  },
-  {
-    id: "TXN-20260422-002",
-    date: "2026-04-22",
-    time: "13:18:44",
-    items: [
-      { productName: "Cetak Foto 4R", sku: "CF-4R", quantity: 5, unitPrice: 3500, subtotal: 17500 },
-      { productName: "Laminasi A4", sku: "LM-A4", quantity: 2, unitPrice: 5000, subtotal: 10000 },
-    ],
-    totalItems: 7,
-    total: 27500,
-    paymentMethod: "QRIS",
-    cashReceived: 27500,
-    change: 0,
-    cashierName: "Kasir-02",
-    branchName: "Cabang #1 - Pusat",
-  },
-  {
-    id: "TXN-20260422-003",
-    date: "2026-04-22",
-    time: "11:05:22",
-    items: [
-      { productName: "Print Warna A4", sku: "PR-WN", quantity: 8, unitPrice: 1500, subtotal: 12000 },
-      { productName: "Jilid Spiral A4", sku: "JL-SP", quantity: 1, unitPrice: 8000, subtotal: 8000 },
-    ],
-    totalItems: 9,
-    total: 20000,
-    paymentMethod: "CASH",
-    cashReceived: 20000,
-    change: 0,
-    cashierName: "Kasir-01",
-    branchName: "Cabang #2 - Barat",
-  },
-  {
-    id: "TXN-20260421-001",
-    date: "2026-04-21",
-    time: "16:45:11",
-    items: [
-      { productName: "Cetak Foto 3x4 cm", sku: "CF-3X4", quantity: 10, unitPrice: 2000, subtotal: 20000 },
-      { productName: "Scan Dokumen A4", sku: "SC-A4", quantity: 5, unitPrice: 2000, subtotal: 10000 },
-      { productName: "Print Dokumen B&W A4", sku: "PR-BW", quantity: 20, unitPrice: 500, subtotal: 10000 },
-    ],
-    totalItems: 35,
-    total: 40000,
-    paymentMethod: "CASH",
-    cashReceived: 50000,
-    change: 10000,
-    cashierName: "Kasir-01",
-    branchName: "Cabang #1 - Pusat",
-  },
-  {
-    id: "TXN-20260421-002",
-    date: "2026-04-21",
-    time: "10:22:05",
-    items: [
-      { productName: "Stiker Vinyl A4", sku: "ST-VN", quantity: 2, unitPrice: 15000, subtotal: 30000 },
-      { productName: "Edit File Desain", sku: "JS-ED", quantity: 1, unitPrice: 25000, subtotal: 25000 },
-    ],
-    totalItems: 3,
-    total: 55000,
-    paymentMethod: "QRIS",
-    cashReceived: 55000,
-    change: 0,
-    cashierName: "Kasir-02",
-    branchName: "Cabang #1 - Pusat",
-  },
-  {
-    id: "TXN-20260420-001",
-    date: "2026-04-20",
-    time: "15:30:08",
-    items: [
-      { productName: "Fotokopi A4", sku: "FK-A4", quantity: 30, unitPrice: 300, subtotal: 9000 },
-      { productName: "Print Dokumen B&W A4", sku: "PR-BW", quantity: 30, unitPrice: 500, subtotal: 15000 },
-      { productName: "Laminasi F4", sku: "LM-F4", quantity: 3, unitPrice: 7000, subtotal: 21000 },
-    ],
-    totalItems: 63,
-    total: 45000,
-    paymentMethod: "CASH",
-    cashReceived: 50000,
-    change: 5000,
-    cashierName: "Kasir-01",
-    branchName: "Cabang #1 - Pusat",
-  },
-  {
-    id: "TXN-20260419-001",
-    date: "2026-04-19",
-    time: "09:15:38",
-    items: [
-      { productName: "Jilid Hard Cover A4", sku: "JL-HC", quantity: 2, unitPrice: 35000, subtotal: 70000 },
-      { productName: "Print Warna A4", sku: "PR-WN", quantity: 15, unitPrice: 1500, subtotal: 22500 },
-      { productName: "Cetak Foto 4x6 cm", sku: "CF-4X6", quantity: 8, unitPrice: 3000, subtotal: 24000 },
-    ],
-    totalItems: 25,
-    total: 116500,
-    paymentMethod: "QRIS",
-    cashReceived: 116500,
-    change: 0,
-    cashierName: "Kasir-01",
-    branchName: "Cabang #1 - Pusat",
-  },
-  {
-    id: "TXN-20260418-001",
-    date: "2026-04-18",
-    time: "13:44:21",
-    items: [
-      { productName: "Print Dokumen B&W A4", sku: "PR-BW", quantity: 50, unitPrice: 500, subtotal: 25000 },
-      { productName: "Fotokopi A4", sku: "FK-A4", quantity: 20, unitPrice: 300, subtotal: 6000 },
-      { productName: "Jilid Spiral A4", sku: "JL-SP", quantity: 2, unitPrice: 8000, subtotal: 16000 },
-    ],
-    totalItems: 72,
-    total: 47000,
-    paymentMethod: "CASH",
-    cashReceived: 50000,
-    change: 3000,
-    cashierName: "Kasir-01",
-    branchName: "Cabang #2 - Barat",
-  },
-  {
-    id: "TXN-20260418-002",
-    date: "2026-04-18",
-    time: "10:08:55",
-    items: [
-      { productName: "Cetak Foto 4R", sku: "CF-4R", quantity: 20, unitPrice: 3500, subtotal: 70000 },
-      { productName: "Laminasi A4", sku: "LM-A4", quantity: 5, unitPrice: 5000, subtotal: 25000 },
-    ],
-    totalItems: 25,
-    total: 95000,
-    paymentMethod: "QRIS",
-    cashReceived: 95000,
-    change: 0,
-    cashierName: "Kasir-02",
-    branchName: "Cabang #1 - Pusat",
-  },
-  {
-    id: "TXN-20260417-001",
-    date: "2026-04-17",
-    time: "11:30:00",
-    items: [
-      { productName: "Print Poster A3", sku: "PR-A3", quantity: 3, unitPrice: 12000, subtotal: 36000 },
-      { productName: "Stiker Vinyl A4", sku: "ST-VN", quantity: 4, unitPrice: 15000, subtotal: 60000 },
-    ],
-    totalItems: 7,
-    total: 96000,
-    paymentMethod: "CASH",
-    cashReceived: 100000,
-    change: 4000,
-    cashierName: "Kasir-01",
-    branchName: "Cabang #1 - Pusat",
-  },
+const SALES: DemoSale[] = [
+  { code: "f1dc341a", username: "ayu", daysAgo: 0, time: "14:31:05", method: "CASH", subtotal: 95_250 },
+  { code: "0b7e21c4", username: "bayu", daysAgo: 0, time: "14:29:41", method: "QRIS", subtotal: 48_000 },
+  { code: "77a0d3e9", username: "lia", daysAgo: 0, time: "14:27:12", method: "CASH", subtotal: 12_500 },
+  { code: "5c19f0b2", username: "nanda", daysAgo: 0, time: "14:26:30", method: "CASH", subtotal: 160_000, pct: 10 },
+  { code: "a31e66d0", username: "fajar", daysAgo: 0, time: "14:24:02", method: "QRIS", subtotal: 7_500 },
+  { code: "c8d2e417", username: "ayu", daysAgo: 0, time: "14:22:48", method: "CASH", subtotal: 24_000 },
+  { code: "e4f9a1c3", username: "dimas", daysAgo: 0, time: "13:20:10", method: "CASH", subtotal: 61_250 },
+  { code: "2d6b93af", username: "bayu", daysAgo: 0, time: "12:18:55", method: "QRIS", subtotal: 230_000 },
+  { code: "9a0c7e15", username: "nanda", daysAgo: 0, time: "11:15:20", method: "CASH", subtotal: 34_000, itemDiscount: 3_000 },
+  { code: "6f2e8b40", username: "fajar", daysAgo: 0, time: "10:13:37", method: "CASH", subtotal: 18_000 },
+  { code: "b07c55d1", username: "lia", daysAgo: 0, time: "09:41:09", method: "QRIS", subtotal: 27_500 },
+  { code: "3e90ab6c", username: "ayu", daysAgo: 0, time: "08:12:33", method: "CASH", subtotal: 5_000 },
+  { code: "d41f78e2", username: "dimas", daysAgo: 1, time: "16:45:11", method: "CASH", subtotal: 40_000 },
+  { code: "815be3f7", username: "ayu", daysAgo: 1, time: "10:22:05", method: "QRIS", subtotal: 55_000 },
 ];
+
+export const DEMO_TRANSACTIONS: TransactionListItem[] = SALES.map((sale) => {
+  const cashier = DEMO_USERS.find((user) => user.username === sale.username);
+  const discount = Math.round((sale.subtotal * (sale.pct ?? 0)) / 100) + (sale.itemDiscount ?? 0);
+  return {
+    id: `${sale.code}-0000-4000-8000-000000000000`,
+    store_nbr: cashier?.store_nbr ?? 1,
+    date: todayWib(Date.now() - sale.daysAgo * DAY_MS),
+    time: sale.time,
+    subtotal_amount: sale.subtotal,
+    discount_pct: sale.pct ?? 0,
+    discount_amount: discount,
+    total_amount: sale.subtotal - discount,
+    discount_approved_by: discount > 0 ? (APPROVER?.id ?? null) : null,
+    discount_approved_by_name: discount > 0 ? (APPROVER?.full_name ?? null) : null,
+    payment_method: sale.method,
+    cashier_id: cashier?.id ?? null,
+    cash_session_id: null,
+    client_txn_id: null,
+  };
+});
