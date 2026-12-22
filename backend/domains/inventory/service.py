@@ -4,9 +4,13 @@ Logika bisnis: status stok, sisa hari, deduct dari penjualan, validasi.
 """
 from sqlalchemy.orm import Session
 from typing import Optional
-from datetime import datetime, timezone
+from datetime import date, datetime, time, timedelta, timezone
+from uuid import UUID, uuid4
 
+from core import clock
 from domains.inventory import repository as inv_repo
+from domains.inventory.exceptions import MovementIdReusedError, NotEnoughStockError, StockNotFoundError
+from domains.inventory.models import Inventory, StockMovement
 from domains.inventory.schemas import (
     ProductCreate, ProductUpdate, StockMovementCreate, InventoryResponse, StockSummaryResponse,
 )
@@ -214,51 +218,93 @@ def get_stock_matrix(db: Session, store_nbr: Optional[int] = None) -> dict:
 # STOCK MOVEMENT OPERATIONS
 # ========================
 
-def record_stock_movement(db: Session, movement_data: StockMovementCreate):
-    """
-    Catat pergerakan stok + update current_stock sekaligus.
-    IN → tambah stok, OUT → kurangi stok, ADJUSTMENT → set langsung, WASTE → kurangi.
-    """
-    inventory = inv_repo.get_inventory_by_id(db, str(movement_data.inventory_id))
-    if not inventory:
-        raise ValueError("Inventory record not found.")
-    
-    # Update current_stock berdasarkan tipe
-    new_stock = inventory.current_stock + movement_data.quantity
-    if new_stock < 0:
-        raise ValueError(f"Insufficient stock. Current: {inventory.current_stock}, Requested: {movement_data.quantity}")
-    
-    inv_repo.update_stock(db, inventory, new_stock)
-    
-    # Update last_restock_date jika tipe IN
-    if movement_data.movement_type == "IN":
-        inventory.last_restock_date = datetime.now(timezone.utc).date()
-    
-    movement = inv_repo.create_movement(db, movement_data.model_dump())
-    
-    db.commit()
-    db.refresh(movement)
-    return movement
+def _signed_change(movement_type: str, quantity: int, current: int) -> int:
+    """Perubahan stok bertanda: IN menambah, OUT dan WASTE mengurangi, ADJUSTMENT menetapkan jumlah baru."""
+    if movement_type == "IN":
+        return quantity
+    if movement_type == "ADJUSTMENT":
+        return quantity - current
+    return -quantity
 
 
-def deduct_stock_from_sale(db: Session, product_id: str, store_nbr: int, quantity: int, transaction_id: str = None):
+def _is_same_record(stored: StockMovement, inventory: Inventory, data: StockMovementCreate) -> bool:
+    sent = data.quantity == (stored.stock_after if data.movement_type == "ADJUSTMENT" else abs(stored.quantity))
+    return (
+        stored.inventory_id == inventory.id
+        and stored.movement_type == data.movement_type
+        and stored.reason == data.reason
+        and sent
+    )
+
+
+def record_stock_movement(db: Session, data: StockMovementCreate, performed_by: UUID):
+    """Catat pergerakan dan ubah stoknya dalam satu penyimpanan (SPEC 4.6).
+
+    Baris stok dikunci dulu, jadi penjualan atau catatan lain yang bersamaan menunggu
+    dan sisa stoknya benar. Kunci lepas saat commit, atau saat sesi ditutup kalau ditolak.
+    `version` naik supaya keranjang kasir tahu stok berubah.
     """
-    Auto-kurangi stok saat transaksi POS dicatat.
-    Dipanggil oleh sales service setelah transaction dibuat.
-    """
-    inventory = inv_repo.get_inventory_by_product_store(db, product_id, store_nbr)
-    if not inventory:
-        return None  # Produk belum punya record stok di cabang ini — skip silently
-    
-    new_stock = max(inventory.current_stock - quantity, 0)
-    inv_repo.update_stock(db, inventory, new_stock)
-    
-    inv_repo.create_movement(db, {
-        "inventory_id": inventory.id,
-        "movement_type": "OUT",
-        "quantity": -quantity,
-        "reason": "Penjualan POS — auto deduct",
-        "reference_id": transaction_id,
-    })
-    
-    return inventory
+    inventory = inv_repo.lock_active_stock(db, data.product_id, data.store_nbr)
+    if inventory is None:
+        raise StockNotFoundError(f"Product {data.product_id} has no active stock at branch {data.store_nbr}.")
+
+    # Setelah kunci didapat, supaya dua kiriman yang sama tidak sama-sama lolos.
+    stored = db.get(StockMovement, data.client_id) if data.client_id else None
+    if stored is not None:
+        if not _is_same_record(stored, inventory, data):
+            raise MovementIdReusedError("client_id is already used by a different record.")
+        return inv_repo.get_movement_row(db, stored.id)
+
+    change = _signed_change(data.movement_type, data.quantity, inventory.current_stock)
+    stock_after = inventory.current_stock + change
+    if stock_after < 0:
+        raise NotEnoughStockError(
+            f"Insufficient stock: available {inventory.current_stock}, requested {data.quantity}.",
+            available=inventory.current_stock,
+        )
+
+    movement_id = data.client_id or uuid4()
+    try:
+        inventory.current_stock = stock_after
+        inventory.version += 1
+        if data.movement_type == "IN":
+            inventory.last_restock_date = clock.today_wib()
+        inv_repo.create_movement(
+            db,
+            id=movement_id,
+            inventory_id=inventory.id,
+            movement_type=data.movement_type,
+            quantity=change,
+            stock_after=stock_after,
+            reason=data.reason,
+            source="staff",
+            performed_by=performed_by,
+        )
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    return inv_repo.get_movement_row(db, movement_id)
+
+
+def list_stock_movements(db: Session, *, day: Optional[date] = None, movement_type: Optional[str] = None, **filters):
+    """Satu halaman pergerakan stok, terbaru di atas. `day` adalah tanggal WIB; tanpa `day` semua tanggal."""
+    start = end = None
+    if day is not None:
+        # UTC, sama seperti yang tersimpan.
+        start = datetime.combine(day, time.min, clock.WIB).astimezone(timezone.utc)
+        end = start + timedelta(days=1)
+    rows, summary = inv_repo.list_movements(db, start=start, end=end, movement_type=movement_type, **filters)
+    return {
+        "items": rows,
+        "total": sum(row.count for row in summary if movement_type in (None, row.movement_type)),
+        "summary": [
+            {
+                "movement_type": row.movement_type,
+                "count": row.count,
+                "value": round(float(row.value or 0), 2),
+                "without_cost": row.without_cost,
+            }
+            for row in summary
+        ],
+    }

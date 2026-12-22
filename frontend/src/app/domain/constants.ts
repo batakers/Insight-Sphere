@@ -52,26 +52,6 @@ export const INVENTORY_UNITS = ["pcs", "box", "rim", "roll", "liter", "kg"] as c
 export type InventoryUnit = (typeof INVENTORY_UNITS)[number];
 export const DEFAULT_INVENTORY_UNIT: InventoryUnit = INVENTORY_UNITS[0];
 
-export const STOCK_MOVEMENT_TYPES = ["in", "out", "adjustment", "transfer", "return"] as const;
-export type StockMovementType = (typeof STOCK_MOVEMENT_TYPES)[number];
-
-export const STOCK_MOVEMENT_PERIODS = [
-  { value: "all", labelKey: "sm.period.all" },
-  { value: "today", labelKey: "sm.period.today" },
-  { value: "yesterday", labelKey: "sm.period.yesterday" },
-  { value: "last7", labelKey: "sm.period.last7" },
-  { value: "last30", labelKey: "sm.period.last30" },
-  { value: "custom", labelKey: "sm.period.custom" },
-] as const;
-export type StockMovementPeriod = (typeof STOCK_MOVEMENT_PERIODS)[number]["value"];
-
-export const STOCK_MOVEMENT_STATUS = {
-  completed: "completed",
-  pending: "pending",
-  cancelled: "cancelled",
-} as const;
-export type StockMovementStatus = (typeof STOCK_MOVEMENT_STATUS)[keyof typeof STOCK_MOVEMENT_STATUS];
-
 export const INVENTORY_STOCK_STATUS = {
   all: "Semua",
   critical: "Kritis",

@@ -72,8 +72,9 @@ class Inventory(AbstractBase):
 
 class StockMovement(AbstractBase):
     """
-    Log setiap perubahan stok — audit trail tak terhapus.
-    movement_type: IN (restok), OUT (penjualan), ADJUSTMENT (koreksi fisik), WASTE (rusak/kadaluarsa).
+    Log setiap perubahan stok (SPEC 4.6); tidak pernah diubah atau dihapus.
+    movement_type: IN (masuk), OUT (pemakaian atau penjualan), ADJUSTMENT (hasil hitung fisik), WASTE (rusak).
+    source: "staff" (dicatat orang di Pergerakan Stok) atau "cashier" (otomatis dari penjualan).
     """
     __tablename__ = "stock_movements"
     
@@ -83,5 +84,10 @@ class StockMovement(AbstractBase):
     reason = Column(String, nullable=False)                      # "Restok dari supplier", "Penjualan POS"
     reference_id = Column(UUID(as_uuid=True), nullable=True)     # Link ke Transaction ID jika dari penjualan
     performed_by = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=True)
+    stock_after = Column(Integer, nullable=True)                 # Sisa stok setelah catatan ini; NULL = catatan lama
+    source = Column(String, nullable=False, default="staff", server_default="staff")
 
     inventory_entry = relationship("Inventory", back_populates="movements")
+
+    # Daftar per hari; penjualan kasir menambah satu baris per barang.
+    __table_args__ = (Index("ix_stock_movements_created_at", "created_at"),)

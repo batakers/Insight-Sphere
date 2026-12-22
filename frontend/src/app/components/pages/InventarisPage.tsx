@@ -5,6 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/app/context/AuthContext";
 import { INVENTORY_UNITS, ROLE_SETS, hasRole } from "@/app/domain/constants";
 import { useInventarisMatrix } from "@/app/hooks/useInventarisMatrix";
+import { useRecentMovements, type RecentMovementsState } from "@/app/hooks/usePergerakanData";
 import { useTranslation } from "@/app/i18n";
 import { formatClock, wibMinutes } from "@/app/lib/beranda-view";
 import type { StockSummaryResponse } from "@/app/lib/dashboard-client";
@@ -20,7 +21,8 @@ import {
   type InventarisAccess,
   type InventarisFilter,
 } from "@/app/lib/inventaris-view";
-import type { StockMatrixResponse } from "@/app/lib/inventory-client";
+import type { StockMatrixResponse, StockMovementList, StockMovementQuery } from "@/app/lib/inventory-client";
+import { GERAK_RULES } from "@/app/lib/pergerakan-view";
 import { useBreakpoint } from "@/app/lib/responsive";
 import { cn } from "@/app/lib/utils";
 import { InventarisHeader } from "../inventaris/InventarisHeader";
@@ -30,6 +32,10 @@ import { InventarisToolbar } from "../inventaris/InventarisToolbar";
 import { ProductPanel } from "../inventaris/ProductDetail";
 import { StockMatrixTable } from "../inventaris/StockMatrixTable";
 import { StockProductList } from "../inventaris/StockProductList";
+
+interface DemoMovements {
+  list: (query: StockMovementQuery) => StockMovementList;
+}
 
 /** A product without a unit shows the backend column default (`products.unit`, "pcs"). */
 const FALLBACK_UNIT = INVENTORY_UNITS[0];
@@ -50,11 +56,22 @@ export function InventarisPage() {
   const docked = useBreakpoint("xl");
 
   const [demoMatrix, setDemoMatrix] = useState<StockMatrixResponse | null>(null);
+  const [demoMovements, setDemoMovements] = useState<DemoMovements | null>(null);
   useEffect(() => {
     if (!isDemoDataEnabled()) return;
     let cancelled = false;
     void import("@/app/demo/inventaris").then(({ DEMO_INVENTARIS }) => {
       if (!cancelled) setDemoMatrix(DEMO_INVENTARIS);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  useEffect(() => {
+    if (!isDemoDataEnabled()) return;
+    let cancelled = false;
+    void import("@/app/demo/stock-movements").then(({ demoMovementList }) => {
+      if (!cancelled) setDemoMovements({ list: demoMovementList });
     });
     return () => {
       cancelled = true;
@@ -119,6 +136,16 @@ export function InventarisPage() {
   const slice = paginate(filtered, page);
   const emptyKind = view ? inventarisEmptyKind(view, activeFilter, filtered.length) : null;
   const selectedRow = view?.rows.find((row) => row.id === selectedId) ?? null;
+  const liveRecent = useRecentMovements(selectedRow?.id ?? null, access.storeScoped ? storeNbr : null, !demo);
+  const recent: RecentMovementsState =
+    demo && selectedRow
+      ? {
+          items:
+            demoMovements?.list({ product_id: selectedRow.id, limit: GERAK_RULES.recentLimit }).items ??
+            null,
+          isError: false,
+        }
+      : liveRecent;
 
   const filterSummary = [filter.query.trim() ? `“${filter.query.trim()}”` : null, filter.category]
     .filter((part): part is string => Boolean(part))
@@ -220,10 +247,10 @@ export function InventarisPage() {
           ) : null}
         </div>
 
-        {docked ? <ProductPanel row={selectedRow} onClose={() => setSelectedId(null)} docked /> : null}
+        {docked ? <ProductPanel row={selectedRow} recent={recent} onClose={() => setSelectedId(null)} docked /> : null}
       </div>
 
-      {!docked ? <ProductPanel row={selectedRow} onClose={() => setSelectedId(null)} docked={false} /> : null}
+      {!docked ? <ProductPanel row={selectedRow} recent={recent} onClose={() => setSelectedId(null)} docked={false} /> : null}
       <span className="sr-only" aria-live="polite">
         {screen === "data" && view && !emptyKind
           ? t("inventaris.page.range", { from: slice.from, to: slice.to, total: slice.total })

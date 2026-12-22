@@ -4,7 +4,7 @@ Hanya bertugas ngobrol dengan database. Tidak ada logika bisnis di sini.
 """
 from typing import Optional
 from datetime import date, datetime
-from uuid import UUID
+from uuid import UUID, uuid4
 from sqlalchemy.orm import Session, selectinload
 from domains.sales.models import DiscountApproval, Transaction, TransactionItem
 from domains.sales.pricing import PricedSale
@@ -162,6 +162,7 @@ def create_transaction(
     db: Session,
     transaction_data,
     sale: PricedSale,
+    transaction_id: Optional[UUID] = None,
     discount_approved_by: Optional[UUID] = None,
     discount_approval_id: Optional[UUID] = None,
 ):
@@ -173,6 +174,7 @@ def create_transaction(
     """
     try:
         db_transaction = Transaction(
+            id=transaction_id or uuid4(),
             branch_id=transaction_data.branch_id,
             store_nbr=transaction_data.store_nbr,
             date=transaction_data.date,

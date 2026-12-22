@@ -5,10 +5,12 @@ Inventory Router — HTTP Endpoint Layer.
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 from typing import List, Optional
-from datetime import datetime
+from datetime import date, datetime
+from uuid import UUID
 
 from core.database import get_db
 from core.security import (
+    get_current_user,
     get_current_user_payload,
     require_owner_or_admin,
     require_roles,
@@ -16,16 +18,20 @@ from core.security import (
     resolve_store_scope,
 )
 from domains.identity.constants import ADMIN_OWNER_ROLES, ROLE_INVENTORY_MANAGER, STORE_SCOPED_ROLES
+from domains.identity.models import User
 from domains.inventory.schemas import (
     ProductCreate, ProductUpdate, ProductResponse,
     InventoryResponse, StockSummaryResponse, StockMatrixResponse,
-    StockMovementCreate, StockMovementResponse
+    MovementSource, MovementType, StockMovementCreate, StockMovementListResponse, StockMovementResponse,
 )
 from domains.inventory import service as inv_service
-from domains.inventory import repository as inv_repo
+from domains.inventory.exceptions import StockMovementError
 
-# Peran yang boleh membuka Inventaris (frontend ROLE_SETS.inventoryAccess).
-STOCK_MATRIX_ROLES = [*ADMIN_OWNER_ROLES, ROLE_INVENTORY_MANAGER]
+# Peran yang boleh membuka Inventaris dan mencatat stok (frontend ROLE_SETS.inventoryAccess).
+STOCK_ROLES = [*ADMIN_OWNER_ROLES, ROLE_INVENTORY_MANAGER]
+
+# Batas tanggal daftar pergerakan: di luar ini pasti salah ketik.
+FIRST_DAY, LAST_DAY = date(2000, 1, 1), date(2100, 1, 1)
 
 router = APIRouter(
     prefix="/inventory",
@@ -152,7 +158,7 @@ def get_stock_summary(
 def get_stock_matrix(
     store_nbr: Optional[int] = Query(None, description="Satu cabang (admin/owner); manajer stok selalu cabangnya"),
     db: Session = Depends(get_db),
-    payload: dict = Depends(require_roles(STOCK_MATRIX_ROLES)),
+    payload: dict = Depends(require_roles(STOCK_ROLES)),
 ):
     """Barang aktif × cabang aktif untuk tabel Inventaris.
 
@@ -165,18 +171,41 @@ def get_stock_matrix(
 
 @router.post("/stock/movement", response_model=StockMovementResponse, status_code=201)
 def record_stock_movement(
-    movement: StockMovementCreate, 
+    movement: StockMovementCreate,
     db: Session = Depends(get_db),
-    payload: dict = Depends(get_current_user_payload)
+    payload: dict = Depends(require_roles(STOCK_ROLES)),
+    user: User = Depends(get_current_user),
 ):
-    """Catat pergerakan stok (IN/OUT/ADJUSTMENT/WASTE) + auto-update current_stock."""
-    # store_nbr tidak ada di payload movement — resolve dari inventory row dulu
-    # sebelum cek akses cabang (sebelumnya membaca movement.store_nbr → AttributeError 500).
-    inventory = inv_repo.get_inventory_by_id(db, str(movement.inventory_id))
-    if not inventory:
-        raise HTTPException(status_code=404, detail="Inventory record not found.")
-    require_store_access(inventory.store_nbr, payload)
+    """Catat barang masuk, dipakai, rusak, atau hasil hitung. Pencatatnya akun yang login."""
+    require_store_access(movement.store_nbr, payload)
     try:
-        return inv_service.record_stock_movement(db, movement)
-    except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        return inv_service.record_stock_movement(db, movement, performed_by=user.id)
+    except StockMovementError as e:
+        raise HTTPException(status_code=e.status_code, detail=e.to_detail())
+
+
+@router.get("/stock/movements", response_model=StockMovementListResponse)
+def list_stock_movements(
+    day: Optional[date] = Query(None, ge=FIRST_DAY, le=LAST_DAY, description="Tanggal WIB; kosong = semua tanggal"),
+    store_nbr: Optional[int] = Query(None, description="Satu cabang (admin/owner); manajer stok selalu cabangnya"),
+    movement_type: Optional[MovementType] = Query(None),
+    source: Optional[MovementSource] = Query(None, description="staff = dicatat orang, cashier = penjualan"),
+    product_id: Optional[UUID] = Query(None),
+    search: Optional[str] = Query(None, max_length=100, description="Bagian dari nama barang atau SKU"),
+    skip: int = Query(0, ge=0),
+    limit: int = Query(50, ge=1, le=500),
+    db: Session = Depends(get_db),
+    payload: dict = Depends(require_roles(STOCK_ROLES)),
+):
+    """Pergerakan stok, terbaru di atas, dengan jumlah dan nilai modal per jenis."""
+    return inv_service.list_stock_movements(
+        db,
+        day=day,
+        store_nbr=resolve_store_scope(store_nbr, payload),
+        movement_type=movement_type,
+        source=source,
+        product_id=product_id,
+        search=search.strip() if search else None,
+        skip=skip,
+        limit=limit,
+    )

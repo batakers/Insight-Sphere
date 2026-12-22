@@ -20,14 +20,12 @@ from domains.sales.models import DiscountApproval, Transaction
 from domains.sales.schemas import DiscountApprovalRequest, DiscountedItem, TransactionCreate, TransactionItemCreate
 from tests.factories import add_branch
 from tests.integration.test_alembic_upgrade import (  # noqa: F401  (fixture)
-    HEAD_REVISION,
     _alembic,
     _assert_ok,
     _insert,
     fresh_alembic_database,
 )
 
-REVISION = "e1a2b3c4d5f6"
 PREVIOUS = "d9e8f7a6b5c4"
 STORE_NBR = 941
 PIN = "4826"
@@ -75,7 +73,6 @@ def test_discount_migration_keeps_old_sales_and_can_be_undone(fresh_alembic_data
             assert not TRANSACTION_COLUMNS & _columns(conn, "transactions")
     finally:
         engine.dispose()
-    assert HEAD_REVISION == REVISION
 
 
 def test_backend_from_before_the_migration_can_still_record_sales(fresh_alembic_database: str) -> None:  # noqa: F811

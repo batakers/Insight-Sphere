@@ -53,14 +53,17 @@ test("cash management page: status as tabs, Cabang as a Ritma select pill, a nat
   assert.match(toolbar, /type="date"/);
 });
 
-test("stock movement page filters use FilterSelect instead of native selects", () => {
-  const source = read("src/app/components/pages/StockMovementPage.tsx");
+// Pergerakan stok (Tahap 2) was rebuilt in the Ritma design: the type became tabs
+// with counts, the category filter is gone, and the period is a native date field.
+test("stock movement page: type as tabs, Cabang as a Ritma select pill, a native date field", () => {
+  const page = read("src/app/components/pages/StockMovementPage.tsx");
+  const toolbar = read("src/app/components/pergerakan/GerakToolbar.tsx");
 
-  assert.match(source, /FilterSelect<MovementType \| "all">/);
-  assert.doesNotMatch(source, /<select[\s\S]*id="type-filter"/);
-  assert.doesNotMatch(source, /<select[\s\S]*id="category-filter"/);
-  assert.doesNotMatch(source, /<select[\s\S]*id="date-period"/);
-  assert.match(source, /id="type-filter"/);
-  assert.match(source, /id="category-filter"/);
-  assert.match(source, /id="date-period"/);
+  assert.match(page, /<GerakToolbar/);
+  assert.doesNotMatch(page + toolbar, /FilterSelect/);
+  assert.doesNotMatch(page + toolbar, /id="(?:type|category)-filter"|id="date-period"/);
+  assert.match(toolbar, /role="tablist"/);
+  assert.match(toolbar, /<select[^>]*\bid="branch-filter"/);
+  assert.match(toolbar, /className=\{GERAK\.selectPill\}/);
+  assert.match(toolbar, /type="date"/);
 });

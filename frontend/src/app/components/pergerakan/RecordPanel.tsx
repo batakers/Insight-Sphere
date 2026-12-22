@@ -1,0 +1,52 @@
+"use client";
+
+import { useId } from "react";
+import { Dialog } from "radix-ui";
+import { MODAL } from "@/app/lib/containers";
+import { Z } from "@/app/lib/elevation";
+import { GERAK } from "@/app/lib/pergerakan-ui";
+import { cn } from "@/app/lib/utils";
+import { RecordForm, useRecordDraft, type RecordFormProps } from "./RecordForm";
+
+interface RecordPanelProps extends RecordFormProps {
+  open: boolean;
+  /** Own branch of a stock manager, or the branch chosen in the filter. */
+  initialStore: number | null;
+  /** From 1280 px the panel sits beside the table; below it is a sheet. */
+  docked: boolean;
+}
+
+/** Right panel on desktop, a sheet from the right on tablets and from the bottom on phones. */
+export function RecordPanel({ open, docked, initialStore, ...form }: RecordPanelProps) {
+  const titleId = useId();
+  const draft = useRecordDraft(initialStore);
+
+  if (docked) {
+    if (!open) return null;
+    return (
+      <aside aria-labelledby={titleId} className={GERAK.aside}>
+        <div className={GERAK.panelScroll}>
+          <RecordForm {...form} draft={draft} inDialog={false} titleId={titleId} />
+        </div>
+      </aside>
+    );
+  }
+
+  return (
+    <Dialog.Root
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) form.onClose();
+      }}
+    >
+      <Dialog.Portal>
+        <Dialog.Overlay className={cn(Z.overlay, GERAK.overlay)} />
+        <Dialog.Content aria-describedby={undefined} className={cn(Z.modal, GERAK.sheet, MODAL.maxHeight.md)}>
+          <div className={GERAK.panelScroll}>
+            <RecordForm {...form} draft={draft} inDialog titleId={titleId} />
+          </div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}

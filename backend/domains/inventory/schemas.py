@@ -1,8 +1,8 @@
 """
 Inventory Domain Schemas — Kontrak validasi untuk Product, Stock, dan Movement.
 """
-from pydantic import BaseModel, ConfigDict, Field
-from typing import Optional
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from typing import Annotated, Literal, Optional
 from datetime import date, datetime
 from uuid import UUID
 
@@ -162,34 +162,77 @@ class StockMatrixResponse(BaseModel):
 # STOCK MOVEMENT SCHEMAS
 # ========================
 
+MovementType = Literal["IN", "OUT", "ADJUSTMENT", "WASTE"]
+MovementSource = Literal["staff", "cashier"]
+
+
 class StockMovementCreate(BaseModel):
-    inventory_id: UUID
-    movement_type: str = Field(..., pattern="^(IN|OUT|ADJUSTMENT|WASTE)$")
-    quantity: int = Field(..., description="Positif = masuk stok, Negatif = keluar stok")
-    reason: str = Field(..., min_length=1)
-    reference_id: Optional[UUID] = None
-    performed_by: Optional[UUID] = None
+    """Catatan stok dari orang. Pencatat dan tanda tambah/kurang ditentukan server (SPEC 4.6)."""
+
+    product_id: UUID
+    store_nbr: int
+    movement_type: MovementType
+    quantity: int = Field(
+        ...,
+        ge=0,
+        le=1_000_000,
+        description="Selalu positif. ADJUSTMENT: jumlah hasil hitung (boleh 0); jenis lain: banyaknya barang.",
+    )
+    reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+    client_id: Optional[UUID] = Field(
+        None, description="Dibuat client per catatan; kiriman ulang dengan id yang sama hanya dihitung sekali"
+    )
+
+    @model_validator(mode="after")
+    def check_quantity(self):
+        if self.movement_type != "ADJUSTMENT" and self.quantity == 0:
+            raise ValueError("quantity must be at least 1")
+        return self
 
     model_config = ConfigDict(
         json_schema_extra={
             "example": {
-                "inventory_id": "3a25ed1a-7203-4581-9f28-410f918d579f",
+                "product_id": "3a25ed1a-7203-4581-9f28-410f918d579f",
+                "store_nbr": 1,
                 "movement_type": "IN",
                 "quantity": 50,
-                "reason": "Restok dari supplier"
+                "reason": "PT Sinar Kertas · SJ-2218",
             }
         }
     )
 
 
 class StockMovementResponse(BaseModel):
+    """Satu baris daftar pergerakan. `quantity` bertanda: positif menambah, negatif mengurangi."""
+
     id: UUID
-    inventory_id: UUID
     movement_type: str
+    source: str
     quantity: int
+    stock_after: Optional[int] = Field(description="Sisa stok setelah catatan ini; null untuk catatan lama")
     reason: str
-    reference_id: Optional[UUID]
-    performed_by: Optional[UUID]
+    reference_id: Optional[UUID] = Field(description="Id transaksi kalau dari penjualan kasir")
     created_at: datetime
-    
+    product_id: UUID
+    product_name: str
+    product_sku: str
+    product_unit: Optional[str]
+    store_nbr: int
+    branch_name: str
+    performed_by: Optional[UUID]
+    performed_by_name: Optional[str]
+
     model_config = ConfigDict(from_attributes=True)
+
+
+class StockMovementTypeSummary(BaseModel):
+    movement_type: str
+    count: int
+    value: float = Field(description="Jumlah barang × harga modal sekarang, tanpa tanda minus")
+    without_cost: int = Field(description="Catatan yang barangnya belum punya harga modal, jadi tidak ikut di value")
+
+
+class StockMovementListResponse(BaseModel):
+    items: list[StockMovementResponse]
+    total: int = Field(description="Semua baris yang cocok, sebelum dibagi halaman")
+    summary: list[StockMovementTypeSummary] = Field(description="Per jenis; tidak terpengaruh filter jenis")

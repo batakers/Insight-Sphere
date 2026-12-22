@@ -27,7 +27,7 @@ from domains.branches.models import Branch
 from domains.dataset.models import Store
 from domains.identity import service as identity_service
 from domains.identity.models import User
-from domains.inventory.models import Inventory, Product
+from domains.inventory.models import Inventory, Product, StockMovement
 from domains.observability.models import AuditEvent
 from domains.sales import service as sales_service
 from domains.sales.models import Transaction, TransactionItem
@@ -844,3 +844,48 @@ def test_batch_sync_fails_a_reused_client_txn_id_with_another_sale(checkout_clie
     assert failed[0]["error_code"] == REUSED_CODE
     assert _transaction_count(session_factory) == 1
     assert _stock(session_factory, product_id) == (8, 2)
+
+
+# --- Setiap penjualan tercatat di stock_movements (SPEC 4.6) ---
+
+
+def _movements(session_factory):
+    with session_factory() as db:
+        return db.query(StockMovement).order_by(StockMovement.quantity).all()
+
+
+def test_sale_writes_one_stock_record_per_item(checkout_client, session_factory):
+    pen = _add_product(session_factory, sku="MOVE-PEN", base_price=3_000, stock=10)
+    book = _add_product(session_factory, sku="MOVE-BOOK", base_price=5_000, stock=4)
+
+    response = checkout_client.post("/transactions/", json=_transaction([_item(pen, 3), _item(book, 4)]))
+
+    assert response.status_code == 201, response.text
+    rows = _movements(session_factory)
+    assert [(row.movement_type, row.quantity, row.stock_after, row.source) for row in rows] == [
+        ("OUT", -4, 0, "cashier"),
+        ("OUT", -3, 7, "cashier"),
+    ]
+    assert {str(row.reference_id) for row in rows} == {response.json()["id"]}
+    assert {row.performed_by for row in rows} == {_user_id(session_factory, CASHIER_USERNAME)}
+
+
+def test_resent_sale_does_not_write_stock_records_again(checkout_client, session_factory):
+    pen = _add_product(session_factory, sku="MOVE-ONCE", base_price=3_000, stock=10)
+    sale = _transaction([_item(pen, 3)], client_txn_id="move-once-1")
+
+    checkout_client.post("/transactions/", json=sale)
+    checkout_client.post("/transactions/", json=sale)
+
+    assert [row.quantity for row in _movements(session_factory)] == [-3]
+
+
+def test_failed_sale_leaves_no_stock_record(checkout_client, session_factory):
+    pen = _add_product(session_factory, sku="MOVE-OK", base_price=3_000, stock=10)
+    book = _add_product(session_factory, sku="MOVE-SHORT", base_price=5_000, stock=1)
+
+    response = checkout_client.post("/transactions/", json=_transaction([_item(pen, 3), _item(book, 2)]))
+
+    assert response.status_code == 409, response.text
+    assert _movements(session_factory) == []
+    assert _stock(session_factory, pen) == (10, 1)

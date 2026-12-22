@@ -76,9 +76,9 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 | Buka dan tutup shift | Bug | API ada, layar belum ada (T2-12) |
 | Shift & kas | Bug | Selisih belum menghitung penjualan tunai (T2-10), rincian dan kas kecil (T2-14) |
 | Riwayat Transaksi | Sebagian | Rincian barang (T2-16), cetak ulang struk (T2-17) |
-| Inventaris: daftar stok | Jalan | Pergerakan terakhir di panel (T2-05) |
+| Inventaris: daftar stok | Jalan | Saran restok di panel (T6-01) |
 | Tambah dan ubah barang | Bug | Stok awal gagal disimpan, harga modal ditimpa 80% harga jual. Tidak tampil (T2-06) |
-| Pergerakan Stok | Mockup | API daftar belum ada, API catat belum aman (T2-01 sampai T2-04) |
+| Pergerakan Stok | Jalan | Transfer dan Opname (Tahap 3) |
 | Opname, transfer, impor Excel, ekspor barang | Belum ada | Tahap 3 |
 | Pengguna | Sebagian | Undangan (T2-20), terakhir masuk dan tanda terkunci (T2-22) |
 | Cabang | Sebagian | Halaman sendiri (T2-24), pilihan cabang di sidebar (T2-25) |
@@ -153,6 +153,9 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 ### 4.6 Stok
 
 - Setiap perubahan stok menghasilkan catatan di `stock_movements`. Catatan itu tidak diubah atau dihapus.
+- Setiap catatan menyimpan sisa stok, sumbernya (staf atau kasir), dan akun yang mencatat. Penjualan kasir menghasilkan catatan `OUT` dalam penyimpanan yang sama dengan transaksinya.
+- Yang boleh mencatat pergerakan dan melihat daftarnya hanya admin, pemilik, dan manajer stok (cabangnya sendiri).
+- Pengguna mengisi jumlah tanpa tanda, dan server yang menentukan tambah atau kurang dari jenisnya. Pemakaian dan rusak yang melebihi stok ditolak.
 - Jenisnya: `IN` menambah, `OUT` dan `WASTE` mengurangi, `ADJUSTMENT` menetapkan jumlah baru.
 - Stock opname dicatat sebagai `ADJUSTMENT`. Transfer dicatat sebagai `OUT` dan `IN` dalam satu penyimpanan.
 - Status stok satu barang di satu cabang (R8) memakai satu aturan di semua layar dan di backend (`determine_stock_status`, ringkasan stok):
