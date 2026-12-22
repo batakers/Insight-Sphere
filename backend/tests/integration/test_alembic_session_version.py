@@ -10,13 +10,13 @@ from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.exc import IntegrityError
 
 from tests.integration.test_alembic_upgrade import (  # noqa: F401  (fixture)
+    HEAD_REVISION,
     _alembic,
     _assert_ok,
     _insert,
     fresh_alembic_database,
 )
 
-REVISION = "d9e8f7a6b5c4"
 # Revisi PR keamanan #23 (indeks login_activities); revisi R9 ada di atasnya.
 PREVIOUS = "b8c9d0e1f2a3"
 
@@ -49,7 +49,7 @@ def test_session_version_migration_upgrades_downgrades_and_upgrades_again(fresh_
     engine = create_engine(fresh_alembic_database, pool_pre_ping=True)
     try:
         with engine.connect() as conn:
-            assert _version(conn) == REVISION
+            assert _version(conn) == HEAD_REVISION
             assert {"token_version", "last_totp_step"} <= _user_columns(conn)
             assert _has_email_index(conn)
 
@@ -61,7 +61,7 @@ def test_session_version_migration_upgrades_downgrades_and_upgrades_again(fresh_
 
         _assert_ok(_alembic(fresh_alembic_database, "upgrade", "head"))
         with engine.connect() as conn:
-            assert _version(conn) == REVISION
+            assert _version(conn) == HEAD_REVISION
             assert {"token_version", "last_totp_step"} <= _user_columns(conn)
             assert _has_email_index(conn)
     finally:

@@ -13,19 +13,27 @@ from uuid import UUID
 from core import clock
 from core.clock import now_wib
 from domains.sales.models import Transaction
+from domains.sales import discounts
 from domains.sales import repository as sales_repo
+from domains.sales.pricing import PricedItem, price_sale
 from domains.identity.constants import ADMIN_OWNER_ROLES
+from domains.identity.models import User
 from domains.sales.exceptions import (
     BranchInactiveError,
     BranchMismatchError,
     CheckoutError,
     ClientTxnIdReusedError,
+    DiscountApprovalInvalidError,
+    DiscountEmptyError,
+    DiscountOfflineError,
     InsufficientStockError,
     ProductUnavailableError,
     StockVersionConflictError,
     StoreAccessDeniedError,
 )
 from domains.sales.schemas import (
+    DiscountApprovalRequest,
+    DiscountedItem,
     TransactionCreate,
     TransactionBatchCreate,
     TransactionItemCreate,
@@ -40,11 +48,32 @@ from domains.dataset.models import Store
 
 @dataclass(frozen=True)
 class CheckoutActor:
-    """Pengguna yang login dan mencatat transaksi: `user_id` dari tabel users, `role` dan `store_nbr` dari JWT."""
+    """
+    Pengguna yang login dan mencatat transaksi: `user_id` dari tabel users, `role` dan
+    `store_nbr` dari JWT. `user` (baris tabel users) menentukan boleh tidaknya memberi
+    diskon; tanpa `user`, diskon selalu butuh persetujuan.
+    """
 
     user_id: UUID
     role: Optional[str]
     store_nbr: Optional[int]
+    user: Optional[User] = None
+
+
+def authorize_store(store_nbr: Optional[int], actor: CheckoutActor) -> Optional[int]:
+    """
+    Cabang penjualan untuk `actor`. Selain admin/owner hanya boleh tokonya sendiri, sama
+    seperti `require_store_access`; `store_nbr` yang kosong diisi toko pengguna.
+    """
+    if actor.role in ADMIN_OWNER_ROLES:
+        return store_nbr
+    if store_nbr is None:
+        store_nbr = actor.store_nbr
+    if actor.store_nbr is None or store_nbr != actor.store_nbr:
+        raise StoreAccessDeniedError(
+            "Akses Ditolak. Anda hanya bisa mencatat transaksi untuk cabang (store) Anda sendiri."
+        )
+    return store_nbr
 
 
 def authorize_checkout(transaction_data: TransactionCreate, actor: CheckoutActor) -> TransactionCreate:
@@ -52,18 +81,20 @@ def authorize_checkout(transaction_data: TransactionCreate, actor: CheckoutActor
     Terapkan identitas pengguna yang login ke transaksi (salinan, bukan mutasi):
 
     - `cashier_id` selalu pengguna yang login; nilai kiriman client diabaikan.
-    - Selain admin/owner hanya boleh mencatat untuk tokonya sendiri, sama seperti
-      `require_store_access`. `store_nbr` yang kosong diisi toko pengguna.
+    - Cabangnya dibatasi `authorize_store`.
     """
-    store_nbr = transaction_data.store_nbr
-    if actor.role not in ADMIN_OWNER_ROLES:
-        if store_nbr is None:
-            store_nbr = actor.store_nbr
-        if actor.store_nbr is None or store_nbr != actor.store_nbr:
-            raise StoreAccessDeniedError(
-                "Akses Ditolak. Anda hanya bisa mencatat transaksi untuk cabang (store) Anda sendiri."
-            )
+    store_nbr = authorize_store(transaction_data.store_nbr, actor)
     return transaction_data.model_copy(update={"cashier_id": actor.user_id, "store_nbr": store_nbr})
+
+
+def require_open_branch(db: Session, store_nbr: int):
+    """Cabang `store_nbr` yang ada dan aktif, dari tabel `branches`."""
+    branch = branch_repo.get_branch_by_store_nbr(db, store_nbr)
+    if branch is None:
+        raise ValueError(f"Store number {store_nbr} not found.")
+    if not branch.is_active:
+        raise BranchInactiveError(f"Branch {store_nbr} is inactive.", store_nbr=store_nbr)
+    return branch
 
 
 def resolve_branch(db: Session, transaction_data: TransactionCreate) -> TransactionCreate:
@@ -86,27 +117,14 @@ def resolve_branch(db: Session, transaction_data: TransactionCreate) -> Transact
         if store_nbr is None:
             raise ValueError(f"Branch {branch_id} not found.")
 
-    branch = branch_repo.get_branch_by_store_nbr(db, store_nbr)
-    if branch is None:
-        raise ValueError(f"Store number {store_nbr} not found.")
-    if not branch.is_active:
-        raise BranchInactiveError(f"Branch {store_nbr} is inactive.", store_nbr=store_nbr)
+    branch = require_open_branch(db, store_nbr)
     legacy_store_id = db.query(Store.id).filter(Store.store_nbr == store_nbr).scalar()
     if branch_id is not None and branch_id not in {branch.id, legacy_store_id}:
         raise BranchMismatchError(f"branch_id {branch_id} is not the branch of store {store_nbr}.")
     return transaction_data.model_copy(update={"store_nbr": store_nbr, "branch_id": legacy_store_id})
 
 
-@dataclass(frozen=True)
-class PricedItem:
-    """Item keranjang dengan harga satuan dari tabel `products` (bukan dari client)."""
-
-    product_id: UUID
-    quantity: int
-    unit_price: float
-
-
-def price_items(db: Session, items: Iterable[TransactionItemCreate]) -> list[PricedItem]:
+def price_items(db: Session, items: Iterable[DiscountedItem]) -> list[PricedItem]:
     """
     Tetapkan harga tiap item dari database. `unit_price_at_time` kiriman client
     diabaikan, jadi harga tidak bisa dimanipulasi dari kasir.
@@ -121,13 +139,15 @@ def price_items(db: Session, items: Iterable[TransactionItemCreate]) -> list[Pri
                 f"Product {item.product_id} is not available for sale.",
                 product_id=str(item.product_id),
             )
-        priced.append(PricedItem(product_id=item.product_id, quantity=item.quantity, unit_price=product.pos_price))
+        priced.append(
+            PricedItem(
+                product_id=item.product_id,
+                quantity=item.quantity,
+                unit_price=product.pos_price,
+                discount_pct=item.discount_pct,
+            )
+        )
     return priced
-
-
-def calculate_total_amount(items: Iterable[PricedItem]) -> float:
-    """Hitung total di sisi server dari harga database."""
-    return sum(item.quantity * item.unit_price for item in items)
 
 
 def deduct_item_stock(db: Session, item: TransactionItemCreate, store_nbr: Optional[int]) -> None:
@@ -154,25 +174,16 @@ def deduct_item_stock(db: Session, item: TransactionItemCreate, store_nbr: Optio
     )
 
 
-def _sale_lines(items: Iterable) -> dict[str, int]:
-    """Jumlah per produk; baris yang sama dipecah atau digabung dianggap sama."""
-    lines: dict[str, int] = {}
-    for item in items:
-        key = str(item.product_id)
-        lines[key] = lines.get(key, 0) + item.quantity
-    return lines
-
-
 def is_same_sale(stored: Transaction, transaction_data: TransactionCreate) -> bool:
     """
-    Kiriman ulang dianggap penjualan yang sama kalau cabang, metode bayar, dan
-    jumlah per produk sama. Harga dan versi stok tidak dibandingkan: harga
-    selalu dari server, dan versi stok berubah setelah penjualan pertama.
+    Kiriman ulang dianggap penjualan yang sama kalau cabang, metode bayar, serta
+    jumlah dan persen diskon per produk sama. Harga dan versi stok tidak dibandingkan:
+    harga selalu dari server, dan versi stok berubah setelah penjualan pertama.
     """
     return (
         stored.store_nbr == transaction_data.store_nbr
         and stored.payment_method == transaction_data.payment_method
-        and _sale_lines(stored.items) == _sale_lines(transaction_data.items)
+        and discounts.cart_snapshot(stored) == discounts.cart_snapshot(transaction_data)
     )
 
 
@@ -210,10 +221,10 @@ def create_single_transaction(db: Session, transaction_data: TransactionCreate, 
     """
     # Checkout biasa: jam ditentukan server, bukan jam perangkat kasir.
     transaction_data = stamp_time(transaction_data, now_wib())
-    return _create_authorized_transaction(db, authorize_checkout(transaction_data, actor))
+    return _create_authorized_transaction(db, authorize_checkout(transaction_data, actor), actor)
 
 
-def _create_authorized_transaction(db: Session, transaction_data: TransactionCreate):
+def _create_authorized_transaction(db: Session, transaction_data: TransactionCreate, actor: CheckoutActor):
     """Buat transaksi yang sudah melewati `authorize_checkout`."""
     # 1. Cabang transaksi dari tabel branches; tolak branch_id milik toko lain
     transaction_data = resolve_branch(db, transaction_data)
@@ -224,21 +235,87 @@ def _create_authorized_transaction(db: Session, transaction_data: TransactionCre
     if existing:
         return existing
 
-    # 3. ATOMIC PROCESS: stock deduction + transaction creation share one session.
-    # Repository commit persists both operations together. Kalau satu item gagal,
-    # rollback membatalkan pengurangan stok item sebelumnya di transaksi ini.
+    # 3. ATOMIC PROCESS: persetujuan diskon, stok, dan transaksi memakai satu session.
+    # Repository commit persists all of them together. Kalau satu item gagal, rollback
+    # membatalkan pengurangan stok item sebelumnya, dan kode persetujuan bisa dipakai lagi.
     try:
-        priced_items = price_items(db, transaction_data.items)
+        sale = price_sale(price_items(db, transaction_data.items), transaction_data.discount_pct)
+        grant = discounts.authorize_discount(db, transaction_data, sale, actor.user)
 
         for item in transaction_data.items:
             deduct_item_stock(db, item, transaction_data.store_nbr)
 
-        total = calculate_total_amount(priced_items)
-
-        return sales_repo.create_transaction(db, transaction_data, total, priced_items)
+        return sales_repo.create_transaction(
+            db,
+            transaction_data,
+            sale,
+            discount_approved_by=grant.approved_by if grant else None,
+            discount_approval_id=grant.approval_id if grant else None,
+        )
+    except (DiscountApprovalInvalidError, StockVersionConflictError, InsufficientStockError):
+        db.rollback()
+        # Kiriman ulang yang tiba saat kiriman pertama masih diproses: kode dan stoknya sudah
+        # dipakai oleh penjualan ini sendiri. Jawab dengan penjualan yang tercatat; kalau
+        # dijawab gagal, kasir akan mencatat penjualan kedua.
+        existing = find_recorded_sale(db, transaction_data)
+        if existing:
+            return existing
+        raise
     except Exception:
         db.rollback()
         raise
+
+
+def request_discount_approval(
+    db: Session,
+    request: DiscountApprovalRequest,
+    actor: CheckoutActor,
+    *,
+    ip_address: Optional[str],
+    user_agent: Optional[str],
+) -> dict:
+    """
+    Atasan menyetujui diskon untuk keranjang `actor` (SPEC 4.1). Isi keranjang dan
+    cabangnya diperiksa sebelum PIN, jadi keranjang yang salah tidak memakan jatah
+    percobaan PIN. Mengembalikan kode sekali pakai dan angka yang akan dicatat server.
+    """
+    if not discounts.has_discount(request):
+        raise DiscountEmptyError("There is no discount to approve.")
+    store_nbr = authorize_store(request.store_nbr, actor)
+    if store_nbr is None:
+        raise ValueError("store_nbr is required.")
+    require_open_branch(db, store_nbr)
+    sale = price_sale(price_items(db, request.items), request.discount_pct)
+
+    approver = discounts.verify_approver(
+        db,
+        username=request.username,
+        pin=request.pin,
+        store_nbr=store_nbr,
+        cashier_id=actor.user_id,
+        ip_address=ip_address,
+        user_agent=user_agent,
+    )
+    code, approval = discounts.grant_approval(
+        db,
+        request=request,
+        sale=sale,
+        approver=approver,
+        cashier_id=actor.user_id,
+        store_nbr=store_nbr,
+        ip_address=ip_address,
+    )
+    return {
+        "approval_code": code,
+        "expires_at": approval.expires_at,
+        "expires_in_seconds": discounts.APPROVAL_SECONDS,
+        "approved_by": {"id": approver.id, "name": approver.full_name or approver.username, "role": approver.role},
+        "subtotal_amount": sale.subtotal_amount,
+        "discount_pct": sale.discount_pct,
+        "discount_amount": sale.discount_amount,
+        "total_amount": sale.total_amount,
+        "items": sale.lines,
+    }
 
 
 def sync_offline_transactions(db: Session, batch: TransactionBatchCreate, actor: CheckoutActor) -> dict:
@@ -269,7 +346,9 @@ def sync_offline_transactions(db: Session, batch: TransactionBatchCreate, actor:
                 })
                 continue
             
-            saved = _create_authorized_transaction(db, tx)
+            if discounts.has_discount(tx):
+                raise DiscountOfflineError("Offline sales cannot carry a discount.")
+            saved = _create_authorized_transaction(db, tx, actor)
             results["synced"] += 1
             results["details"].append({
                 "status": "success",

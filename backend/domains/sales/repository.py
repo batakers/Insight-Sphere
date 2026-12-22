@@ -3,10 +3,11 @@ Sales Repository — Data Access Layer.
 Hanya bertugas ngobrol dengan database. Tidak ada logika bisnis di sini.
 """
 from typing import Optional
-from datetime import date
+from datetime import date, datetime
 from uuid import UUID
 from sqlalchemy.orm import Session, selectinload
-from domains.sales.models import Transaction, TransactionItem
+from domains.sales.models import DiscountApproval, Transaction, TransactionItem
+from domains.sales.pricing import PricedSale
 from domains.observability.models import AuditEvent
 from domains.branches.models import Branch
 from domains.dataset.models import Store
@@ -29,7 +30,9 @@ def get_transactions_with_items(
     - date_from  : tanggal awal (inklusif)
     - date_to    : tanggal akhir (inklusif)
     """
-    q = db.query(Transaction).options(selectinload(Transaction.items))
+    q = db.query(Transaction).options(
+        selectinload(Transaction.items), selectinload(Transaction.discount_approver)
+    )
     if cashier_id is not None:
         q = q.filter(Transaction.cashier_id == cashier_id)
     if date_from is not None:
@@ -108,11 +111,65 @@ def _summary_bucket(value: date, group_by: str) -> str:
     return value.isoformat()
 
 
-def create_transaction(db: Session, transaction_data, total_amount: float, priced_items):
+def add_audit_event(db: Session, store_nbr: Optional[int], event_type: str, event_data: dict) -> None:
+    """Catat audit event di sesi ini. Pemanggil yang commit."""
+    db.add(AuditEvent(store_nbr=store_nbr, event_type=event_type, event_data=event_data))
+
+
+def add_discount_approval(db: Session, **values) -> DiscountApproval:
+    """Simpan persetujuan diskon di sesi ini (flush, supaya id-nya ada). Pemanggil yang commit."""
+    approval = DiscountApproval(**values)
+    db.add(approval)
+    db.flush()
+    return approval
+
+
+def _usable_approvals(db: Session, now: datetime):
+    return db.query(DiscountApproval).filter(
+        DiscountApproval.used_at.is_(None), DiscountApproval.expires_at > now
+    )
+
+
+def get_usable_approval(
+    db: Session, *, code_hash: str, cashier_id: UUID, store_nbr: int, now: datetime
+) -> Optional[DiscountApproval]:
+    """Persetujuan yang belum dipakai dan belum kedaluwarsa milik kasir dan cabang ini, atau None."""
+    return (
+        _usable_approvals(db, now)
+        .filter(
+            DiscountApproval.code_hash == code_hash,
+            DiscountApproval.cashier_id == cashier_id,
+            DiscountApproval.store_nbr == store_nbr,
+        )
+        .first()
+    )
+
+
+def claim_approval(db: Session, approval_id: UUID, now: datetime) -> bool:
     """
-    Menyimpan transaksi + items + audit event secara atomic.
-    total_amount dan harga per item (`priced_items`: product_id, quantity,
-    unit_price) sudah ditetapkan service layer dari database.
+    Tandai terpakai dalam satu UPDATE bersyarat, jadi dua penjualan serentak dengan kode
+    yang sama tidak mungkin sama-sama berhasil. False kalau sudah didahului.
+    """
+    claimed = (
+        _usable_approvals(db, now)
+        .filter(DiscountApproval.id == approval_id)
+        .update({"used_at": now}, synchronize_session=False)
+    )
+    return claimed > 0
+
+
+def create_transaction(
+    db: Session,
+    transaction_data,
+    sale: PricedSale,
+    discount_approved_by: Optional[UUID] = None,
+    discount_approval_id: Optional[UUID] = None,
+):
+    """
+    Menyimpan transaksi + items + audit event secara atomic. Harga, diskon, dan total
+    (`sale`) sudah ditetapkan service layer dari database. `discount_approval_id` adalah
+    persetujuan yang sudah ditandai terpakai di sesi yang sama; di sini dihubungkan ke
+    transaksinya.
     """
     try:
         db_transaction = Transaction(
@@ -120,7 +177,10 @@ def create_transaction(db: Session, transaction_data, total_amount: float, price
             store_nbr=transaction_data.store_nbr,
             date=transaction_data.date,
             time=transaction_data.time,
-            total_amount=total_amount,
+            discount_pct=sale.discount_pct,
+            discount_amount=sale.discount_amount,
+            total_amount=sale.total_amount,
+            discount_approved_by=discount_approved_by,
             payment_method=transaction_data.payment_method,
             cashier_id=getattr(transaction_data, "cashier_id", None),
             cash_session_id=getattr(transaction_data, "cash_session_id", None),
@@ -132,29 +192,34 @@ def create_transaction(db: Session, transaction_data, total_amount: float, price
         db_items = [
             TransactionItem(
                 transaction_id=db_transaction.id,
-                product_id=item.product_id,
-                quantity=item.quantity,
-                unit_price_at_time=item.unit_price,
-                subtotal=item.quantity * item.unit_price
+                product_id=line.product_id,
+                quantity=line.quantity,
+                unit_price_at_time=line.unit_price_at_time,
+                discount_pct=line.discount_pct,
+                discount_amount=line.discount_amount,
+                transaction_discount_amount=line.transaction_discount_amount,
+                subtotal=line.subtotal,
             )
-            for item in priced_items
+            for line in sale.lines
         ]
         db.add_all(db_items)
-        
-        audit_event = AuditEvent(
-            store_nbr=transaction_data.store_nbr,
-            event_type="TRANSACTION_CREATED",
-            event_data={
-                "store_nbr": transaction_data.store_nbr,
-                "branch_id": str(transaction_data.branch_id) if transaction_data.branch_id else None,
-                "total_amount": total_amount,
-                "items_count": len(priced_items),
-                "payment_method": transaction_data.payment_method,
-                "client_txn_id": getattr(transaction_data, "client_txn_id", None)
-            }
-        )
-        db.add(audit_event)
-        
+
+        if discount_approval_id is not None:
+            db.query(DiscountApproval).filter(DiscountApproval.id == discount_approval_id).update(
+                {"transaction_id": db_transaction.id}, synchronize_session=False
+            )
+
+        add_audit_event(db, transaction_data.store_nbr, "TRANSACTION_CREATED", {
+            "store_nbr": transaction_data.store_nbr,
+            "branch_id": str(transaction_data.branch_id) if transaction_data.branch_id else None,
+            "total_amount": sale.total_amount,
+            "discount_amount": sale.discount_amount,
+            "discount_approved_by": str(discount_approved_by) if discount_approved_by else None,
+            "items_count": len(sale.lines),
+            "payment_method": transaction_data.payment_method,
+            "client_txn_id": getattr(transaction_data, "client_txn_id", None),
+        })
+
         db.commit()
         db.refresh(db_transaction)
         return db_transaction

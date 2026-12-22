@@ -4,11 +4,13 @@ Kurus dan bersih: hanya menerima request, delegasi ke service, kembalikan respon
 """
 from datetime import date
 from uuid import UUID
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy.orm import Session
 from typing import List, Optional
 
+from core.client_ip import client_ip
 from core.database import get_db
+from core.rate_limit import limiter
 from core.security import (
     get_current_user,
     get_current_user_payload,
@@ -19,6 +21,8 @@ from core.security import (
 from domains.identity.models import User
 from domains.sales.schemas import (
     CheckoutResponse,
+    DiscountApprovalRequest,
+    DiscountApprovalResponse,
     TransactionCreate,
     TransactionResponse,
     TransactionBatchCreate,
@@ -47,7 +51,12 @@ def get_checkout_actor(
         user_id=current_user.id,
         role=payload.get("role"),
         store_nbr=int(store_nbr) if store_nbr is not None else None,
+        user=current_user,
     )
+
+
+def _checkout_http_error(error: CheckoutError) -> HTTPException:
+    return HTTPException(status_code=error.status_code, detail=error.to_detail(), headers=error.headers)
 
 
 @router.post("/", response_model=CheckoutResponse, status_code=201)
@@ -60,16 +69,45 @@ def create_transaction(
     Endpoint Kasir:
     Mencatat totalan keranjang transaksi baru. Memfilter input kotor via Pydantic Data Contracts.
     `cashier_id` diambil dari user yang login; kasir hanya boleh mencatat untuk tokonya sendiri (403).
+    Diskon dikirim sebagai persen (`discount_pct` per barang dan per transaksi) dan nilainya dihitung
+    server. Diskon dari kasir wajib membawa `discount_approval_code` (lihat `/discount-approvals`).
     """
     try:
         return sales_service.create_single_transaction(db, transaction, actor)
     except CheckoutError as e:
         # 409 STOK_TIDAK_CUKUP / STOK_CONFLICT, 403 AKSES_TOKO_DITOLAK, 400 lainnya; lihat `detail.code`.
-        raise HTTPException(status_code=e.status_code, detail=e.to_detail())
+        raise _checkout_http_error(e)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception:
         raise HTTPException(status_code=500, detail="Internal Server Error during checkout.")
+
+
+@router.post("/discount-approvals", response_model=DiscountApprovalResponse, status_code=201)
+@limiter.limit("5/minute")
+def approve_discount(
+    request: Request,
+    approval: DiscountApprovalRequest,
+    db: Session = Depends(get_db),
+    actor: sales_service.CheckoutActor = Depends(get_checkout_actor),
+):
+    """
+    Persetujuan diskon di layar kasir (SPEC 4.1): atasan memasukkan username dan PIN-nya,
+    kasir tetap yang login. Kodenya berlaku 5 menit, sekali pakai, dan hanya untuk kasir,
+    cabang, dan isi keranjang ini. Angka di jawaban sama dengan yang akan dicatat.
+
+    PIN salah dijawab 403 (`PENYETUJU_DITOLAK`), bukan 401, supaya kasir tidak ikut keluar.
+    Dibatasi 5 kali per menit per IP, dan 10 PIN salah per username dalam 15 menit
+    (`PENYETUJU_TERKUNCI`, hitungan yang sama dengan halaman Masuk).
+    """
+    try:
+        return sales_service.request_discount_approval(
+            db, approval, actor, ip_address=client_ip(request), user_agent=request.headers.get("user-agent")
+        )
+    except CheckoutError as e:
+        raise _checkout_http_error(e)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
 
 
 @router.post("/batch", status_code=207)
@@ -82,7 +120,8 @@ def sync_offline_transactions(
     Offline Sync Endpoint:
     Menerima tumpukan keranjang transaksi dari browser kasir yang sempat mati internet.
     Aturan login dan toko sama dengan `POST /transactions/`; transaksi untuk toko lain
-    gagal sendiri (`error_code` AKSES_TOKO_DITOLAK) tanpa menghentikan batch.
+    gagal sendiri (`error_code` AKSES_TOKO_DITOLAK) tanpa menghentikan batch. Transaksi
+    berdiskon ditolak (`DISKON_BUTUH_KONEKSI`).
     """
     return sales_service.sync_offline_transactions(db, batch, actor)
 

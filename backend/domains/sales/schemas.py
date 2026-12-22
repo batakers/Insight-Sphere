@@ -1,16 +1,43 @@
 """
 Sales Domain Schemas — Kontrak validasi data transaksi.
 """
-from pydantic import BaseModel, ConfigDict, Field, field_validator
-from typing import List, Optional
-from datetime import date, time
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator
+from typing import Annotated, List, Optional
+from datetime import date, datetime, time
 from datetime import date as DateValue, time as TimeValue
 from uuid import UUID
 
 
-class TransactionItemCreate(BaseModel):
+def _at_most_two_decimals(value: float) -> float:
+    if round(value, 2) != value:
+        raise ValueError("percent can have at most 2 decimals")
+    return value
+
+
+# Batas wajar satu baris penjualan; di atasnya pasti salah ketik (dan melebihi kolom Integer).
+MAX_QUANTITY = 1_000_000
+
+DiscountPct = Annotated[
+    float, Field(ge=0, le=100, allow_inf_nan=False), AfterValidator(_at_most_two_decimals)
+]
+
+
+class DiscountedItem(BaseModel):
+    """Barang, jumlah, dan persen diskonnya: bagian keranjang yang disetujui atasan."""
+
     product_id: UUID
-    quantity: int
+    quantity: int = Field(..., le=MAX_QUANTITY)
+    discount_pct: DiscountPct = Field(0, description="Persen diskon barang ini (0-100, paling banyak 2 desimal).")
+
+    @field_validator('quantity')
+    @classmethod
+    def validate_quantity(cls, v: int) -> int:
+        if v <= 0:
+            raise ValueError('quantity must be greater than 0')
+        return v
+
+
+class TransactionItemCreate(DiscountedItem):
     unit_price_at_time: float = Field(
         ...,
         description="Harga yang dilihat kasir. Hanya informasi: server memakai harga dari tabel products.",
@@ -27,13 +54,6 @@ class TransactionItemCreate(BaseModel):
         }
     )
 
-    @field_validator('quantity')
-    @classmethod
-    def validate_quantity(cls, v: int) -> int:
-        if v <= 0:
-            raise ValueError('quantity must be greater than 0')
-        return v
-    
     @field_validator('unit_price_at_time')
     @classmethod
     def validate_unit_price(cls, v: float) -> float:
@@ -57,6 +77,14 @@ class TransactionCreate(BaseModel):
         default=None,
         max_length=64,
         description="Client-generated UUID for idempotent offline sync. Prevent duplicate on retry.",
+    )
+    discount_pct: DiscountPct = Field(
+        0, description="Persen diskon transaksi, dihitung dari sisa setelah diskon per barang."
+    )
+    discount_approval_code: Optional[str] = Field(
+        default=None,
+        max_length=128,
+        description="Kode dari POST /transactions/discount-approvals. Wajib kalau kasir mengirim diskon.",
     )
     items: List[TransactionItemCreate] = Field(..., min_length=1)
 
@@ -86,7 +114,12 @@ class TransactionResponse(BaseModel):
     branch_id: Optional[UUID] = None  # stores.id lama; NULL untuk cabang tanpa baris stores (dihapus di PR 2d)
     date: date
     time: time
-    total_amount: float
+    subtotal_amount: float = Field(description="Sebelum diskon.")
+    discount_pct: float = Field(description="Persen diskon transaksi.")
+    discount_amount: float = Field(description="Semua diskon: per barang + transaksi.")
+    total_amount: float = Field(description="Yang dibayar: subtotal_amount - discount_amount.")
+    discount_approved_by: UUID | None = None
+    discount_approved_by_name: str | None = None
     payment_method: str
     cashier_id: UUID | None
     cash_session_id: UUID | None
@@ -99,13 +132,60 @@ class TransactionItemResponse(BaseModel):
     product_id: UUID
     quantity: int
     unit_price_at_time: float
-    subtotal: float
+    discount_pct: float = Field(description="Persen diskon barang ini.")
+    discount_amount: float = Field(description="Nilai diskon barang ini.")
+    transaction_discount_amount: float = Field(description="Bagian baris ini dari diskon transaksi.")
+    subtotal: float = Field(description="Yang dibayar untuk baris ini, setelah kedua diskon.")
 
     model_config = ConfigDict(from_attributes=True)
 
 
 class CheckoutResponse(TransactionResponse):
     """Respons POST /transactions/: transaksi + barang yang tercatat (harga dari server)."""
+    items: List[TransactionItemResponse]
+
+
+class DiscountApprovalRequest(BaseModel):
+    """Atasan menyetujui diskon di layar kasir. PIN dicek sekali dan tidak disimpan."""
+
+    username: str = Field(..., min_length=1, max_length=150, description="Username atasan.")
+    pin: str = Field(..., min_length=1, max_length=64, description="PIN atasan.")
+    store_nbr: Optional[int] = Field(None, description="Cabang penjualan. Kosong = cabang pengguna yang login.")
+    discount_pct: DiscountPct = Field(0, description="Persen diskon transaksi.")
+    items: List[DiscountedItem] = Field(..., min_length=1, description="Seluruh isi keranjang.")
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "username": "pemilik",
+                "pin": "<PIN atasan>",
+                "store_nbr": 1,
+                "discount_pct": 5,
+                "items": [
+                    {"product_id": "123e4567-e89b-12d3-a456-426614174000", "quantity": 2, "discount_pct": 10}
+                ],
+            }
+        }
+    )
+
+
+class DiscountApprover(BaseModel):
+    id: UUID
+    name: str
+    role: str
+
+
+class DiscountApprovalResponse(BaseModel):
+    """Kode persetujuan, beserta angka yang akan dicatat server kalau keranjangnya tidak berubah."""
+
+    approval_code: str
+    expires_at: datetime
+    expires_in_seconds: int
+    approved_by: DiscountApprover
+    subtotal_amount: float
+    discount_pct: float
+    discount_amount: float
+    total_amount: float
     items: List[TransactionItemResponse]
 
 
