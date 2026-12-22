@@ -50,6 +50,8 @@ export function PaymentModal({ sale, store, onClose, returnFocusRef }: PaymentMo
     const labels: ReceiptLabels = {
       title: t("pos.receipt.title"),
       number: t("pos.receipt.number"),
+      subtotal: t("kasir.discount.subtotal"),
+      discount: t("kasir.discount.label"),
       total: t("pos.cart.total"),
       cash: t("pos.receipt.cash"),
       change: t("pos.receipt.change"),
@@ -123,8 +125,18 @@ export function PaymentModal({ sale, store, onClose, returnFocusRef }: PaymentMo
                   </span>
                 </div>
                 {headline.kind === "amount_due" && <p className={KASIR.success.hint}>{t("kasir.success.amount_due_hint")}</p>}
-                {headline.kind !== "total" && (
+                {sale.discount && (
                   <div className={cn(KASIR.success.row, KASIR.success.rowFirst)}>
+                    <span className={KASIR.success.rowLabel}>
+                      {sale.discount.approvedBy
+                        ? t("kasir.success.discount_by", { name: sale.discount.approvedBy })
+                        : t("kasir.discount.label")}
+                    </span>
+                    <span className={KASIR.success.rowValue}>{formatRupiah(-sale.discount.amount)}</span>
+                  </div>
+                )}
+                {headline.kind !== "total" && (
+                  <div className={cn(KASIR.success.row, !sale.discount && KASIR.success.rowFirst)}>
                     <span className={KASIR.success.rowLabel}>{t("kasir.success.total")}</span>
                     <span className={KASIR.success.rowValue}>{formatRupiah(sale.total)}</span>
                   </div>
@@ -135,7 +147,7 @@ export function PaymentModal({ sale, store, onClose, returnFocusRef }: PaymentMo
                     <span className={KASIR.success.rowValue}>{formatRupiah(sale.cash.received)}</span>
                   </div>
                 ) : (
-                  <div className={cn(KASIR.success.row, KASIR.success.rowFirst)}>
+                  <div className={cn(KASIR.success.row, !sale.discount && KASIR.success.rowFirst)}>
                     <span className={KASIR.success.rowLabel}>{t("kasir.success.method")}</span>
                     <span>{t("kasir.success.qris_paid")}</span>
                   </div>

@@ -15,6 +15,10 @@ export interface ReceiptLabels {
   title: string;
   /** Awalan nomor transaksi ("No."). */
   number: string;
+  /** Jumlah sebelum diskon pesanan. */
+  subtotal: string;
+  /** Diikuti persennya: "Diskon 10%". */
+  discount: string;
   total: string;
   cash: string;
   change: string;
@@ -101,6 +105,34 @@ function summaryRow(label: string, value: string, extraClass = ""): string {
   return `<div class="row${extraClass}"><span>${escapeHtml(label)}</span><span class="num">${escapeHtml(value)}</span></div>`;
 }
 
+/** "Diskon 12,5%  -4.450", tanpa awalan "Rp " seperti baris barang. */
+function discountRow(
+  pct: number,
+  amount: number,
+  labels: ReceiptLabels,
+  locale: ReceiptLocale,
+  formatMoney: MoneyFormatter,
+): string {
+  const percent = pct.toLocaleString(locale, { maximumFractionDigits: 2 });
+  return summaryRow(`${labels.discount} ${percent}%`, formatMoney(-amount, { noPrefix: true }));
+}
+
+/** Subtotal dan diskon pesanan. Diskon per barang sudah tercetak di bawah barangnya. */
+function orderDiscountRows(
+  sale: CompletedSale,
+  labels: ReceiptLabels,
+  locale: ReceiptLocale,
+  formatMoney: MoneyFormatter,
+): string {
+  if (!sale.discount || sale.discount.orderAmount <= 0) return "";
+  const { orderPct, orderAmount } = sale.discount;
+  return (
+    `<div class="divider"></div>` +
+    summaryRow(labels.subtotal, formatMoney(sale.total + orderAmount, { noPrefix: true })) +
+    discountRow(orderPct, orderAmount, labels, locale, formatMoney)
+  );
+}
+
 function paymentRows(sale: CompletedSale, labels: ReceiptLabels, formatMoney: MoneyFormatter): string {
   if (!sale.cash) {
     return summaryRow("QRIS", labels.paid);
@@ -145,7 +177,7 @@ export function buildReceiptHtml(
   const itemRows = sale.lines
     .map((line) => {
       const calc = `${line.quantity} x ${formatMoney(line.price, { noPrefix: true })}`;
-      return `<div class="item"><div class="name">${escapeHtml(line.name)}</div><div class="row"><span class="calc">${escapeHtml(calc)}</span><span class="num">${escapeHtml(formatMoney(line.lineTotal, { noPrefix: true }))}</span></div></div>`;
+      return `<div class="item"><div class="name">${escapeHtml(line.name)}</div><div class="row"><span class="calc">${escapeHtml(calc)}</span><span class="num">${escapeHtml(formatMoney(line.lineTotal, { noPrefix: true }))}</span></div>${line.discount ? discountRow(line.discount.pct, line.discount.amount, labels, locale, formatMoney) : ""}</div>`;
     })
     .join("");
 
@@ -173,6 +205,7 @@ ${centerLine(store.branchName)}
 <p class="center">${escapeHtml(labels.number)} ${escapeHtml(transactionNumber(sale.transactionId))}</p>
 <div class="divider"></div>
 <div class="items">${itemRows}</div>
+${orderDiscountRows(sale, labels, locale, formatMoney)}
 ${summaryRow(labels.total, formatMoney(sale.total), " total")}
 ${paymentRows(sale, labels, formatMoney)}
 <div class="footer"><div class="divider"></div><p>${escapeHtml(labels.thanks)}</p>${madeWithRitma(labels)}</div>

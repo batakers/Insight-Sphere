@@ -11,6 +11,7 @@ import { hasRole } from "@/app/domain/constants";
 import { routes } from "@/app/routes";
 import { useProducts } from "@/app/hooks/useProducts";
 import { useCart } from "@/app/hooks/useCart";
+import { useCartDiscount } from "@/app/hooks/useCartDiscount";
 import { useCheckout, type CheckoutFailure } from "@/app/hooks/useCheckout";
 import { useBranchName } from "@/app/hooks/useBranchName";
 import { useOnlineStatus } from "@/app/hooks/useOnlineStatus";
@@ -25,10 +26,22 @@ import { SIZE } from "@/app/lib/spacing";
 import { cn } from "@/app/lib/utils";
 import { getMobileCartBarState } from "@/app/lib/pos-mobile-cart";
 import { findScanMatch, productCardState } from "@/app/lib/pos-catalog";
+import {
+  applyApproval,
+  applyOwnDiscount,
+  approvalRequest,
+  canGiveDiscount,
+  classifyApprovalError,
+  draftPcts,
+  EMPTY_DRAFT,
+  type ApprovalError,
+  type DiscountDraft,
+} from "@/app/lib/pos-discount";
 import { payBlockReason } from "@/app/lib/pos-payment";
 import { pendingNotice, saleFingerprint } from "@/app/lib/pos-pending-checkout";
 import { buildCompletedSale, type CompletedSale } from "@/app/lib/pos-completed-sale";
 import type { ReceiptStore } from "@/app/lib/pos-receipt";
+import { transactionService } from "@/app/services/transactionService";
 
 /** Kerangka abu seukuran panel pesanan, selama panelnya dimuat. */
 function PosPanelSkeleton() {
@@ -90,6 +103,11 @@ const PaymentModal = dynamic(
   { ssr: false, loading: () => <PosModalSkeleton /> }
 );
 
+const DiscountDialog = dynamic(
+  () => import("@/app/components/pos/DiscountDialog").then((mod) => mod.DiscountDialog),
+  { ssr: false, loading: () => <PosModalSkeleton /> }
+);
+
 const EMPTY_PAYMENT: PaymentDraft = { method: "CASH", cashReceived: 0 };
 
 /** Riwayat transaksi mengikuti aturan peran di routes.tsx. */
@@ -113,6 +131,9 @@ function cartKey(items: { product_id: string; quantity: number }[]): string {
  * berfungsi (SPEC 4.10; Tahap 3 dan 4). Chip shift juga belum, karena
  * penjualan belum terhubung ke shift (Tahap 1).
  *
+ * Diskon dari kasir butuh username dan PIN atasan (papan "MintaDiskon"). Kode
+ * persetujuannya terikat ke isi keranjang; lihat useCartDiscount.
+ *
  * Hasil bayar yang belum pasti tetap ditandai di dekat Bayar sampai server
  * menjawab (lihat pos-pending-checkout), walau pesanan diubah.
  */
@@ -132,6 +153,7 @@ export function KasirPage() {
     searchInCache,
   } = useProducts(storeNbr ?? undefined);
   const cart = useCart();
+  const cartDiscount = useCartDiscount(cart.items);
   const checkout = useCheckout();
   const branchName = useBranchName(storeNbr);
   const { syncWithProducts } = cart;
@@ -149,6 +171,9 @@ export function KasirPage() {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [focusCashSignal, setFocusCashSignal] = useState(0);
   const [showCashHint, setShowCashHint] = useState(false);
+  const [discountOpen, setDiscountOpen] = useState(false);
+  /** Naik setiap dialog diskon ditutup, supaya jawaban yang datang terlambat tidak dipakai. */
+  const discountRequest = useRef(0);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   const displayProducts = useMemo(
@@ -159,18 +184,23 @@ export function KasirPage() {
     () => new Map(cart.items.map((item) => [item.product_id, item.quantity])),
     [cart.items],
   );
+  const discount = cartDiscount.discount;
+  const summary = discount
+    ? { ...cart.summary, discount: discount.amount, total: discount.total }
+    : cart.summary;
+  const discountNeedsApproval = !canGiveDiscount(role);
   const currentCart = cartKey(cart.items);
   const visibleFailure = failure && failure.cart === currentCart ? failure.view : null;
-  const notice = pendingNotice(checkout.pending, saleFingerprint(cart.items, payment.method));
+  const notice = pendingNotice(checkout.pending, saleFingerprint(cart.items, payment.method, discount?.pcts));
   const historyHref =
     HISTORY_ROUTE && (!HISTORY_ROUTE.allowedRoles || hasRole(HISTORY_ROUTE.allowedRoles, role))
       ? HISTORY_ROUTE.path
       : null;
-  const mobileCartState = getMobileCartBarState(cart.summary);
+  const mobileCartState = getMobileCartBarState(summary);
   const blocked = payBlockReason({
-    itemCount: cart.summary.itemCount,
+    itemCount: summary.itemCount,
     method: payment.method,
-    total: cart.summary.total,
+    total: summary.total,
     cashReceived: payment.cashReceived,
     submitting: checkout.isSubmitting,
   });
@@ -188,6 +218,8 @@ export function KasirPage() {
 
   const handlePay = async () => {
     if (blocked !== null || completedSale) return;
+    // Persetujuan yang baru saja lewat 5 menit: total berubah, jadi kasir melihatnya dulu.
+    if (cartDiscount.refresh() !== cartDiscount.state) return;
     // Salin sebelum checkout: processCheckout mengosongkan keranjang setelah berhasil.
     const sale = {
       items: cart.items,
@@ -196,7 +228,7 @@ export function KasirPage() {
     };
     const attempted = currentCart;
     setFailure(null);
-    const result = await checkout.processCheckout(sale.items, sale.method, cart.clearCart);
+    const result = await checkout.processCheckout(sale.items, sale.method, cart.clearCart, discount);
     if (!result) return;
     if (result.success) {
       setCompletedSale(buildCompletedSale(sale, result.data));
@@ -206,6 +238,48 @@ export function KasirPage() {
     } else if (result.outcome === "rejected") {
       // Hasil yang belum pasti dan id yang sudah tercatat tampil lewat `notice`.
       setFailure({ view: result.failure, cart: attempted });
+      if (result.kind === "discount_approval" || result.kind === "discount_mismatch") cartDiscount.reject();
+    }
+  };
+
+  const closeDiscount = () => {
+    discountRequest.current += 1;
+    setDiscountOpen(false);
+  };
+
+  const submitDiscount = async (
+    draft: DiscountDraft,
+    approver: { username: string; pin: string },
+  ): Promise<ApprovalError | null> => {
+    const { items } = cart;
+    const applied = (next: NonNullable<ReturnType<typeof applyOwnDiscount>>) => {
+      cartDiscount.apply(next);
+      setFailure(null);
+      closeDiscount();
+      return null;
+    };
+    if (!discountNeedsApproval) {
+      const own = applyOwnDiscount(items, draft);
+      return own ? applied(own) : "unknown";
+    }
+
+    const pcts = draftPcts(draft, items);
+    if (!pcts) return "unknown";
+    const request = discountRequest.current;
+    const requestedAt = Date.now();
+    try {
+      const response = await transactionService.requestDiscountApproval(
+        approvalRequest(items, pcts, { ...approver, storeNbr }),
+      );
+      if (request !== discountRequest.current) return null;
+      const result = applyApproval(items, draft, response, requestedAt);
+      if (result.kind === "applied") return applied(result.discount);
+      void refetch();
+      return result.kind;
+    } catch (error) {
+      const kind = classifyApprovalError(error);
+      if (kind === "product_unavailable") void refetch();
+      return kind;
     }
   };
 
@@ -220,6 +294,10 @@ export function KasirPage() {
   // F2 memindahkan fokus ke kolom uang dan menampilkan kekurangannya.
   const onShortcut = useEffectEvent((e: KeyboardEvent) => {
     if (completedSale) return;
+    if (discountOpen) {
+      if (e.key === "F1" || e.key === "F2") e.preventDefault();
+      return;
+    }
     if (e.key === "F1") {
       e.preventDefault();
       searchInputRef.current?.focus();
@@ -266,7 +344,12 @@ export function KasirPage() {
   };
 
   const panelProps = {
-    cart,
+    cart: { ...cart, summary },
+    discount: cartDiscount.state,
+    discountNeedsApproval,
+    onOpenDiscount: () => setDiscountOpen(true),
+    onRemoveDiscount: cartDiscount.remove,
+    online,
     products,
     payment,
     onPaymentChange: changePayment,
@@ -431,6 +514,23 @@ export function KasirPage() {
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>
+
+      {discountOpen && (
+        <DiscountDialog
+          items={cart.items}
+          initialDraft={
+            cartDiscount.state.status === "applied"
+              ? cartDiscount.state.discount.draft
+              : cartDiscount.state.status === "dropped"
+                ? cartDiscount.state.draft
+                : EMPTY_DRAFT
+          }
+          needsApproval={discountNeedsApproval}
+          cashierName={user?.name ?? null}
+          onSubmit={submitDiscount}
+          onClose={closeDiscount}
+        />
+      )}
 
       {completedSale && (
         <PaymentModal

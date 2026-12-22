@@ -152,6 +152,7 @@ const FAILURE_RESULTS: Readonly<Record<string, HistoryResult>> = {
   user_not_found: "unknown_user",
   change_password_invalid_pin: "wrong_pin",
   "2fa_setup_failed": "wrong_pin",
+  supervisor_approval_failed: "wrong_pin",
   email_reauth_failed: "wrong_pin_or_code",
   "2fa_disable_failed": "wrong_pin_or_code",
   too_many_attempts: "locked",

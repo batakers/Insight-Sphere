@@ -9,8 +9,10 @@ import {
   classifyCheckoutFailure,
   resolveCheckoutError,
   shouldUseDemoCheckoutFallback,
+  type CheckoutErrorKind,
 } from "@/app/lib/checkout-errors";
 import { cartSubtotal, hasTotalDrift } from "@/app/lib/cart-sync";
+import { withDiscountFields, type AppliedDiscount } from "@/app/lib/pos-discount";
 import type { PaymentMethod } from "@/app/lib/pos-payment";
 import {
   checkoutAttempt,
@@ -24,7 +26,7 @@ import {
   type PendingCheckout,
 } from "@/app/lib/pos-pending-checkout";
 import { transactionService } from "../services/transactionService";
-import { CartItem, StoreTransactionCreate, TransactionResponse } from "../types/pos";
+import { CartItem, TransactionResponse } from "../types/pos";
 import { inventoryStore } from "../stores/inventoryStore";
 
 /** Pesan gagal bayar untuk ditampilkan sekali, di dekat tombol Bayar. */
@@ -38,6 +40,7 @@ export type CheckoutResult =
   | {
       success: false;
       error: string;
+      kind: CheckoutErrorKind | "no_branch";
       failure: CheckoutFailure;
       /** "uncertain" dan "already_recorded" ditampilkan lewat `pending`, bukan sebagai pesan gagal. */
       outcome: Exclude<CheckoutOutcome, "success">;
@@ -53,7 +56,8 @@ export type CheckoutResult =
  *    dan produk tidak tersedia menjadi pesan untuk kasir, lalu memuat ulang
  *    produk POS. Pesan itu dikembalikan ke Kasir dan tampil sekali di dekat
  *    tombol Bayar, bukan sebagai toast. Sukses ditampilkan layar sukses bayar.
- * Harga dan total final dihitung backend dari tabel produk.
+ * Harga dan total final dihitung backend dari tabel produk. Diskon dikirim
+ * sebagai persen dengan kode persetujuannya; nilainya juga dihitung backend.
  * `client_txn_id` dipakai ulang selama hasil percobaan sebelumnya tidak pasti
  * (timeout/5xx), supaya retry tidak mencatat penjualan dua kali. Kalau
  * pesanan sudah berubah dan penjualan lama ternyata tercatat, server menjawab
@@ -117,13 +121,15 @@ export function useCheckout() {
   const processCheckout = async (
     items: CartItem[],
     paymentMethod: PaymentMethod,
-    clearCart: () => void
+    clearCart: () => void,
+    discount: AppliedDiscount | null = null,
   ): Promise<CheckoutResult | undefined> => {
     if (items.length === 0) return undefined;
     if (!user?.storeNbr) {
       return {
         success: false,
         error: "no_branch",
+        kind: "no_branch",
         outcome: "rejected",
         failure: { title: t("kasir.error.no_branch.title"), description: t("kasir.error.no_branch.desc") },
       };
@@ -131,14 +137,15 @@ export function useCheckout() {
 
     setIsSubmitting(true);
     // Selama hasil sebelumnya belum pasti, id lama dikirim lagi (pesanan sama atau tidak).
-    const attempt = checkoutAttempt(pending, saleFingerprint(items, paymentMethod), () => crypto.randomUUID());
+    const fingerprint = saleFingerprint(items, paymentMethod, discount?.pcts);
+    const attempt = checkoutAttempt(pending, fingerprint, () => crypto.randomUUID());
     // Ditulis sebelum dikirim: kalau halaman dimuat ulang sebelum server menjawab,
     // hasilnya dianggap belum jelas dan id ini dipakai lagi.
     writeStoredPending(storageKey, pendingBeforeSend(pending, attempt));
 
     try {
       // 1. Prepare Payload
-      const payload: StoreTransactionCreate = {
+      const payload = withDiscountFields({
         // Kita kirim store_nbr karena frontend biasanya punya ini dari Auth.
         // Backend akan menangani resolusi ke branch_id (UUID).
         store_nbr: user.storeNbr,
@@ -151,7 +158,7 @@ export function useCheckout() {
           unit_price_at_time: i.price,
           version_at_transaction: i.version_at_add,
         })),
-      };
+      }, discount);
 
       // 2. Submit Transaction. Mode demo tanpa backend memakai transaksi tiruan;
       //    error dari backend (mis. 409 stok) selalu diteruskan ke kasir.
@@ -161,8 +168,8 @@ export function useCheckout() {
       } catch (error) {
         if (!shouldUseDemoCheckoutFallback(error, isDemoDataEnabled())) throw error;
         result = {
-          id: payload.client_txn_id,
-          total_amount: items.reduce((s, i) => s + i.price * i.quantity, 0),
+          id: attempt.clientTxnId,
+          total_amount: cartSubtotal(items) - (discount?.amount ?? 0),
           _mock: true,
         };
       }
@@ -170,11 +177,11 @@ export function useCheckout() {
       // 3. Handle Success (layar sukses bayar menampilkan hasilnya)
       savePending(nextPending(pending, attempt, "success"));
       setLastTransaction(result);
-      if (!result._mock && hasTotalDrift(result.total_amount, items)) {
+      if (!result._mock && hasTotalDrift(result.total_amount, items, discount?.amount)) {
         toast.warning(t("pos.checkout.total_changed.title"), {
           description: t("pos.checkout.total_changed.desc", {
             recorded: formatRupiah(result.total_amount),
-            cart: formatRupiah(cartSubtotal(items)),
+            cart: formatRupiah(cartSubtotal(items) - (discount?.amount ?? 0)),
           }),
         });
       }
@@ -199,6 +206,7 @@ export function useCheckout() {
       return {
         success: false,
         error: view.message,
+        kind: view.kind,
         outcome,
         failure: {
           title: t(`pos.checkout.error.${view.kind}.title`),

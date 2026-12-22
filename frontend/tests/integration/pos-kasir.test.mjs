@@ -22,6 +22,7 @@ const KASIR_FILES = {
   cart: "src/app/components/pos/CartPanel.tsx",
   success: "src/app/components/pos/PaymentModal.tsx",
   card: "src/app/components/pos/ProductCard.tsx",
+  discount: "src/app/components/pos/DiscountDialog.tsx",
 };
 
 /* -------------------------------------------------------------------------
@@ -78,12 +79,16 @@ test("Refund, Layanan, Antrian, and Cek Stok are not reachable from the Kasir", 
   }
 });
 
-test("the order panel has no manual discount or price inputs (discount comes with the PIN PR)", () => {
+test("a discount only comes through the approval dialog, never from the cart itself", () => {
   const cart = read(KASIR_FILES.cart);
   const kasir = read(KASIR_FILES.page);
+  const hook = read("src/app/hooks/useCart.ts");
 
-  assert.doesNotMatch(cart, /setItemDiscount|setTxnDiscount|updatePrice/);
-  assert.doesNotMatch(kasir, /customPriceProduct|updatePrice/);
+  for (const source of [cart, kasir, hook]) {
+    assert.doesNotMatch(source, /setItemDiscount|setTxnDiscount|updatePrice|customPriceProduct/);
+  }
+  assert.match(kasir, /<DiscountDialog/);
+  assert.match(cart, /onOpenDiscount/);
 });
 
 /* -------------------------------------------------------------------------
@@ -384,4 +389,17 @@ test("rewritten Kasir files use Ritma tokens, not the old palette", () => {
     assert.doesNotMatch(source, /\b(?:bg|text)-(?:white|black)\b/, `${file} uses raw white or black`);
     assert.doesNotMatch(source, /#[0-9a-fA-F]{3,8}\b/, `${file} uses a raw hex colour`);
   }
+});
+
+test("search and category chips keep their height above a long product list", () => {
+  const tokens = read("src/app/lib/kasir-ui.ts");
+  const search = tokens.match(/const search = \{([\s\S]*?)\n\} as const;/)?.[1] ?? "";
+  const field = search.match(/ {2}field:\s*([\s\S]*?),\n/)?.[1] ?? "";
+  const chips = search.match(/ {2}chips:\s*(.*?),\n/)?.[1] ?? "";
+
+  // Keduanya anak kolom katalog yang menggulir: tanpa shrink-0, daftar barang yang panjang menekannya.
+  assert.match(field, /\bh-12\b/);
+  assert.match(field, /\bshrink-0\b/);
+  assert.doesNotMatch(field, /\bflex-1\b/);
+  assert.match(chips, /\bshrink-0\b/);
 });

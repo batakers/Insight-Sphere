@@ -39,7 +39,6 @@ export interface CartItem {
   unit: string;
   image_url?: string;
   version_at_add: number;
-  discount_pct?: number;  // Diskon per item (%)
   is_service?: boolean;   // Flag service item
   min_qty?: number;       // Carried from Product — enforced in cart
   custom_price?: boolean; // Kasir bisa edit harga langsung di cart
@@ -57,6 +56,8 @@ export interface TransactionCreate {
   payment_method: "CASH" | "QRIS";
   cashier_id?: string;
   client_txn_id?: string; // Untuk Idempotency/Offline Sync
+  discount_pct?: number; // Persen diskon pesanan; server yang menghitung nilainya
+  discount_approval_code?: string; // Dari POST /transactions/discount-approvals, wajib untuk kasir
   items: TransactionItemCreate[];
 }
 
@@ -71,13 +72,38 @@ export interface TransactionItemCreate {
   quantity: number;
   unit_price_at_time: number;
   version_at_transaction: number; // Untuk validation Optimistic Locking di backend
+  discount_pct?: number; // Persen diskon barang ini
+}
+
+/** Permintaan persetujuan diskon (POST /transactions/discount-approvals): seluruh isi keranjang. */
+export interface DiscountApprovalRequest {
+  username: string;
+  pin: string;
+  store_nbr: number | null;
+  discount_pct: number;
+  items: { product_id: string; quantity: number; discount_pct: number }[];
+}
+
+export interface DiscountApprovalResponse {
+  approval_code: string;
+  expires_at: string;
+  expires_in_seconds: number;
+  approved_by: { id: string; name: string; role: string };
+  subtotal_amount: number;
+  discount_pct: number;
+  discount_amount: number;
+  total_amount: number;
+  items: TransactionItemResponse[];
 }
 
 export interface TransactionItemResponse {
   product_id: string;
   quantity: number;
   unit_price_at_time: number;
-  subtotal: number;
+  discount_pct?: number;
+  discount_amount?: number; // Diskon barang ini
+  transaction_discount_amount?: number; // Bagian barang ini dari diskon pesanan
+  subtotal: number; // Yang dibayar, setelah kedua diskon
 }
 
 export interface TransactionResponse {
@@ -85,7 +111,11 @@ export interface TransactionResponse {
   branch_id?: string | null;
   date?: string | null;        // "YYYY-MM-DD"
   time?: string | null;        // "HH:mm:ss"
-  total_amount: number;
+  subtotal_amount?: number; // Sebelum diskon
+  discount_pct?: number; // Persen diskon pesanan
+  discount_amount?: number; // Semua diskon: per barang + pesanan
+  discount_approved_by_name?: string | null;
+  total_amount: number; // Yang dibayar
   payment_method?: string | null;
   cashier_id?: string | null;
   cash_session_id?: string | null;
