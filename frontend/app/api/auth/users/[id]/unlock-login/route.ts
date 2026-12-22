@@ -1,0 +1,39 @@
+import { NextResponse } from "next/server";
+import { getAuthCookie, getBackendUrl, backendFetch } from "@/app/lib/auth-cookie";
+
+// Account ids are UUIDs; anything else never reaches the backend path.
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Buka kunci masuk (halaman Pengguna): `POST /auth/users/{id}/unlock-login`,
+ * admin/owner only. backendFetch() sends the browser IP and User-Agent with
+ * the proxy secret, so the `LOGIN_UNLOCK` audit row records who unlocked.
+ */
+export async function POST(
+  _request: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const token = await getAuthCookie();
+  if (!token) {
+    return NextResponse.json({ detail: "Not authenticated" }, { status: 401 });
+  }
+
+  const { id } = await params;
+  if (!UUID_PATTERN.test(id)) {
+    return NextResponse.json({ detail: "User not found" }, { status: 404 });
+  }
+
+  let backendResponse: Response;
+  try {
+    backendResponse = await backendFetch(`${getBackendUrl()}/auth/users/${id}/unlock-login`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
+    });
+  } catch (err) {
+    console.error(`[/api/auth/users/${id}/unlock-login POST] Backend unreachable:`, err);
+    return NextResponse.json({ detail: "Tidak dapat menghubungi server" }, { status: 503 });
+  }
+
+  const data = await backendResponse.json().catch(() => ({}));
+  return NextResponse.json(data, { status: backendResponse.status });
+}

@@ -11,7 +11,9 @@ const PAGE_MODAL_FILES = [
   "src/app/components/pages/CashManagementPage.tsx",
   "src/app/components/pages/StockMovementPage.tsx",
   "src/app/components/pages/TransactionHistoryPage.tsx",
-  "src/app/components/pages/UserManagementPage.tsx",
+  // Pengguna (Tahap 2): the page has no modal any more; the detail sheet moved
+  // to components/pengguna/ and takes its phone max height from MODAL.maxHeight.
+  "src/app/components/pengguna/PenggunaPanel.tsx",
 ];
 
 test("P4 page modals route max-h literals through MODAL.maxHeight tokens", () => {

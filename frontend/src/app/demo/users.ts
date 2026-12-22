@@ -1,83 +1,63 @@
-type DemoUserRole = "admin" | "owner" | "cashier" | "inventory_manager";
+/**
+ * Data contoh Pengguna, hanya untuk mode demo (`isDemoDataEnabled()`).
+ *
+ * Bentuknya sama dengan jawaban `GET /auth/users` dan daftar cabang, jadi
+ * halaman memakai aturan yang sama dengan data asli. Nama cabang dan nomornya
+ * sama dengan Inventaris contoh (`demo/inventaris.ts`). Email memakai domain
+ * uji `example.test`.
+ */
+import type { BackendUserListItem } from "@/app/lib/auth-client";
+import type { BranchResponse } from "@/app/lib/branch-client";
 
-type DemoUser = {
-  id: string;
-  name: string;
-  email: string;
-  phone: string;
-  role: DemoUserRole;
-  store: string;
-  branch: string;
-  status: "active" | "inactive";
-  lastActive: Date;
-  avatar?: string;
-};
+export const DEMO_USER_BRANCHES: Pick<BranchResponse, "store_nbr" | "name" | "is_active">[] = [
+  "Cempaka Putih",
+  "Rawamangun",
+  "Pulogadung",
+  "Kelapa Gading",
+  "Bekasi Barat",
+  "Bekasi Timur",
+  "Jatinegara",
+  "Matraman",
+  "Pondok Kelapa",
+  "Duren Sawit",
+].map((name, index) => ({ store_nbr: index + 1, name, is_active: true }));
 
-export const DEMO_USERS: DemoUser[] = [
-  {
-    id: "usr-1",
-    name: "Ahmad Faiz",
-    email: "faiz@example.test",
-    phone: "081234567890",
-    role: "admin",
-    store: "Toko Pusat - Jakarta",
-    branch: "Cabang Jakarta Selatan",
-    status: "active",
-    lastActive: new Date(2024, 2, 15, 9, 30),
-  },
-  {
-    id: "usr-2",
-    name: "Rini Susanti",
-    email: "rini@example.test",
-    phone: "082345678901",
-    role: "cashier",
-    store: "Toko Pusat - Jakarta",
-    branch: "Cabang Jakarta Selatan",
-    status: "active",
-    lastActive: new Date(2024, 2, 15, 8, 45),
-  },
-  {
-    id: "usr-3",
-    name: "Budi Hartono",
-    email: "budi@example.test",
-    phone: "083456789012",
-    role: "inventory_manager",
-    store: "Toko Pusat - Jakarta",
-    branch: "Cabang Jakarta Utara",
-    status: "active",
-    lastActive: new Date(2024, 2, 14, 16, 20),
-  },
-  {
-    id: "usr-4",
-    name: "Siti Aminah",
-    email: "siti@example.test",
-    phone: "084567890123",
-    role: "cashier",
-    store: "Toko Cabang - Bandung",
-    branch: "Cabang Bandung",
-    status: "inactive",
-    lastActive: new Date(2024, 2, 10, 11, 0),
-  },
-  {
-    id: "usr-5",
-    name: "Dewi Kusuma",
-    email: "dewi@example.test",
-    phone: "085678901234",
-    role: "admin",
-    store: "Toko Cabang - Bandung",
-    branch: "Cabang Bandung",
-    status: "active",
-    lastActive: new Date(2024, 2, 15, 7, 15),
-  },
-  {
-    id: "usr-6",
-    name: "Eko Prasetyo",
-    email: "eko@example.test",
-    phone: "086789012345",
-    role: "owner",
-    store: "Toko Pusat - Jakarta",
-    branch: "Kantor Pusat",
-    status: "active",
-    lastActive: new Date(2024, 2, 15, 10, 0),
-  },
+type DemoRole = BackendUserListItem["role"];
+
+function demoUser(
+  index: number,
+  username: string,
+  fullName: string,
+  role: DemoRole,
+  storeNbr: number | null,
+  extra: Partial<BackendUserListItem> = {},
+): BackendUserListItem {
+  return {
+    id: `demo-user-${index}`,
+    username,
+    full_name: fullName,
+    role,
+    store_nbr: storeNbr,
+    email: `${username}@example.test`,
+    phone: null,
+    position: null,
+    avatar_url: null,
+    is_active: true,
+    two_factor_enabled: false,
+    ...extra,
+  };
+}
+
+export const DEMO_USERS: BackendUserListItem[] = [
+  demoUser(1, "raka", "Raka Pratama", "admin", null, { two_factor_enabled: true, phone: "0812 1000 2001" }),
+  demoUser(2, "sari", "Sari Wulandari", "owner", null, { phone: "0812 1000 2002" }),
+  demoUser(3, "dedi", "Dedi Saputra", "inventory_manager", 4),
+  demoUser(4, "hadi", "Hadi Gunawan", "inventory_manager", 2),
+  demoUser(5, "ayu", "Ayu Rahmawati", "cashier", 1, { phone: "0838 2000 4410" }),
+  demoUser(6, "dimas", "Dimas Prasetyo", "cashier", 2),
+  demoUser(7, "bayu", "Bayu Firmansyah", "cashier", 4),
+  demoUser(8, "lia", "Lia Kartika", "cashier", 2, { email: null }),
+  demoUser(9, "nanda", "Nanda Putri", "cashier", 5),
+  demoUser(10, "fajar", "Fajar Nugroho", "cashier", 7),
+  demoUser(11, "joko", "Joko Susilo", "cashier", 6, { is_active: false }),
 ];
