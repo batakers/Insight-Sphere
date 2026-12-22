@@ -37,19 +37,20 @@ test("user management page: status as tabs, Peran and Cabang as Ritma select pil
   assert.match(toolbar, /className=\{PENGGUNA\.selectPill\}/);
 });
 
-test("cash management page filters use FilterSelect instead of native selects", () => {
-  const source = read("src/app/components/pages/CashManagementPage.tsx");
+// Shift & kas (Tahap 2) was rebuilt in the Ritma design: the type, category, and
+// period filters of the old mockup are gone; status became tabs with counts,
+// Cabang a Ritma pill around a native select, and the day a native date field.
+test("cash management page: status as tabs, Cabang as a Ritma select pill, a native date field", () => {
+  const page = read("src/app/components/pages/CashManagementPage.tsx");
+  const toolbar = read("src/app/components/shift-kas/ShiftToolbar.tsx");
 
-  assert.match(source, /FilterSelect<CashType \| "all">/);
-  assert.match(source, /FilterSelect<CashEntry\["status"\] \| "all">/);
-  assert.doesNotMatch(source, /<select[\s\S]*id="type-filter"/);
-  assert.doesNotMatch(source, /<select[\s\S]*id="category-filter"/);
-  assert.doesNotMatch(source, /<select[\s\S]*id="status-filter"/);
-  assert.doesNotMatch(source, /<select[\s\S]*id="date-period"/);
-  assert.match(source, /id="type-filter"/);
-  assert.match(source, /id="category-filter"/);
-  assert.match(source, /id="status-filter"/);
-  assert.match(source, /id="date-period"/);
+  assert.match(page, /<ShiftToolbar/);
+  assert.doesNotMatch(page + toolbar, /FilterSelect/);
+  assert.doesNotMatch(page + toolbar, /id="(?:type|category|status)-filter"|id="date-period"/);
+  assert.match(toolbar, /role="tablist"/);
+  assert.match(toolbar, /<select[^>]*\bid="branch-filter"/);
+  assert.match(toolbar, /className=\{SHIFT_KAS\.selectPill\}/);
+  assert.match(toolbar, /type="date"/);
 });
 
 test("stock movement page filters use FilterSelect instead of native selects", () => {

@@ -83,18 +83,21 @@ export const fetchCashSessions = (params?: {
   });
 
 /**
- * Sesi kas yang mulai sejak `sinceMs` (epoch ms), untuk Beranda (R6).
- * API mengurutkan dari `start_time` terbaru, jadi halaman berikutnya hanya
- * diambil selama sesi terakhir masih sesudah `sinceMs`, paling banyak 5 halaman.
- * Kalau batas halaman tercapai sebelum jendela habis, `truncated` bernilai
- * true dan Beranda menandai data kas belum lengkap.
+ * Sesi kas yang mulai sejak `sinceMs` (epoch ms), untuk Beranda (R6) dan
+ * Shift & kas. API mengurutkan dari `start_time` terbaru, jadi halaman
+ * berikutnya hanya diambil selama sesi terakhir masih sesudah `sinceMs`, paling
+ * banyak `maxPages` halaman. Kalau batas halaman tercapai sebelum jendela
+ * habis, `truncated` bernilai true dan layar menandai data kas belum lengkap.
  */
-export function fetchCashSessionsSince(sinceMs: number, pageSize = 200): Promise<RecentPages<CashSessionResponse>> {
+export function fetchCashSessionsSince(
+  sinceMs: number,
+  { pageSize = 200, maxPages = 5 }: { pageSize?: number; maxPages?: number } = {},
+): Promise<RecentPages<CashSessionResponse>> {
   return collectRecentPages(
     (offset, limit) => fetchCashSessions({ limit, offset }),
     (session) => Date.parse(session.start_time),
     sinceMs,
-    { pageSize, maxPages: 5 },
+    { pageSize, maxPages },
   );
 }
 

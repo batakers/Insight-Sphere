@@ -172,7 +172,8 @@ test("P1 demo fixtures are isolated outside runtime pages and service modules", 
   assert.match(inventoryFixtures, /DEMO_INVENTORY_PRODUCTS/);
   assert.match(usersFixtures, /DEMO_USERS/);
   assert.match(profileFixtures, /DEMO_USER_PROFILE/);
-  assert.match(cashFixtures, /DEMO_CASH_ENTRIES/);
+  // Shift & kas (Tahap 2): the made-up cash book became sample shifts.
+  assert.match(cashFixtures, /DEMO_CASH_SESSIONS/);
   assert.match(transferFixtures, /DEMO_INVENTORY_TRANSFER/);
   assert.match(stockHistoryFixtures, /DEMO_STOCK_HISTORY/);
   assert.match(topProductsFixtures, /DEMO_TOP_PRODUCTS/);
