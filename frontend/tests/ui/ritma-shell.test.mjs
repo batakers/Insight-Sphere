@@ -446,7 +446,7 @@ test("R2 shell touch targets are at least 44 px and the delete button shows on t
   assert.doesNotMatch(notifications, /ExportShareModal/);
   assert.match(notifications, /min-h-11 flex-1 rounded-full/, "filter chips");
   assert.match(notifications, /flex min-h-11 items-center gap-1\.5 rounded-full/, "View link");
-  assert.match(notifications, /flex min-h-11 items-center gap-1\.5 text-text-primary hover:underline/, "settings link");
+  // Tautan "Atur Notifikasi" dihapus di Tahap 2: belum ada pengaturan notifikasi (pengaturan-tanpa-palsu.test.mjs).
   // Delete: always visible on touch screens; hidden until hover only where hover exists.
   assert.match(notifications, /\[@media\(hover:hover\)\]:opacity-0/);
   assert.match(notifications, /focus-visible:opacity-100/);
