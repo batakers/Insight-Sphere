@@ -15,7 +15,7 @@ import calendar
 import io
 import logging
 from collections import defaultdict
-from datetime import date, datetime, time, timedelta, timezone
+from datetime import date, datetime, time, timedelta
 from typing import List, Optional, Tuple
 from uuid import UUID as UUIDType
 
@@ -235,7 +235,7 @@ class ReportingService:
         buf = _dataframe_to_buffer(df, export_format)
 
         ext = file_extension_for(export_format)
-        ts = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
+        ts = clock.now_wib().strftime("%Y%m%d-%H%M%S")
         filename = f"{export_type.value.lower()}_{period.value}_{ts}.{ext}"
 
         # Audit log (best-effort, jangan jatuhkan response kalau gagal)

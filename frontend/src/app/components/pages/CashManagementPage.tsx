@@ -30,6 +30,7 @@ import {
   filterShifts,
   isFiltered,
   shiftEmptyKind,
+  rowsOfBranch,
   shiftScreen,
   summarizeShifts,
   tabCounts,
@@ -105,20 +106,21 @@ export function CashManagementPage() {
           isError: showErrorNote,
         });
 
-  const rows = useMemo(
+  const [filter, updateFilter] = useScopedFilter(DEFAULT_SHIFT_FILTER);
+  const allRows = useMemo(
     () => (sessions ? buildShiftRows({ sessions, day, today }) : []),
     [sessions, day, today],
   );
+  const rows = useMemo(() => rowsOfBranch(allRows, filter.storeNbr), [allRows, filter.storeNbr]);
   const counts = useMemo(() => tabCounts(rows), [rows]);
 
-  const [filter, updateFilter] = useScopedFilter(DEFAULT_SHIFT_FILTER);
   const [panel, setPanel] = useState<Panel>(null);
   const [closing, setClosing] = useState<CashSessionResponse | null>(null);
   const selectedId = panel?.kind === "shift" ? panel.id : null;
   const selectShift = (id: string) => setPanel({ kind: "shift", id });
   const closePanel = () => setPanel(null);
 
-  const clearFilters = () => updateFilter({ query: "", storeNbr: null });
+  const clearFilters = () => updateFilter({ query: "", ...(rows.length === 0 ? { storeNbr: null } : {}) });
   const showDay = (next: string) => {
     setPickedDay(next === today ? null : next);
     closePanel();
@@ -127,7 +129,7 @@ export function CashManagementPage() {
   const deferredQuery = useDeferredValue(filter.query);
   const activeFilter = useMemo(() => ({ ...filter, query: deferredQuery }), [filter, deferredQuery]);
   const shown = useMemo(() => filterShifts(rows, activeFilter), [rows, activeFilter]);
-  const options = useMemo(() => branchChoices(branches ?? [], rows, filter.storeNbr), [branches, rows, filter.storeNbr]);
+  const options = useMemo(() => branchChoices(branches ?? [], allRows, filter.storeNbr), [branches, allRows, filter.storeNbr]);
   const emptyKind = shiftEmptyKind(rows, activeFilter, shown.length);
   const selectedRow = rows.find((row) => row.id === selectedId) ?? null;
   const openRows = useMemo(() => rows.filter((row) => row.open), [rows]);

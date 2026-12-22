@@ -39,14 +39,15 @@ def list_history(
         cashier_id = own
     if day is None and cash_session_id is None:
         day = clock.today_wib()
-    scope = sales_repo.history_scope(day=day, cashier_id=own, cash_session_id=cash_session_id)
+    everywhere = sales_repo.history_scope(day=day, cashier_id=own, cash_session_id=cash_session_id)
+    # Cabang yang dipilih adalah dasar semua angka (SPEC 4.5), bukan saringan daftar.
+    scope = sales_repo.history_scope(day=day, cashier_id=own, cash_session_id=cash_session_id, store_nbr=store_nbr)
 
     items, total = sales_repo.list_history(
         db,
         scope,
         tab=tab,
         number=re.sub(r"[\s#-]", "", query).lower(),
-        store_nbr=store_nbr,
         cashier_id=cashier_id,
         limit=limit,
         offset=offset,
@@ -72,7 +73,7 @@ def list_history(
             "discount": numbers["discount"],
         },
         "cashiers": sorted(cashiers, key=lambda cashier: cashier["name"].casefold()),
-        "branches": sales_repo.history_branches(db, scope, store_nbr),
+        "branches": sales_repo.history_branches(db, everywhere, store_nbr),
     }
 
 

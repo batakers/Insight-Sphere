@@ -94,3 +94,23 @@ test("pilihan di sidebar adalah kotak pilihan sungguhan, dan nama cabangnya dari
   const i18n = read("src/app/i18n.tsx");
   assert.equal((i18n.match(/"shell\.branch\.all_count":/g) ?? []).length, 2, "ID dan EN");
 });
+
+// Ditemukan di T2-26: kepala Riwayat dan Shift & kas menulis angka semua cabang padahal satu cabang dipilih.
+test("cabang yang dipilih adalah dasar hitungan, bukan saringan daftar", async () => {
+  const riwayat = await import("../../src/app/lib/riwayat-view.ts");
+  const kas = await import("../../src/app/lib/shift-kas-view.ts");
+  const picked = { ...riwayat.DEFAULT_RIWAYAT_FILTER, storeNbr: 3 };
+  assert.equal(riwayat.isNarrowed(picked), false);
+  assert.equal(riwayat.isNarrowed({ ...picked, query: "F4" }), true);
+  assert.equal(riwayat.riwayatEmptyKind({ inDay: 0, matching: 0 }, picked), "filter", "cabang lain mungkin berjualan");
+  assert.equal(riwayat.riwayatEmptyKind({ inDay: 0, matching: 0 }, { ...picked, storeNbr: null }), "day");
+  assert.equal(riwayat.riwayatEmptyKind({ inDay: 2, matching: 0 }, picked), "tab");
+
+  const rows = [{ storeNbr: 1 }, { storeNbr: 3 }, { storeNbr: 3 }];
+  assert.deepEqual(kas.rowsOfBranch(rows, 3), [rows[1], rows[2]]);
+  assert.deepEqual(kas.rowsOfBranch(rows, null), rows);
+  const shift = { ...kas.DEFAULT_SHIFT_FILTER, storeNbr: 3 };
+  assert.equal(kas.isFiltered(shift), false);
+  assert.equal(kas.shiftEmptyKind([], shift, 0), "filter");
+  assert.equal(kas.shiftEmptyKind([], { ...shift, storeNbr: null }, 0), "day");
+});

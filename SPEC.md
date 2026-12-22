@@ -155,7 +155,7 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 - Pengguna, stok, transaksi, dan shift merujuk ke nomor itu dan dijaga database.
 - Cabang tidak pernah dihapus, hanya dinonaktifkan. Cabang yang masih punya pengguna aktif tidak bisa dinonaktifkan.
 - `branches.ml_store_nbr` menunjuk toko di data latih yang polanya dipakai untuk prediksi cabang itu.
-- Admin dan pemilik memilih satu cabang atau semua cabang di sidebar, dan semua halaman operasional mengikutinya. Kasir memakai cabang shift yang sedang buka; tanpa shift, satu cabang harus dipilih dulu.
+- Admin dan pemilik memilih satu cabang atau semua cabang di sidebar, dan semua halaman operasional mengikutinya, termasuk angka ringkasannya. Kasir memakai cabang shift yang sedang buka; tanpa shift, satu cabang harus dipilih dulu.
 - Tabel `stores` hanya berisi data latih AI. Fitur kasir tidak boleh memakainya.
 
 ### 4.6 Stok

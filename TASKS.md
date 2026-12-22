@@ -11,7 +11,7 @@ Apa yang sedang dan akan dikerjakan. Aturan bisnis ada di [`SPEC.md`](SPEC.md), 
 
 ## Sekarang
 
-Tahap 2, bagian G: coba skenario dari awal sampai akhir. Rencana Tahap 2 disetujui pemilik pada 22 Desember 2026, termasuk semua tugas bertanda (izin).
+Tahap 2, tinggal T2-27: pemilik melihat semua layar di HP sungguhan. Setelah itu Tahap 3, yang rencananya perlu disetujui dulu. Rencana Tahap 2 disetujui pemilik pada 22 Desember 2026, termasuk semua tugas bertanda (izin).
 
 ## Tahap 2 — Halaman operasional tersambung
 
@@ -62,7 +62,7 @@ Sisa Tahap 1 (shift) ikut di bagian C, karena halaman Shift & kas baru benar set
 
 ### G. Penutup tahap
 
-- [ ] **T2-26** Langkah 1, 2, 3, 4, 6, dan 8 di skenario SPEC bagian 1 dicoba berurutan, dan selisih kasnya Rp 0.
+- [x] **T2-26** Langkah 1, 2, 3, 4, 6, dan 8 di skenario SPEC bagian 1 dicoba berurutan, dan selisih kasnya Rp 0. ([PR 39](https://github.com/batakers/Insight-Sphere/pull/39))
 - [ ] **T2-27** Semua layar Tahap 1 dan 2 dilihat pemilik di HP sungguhan.
 
 **Selesai kalau:** langkah 1, 2, 3, 4, 6, dan 8 berjalan. Buka shift → jual dengan diskon → cetak struk → tutup shift menghasilkan selisih Rp 0.
@@ -143,6 +143,10 @@ Diambil kalau halamannya sedang dikerjakan.
 - [ ] **K-10** Langkah "Undang kasir" di Beranda untuk toko baru. Menunggu jumlah pegawai di API.
 - [ ] **K-11** Kasir yang belum membuka shift langsung diarahkan ke Buka shift setelah masuk (usulan).
 - [ ] **K-12** Laporan punya data contoh di mode demo.
+- [ ] **K-13** **(izin)** Kasir tidak lagi menerima nilai stok (harga modal) dari `GET /inventory/stock/summary`.
+- [ ] **K-14** Cabang yang shift kasnya masih buka tidak bisa dinonaktifkan.
+- [ ] **K-15** Sidebar kasir dan manajer stok menampilkan nama cabang, bukan "Cabang 1".
+- [ ] **K-16** Dua pesan galat backend masih memakai "Anda" (`finance/service.py`, `sales/service.py`).
 
 ## Selesai
 

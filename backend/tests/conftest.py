@@ -15,11 +15,17 @@ from main import app
 
 # --- SQLITE COMPATIBILITY OVERRIDE UNTUK POSTGRES JSONB ---
 from sqlalchemy.ext.compiler import compiles
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 
 @compiles(JSONB, 'sqlite')
 def compile_jsonb_sqlite(type_, compiler, **kw):
     return "JSON"
+
+
+@compiles(UUID, 'sqlite')
+def compile_uuid_sqlite(type_, compiler, **kw):
+    # Kolom bertipe "UUID" dianggap angka oleh SQLite: id yang isinya mirip bilangan berubah jadi float.
+    return "CHAR(32)"
 # ----------------------------------------------------------
 
 # In-memory SQLite for testing

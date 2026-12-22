@@ -60,6 +60,7 @@ from datetime import datetime, time, timezone  # noqa: E402
 
 import pytest  # noqa: E402
 
+from core import clock  # noqa: E402
 from domains.dataset.models import Store  # noqa: E402
 from domains.finance.models import CashSession, PettyCashTransaction  # noqa: E402
 from domains.identity.models import User  # noqa: E402
@@ -310,3 +311,14 @@ def test_prediction_export_leaves_out_branch_anomaly_rows(login_as, db_session):
     assert response.status_code == 200, response.text
     rows = list(csv.DictReader(io.StringIO(response.text)))
     assert [row["family"] for row in rows] == ["GROCERY I"]
+
+
+def test_export_file_name_uses_the_store_clock(admin_client, monkeypatch):
+    """Diunduh lewat tengah malam WIB: tanggal di nama file ikut toko, bukan UTC."""
+    monkeypatch.setattr(clock, "now_wib", lambda: datetime(2026, 12, 23, 0, 5, 22, tzinfo=clock.WIB))
+
+    payload = {"export_type": "SALES", "export_format": "CSV", "period": "month"}
+    response = admin_client.post("/reporting/export", json=payload)
+
+    assert response.status_code == 200, response.text
+    assert "sales_month_20261223-000522.csv" in response.headers["content-disposition"]

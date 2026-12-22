@@ -52,8 +52,14 @@ _HAS_DISCOUNT = Transaction.discount_amount > 0
 _TAB_FILTERS = {"cash": _IS_CASH, "qris": _IS_QRIS, "discount": _HAS_DISCOUNT}
 
 
-def history_scope(*, day: Optional[date], cashier_id: Optional[UUID], cash_session_id: Optional[UUID]) -> list:
-    """Batas data yang boleh dilihat dan dihitung: hari, shift, dan pemiliknya."""
+def history_scope(
+    *,
+    day: Optional[date],
+    cashier_id: Optional[UUID],
+    cash_session_id: Optional[UUID],
+    store_nbr: Optional[int] = None,
+) -> list:
+    """Batas data yang boleh dilihat dan dihitung: hari, shift, pemiliknya, dan cabang."""
     scope = []
     if day is not None:
         scope.append(Transaction.date == day)
@@ -61,6 +67,8 @@ def history_scope(*, day: Optional[date], cashier_id: Optional[UUID], cash_sessi
         scope.append(Transaction.cashier_id == cashier_id)
     if cash_session_id is not None:
         scope.append(Transaction.cash_session_id == cash_session_id)
+    if store_nbr is not None:
+        scope.append(Transaction.store_nbr == store_nbr)
     return scope
 
 
@@ -70,7 +78,6 @@ def list_history(
     *,
     tab: str,
     number: str,
-    store_nbr: Optional[int],
     cashier_id: Optional[UUID],
     limit: int,
     offset: int,
@@ -79,8 +86,6 @@ def list_history(
     query = db.query(Transaction).filter(*scope)
     if tab in _TAB_FILTERS:
         query = query.filter(_TAB_FILTERS[tab])
-    if store_nbr is not None:
-        query = query.filter(Transaction.store_nbr == store_nbr)
     if cashier_id is not None:
         query = query.filter(Transaction.cashier_id == cashier_id)
     if number:

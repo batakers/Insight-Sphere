@@ -178,7 +178,7 @@ export const DEFAULT_RIWAYAT_FILTER: RiwayatFilter = { tab: "all", query: "", st
 
 /** Search, branch, or cashier narrows the list; the tab has its own count. */
 export function isNarrowed(filter: RiwayatFilter): boolean {
-  return filter.query.trim() !== "" || filter.storeNbr != null || filter.cashierId != null;
+  return filter.query.trim() !== "" || filter.cashierId != null;
 }
 
 export type RiwayatSummary = TransactionHistoryPage["summary"];
@@ -187,13 +187,14 @@ export type CashierChoice = TransactionHistoryPage["cashiers"][number];
 /** No sale that day, nothing left after search or filters, or an empty tab. */
 export type RiwayatEmptyKind = "day" | "filter" | "tab";
 
-/** `inDay`: sales of the whole day; `matching`: what is left after every filter. */
+/** `inDay`: sales of the day in the chosen branch; `matching`: what is left after every filter. */
 export function riwayatEmptyKind(
   sales: { inDay: number; matching: number },
   filter: RiwayatFilter,
 ): RiwayatEmptyKind | null {
   if (sales.matching > 0) return null;
-  if (sales.inDay === 0) return "day";
+  // Another branch may have sold: "filter" offers the way back to all branches.
+  if (sales.inDay === 0) return filter.storeNbr != null ? "filter" : "day";
   return isNarrowed(filter) ? "filter" : "tab";
 }
 
