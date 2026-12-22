@@ -2,13 +2,14 @@
 
 import { useEffect, useId, useRef } from "react";
 import Link from "next/link";
-import { Banknote, Loader2, Minus, PauseCircle, Plus, QrCode, RotateCcw, Trash2 } from "lucide-react";
+import { Banknote, Loader2, LockKeyhole, Minus, PauseCircle, Plus, QrCode, RotateCcw, Trash2 } from "lucide-react";
 import type { CheckoutFailure } from "@/app/hooks/useCheckout";
 import { useTranslation } from "@/app/i18n";
 import { formatRupiah } from "@/app/lib/format";
 import { KASIR } from "@/app/lib/kasir-ui";
 import { canRestoreHeld, productCardState } from "@/app/lib/pos-catalog";
 import { shortTransactionCode } from "@/app/lib/pos-completed-sale";
+import type { DiscountState } from "@/app/lib/pos-discount";
 import type { PendingNotice } from "@/app/lib/pos-pending-checkout";
 import {
   cashChange,
@@ -51,7 +52,15 @@ export interface PaymentDraft {
 }
 
 interface CartPanelProps {
+  /** `summary` sudah memuat diskon yang disetujui. */
   cart: CartController;
+  discount: DiscountState;
+  /** False untuk peran yang boleh memberi diskon sendiri (tanpa PIN atasan). */
+  discountNeedsApproval: boolean;
+  onOpenDiscount: () => void;
+  onRemoveDiscount: () => void;
+  /** Diskon butuh server, jadi tombolnya mati saat tidak tersambung. */
+  online: boolean;
   /** Katalog cabang, untuk batas stok tombol + di baris pesanan. */
   products: Product[];
   payment: PaymentDraft;
@@ -82,13 +91,17 @@ const METHOD_LABEL = { CASH: "kasir.pay.cash", QRIS: "kasir.pay.qris" } as const
  * total, pilihan Tunai atau QRIS, uang diterima dengan tombol uang cepat dan
  * kembalian, lalu satu tombol besar arang "Bayar Rp …" (F2).
  *
- * Total di sini adalah subtotal keranjang dari harga produk terbaru; server
- * menghitung ulang dari tabel produk, dan layar sukses memakai total server.
- * Diskon menunggu PR diskon dengan PIN atasan, dan promo menunggu Tahap 4,
- * jadi baris diskon dan promo belum tampil.
+ * Total di sini dihitung dari harga produk terbaru dikurangi diskon yang
+ * disetujui; server menghitung ulang dari tabel produk, dan layar sukses
+ * memakai total server. Promo menunggu Tahap 4, jadi barisnya belum tampil.
  */
 export function CartPanel({
   cart,
+  discount: discountState,
+  discountNeedsApproval,
+  onOpenDiscount,
+  onRemoveDiscount,
+  online,
   products,
   payment,
   onPaymentChange,
@@ -109,6 +122,9 @@ export function CartPanel({
   const handledFocusSignal = useRef(focusCashSignal);
   const { items, summary, isEmpty, heldCarts } = cart;
   const total = summary.total;
+  const discount = discountState.status === "applied" ? discountState.discount : null;
+  const locale = lang === "ID" ? "id-ID" : "en-US";
+  const percent = (pct: number) => pct.toLocaleString(locale, { maximumFractionDigits: 2 });
   const productById = new Map(products.map((product) => [product.id, product]));
   const change = cashChange(total, payment.cashReceived);
   const blocked = payBlockReason({
@@ -207,6 +223,7 @@ export function CartPanel({
               product ?? { ...item, id: item.product_id, current_stock: item.quantity },
               item.quantity,
             );
+            const lineDiscount = discount?.itemAmounts[item.product_id];
             return (
               <li key={item.product_id} className={KASIR.order.line}>
                 <span className={KASIR.order.lineName}>{item.name}</span>
@@ -217,6 +234,12 @@ export function CartPanel({
                     unit: item.unit,
                     price: formatRupiah(item.price),
                   })}
+                  {discount && lineDiscount !== undefined && (
+                    <span className={KASIR.order.lineDiscount}>
+                      {t("kasir.discount.row", { pct: percent(discount.pcts.itemPcts[item.product_id]) })}{" "}
+                      {formatRupiah(-lineDiscount)}
+                    </span>
+                  )}
                   {item.held_quantity !== undefined && (
                     <span className={KASIR.order.lineNote}>
                       {t("kasir.order.capped", { held: item.held_quantity, now: item.quantity })}
@@ -251,6 +274,60 @@ export function CartPanel({
       )}
 
       <div className={KASIR.order.totals}>
+        {discountState.status === "dropped" && discountState.reason !== "rejected" && (
+          <p role="status" className={KASIR.order.restoreNote}>
+            {t(`kasir.discount.dropped.${discountState.reason}`)}
+          </p>
+        )}
+        {discount && (
+          <div className={KASIR.order.sumRow}>
+            <span>{t("kasir.discount.subtotal")}</span>
+            <span className={KASIR.order.sumValue}>{formatRupiah(discount.subtotal)}</span>
+          </div>
+        )}
+        <div className={KASIR.order.sumRow}>
+          <span className="min-w-0">
+            {!discount
+              ? t("kasir.discount.label")
+              : discount.pcts.orderPct > 0
+                ? t("kasir.discount.row", { pct: percent(discount.pcts.orderPct) })
+                : t("kasir.discount.row_items")}
+            {discount?.approval && (
+              <span className={KASIR.order.discountMeta}>
+                {t("kasir.discount.approved_by", {
+                  name: discount.approval.approverName,
+                  time: new Date(discount.approval.expiresAt).toLocaleTimeString(locale, {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  }),
+                })}
+              </span>
+            )}
+          </span>
+          {discount && <span className={KASIR.order.sumValue}>{formatRupiah(-discount.amount)}</span>}
+          {/* Tombol yang sama sebelum dan sesudah disetujui, supaya fokus kembali ke sini setelah dialog ditutup. */}
+          <div className={cn(KASIR.order.discountActions, discount && KASIR.order.discountActionsApplied)}>
+            <button
+              type="button"
+              onClick={onOpenDiscount}
+              disabled={isEmpty || !online || isSubmitting}
+              aria-haspopup="dialog"
+              className={discount ? KASIR.order.chip : KASIR.order.discountButton}
+            >
+              {!discount && discountNeedsApproval && <LockKeyhole className={SIZE.iconSm} aria-hidden="true" />}
+              {discount
+                ? t("kasir.discount.edit")
+                : discountNeedsApproval
+                  ? t("kasir.discount.ask")
+                  : t("kasir.discount.give")}
+            </button>
+            {discount && (
+              <button type="button" onClick={onRemoveDiscount} disabled={isSubmitting} className={KASIR.order.chip}>
+                {t("kasir.discount.remove")}
+              </button>
+            )}
+          </div>
+        </div>
         <div className={KASIR.order.totalRow}>
           <span className={KASIR.order.totalLabel}>{t("kasir.order.total")}</span>
           <span className={KASIR.order.totalValue}>{formatRupiah(total)}</span>

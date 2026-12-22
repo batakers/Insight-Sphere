@@ -285,7 +285,7 @@ test("other 4xx answers are definite rejections", () => {
 test("useCheckout sends the pending id and updates it from the server answer", () => {
   const hook = read("src/app/hooks/useCheckout.ts");
 
-  assert.match(hook, /checkoutAttempt\(pending, saleFingerprint\(items, paymentMethod\)/);
+  assert.match(hook, /saleFingerprint\(items, paymentMethod, discount\?\.pcts\);\s+const attempt = checkoutAttempt\(pending, fingerprint/);
   assert.match(hook, /client_txn_id: attempt\.clientTxnId/);
   assert.match(hook, /classifyCheckoutFailure\(error\)/);
   assert.match(hook, /nextPending\(/);
@@ -296,7 +296,7 @@ test("the Kasir shows the pending notice near Bayar with a way to start a new tr
   const kasir = read("src/app/components/pages/KasirPage.tsx");
   const cart = read("src/app/components/pos/CartPanel.tsx");
 
-  assert.match(kasir, /pendingNotice\(checkout\.pending, saleFingerprint\(cart\.items, payment\.method\)\)/);
+  assert.match(kasir, /pendingNotice\(checkout\.pending, saleFingerprint\(cart\.items, payment\.method, discount\?\.pcts\)\)/);
   assert.match(cart, /t\("kasir\.pending\.unclear\.title"\)/);
   assert.match(cart, /t\("kasir\.pending\.recorded\.title"/);
   assert.match(cart, /onClick=\{onStartNewTransaction\}/);

@@ -36,7 +36,7 @@ export function cartSubtotal(items: CartItem[]): number {
   return items.reduce((sum, item) => sum + item.price * item.quantity, 0);
 }
 
-/** True kalau total yang dicatat backend berbeda dari subtotal keranjang. */
-export function hasTotalDrift(serverTotal: number, items: CartItem[]): boolean {
-  return Math.abs(serverTotal - cartSubtotal(items)) >= TOTAL_EPSILON;
+/** True kalau total yang dicatat backend berbeda dari total keranjang setelah diskon. */
+export function hasTotalDrift(serverTotal: number, items: CartItem[], discountAmount = 0): boolean {
+  return Math.abs(serverTotal - (cartSubtotal(items) - discountAmount)) >= TOTAL_EPSILON;
 }

@@ -20,7 +20,20 @@ export interface CompletedSaleLine {
   name: string;
   quantity: number;
   price: number;
+  /** Jumlah × harga, sebelum diskon. */
   lineTotal: number;
+  /** Diskon barang ini yang dicatat server, kalau ada. */
+  discount?: { pct: number; amount: number };
+}
+
+/** Diskon yang dicatat server. */
+export interface CompletedSaleDiscount {
+  /** Semua diskon: per barang dan pesanan. */
+  amount: number;
+  orderPct: number;
+  /** Bagian dari diskon pesanan saja. */
+  orderAmount: number;
+  approvedBy: string | null;
 }
 
 export interface CompletedSale {
@@ -29,6 +42,8 @@ export interface CompletedSale {
   total: number;
   method: PaymentMethod;
   lines: CompletedSaleLine[];
+  /** null kalau penjualan ini tanpa diskon. */
+  discount: CompletedSaleDiscount | null;
   /** Tunai diterima dan kembalian terhadap total tercatat; null untuk non-tunai. */
   cash: { received: number; change: number } | null;
   /** Tanggal dan jam (WIB) yang dicatat server; null di mode demo. */
@@ -65,17 +80,37 @@ function linesFromServer(
       if (posA !== posB) return posA < posB ? -1 : 1;
       return a.serverIndex - b.serverIndex;
     })
-    .map(({ item }) => ({
-      name: names.get(item.product_id) ?? item.product_id,
-      quantity: item.quantity,
-      price: item.unit_price_at_time,
-      lineTotal: item.subtotal,
-    }));
+    .map(({ item }) => {
+      const amount = item.discount_amount ?? 0;
+      return {
+        name: names.get(item.product_id) ?? item.product_id,
+        quantity: item.quantity,
+        price: item.unit_price_at_time,
+        lineTotal: item.subtotal + amount + (item.transaction_discount_amount ?? 0),
+        ...(amount > 0 ? { discount: { pct: item.discount_pct ?? 0, amount } } : {}),
+      };
+    });
+}
+
+type RecordedTransaction = Pick<
+  TransactionResponse,
+  "id" | "total_amount" | "items" | "date" | "time" | "discount_pct" | "discount_amount" | "discount_approved_by_name"
+>;
+
+function recordedDiscount(transaction: RecordedTransaction): CompletedSaleDiscount | null {
+  const amount = transaction.discount_amount ?? 0;
+  if (amount <= 0) return null;
+  return {
+    amount,
+    orderPct: transaction.discount_pct ?? 0,
+    orderAmount: (transaction.items ?? []).reduce((sum, item) => sum + (item.transaction_discount_amount ?? 0), 0),
+    approvedBy: transaction.discount_approved_by_name ?? null,
+  };
 }
 
 export function buildCompletedSale(
   sale: SaleAtCheckout,
-  transaction: Pick<TransactionResponse, "id" | "total_amount" | "items" | "date" | "time">,
+  transaction: RecordedTransaction,
 ): CompletedSale {
   const total = transaction.total_amount;
   const recorded = transaction.items;
@@ -84,6 +119,7 @@ export function buildCompletedSale(
     total,
     method: sale.method,
     lines: recorded && recorded.length > 0 ? linesFromServer(sale.items, recorded) : linesFromCart(sale.items),
+    discount: recordedDiscount(transaction),
     cash: sale.method === "CASH" ? { received: sale.cashReceived, change: sale.cashReceived - total } : null,
     recordedAt: transaction.date && transaction.time ? { date: transaction.date, time: transaction.time } : null,
   };

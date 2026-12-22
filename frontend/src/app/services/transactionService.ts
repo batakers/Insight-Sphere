@@ -1,5 +1,11 @@
 import { api, toQuery } from "../lib/api";
-import { StoreTransactionCreate, TransactionCreate, TransactionResponse } from "../types/pos";
+import {
+  DiscountApprovalRequest,
+  DiscountApprovalResponse,
+  StoreTransactionCreate,
+  TransactionCreate,
+  TransactionResponse,
+} from "../types/pos";
 
 export interface TransactionSummaryResponse {
   total_revenue: number;
@@ -36,6 +42,19 @@ export const transactionService = {
    */
   async createTransaction(payload: TransactionCreate | StoreTransactionCreate): Promise<TransactionResponse> {
     return await api<TransactionResponse>("/transactions/", {
+      method: "POST",
+      body: payload,
+    });
+  },
+
+  /**
+   * Minta persetujuan diskon dengan username dan PIN atasan. Kodenya berlaku
+   * 5 menit, sekali pakai, dan hanya untuk isi keranjang yang dikirim.
+   *
+   * @throws {ApiError} Dibaca `classifyApprovalError`.
+   */
+  async requestDiscountApproval(payload: DiscountApprovalRequest): Promise<DiscountApprovalResponse> {
+    return await api<DiscountApprovalResponse>("/transactions/discount-approvals", {
       method: "POST",
       body: payload,
     });

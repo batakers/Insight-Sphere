@@ -8,6 +8,9 @@
  * - `TRANSAKSI_SUDAH_TERCATAT` (409) — `client_txn_id` ini sudah tercatat untuk
  *   penjualan lain; detail membawa `transaction_id` dan `total_amount` kalau
  *   penjualan itu di cabang yang sama.
+ * - `DISKON_BUTUH_PERSETUJUAN` (403) dan `PERSETUJUAN_TIDAK_BERLAKU` (409) — diskon
+ *   tanpa kode, atau kodenya sudah terpakai atau lewat 5 menit.
+ * - `PERSETUJUAN_TIDAK_COCOK` (409) — barang, jumlah, atau harga berubah setelah disetujui.
  *
  * Modul ini sengaja tanpa import supaya bisa dites langsung dengan node:test.
  */
@@ -17,6 +20,8 @@ export type CheckoutErrorKind =
   | "stock_conflict"
   | "product_unavailable"
   | "already_recorded"
+  | "discount_approval"
+  | "discount_mismatch"
   | "unknown";
 
 export const ALREADY_RECORDED_CODE = "TRANSAKSI_SUDAH_TERCATAT";
@@ -128,6 +133,12 @@ export function resolveCheckoutError(
   }
   if (detail?.code === "STOK_CONFLICT" || (status === 409 && !detail?.code)) {
     return { kind: "stock_conflict", params: { product }, message, refreshProducts: true };
+  }
+  if (detail?.code === "DISKON_BUTUH_PERSETUJUAN" || detail?.code === "PERSETUJUAN_TIDAK_BERLAKU") {
+    return { kind: "discount_approval", params: { product }, message, refreshProducts: false };
+  }
+  if (detail?.code === "PERSETUJUAN_TIDAK_COCOK") {
+    return { kind: "discount_mismatch", params: { product }, message, refreshProducts: true };
   }
   if (detail?.code === "PRODUK_TIDAK_TERSEDIA") {
     return { kind: "product_unavailable", params: { product }, message, refreshProducts: true };

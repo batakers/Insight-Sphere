@@ -44,18 +44,38 @@ export interface PendingCheckout {
   startedAt: string;
 }
 
+/** Persen diskon yang dikirim bersama penjualan (lihat pos-discount). */
+export interface SaleDiscountPcts {
+  orderPct: number;
+  itemPcts: Readonly<Record<string, number>>;
+}
+
+function discountFingerprint(discount: SaleDiscountPcts | null): string {
+  if (!discount) return "";
+  const parts = Object.entries(discount.itemPcts)
+    .filter(([, pct]) => pct > 0)
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([id, pct]) => `${id}:${pct}`);
+  if (discount.orderPct > 0) parts.unshift(`${discount.orderPct}`);
+  return parts.length > 0 ? `|${parts.join(",")}` : "";
+}
+
 /**
- * Sidik penjualan: metode bayar dan jumlah per produk, sama dengan yang
- * dibandingkan server. Urutan dan pecahan baris tidak berpengaruh.
+ * Sidik penjualan: metode bayar, jumlah per produk, dan persen diskon, sama
+ * dengan yang dibandingkan server. Urutan dan pecahan baris tidak berpengaruh.
  */
-export function saleFingerprint(items: readonly SaleLine[], method: string): string {
+export function saleFingerprint(
+  items: readonly SaleLine[],
+  method: string,
+  discount: SaleDiscountPcts | null = null,
+): string {
   const lines = new Map<string, number>();
   for (const item of items) lines.set(item.product_id, (lines.get(item.product_id) ?? 0) + item.quantity);
   const body = [...lines.entries()]
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
     .map(([id, quantity]) => `${id}:${quantity}`)
     .join(",");
-  return `${method}|${body}`;
+  return `${method}|${body}${discountFingerprint(discount)}`;
 }
 
 export interface CheckoutAttempt {

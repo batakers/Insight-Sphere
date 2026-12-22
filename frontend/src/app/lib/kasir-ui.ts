@@ -70,7 +70,7 @@ const note = {
 const search = {
   /** Kolom cari 48 px berbentuk pil dengan garis input (3:1). */
   field:
-    "flex h-12 min-w-0 flex-1 items-center gap-2.5 rounded-full border border-border-input bg-bg-field px-4 " +
+    "flex h-12 w-full shrink-0 items-center gap-2.5 rounded-full border border-border-input bg-bg-field px-4 " +
     "text-text-strong focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-focus-ring",
   input:
     "min-w-0 flex-1 border-0 bg-transparent text-base text-text-primary outline-none md:text-body-lg " +
@@ -79,7 +79,7 @@ const search = {
     "hidden shrink-0 rounded-md border border-border-control px-1.5 text-caption tabular-nums " +
     "text-text-secondary md:inline",
   /** Chip kategori: geser ke samping di HP, membungkus di layar lebar. */
-  chips: "-mx-4 flex gap-2 overflow-x-auto px-4 no-scrollbar md:mx-0 md:flex-wrap md:px-0",
+  chips: "-mx-4 flex shrink-0 gap-2 overflow-x-auto px-4 no-scrollbar md:mx-0 md:flex-wrap md:px-0",
   chip:
     "pressable flex min-h-11 shrink-0 items-center rounded-full px-4 text-small whitespace-nowrap",
   chipActive: "bg-brand-lime font-medium text-on-lime",
@@ -185,6 +185,18 @@ const order = {
   emptyText: "flex flex-1 items-center justify-center px-4 py-8 text-center text-body text-text-secondary",
 
   totals: "flex flex-col gap-1.5 border-t border-border-divider pt-3",
+  /** Baris Subtotal dan Diskon di atas Total. */
+  sumRow: "flex flex-wrap items-center justify-between gap-x-3 text-body text-text-strong",
+  sumValue: "tabular-nums",
+  discountMeta: "block text-small text-text-secondary",
+  /** "Minta diskon" di kanan baris Diskon; turun ke bawah angkanya setelah disetujui. */
+  discountActions: "flex items-center gap-1",
+  discountActionsApplied: "-ml-3 w-full",
+  discountButton:
+    "pressable flex min-h-11 items-center gap-1.5 rounded-full border border-border-control bg-bg-panel px-3.5 " +
+    "text-small text-text-primary hover:bg-bg-muted disabled:cursor-not-allowed disabled:opacity-40",
+  /** Diskon di bawah barangnya. */
+  lineDiscount: "block text-small text-text-strong",
   totalRow: "flex items-baseline justify-between gap-3",
   totalLabel: "text-body font-medium",
   /** Angka total: Bricolage 36 px. */
@@ -321,6 +333,62 @@ const success = {
   caption: "text-caption text-text-strong",
 } as const;
 
+/* -------------------------------------------------------------------------
+ * Minta diskon (papan "MintaDiskon")
+ * -----------------------------------------------------------------------*/
+const discount = {
+  overlay:
+    "fixed inset-0 bg-bg-page md:bg-on-lime/50 " +
+    "data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0",
+  /** HP: satu layar penuh, supaya kolom PIN tidak terjepit keyboard. Dari 768 px: kartu 480 px di tengah. */
+  dialog:
+    "fixed inset-0 flex flex-col bg-bg-panel text-text-primary outline-none " +
+    "pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] " +
+    SAFE_AREA.x +
+    " md:m-auto md:h-fit md:max-h-[calc(100dvh-2rem)] md:w-120 md:rounded-4xl md:px-6 md:shadow-e3 " +
+    "data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:duration-200 " +
+    "data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:duration-120",
+  head: "flex shrink-0 items-start justify-between gap-3 pt-3 pb-3 md:pt-6",
+  title: "font-display text-display-md font-extrabold leading-tight",
+  meta: "mt-1 text-small text-text-secondary tabular-nums",
+  close:
+    "pressable flex size-11 shrink-0 items-center justify-center rounded-full bg-bg-muted text-action-ink hover:opacity-90",
+  /** Jarak tepi 4 px supaya cincin fokus tidak terpotong saat digulir. */
+  body: "-mx-1 flex min-h-0 flex-1 flex-col gap-4.5 overflow-y-auto overscroll-contain px-1 py-1",
+  group: "m-0 min-w-0 border-0 p-0",
+  label: "mb-1.5 block text-caption text-text-strong",
+  /** Dua pilihan dalam satu pil abu; yang aktif arang. */
+  scopes: "grid grid-cols-2 gap-1 rounded-full bg-bg-muted p-1",
+  scope:
+    "pressable flex min-h-11 cursor-pointer items-center justify-center rounded-full px-3 text-center text-body " +
+    "has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus-ring",
+  scopeActive: "bg-action-ink font-medium text-on-ink",
+  scopeInactive: "text-text-strong hover:text-text-primary",
+  percentRow: "flex flex-wrap items-center gap-2.5",
+  percentField:
+    "flex h-12 w-24 items-center gap-1 rounded-xl border border-border-input bg-bg-field px-3 text-text-secondary " +
+    "focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-focus-ring",
+  percentFieldLarge: "h-16 w-32 font-display text-display-md font-extrabold",
+  percentInput:
+    "min-w-0 flex-1 border-0 bg-transparent p-0 text-right text-base font-medium tabular-nums text-text-primary " +
+    "outline-none placeholder:text-text-secondary",
+  percentInputLarge:
+    "min-w-0 flex-1 border-0 bg-transparent p-0 font-display text-display-md font-extrabold tabular-nums " +
+    "text-text-primary outline-none placeholder:text-text-secondary",
+  quick: "flex flex-wrap gap-1.5",
+  items: "flex flex-col",
+  item: "flex items-center justify-between gap-3 border-b border-border-divider py-2 last:border-b-0",
+  total: "font-display text-display-md font-extrabold tabular-nums",
+  approver: "flex flex-col gap-3.5 border-t border-border-divider pt-4",
+  approverTitle: "flex items-center gap-2 text-body font-medium",
+  error: "mt-3 shrink-0",
+  foot: "grid shrink-0 grid-cols-[auto_minmax(0,1fr)] gap-2.5 pt-4 pb-4 md:pb-6",
+  submit:
+    "pressable flex min-h-13 items-center justify-center gap-2 rounded-full bg-action-ink px-5 " +
+    "text-body-lg font-medium text-on-ink hover:opacity-90 " +
+    "disabled:cursor-not-allowed disabled:bg-bg-readonly disabled:text-text-display",
+} as const;
+
 export const KASIR = {
   shell,
   note,
@@ -330,4 +398,5 @@ export const KASIR = {
   order,
   mobile,
   success,
+  discount,
 } as const;

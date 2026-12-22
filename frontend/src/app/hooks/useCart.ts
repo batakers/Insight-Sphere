@@ -24,8 +24,6 @@ function loadSavedCartItems(): CartItem[] {
 
 export function useCart() {
   const [items, setItems] = useState<CartItem[]>(loadSavedCartItems);
-  const [itemDiscountPcts, setItemDiscountPcts] = useState<Record<string, number>>({});
-  const [txnDiscountPct, setTxnDiscountPct] = useState(0);
   const [heldCarts, setHeldCarts] = useState<HeldCart[]>([]);
   /** Nama barang yang tidak ikut dipulihkan karena habis; hilang saat pesanan diubah. */
   const [restoreRemoved, setRestoreRemoved] = useState<string[]>([]);
@@ -85,30 +83,10 @@ export function useCart() {
     setItems((prev) => prev.filter((i) => i.product_id !== productId));
   };
 
-  const updatePrice = (productId: string, newPrice: number) => {
-    setItems((prev) =>
-      prev.map((i) => i.product_id === productId ? { ...i, price: Math.max(0, newPrice) } : i)
-    );
-  };
-
   const clearCart = () => {
     setRestoreRemoved([]);
     setItems([]);
-    setItemDiscountPcts({});
-    setTxnDiscountPct(0);
     localStorage.removeItem(STORAGE_KEY);
-  };
-
-  // --- Discount ---
-  const setItemDiscount = (productId: string, pct: number) => {
-    setItemDiscountPcts((prev) => ({
-      ...prev,
-      [productId]: Math.min(100, Math.max(0, pct)),
-    }));
-  };
-
-  const setTxnDiscount = (pct: number) => {
-    setTxnDiscountPct(Math.min(100, Math.max(0, pct)));
   };
 
   // --- Hold / Restore ---
@@ -140,38 +118,25 @@ export function useCart() {
     setHeldCarts((prev) => prev.filter((_, i) => i !== index));
   };
 
-  // --- Summary ---
+  // --- Summary --- (sebelum diskon; diskon ditambahkan Kasir dari useCartDiscount)
   const summary = useMemo<CartSummary>(() => {
     const subtotal = items.reduce((sum, i) => sum + i.price * i.quantity, 0);
-    const itemDiscountAmt = items.reduce((sum, i) => {
-      const pct = itemDiscountPcts[i.product_id] ?? 0;
-      return sum + i.price * i.quantity * (pct / 100);
-    }, 0);
-    const afterItemDiscount = subtotal - itemDiscountAmt;
-    const txnDiscountAmt = afterItemDiscount * (txnDiscountPct / 100);
-    const discount = Math.round(itemDiscountAmt + txnDiscountAmt);
-    const tax = 0;
     return {
       subtotal,
-      discount,
-      tax,
-      total: subtotal - discount + tax,
+      discount: 0,
+      tax: 0,
+      total: subtotal,
       itemCount: items.reduce((sum, i) => sum + i.quantity, 0),
     };
-  }, [items, itemDiscountPcts, txnDiscountPct]);
+  }, [items]);
 
   return {
     items,
     addItem,
     removeItem,
     deleteItem,
-    updatePrice,
     syncWithProducts,
     clearCart,
-    itemDiscountPcts,
-    setItemDiscount,
-    txnDiscountPct,
-    setTxnDiscount,
     heldCarts,
     holdCart,
     restoreCart,
