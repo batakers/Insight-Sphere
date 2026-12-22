@@ -1,31 +1,26 @@
 /**
  * Riwayat transaksi view rules (Ritma, SPEC 7 Tahap 2)
  * ====================================================
- * Pure functions that turn one day of `GET /transactions/` (admin, owner) or
- * `GET /transactions/mine` (cashier) into what the page shows: rows, tab
- * counts, search and filters, the discount mark, and the facts line.
- * Components only format and lay out; tested in `tests/ui/riwayat-view.test.mjs`.
+ * Pure functions that turn one page of `GET /transactions/history` and one
+ * `GET /transactions/{id}` into what the page shows. The server filters,
+ * counts, and sums. Components only format and lay out; tested in
+ * `tests/ui/riwayat-view.test.mjs`.
  *
  * `date` and `time` already come in WIB from the server.
  * No value imports (types only), so `node --test` can load this file.
  */
-import type { TransactionListItem } from "../types/pos";
-import type { BackendUserListItem } from "./auth-client";
-import type { BranchResponse } from "./branch-client";
+import type { TransactionDetail, TransactionHistoryItem, TransactionHistoryPage } from "../types/pos";
 
 export const RIWAYAT_RULES = {
-  /** Largest `limit` the API accepts. */
-  fetchLimit: 500,
-  /** 10 × 500 = 5.000 sales in one day, about four times the busiest day on the board. */
-  maxPages: 10,
   /** Rows per page (board: "1–10 dari 1.284"). */
   pageSize: 10,
+  /** Typing pause before the server searches. */
+  searchDelayMs: 300,
 } as const;
 
 const COLLATOR = new Intl.Collator("id", { sensitivity: "base" });
+const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
-export type RiwayatUser = Pick<BackendUserListItem, "id" | "full_name" | "username">;
-export type RiwayatBranch = Pick<BranchResponse, "store_nbr" | "name" | "is_active">;
 export type RiwayatMethod = "cash" | "qris" | "other";
 
 export interface RiwayatRow {
@@ -35,14 +30,10 @@ export interface RiwayatRow {
   day: string;
   /** Minutes after midnight, WIB. */
   minutes: number;
-  /** "14:31:05", for the order. */
-  time: string;
-  cashierId: string | null;
-  /** Full name, else the username; null when the account is not in the list. */
+  /** Full name, else the username; null when the sale has no account. */
   cashier: string | null;
   initial: string;
   storeNbr: number;
-  /** null when the branch list has no such branch ("Cabang 7"). */
   branch: string | null;
   method: RiwayatMethod;
   /** The method as stored, shown when it is neither Tunai nor QRIS. */
@@ -53,6 +44,10 @@ export interface RiwayatRow {
   /** Every discount: per item and on the order. */
   discount: number;
   total: number;
+  /** null for QRIS, and when the cash was not recorded. */
+  received: number | null;
+  /** Negative when the customer paid too little. */
+  change: number | null;
   approver: string | null;
 }
 
@@ -64,53 +59,79 @@ function transactionCode(id: string): string {
 /** Whole rupiah: the API stores floats. `|| 0` drops −0. */
 const rupiah = (value: number) => Math.round(value) || 0;
 
-function nameOf(user: RiwayatUser | undefined): string | null {
-  return user ? user.full_name?.trim() || user.username : null;
-}
-
 function methodOf(name: string): RiwayatMethod {
   const code = name.trim().toUpperCase();
   return code === "CASH" ? "cash" : code === "QRIS" ? "qris" : "other";
 }
 
-export interface RiwayatRowsInput {
-  transactions: readonly TransactionListItem[];
-  users: readonly RiwayatUser[];
-  branches: readonly RiwayatBranch[];
+export function buildTransactionRows(items: readonly TransactionHistoryItem[]): RiwayatRow[] {
+  return items.map((item): RiwayatRow => {
+    const [hours, minutes] = item.time.split(":").map(Number);
+    return {
+      id: item.id,
+      code: transactionCode(item.id),
+      day: item.date,
+      minutes: hours * 60 + minutes,
+      cashier: item.cashier_name,
+      initial: item.cashier_name ? item.cashier_name.charAt(0).toUpperCase() : "?",
+      storeNbr: item.store_nbr,
+      branch: item.branch_name,
+      method: methodOf(item.payment_method),
+      methodName: item.payment_method.trim(),
+      subtotal: rupiah(item.subtotal_amount),
+      discountPct: item.discount_pct,
+      discount: rupiah(item.discount_amount),
+      total: rupiah(item.total_amount),
+      received: item.cash_received == null ? null : rupiah(item.cash_received),
+      change: item.change_amount == null ? null : rupiah(item.change_amount),
+      approver: item.discount_approved_by_name?.trim() || null,
+    };
+  });
 }
 
-/** Rows with the newest sale on top. */
-export function buildTransactionRows({ transactions, users, branches }: RiwayatRowsInput): RiwayatRow[] {
-  const usersById = new Map(users.map((user) => [user.id, user]));
-  const branchNames = new Map(branches.map((branch) => [branch.store_nbr, branch.name]));
-  // A sale made between two page requests moves the list down by one, so the
-  // same transaction can arrive twice.
-  const unique = new Map(transactions.map((transaction) => [transaction.id, transaction]));
-  return [...unique.values()]
-    .map((transaction): RiwayatRow => {
-      const cashier = transaction.cashier_id == null ? null : nameOf(usersById.get(transaction.cashier_id));
-      const [hours, minutes] = transaction.time.split(":").map(Number);
-      return {
-        id: transaction.id,
-        code: transactionCode(transaction.id),
-        day: transaction.date,
-        minutes: hours * 60 + minutes,
-        time: transaction.time,
-        cashierId: transaction.cashier_id,
-        cashier,
-        initial: cashier ? cashier.charAt(0).toUpperCase() : "?",
-        storeNbr: transaction.store_nbr,
-        branch: branchNames.get(transaction.store_nbr) ?? null,
-        method: methodOf(transaction.payment_method),
-        methodName: transaction.payment_method.trim(),
-        subtotal: rupiah(transaction.subtotal_amount),
-        discountPct: transaction.discount_pct,
-        discount: rupiah(transaction.discount_amount),
-        total: rupiah(transaction.total_amount),
-        approver: transaction.discount_approved_by_name?.trim() || null,
-      };
-    })
-    .sort((a, b) => b.time.localeCompare(a.time));
+/* -------------------------------------------------------------------------
+ * Panel: items and cash
+ * -----------------------------------------------------------------------*/
+
+export interface DetailLine {
+  id: string;
+  name: string;
+  quantity: number;
+  price: number;
+  /** Quantity × price before any discount, so the lines add up to "Subtotal". */
+  amount: number;
+  /** Discount on this item only; the order discount is in the sums. */
+  discount: { pct: number; amount: number } | null;
+}
+
+/** By name: the database keeps no order of scanning. */
+export function detailLines(detail: Pick<TransactionDetail, "items">): DetailLine[] {
+  return detail.items
+    .map((item, index): DetailLine => ({
+      id: `${item.product_id}-${index}`,
+      name: item.product_name,
+      quantity: item.quantity,
+      price: rupiah(item.unit_price_at_time),
+      amount: rupiah(item.subtotal + item.discount_amount + item.transaction_discount_amount),
+      discount: item.discount_amount > 0 ? { pct: item.discount_pct, amount: rupiah(item.discount_amount) } : null,
+    }))
+    .sort((a, b) => COLLATOR.compare(a.name, b.name));
+}
+
+export type CashLine =
+  | { kind: "change"; received: number; amount: number }
+  /** The customer paid less than the total. */
+  | { kind: "due"; received: number; amount: number }
+  /** Sold before the cash was stored, or by an older app. */
+  | { kind: "unknown" };
+
+/** "Tunai · kembalian" of a cash sale; null for other methods. */
+export function cashLine(row: Pick<RiwayatRow, "method" | "received" | "change">): CashLine | null {
+  if (row.method !== "cash") return null;
+  if (row.received == null || row.change == null) return { kind: "unknown" };
+  return row.change < 0
+    ? { kind: "due", received: row.received, amount: -row.change }
+    : { kind: "change", received: row.received, amount: row.change };
 }
 
 /* -------------------------------------------------------------------------
@@ -155,86 +176,49 @@ export interface RiwayatFilter {
 
 export const DEFAULT_RIWAYAT_FILTER: RiwayatFilter = { tab: "all", query: "", storeNbr: null, cashierId: null };
 
-function inTab(row: RiwayatRow, tab: RiwayatTab): boolean {
-  if (tab === "all") return true;
-  return tab === "discount" ? row.discount > 0 : row.method === tab;
-}
-
-export function transactionCounts(rows: readonly RiwayatRow[]): Record<RiwayatTab, number> {
-  const count = (tab: RiwayatTab) => rows.filter((row) => inTab(row, tab)).length;
-  return { all: rows.length, cash: count("cash"), qris: count("qris"), discount: count("discount") };
-}
-
-/** The number on the receipt, any part of it; a pasted full id matches too. */
-function matchesNumber(row: RiwayatRow, query: string): boolean {
-  if (query === "" || row.code.includes(query)) return true;
-  return query.length > row.code.length && row.id.replace(/-/g, "").toUpperCase().startsWith(query);
-}
-
-export function filterTransactions(rows: readonly RiwayatRow[], filter: RiwayatFilter): RiwayatRow[] {
-  const query = filter.query.replace(/[\s#-]/g, "").toUpperCase();
-  return rows.filter(
-    (row) =>
-      inTab(row, filter.tab) &&
-      (filter.storeNbr == null || row.storeNbr === filter.storeNbr) &&
-      (filter.cashierId == null || row.cashierId === filter.cashierId) &&
-      matchesNumber(row, query),
-  );
-}
-
 /** Search, branch, or cashier narrows the list; the tab has its own count. */
 export function isNarrowed(filter: RiwayatFilter): boolean {
   return filter.query.trim() !== "" || filter.storeNbr != null || filter.cashierId != null;
 }
 
-export interface CashierChoice {
-  id: string;
-  name: string | null;
-}
-
-/** Cashiers of this day, and the chosen one, so changing the day keeps the choice. Unknown names last. */
-export function cashierChoices(
-  rows: readonly RiwayatRow[],
-  users: readonly RiwayatUser[],
-  chosen: string | null,
-): CashierChoice[] {
-  const names = new Map(users.map((user) => [user.id, nameOf(user)]));
-  const ids = new Set(rows.flatMap((row) => row.cashierId ?? []));
-  if (chosen != null) ids.add(chosen);
-  return [...ids]
-    .map((id) => ({ id, name: names.get(id) ?? null }))
-    .sort((a, b) => {
-      if (a.name != null && b.name != null) return COLLATOR.compare(a.name, b.name);
-      return Number(a.name == null) - Number(b.name == null);
-    });
-}
-
-export interface RiwayatSummary {
-  count: number;
-  branches: number;
-  /** What customers paid, after discounts. */
-  revenue: number;
-  discount: number;
-}
-
-export function summarizeTransactions(rows: readonly RiwayatRow[]): RiwayatSummary {
-  return {
-    count: rows.length,
-    branches: new Set(rows.map((row) => row.storeNbr)).size,
-    revenue: rows.reduce((sum, row) => sum + row.total, 0),
-    discount: rows.reduce((sum, row) => sum + row.discount, 0),
-  };
-}
+export type RiwayatSummary = TransactionHistoryPage["summary"];
+export type CashierChoice = TransactionHistoryPage["cashiers"][number];
 
 /** No sale that day, nothing left after search or filters, or an empty tab. */
 export type RiwayatEmptyKind = "day" | "filter" | "tab";
 
+/** `inDay`: sales of the whole day; `matching`: what is left after every filter. */
 export function riwayatEmptyKind(
-  rows: readonly RiwayatRow[],
+  sales: { inDay: number; matching: number },
   filter: RiwayatFilter,
-  shown: number,
 ): RiwayatEmptyKind | null {
-  if (shown > 0) return null;
-  if (rows.length === 0) return "day";
+  if (sales.matching > 0) return null;
+  if (sales.inDay === 0) return "day";
   return isNarrowed(filter) ? "filter" : "tab";
+}
+
+export interface PageWindow {
+  page: number;
+  pageCount: number;
+  /** 1-based numbers of the first and last row; 0 without rows. */
+  from: number;
+  to: number;
+}
+
+/** Row numbers of a page. A page that no longer exists becomes the last one. */
+export function pageWindow(total: number, page: number): PageWindow {
+  const pageCount = Math.max(1, Math.ceil(total / RIWAYAT_RULES.pageSize));
+  const shown = Math.min(page, pageCount);
+  const start = (shown - 1) * RIWAYAT_RULES.pageSize;
+  return {
+    page: shown,
+    pageCount,
+    from: total === 0 ? 0 : start + 1,
+    to: Math.min(start + RIWAYAT_RULES.pageSize, total),
+  };
+}
+
+/** `?shift=` of the address ("Transaksi shift ini"); anything that is not an id is ignored. */
+export function shiftIdFrom(value: string | null): string | null {
+  return value != null && UUID.test(value) ? value : null;
 }

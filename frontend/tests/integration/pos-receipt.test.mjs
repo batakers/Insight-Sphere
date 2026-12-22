@@ -128,6 +128,15 @@ test("receipt shows the amount due, not a negative change, when cash is short", 
   assert.ok(!html.includes("Kembalian"));
 });
 
+test("a reprinted cash sale without a recorded amount says cash, not QRIS", () => {
+  const html = buildReceiptHtml(sale({ method: "cash", cash: null }), labels, "id-ID", printedAt, formatRupiah);
+  assert.match(html, /Tunai<\/span><span[^>]*>Lunas/);
+  assert.ok(!html.includes("QRIS"));
+  // Cara bayar lama di luar tunai dan QRIS ditulis apa adanya.
+  const card = buildReceiptHtml(sale({ method: "DEBIT", cash: null }), labels, "id-ID", printedAt, formatRupiah);
+  assert.match(card, /DEBIT<\/span><span[^>]*>Lunas/);
+});
+
 test("receipt shows the paid marker for non-cash sales", () => {
   const html = buildReceiptHtml(sale({ method: "QRIS", cash: null }), labels, "id-ID", printedAt, formatRupiah);
   assert.ok(html.includes("QRIS"));

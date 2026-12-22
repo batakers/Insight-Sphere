@@ -2,7 +2,7 @@
 Sales Domain Schemas — Kontrak validasi data transaksi.
 """
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator
-from typing import Annotated, List, Optional
+from typing import Annotated, List, Literal, Optional
 from datetime import date, datetime, time
 from datetime import date as DateValue, time as TimeValue
 from uuid import UUID
@@ -13,6 +13,14 @@ def _at_most_two_decimals(value: float) -> float:
         raise ValueError("percent can have at most 2 decimals")
     return value
 
+
+# Penulisan metode bayar yang disimpan (SPEC 4.2).
+PAYMENT_CASH = "CASH"
+PAYMENT_QRIS = "QRIS"
+PAYMENT_METHODS = (PAYMENT_CASH, PAYMENT_QRIS)
+
+# Uang diterima paling banyak total + batas ini (SPEC 4.2).
+MAX_CHANGE = 1_000_000
 
 # Batas wajar satu baris penjualan; di atasnya pasti salah ketik (dan melebihi kolom Integer).
 MAX_QUANTITY = 1_000_000
@@ -70,7 +78,15 @@ class TransactionCreate(BaseModel):
         description="Diisi server (WIB) untuk checkout biasa; dipakai apa adanya hanya di /transactions/batch.",
     )
     time: Optional[TimeValue] = Field(default=None, description="Lihat `date`.")
-    payment_method: str = Field(..., min_length=1)
+    payment_method: str = Field(
+        ..., min_length=1, description="`CASH` atau `QRIS`; selain itu 400 `METODE_BAYAR_TIDAK_DIKENAL`."
+    )
+    cash_received: Optional[float] = Field(
+        default=None,
+        ge=0,
+        allow_inf_nan=False,
+        description="Uang tunai dari pelanggan. Diabaikan untuk QRIS; kosong berarti tidak tercatat.",
+    )
     cashier_id: UUID | None = None
     cash_session_id: UUID | None = Field(
         default=None, description="Diabaikan: server memakai shift terbuka milik yang login."
@@ -123,6 +139,8 @@ class TransactionResponse(BaseModel):
     discount_approved_by: UUID | None = None
     discount_approved_by_name: str | None = None
     payment_method: str
+    cash_received: float | None = Field(None, description="Kosong untuk QRIS dan kalau tidak dicatat.")
+    change_amount: float | None = Field(None, description="cash_received - total_amount; minus berarti kurang bayar.")
     cashier_id: UUID | None
     cash_session_id: UUID | None
     client_txn_id: Optional[str] = None
@@ -145,6 +163,61 @@ class TransactionItemResponse(BaseModel):
 class CheckoutResponse(TransactionResponse):
     """Respons POST /transactions/: transaksi + barang yang tercatat (harga dari server)."""
     items: List[TransactionItemResponse]
+
+
+class TransactionHistoryItem(TransactionResponse):
+    cashier_name: str | None = None
+    branch_name: str | None = None
+
+
+class HistoryCounts(BaseModel):
+    all: int
+    cash: int
+    qris: int
+    discount: int
+
+
+class HistorySummary(BaseModel):
+    count: int
+    branches: int
+    revenue: float
+    discount: float
+
+
+class CashierChoice(BaseModel):
+    id: UUID
+    name: str
+
+
+class BranchChoice(BaseModel):
+    store_nbr: int
+    name: str
+
+
+HistoryTab = Literal["all", "cash", "qris", "discount"]
+
+
+class TransactionHistoryResponse(BaseModel):
+    """
+    Satu halaman riwayat. `total` mengikuti semua filter; `counts` dan `summary` selalu untuk
+    seluruh hari (atau shift) itu, supaya angkanya tidak berubah saat daftarnya disaring.
+    """
+
+    items: List[TransactionHistoryItem]
+    total: int
+    counts: HistoryCounts
+    summary: HistorySummary
+    cashiers: List[CashierChoice]
+    branches: List[BranchChoice]
+
+
+class TransactionDetailItem(TransactionItemResponse):
+    product_name: str
+    sku: str
+
+
+class TransactionDetailResponse(TransactionHistoryItem):
+    items: List[TransactionDetailItem]
 
 
 class DiscountApprovalRequest(BaseModel):

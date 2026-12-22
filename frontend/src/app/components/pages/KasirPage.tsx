@@ -7,6 +7,7 @@ import { Dialog } from "radix-ui";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, Search, WifiOff, X } from "lucide-react";
+import { Toaster } from "sonner";
 import { useTranslation } from "@/app/i18n";
 import { useAuth } from "@/app/context/AuthContext";
 import { hasRole, ROLE_SETS } from "@/app/domain/constants";
@@ -262,7 +263,13 @@ export function KasirPage() {
     };
     const attempted = currentCart;
     setFailure(null);
-    const result = await checkout.processCheckout(sale.items, sale.method, cart.clearCart, discount);
+    const result = await checkout.processCheckout(
+      sale.items,
+      sale.method,
+      cart.clearCart,
+      discount,
+      sale.method === "CASH" ? sale.cashReceived : null,
+    );
     if (!result) return;
     if (result.success) {
       // Penjualan membatalkan hitungan laci yang sudah disimpan.
@@ -646,6 +653,8 @@ export function KasirPage() {
           returnFocusRef={searchInputRef}
         />
       )}
+      {/* The app's notices live in the header, which this full-screen page does not have. */}
+      <Toaster position="top-right" richColors />
     </div>
   );
 }

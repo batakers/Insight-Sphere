@@ -25,4 +25,10 @@ export const RIWAYAT = {
   total: "m-0 font-display text-display-md font-extrabold whitespace-nowrap tabular-nums",
   people: "m-0 flex list-none flex-col gap-2 p-0",
   person: "flex items-center gap-3 text-body",
+
+  items: "m-0 flex list-none flex-col gap-2.5 p-0",
+  item: "flex items-baseline justify-between gap-3 text-body",
+  itemName: "block break-words",
+  itemMeta: "block text-caption text-text-secondary tabular-nums",
+  itemSkeleton: "block h-9 rounded-lg bg-bg-muted",
 } as const;

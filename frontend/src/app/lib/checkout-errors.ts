@@ -13,6 +13,8 @@
  * - `PERSETUJUAN_TIDAK_COCOK` (409) — barang, jumlah, atau harga berubah setelah disetujui.
  * - `SHIFT_BELUM_DIBUKA` dan `SHIFT_CABANG_LAIN` (409) — kasir belum membuka shift,
  *   atau shift terbukanya ada di cabang lain (SPEC 4.3).
+ * - `UANG_DITERIMA_TIDAK_WAJAR` (400) — uang diterima jauh di atas total, biasanya salah ketik.
+ * - `METODE_BAYAR_TIDAK_DIKENAL` (400) — selain tunai dan QRIS (SPEC 4.2).
  *
  * Modul ini sengaja tanpa import supaya bisa dites langsung dengan node:test.
  */
@@ -26,6 +28,8 @@ export type CheckoutErrorKind =
   | "discount_mismatch"
   | "no_shift"
   | "other_branch_shift"
+  | "cash_too_high"
+  | "payment_method"
   | "unknown";
 
 export const ALREADY_RECORDED_CODE = "TRANSAKSI_SUDAH_TERCATAT";
@@ -149,6 +153,12 @@ export function resolveCheckoutError(
   }
   if (detail?.code === "SHIFT_CABANG_LAIN") {
     return { kind: "other_branch_shift", params: {}, message, refreshProducts: false };
+  }
+  if (detail?.code === "UANG_DITERIMA_TIDAK_WAJAR") {
+    return { kind: "cash_too_high", params: {}, message, refreshProducts: false };
+  }
+  if (detail?.code === "METODE_BAYAR_TIDAK_DIKENAL") {
+    return { kind: "payment_method", params: {}, message, refreshProducts: false };
   }
   if (detail?.code === "PRODUK_TIDAK_TERSEDIA") {
     return { kind: "product_unavailable", params: { product }, message, refreshProducts: true };

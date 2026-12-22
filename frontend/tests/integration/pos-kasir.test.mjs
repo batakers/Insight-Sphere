@@ -362,11 +362,16 @@ test("the success screen shows the change from the server and a 58 mm receipt pr
   const success = read(KASIR_FILES.success);
 
   assert.match(success, /saleHeadline\(/);
-  assert.match(success, /buildReceiptHtml\(/);
+  assert.match(success, /receiptHtml\(/);
   assert.match(success, /srcDoc=/);
   // Pratinjau tidak masuk urutan Tab, tapi punya nama untuk pembaca layar.
   assert.match(success, /<iframe[^>]*\btitle=\{t\("kasir\.success\.preview"\)\}/);
   assert.match(success, /<iframe[^>]*\btabIndex=\{-1\}/);
+});
+
+test("notices of a sale are visible in the Kasir, which has no header", () => {
+  assert.match(read("src/app/hooks/useCheckout.ts"), /toast\.warning\(/);
+  assert.match(read(KASIR_FILES.page), /<Toaster position="top-right" richColors \/>/);
 });
 
 test("F5 stays the browser reload: no F5 shortcut anywhere in the Kasir", () => {

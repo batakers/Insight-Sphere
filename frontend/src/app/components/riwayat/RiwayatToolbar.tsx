@@ -30,6 +30,8 @@ interface RiwayatToolbarProps {
   onBranch: (storeNbr: number | null) => void;
   onCashier: (cashierId: string | null) => void;
   onDay: (day: string) => void;
+  /** One shift is on screen instead of a day: this goes back to the day list. */
+  onLeaveShift: (() => void) | null;
 }
 
 const ALL = "__all__";
@@ -54,6 +56,7 @@ export function RiwayatToolbar({
   onBranch,
   onCashier,
   onDay,
+  onLeaveShift,
 }: RiwayatToolbarProps) {
   const { t } = useTranslation();
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -185,28 +188,36 @@ export function RiwayatToolbar({
           </>
         )}
 
-        <label className={RIWAYAT.datePill}>
-          <span className="sr-only">{t("riwayat.filter.day")}</span>
-          <input
-            type="date"
-            value={dayDraft ?? day}
-            min={SHIFT_RULES.firstDay}
-            max={today}
-            onChange={(event) => {
-              const next = parseDay(event.target.value, today);
-              setDayDraft(next ? null : event.target.value);
-              if (next) onDay(next);
-            }}
-            onBlur={() => setDayDraft(null)}
-            className={RIWAYAT.dateInput}
-          />
-        </label>
-
-        {day !== today ? (
-          <button type="button" onClick={() => onDay(today)} className={RIWAYAT.outlineButton}>
-            {t("riwayat.filter.today")}
+        {onLeaveShift ? (
+          <button type="button" onClick={onLeaveShift} className={RIWAYAT.outlineButton}>
+            {t("riwayat.shift.leave")}
           </button>
-        ) : null}
+        ) : (
+          <>
+            <label className={RIWAYAT.datePill}>
+              <span className="sr-only">{t("riwayat.filter.day")}</span>
+              <input
+                type="date"
+                value={dayDraft ?? day}
+                min={SHIFT_RULES.firstDay}
+                max={today}
+                onChange={(event) => {
+                  const next = parseDay(event.target.value, today);
+                  setDayDraft(next ? null : event.target.value);
+                  if (next) onDay(next);
+                }}
+                onBlur={() => setDayDraft(null)}
+                className={RIWAYAT.dateInput}
+              />
+            </label>
+
+            {day !== today ? (
+              <button type="button" onClick={() => onDay(today)} className={RIWAYAT.outlineButton}>
+                {t("riwayat.filter.today")}
+              </button>
+            ) : null}
+          </>
+        )}
 
         {narrowed ? (
           <span className={RIWAYAT.filterCount}>

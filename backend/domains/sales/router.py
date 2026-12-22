@@ -23,11 +23,15 @@ from domains.sales.schemas import (
     CheckoutResponse,
     DiscountApprovalRequest,
     DiscountApprovalResponse,
+    HistoryTab,
     TransactionCreate,
+    TransactionDetailResponse,
+    TransactionHistoryResponse,
     TransactionResponse,
     TransactionBatchCreate,
     TransactionSummaryResponse,
 )
+from domains.sales import history as sales_history
 from domains.sales import service as sales_service
 from domains.sales import repository as sales_repo
 from domains.sales.exceptions import CheckoutError
@@ -218,3 +222,37 @@ def get_today_summary(
     if branch_id is not None:
         require_store_access(sales_repo.get_store_nbr_by_branch_id(db, branch_id), payload)
     return sales_service.get_today_summary(db, branch_id, store_nbr)
+
+
+@router.get("/history", response_model=TransactionHistoryResponse)
+def transaction_history(
+    day: Optional[date] = Query(None, description="Hari WIB. Kosong: hari ini, atau semua hari shift itu."),
+    tab: HistoryTab = Query("all"),
+    query: str = Query("", max_length=64, description="Nomor transaksi, sebagian atau lengkap."),
+    store_nbr: Optional[int] = Query(None),
+    cashier_id: Optional[UUID] = Query(None, description="Diabaikan selain untuk admin/owner."),
+    cash_session_id: Optional[UUID] = Query(None, description="Hanya penjualan di shift ini."),
+    limit: int = Query(10, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+    db: Session = Depends(get_db),
+    actor: sales_service.CheckoutActor = Depends(get_checkout_actor),
+):
+    """Riwayat Transaksi: filter, halaman, dan angkanya dihitung server. Selain admin/owner hanya miliknya."""
+    return sales_history.list_history(
+        db, actor, day=day, tab=tab, query=query, store_nbr=store_nbr, cashier_id=cashier_id,
+        cash_session_id=cash_session_id, limit=limit, offset=offset,
+    )
+
+
+# Harus paling bawah, supaya kata seperti "history" dan "mine" tidak dibaca sebagai id.
+@router.get("/{transaction_id}", response_model=TransactionDetailResponse)
+def transaction_detail(
+    transaction_id: UUID,
+    db: Session = Depends(get_db),
+    actor: sales_service.CheckoutActor = Depends(get_checkout_actor),
+):
+    """Rincian satu transaksi beserta barangnya; 404 bila tidak ada, 403 bila bukan penjualan sendiri."""
+    try:
+        return sales_history.get_detail(db, transaction_id, actor)
+    except CheckoutError as e:
+        raise _checkout_http_error(e)

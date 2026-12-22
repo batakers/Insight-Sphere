@@ -11,7 +11,7 @@ Apa yang sedang dan akan dikerjakan. Aturan bisnis ada di [`SPEC.md`](SPEC.md), 
 
 ## Sekarang
 
-Tahap 2, bagian D: Riwayat Transaksi. Rencana Tahap 2 disetujui pemilik pada 22 Desember 2026, termasuk semua tugas bertanda (izin).
+Tahap 2, bagian E: Manajemen Pengguna. Rencana Tahap 2 disetujui pemilik pada 22 Desember 2026, termasuk semua tugas bertanda (izin).
 
 ## Tahap 2 — Halaman operasional tersambung
 
@@ -43,10 +43,10 @@ Sisa Tahap 1 (shift) ikut di bagian C, karena halaman Shift & kas baru benar set
 
 ### D. Riwayat Transaksi
 
-- [ ] **T2-16** API detail transaksi, dan rincian barang di panel Riwayat Transaksi.
-- [ ] **T2-17** Uang diterima dan kembalian tersimpan, lalu struk bisa dicetak ulang dari Riwayat Transaksi.
-- [ ] **T2-18** Jumlah total dan filter (cabang, metode, nomor) dihitung di server.
-- [ ] **T2-19** Server menolak metode bayar selain Tunai dan QRIS. Sekarang teks apa pun diterima.
+- [x] **T2-16** API detail transaksi, dan rincian barang di panel Riwayat Transaksi. ([PR 36](https://github.com/batakers/Insight-Sphere/pull/36))
+- [x] **T2-17** Uang diterima dan kembalian tersimpan, lalu struk bisa dicetak ulang dari Riwayat Transaksi. ([PR 36](https://github.com/batakers/Insight-Sphere/pull/36))
+- [x] **T2-18** Jumlah total dan filter (cabang, metode, nomor) dihitung di server. ([PR 36](https://github.com/batakers/Insight-Sphere/pull/36))
+- [x] **T2-19** Server menolak metode bayar selain Tunai dan QRIS. Sekarang teks apa pun diterima. ([PR 36](https://github.com/batakers/Insight-Sphere/pull/36))
 
 ### E. Pengguna
 

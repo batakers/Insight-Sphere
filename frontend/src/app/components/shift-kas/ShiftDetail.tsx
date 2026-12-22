@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import Link from "next/link";
 import { X } from "lucide-react";
 import { Dialog } from "radix-ui";
 import { useTranslation } from "@/app/i18n";
@@ -24,6 +25,8 @@ export interface ShiftDetailData {
   onCheck: (() => Promise<ShiftFailure | null>) | null;
   /** Opens "Tutup shift"; null for a closed shift. */
   onCloseShift: (() => void) | null;
+  /** Riwayat transaksi of this shift ("Transaksi shift ini"); null for sample data. */
+  salesHref: string | null;
 }
 
 interface ShiftDetailProps extends ShiftDetailData {
@@ -40,6 +43,7 @@ export function ShiftDetail({
   onClose,
   onCheck,
   onCloseShift,
+  salesHref,
   inDialog,
   titleId,
 }: ShiftDetailProps) {
@@ -185,7 +189,7 @@ export function ShiftDetail({
         </p>
       ) : null}
 
-      <ShiftActionsBar key={row.id} onCheck={onCheck} onCloseShift={onCloseShift} />
+      <ShiftActionsBar key={row.id} onCheck={onCheck} onCloseShift={onCloseShift} salesHref={salesHref} />
     </>
   );
 }
@@ -215,8 +219,12 @@ function Step({ title, time, detail, last = false, current = false }: StepProps)
   );
 }
 
-/** At most one of the two exists: an open shift can be closed, a closed one checked. */
-function ShiftActionsBar({ onCheck, onCloseShift }: Pick<ShiftDetailData, "onCheck" | "onCloseShift">) {
+/** An open shift can be closed, a closed one checked; the sales open for both. */
+function ShiftActionsBar({
+  onCheck,
+  onCloseShift,
+  salesHref,
+}: Pick<ShiftDetailData, "onCheck" | "onCloseShift" | "salesHref">) {
   const { t } = useTranslation();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ShiftFailure | null>(null);
@@ -236,7 +244,7 @@ function ShiftActionsBar({ onCheck, onCloseShift }: Pick<ShiftDetailData, "onChe
           {t(`shift.error.${error}`)}
         </p>
       ) : null}
-      {onCheck || onCloseShift ? (
+      {onCheck || onCloseShift || salesHref ? (
         <div className={SHIFT_KAS.formActions}>
           {onCheck ? (
             <button type="button" onClick={() => void check()} disabled={busy} className={SHIFT_KAS.primaryButton}>
@@ -247,6 +255,11 @@ function ShiftActionsBar({ onCheck, onCloseShift }: Pick<ShiftDetailData, "onChe
             <button type="button" onClick={onCloseShift} aria-haspopup="dialog" className={SHIFT_KAS.actionButton}>
               {t("shift.close.submit")}
             </button>
+          ) : null}
+          {salesHref ? (
+            <Link href={salesHref} className={SHIFT_KAS.actionButton}>
+              {t("shiftkas.panel.sales")}
+            </Link>
           ) : null}
         </div>
       ) : null}

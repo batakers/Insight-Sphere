@@ -8,7 +8,8 @@ import { Z } from "@/app/lib/elevation";
 import { formatRupiah } from "@/app/lib/format";
 import { KASIR } from "@/app/lib/kasir-ui";
 import { saleHeadline, shortTransactionCode, type CompletedSale } from "@/app/lib/pos-completed-sale";
-import { buildReceiptHtml, type ReceiptLabels, type ReceiptStore } from "@/app/lib/pos-receipt";
+import type { ReceiptStore } from "@/app/lib/pos-receipt";
+import { printReceipt, receiptHtml } from "@/app/lib/print-receipt";
 import { SIZE } from "@/app/lib/spacing";
 import { cn } from "@/app/lib/utils";
 
@@ -39,34 +40,13 @@ export function PaymentModal({ sale, store, onClose, returnFocusRef }: PaymentMo
   const printRef = useRef<HTMLButtonElement>(null);
   const [printedAt] = useState(() => new Date());
   const [previewHeight, setPreviewHeight] = useState(PREVIEW_MIN_HEIGHT);
-  const receiptLocale = lang === "ID" ? "id-ID" : "en-US";
   const headline = saleHeadline(sale);
   const code = shortTransactionCode(sale.transactionId);
   const savedAt = sale.recordedAt
     ? sale.recordedAt.time.slice(0, 5).replace(":", lang === "ID" ? "." : ":")
     : null;
 
-  const receiptHtml = useMemo(() => {
-    const labels: ReceiptLabels = {
-      title: t("pos.receipt.title"),
-      number: t("pos.receipt.number"),
-      subtotal: t("kasir.discount.subtotal"),
-      discount: t("kasir.discount.label"),
-      total: t("pos.cart.total"),
-      cash: t("pos.receipt.cash"),
-      change: t("pos.receipt.change"),
-      amountDue: t("pos.receipt.amount_due"),
-      paid: t("pos.receipt.paid"),
-      thanks: t("pos.receipt.thanks"),
-      madeWith: t("pos.receipt.made_with"),
-    };
-    return buildReceiptHtml(sale, labels, receiptLocale, printedAt, formatRupiah, store);
-  }, [sale, store, receiptLocale, printedAt, t]);
-
-  const printReceipt = () => {
-    const w = window.open("", "_blank", "width=400,height=600");
-    if (w) { w.document.write(receiptHtml); w.document.close(); w.focus(); w.print(); w.close(); }
-  };
+  const html = useMemo(() => receiptHtml(t, lang, sale, store, printedAt), [t, lang, sale, store, printedAt]);
 
   const fitPreview = (event: SyntheticEvent<HTMLIFrameElement>) => {
     const height = event.currentTarget.contentDocument?.documentElement.scrollHeight;
@@ -155,7 +135,7 @@ export function PaymentModal({ sale, store, onClose, returnFocusRef }: PaymentMo
               </div>
 
               <div className={KASIR.success.actions}>
-                <button ref={printRef} type="button" onClick={printReceipt} className={KASIR.success.print}>
+                <button ref={printRef} type="button" onClick={() => printReceipt(html)} className={KASIR.success.print}>
                   <Printer className={SIZE.iconMd} aria-hidden="true" />
                   {t("kasir.success.print")}
                 </button>
@@ -169,7 +149,7 @@ export function PaymentModal({ sale, store, onClose, returnFocusRef }: PaymentMo
               <iframe
                 title={t("kasir.success.preview")}
                 tabIndex={-1}
-                srcDoc={receiptHtml}
+                srcDoc={html}
                 sandbox="allow-same-origin"
                 onLoad={fitPreview}
                 style={{ height: previewHeight }}

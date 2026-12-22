@@ -8,7 +8,13 @@ from sqlalchemy import Column, Computed, DateTime, Integer, String, Float, Date,
 from sqlalchemy.orm import relationship
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from core.base_model import AbstractBase
+from domains.branches.models import Branch
 from domains.identity.models import User
+from domains.inventory.models import Product
+
+
+def _name(user: Optional[User]) -> Optional[str]:
+    return None if user is None else user.full_name or user.username
 
 
 class Transaction(AbstractBase):
@@ -38,7 +44,11 @@ class Transaction(AbstractBase):
         index=True,
     )
 
-    payment_method = Column(String, nullable=False)
+    payment_method = Column(String, nullable=False)  # "CASH" atau "QRIS"; baris lama bisa berisi teks lain
+    # Uang tunai dari pelanggan; NULL untuk QRIS dan penjualan yang uangnya tidak dicatat.
+    # Kembaliannya dihitung database; minus berarti kurang bayar.
+    cash_received = Column(Float, nullable=True)
+    change_amount = Column(Float, Computed("cash_received - total_amount", persisted=True), nullable=True)
     cashier_id = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=True, index=True)
     cash_session_id = Column(UUID(as_uuid=True), ForeignKey("cash_sessions.id"), nullable=True, index=True)
     client_txn_id = Column(String(64), unique=True, nullable=True, index=True)
@@ -49,11 +59,20 @@ class Transaction(AbstractBase):
     
     items = relationship("TransactionItem", back_populates="transaction")
     discount_approver = relationship(User, foreign_keys=[discount_approved_by])
+    cashier = relationship(User, foreign_keys=[cashier_id])
+    branch = relationship(Branch)
 
     @property
     def discount_approved_by_name(self) -> Optional[str]:
-        approver = self.discount_approver
-        return None if approver is None else approver.full_name or approver.username
+        return _name(self.discount_approver)
+
+    @property
+    def cashier_name(self) -> Optional[str]:
+        return _name(self.cashier)
+
+    @property
+    def branch_name(self) -> Optional[str]:
+        return self.branch.name if self.branch else None
 
 
 class TransactionItem(AbstractBase):
@@ -73,6 +92,16 @@ class TransactionItem(AbstractBase):
     # Bagian baris ini dari diskon transaksi.
     transaction_discount_amount = Column(Float, default=0, server_default="0", nullable=False)
     subtotal = Column(Float, nullable=False)
+
+    product = relationship(Product)
+
+    @property
+    def product_name(self) -> str:
+        return self.product.name
+
+    @property
+    def sku(self) -> str:
+        return self.product.sku
 
     transaction = relationship("Transaction", back_populates="items")
 

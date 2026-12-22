@@ -144,6 +144,9 @@ export const countShift = (sessionId: string, counted: number): Promise<CashSess
 export const closeShift = (sessionId: string, note: string | null): Promise<CashSessionResponse> =>
   api<CashSessionResponse>(`${SHIFTS}/${sessionId}/close`, { method: "PUT", body: { note } });
 
+export const fetchCashSession = (sessionId: string): Promise<CashSessionResponse> =>
+  api<CashSessionResponse>(`${SHIFTS}/${sessionId}`);
+
 /** Tandai shift yang sudah ditutup sebagai sudah dicek (admin dan pemilik). */
 export const checkShift = (sessionId: string): Promise<CashSessionResponse> =>
   api<CashSessionResponse>(`${SHIFTS}/${sessionId}/check`, { method: "PUT" });

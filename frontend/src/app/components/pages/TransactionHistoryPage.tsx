@@ -1,46 +1,41 @@
 "use client";
 
 /**
- * Riwayat transaksi (SPEC 7 Tahap 2), on real data only: one WIB day of
- * `GET /transactions/` for admin and owner, or `GET /transactions/mine` for a
- * cashier, with the names from the account and branch lists.
+ * Riwayat transaksi (SPEC 7 Tahap 2), on real data only: `GET /transactions/history`
+ * for one WIB day or one shift (`?shift=`), filtered and counted by the server, and
+ * `GET /transactions/{id}` for the panel. A cashier only gets their own sales.
  *
  * Waiting for the backend, so not shown (SPEC 4.10):
- * - "Barang": the list answers without items, and there is no detail endpoint;
- * - "Tunai · kembalian": the money received is not stored;
- * - "Cetak ulang struk": needs both of the above;
  * - "Refund" (tab, mark, and button): Tahap 3;
  * - "Antrian" (mark, timeline, and customer): Tahap 4.
  */
-import { useDeferredValue, useEffect, useMemo, useState } from "react";
+import { Suspense, useMemo, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/app/context/AuthContext";
 import { hasRole, ROLE_SETS } from "@/app/domain/constants";
-import { useRiwayatData } from "@/app/hooks/useRiwayatData";
+import { useRiwayatData, useShiftOfAddress, useTransactionDetail } from "@/app/hooks/useRiwayatData";
 import { useTodayWib } from "@/app/hooks/useShiftKasData";
 import { useTranslation } from "@/app/i18n";
-import { formatClock, wibMinutes } from "@/app/lib/beranda-view";
+import { formatClock, wibDate, wibMinutes } from "@/app/lib/beranda-view";
 import { isDemoDataEnabled } from "@/app/lib/demo-mode";
 import { formatNumber } from "@/app/lib/format";
-import { pageOf } from "@/app/lib/pengguna-view";
+import { completedSaleFromDetail } from "@/app/lib/pos-completed-sale";
+import { printReceipt, receiptHtml } from "@/app/lib/print-receipt";
 import { useBreakpoint } from "@/app/lib/responsive";
 import { RIWAYAT } from "@/app/lib/riwayat-ui";
 import {
   buildTransactionRows,
-  cashierChoices,
   DEFAULT_RIWAYAT_FILTER,
-  filterTransactions,
   isNarrowed,
-  RIWAYAT_RULES,
+  pageWindow,
   riwayatEmptyKind,
-  summarizeTransactions,
-  transactionCounts,
-  type RiwayatBranch,
+  shiftIdFrom,
   type RiwayatFilter,
-  type RiwayatUser,
+  type RiwayatRow,
 } from "@/app/lib/riwayat-view";
-import { branchChoices, shiftScreen } from "@/app/lib/shift-kas-view";
+import { shiftScreen } from "@/app/lib/shift-kas-view";
 import { cn } from "@/app/lib/utils";
-import type { TransactionListItem } from "@/app/types/pos";
+import type { TransactionDetail } from "@/app/types/pos";
 import { PenggunaPager } from "../pengguna/PenggunaStates";
 import { RiwayatHeader } from "../riwayat/RiwayatHeader";
 import { RiwayatList } from "../riwayat/RiwayatList";
@@ -48,89 +43,67 @@ import { RiwayatPanel } from "../riwayat/RiwayatPanel";
 import { RiwayatEmpty, RiwayatSkeleton } from "../riwayat/RiwayatStates";
 import { RiwayatTable } from "../riwayat/RiwayatTable";
 import { RiwayatToolbar } from "../riwayat/RiwayatToolbar";
-import { branchLabel, cashierLabel } from "../shift-kas/shift-text";
-import { ShiftErrorNote, ShiftNote } from "../shift-kas/ShiftStates";
+import { branchLabel, cashierLabel, shortDate } from "../shift-kas/shift-text";
+import { ShiftErrorNote } from "../shift-kas/ShiftStates";
 
 const RESULTS_ID = "riwayat-results";
 
-interface DemoData {
-  transactions: TransactionListItem[];
-  users: RiwayatUser[];
-  branches: RiwayatBranch[];
+export function TransactionHistoryPage() {
+  return (
+    <Suspense fallback={<RiwayatSkeleton />}>
+      <RiwayatOfAddress />
+    </Suspense>
+  );
 }
 
-/** The page fetches; the components only receive data. Sample sales appear only when `isDemoDataEnabled()`. */
-export function TransactionHistoryPage() {
+/** "Transaksi shift ini" in Shift & kas comes here as `?shift=<id>`. */
+function RiwayatOfAddress() {
+  const shiftId = shiftIdFrom(useSearchParams().get("shift"));
+  return <RiwayatView key={shiftId ?? "day"} shiftId={shiftId} />;
+}
+
+/** The page fetches; the components only receive data. */
+function RiwayatView({ shiftId }: { shiftId: string | null }) {
+  const router = useRouter();
+  const pathname = usePathname();
   const { user, role } = useAuth();
   const { t, lang } = useTranslation();
   const demo = isDemoDataEnabled();
   const docked = useBreakpoint("xl");
   const today = useTodayWib();
   const mine = !demo && !hasRole(ROLE_SETS.adminOwner, role);
+  const selfId = user?.id ?? null;
 
   // null follows today, also past midnight.
   const [pickedDay, setPickedDay] = useState<string | null>(null);
   const day = pickedDay ?? today;
+  const [filter, setFilter] = useState<RiwayatFilter>(DEFAULT_RIWAYAT_FILTER);
+  const [page, setPage] = useState(1);
+  // The opened sale stays known while the sheet closes, and on another page of the list.
+  const [opened, setOpened] = useState<RiwayatRow | null>(null);
+  const [panelOpen, setPanelOpen] = useState(false);
 
-  const [demoData, setDemoData] = useState<DemoData | null>(null);
-  useEffect(() => {
-    if (!isDemoDataEnabled()) return;
-    let cancelled = false;
-    void import("@/app/demo/transactions").then(
-      ({ DEMO_TRANSACTIONS, DEMO_TRANSACTION_USERS, DEMO_TRANSACTION_BRANCHES }) => {
-        if (!cancelled) {
-          setDemoData({
-            transactions: DEMO_TRANSACTIONS,
-            users: DEMO_TRANSACTION_USERS,
-            branches: DEMO_TRANSACTION_BRANCHES,
-          });
-        }
-      },
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  const live = useRiwayatData({ day, today, shiftId, selfId, filter, page, enabled: demo || Boolean(user) });
+  const { data } = live;
+  const shift = useShiftOfAddress(demo ? null : shiftId, selfId);
+  const sold = useTransactionDetail(opened?.id ?? null, selfId);
 
-  const live = useRiwayatData({
-    day,
-    today,
-    scope: mine ? "mine" : "all",
-    selfId: user?.id ?? null,
-    enabled: !demo && Boolean(user),
-  });
-  const transactions = useMemo(
-    () => (demo ? (demoData?.transactions.filter((sale) => sale.date === day) ?? null) : live.transactions),
-    [demo, demoData, live.transactions, day],
-  );
-  // A cashier only sees their own sales, so the only name needed is their own.
-  const users = useMemo<RiwayatUser[]>(() => {
-    if (demo) return demoData?.users ?? [];
-    if (mine) return user ? [{ id: user.id, full_name: user.name, username: user.username }] : [];
-    return live.users;
-  }, [demo, demoData, mine, user, live.users]);
-  const branches = demo ? demoData?.branches : live.branches;
-  const truncated = !demo && live.truncated;
-  const isRetrying = !demo && live.isRetrying;
-  const showErrorNote = !demo && live.isError;
+  const rows = useMemo(() => buildTransactionRows(data?.items ?? []), [data]);
+  const shownPage = pageWindow(data?.total ?? 0, page);
+  // Fewer sales than before: a page that no longer exists becomes the last one.
+  if (data && !live.isPrevious && page > shownPage.pageCount) setPage(shownPage.pageCount);
+
   const screen =
     !demo && !user
       ? "loading"
-      : shiftScreen({
-          hasData: transactions != null,
-          isLoading: demo ? demoData == null : live.isLoading,
-          isError: showErrorNote,
-        });
-
-  const rows = useMemo(
-    () => (transactions ? buildTransactionRows({ transactions, users, branches: branches ?? [] }) : []),
-    [transactions, users, branches],
-  );
-  const counts = useMemo(() => transactionCounts(rows), [rows]);
-
-  const [filter, setFilter] = useState<RiwayatFilter>(DEFAULT_RIWAYAT_FILTER);
-  const [page, setPage] = useState(1);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+      : shiftScreen({ hasData: data != null, isLoading: live.isLoading, isError: live.isError });
+  const inDay = data?.counts.all ?? 0;
+  const emptyKind = riwayatEmptyKind({ inDay, matching: data?.total ?? 0 }, filter);
+  const hasRows = screen === "data" && inDay > 0;
+  const narrowed =
+    data && hasRows && !live.isPrevious && isNarrowed(filter)
+      ? { shown: data.total, total: data.counts[filter.tab] }
+      : null;
 
   const updateFilter = (patch: Partial<RiwayatFilter>) => {
     setFilter((current) => ({ ...current, ...patch }));
@@ -140,28 +113,20 @@ export function TransactionHistoryPage() {
   const showDay = (next: string) => {
     setPickedDay(next === today ? null : next);
     setPage(1);
-    setSelectedId(null);
+    setPanelOpen(false);
   };
+  const openSale = (id: string) => {
+    const row = rows.find((candidate) => candidate.id === id);
+    if (!row) return;
+    setOpened(row);
+    setPanelOpen(true);
+  };
+  const selectedId = panelOpen ? (opened?.id ?? null) : null;
 
-  const deferredQuery = useDeferredValue(filter.query);
-  const activeFilter = useMemo(() => ({ ...filter, query: deferredQuery }), [filter, deferredQuery]);
-  const shown = useMemo(() => filterTransactions(rows, activeFilter), [rows, activeFilter]);
-  const slice = pageOf(shown, page, RIWAYAT_RULES.pageSize);
-  const branchOptions = useMemo(
-    () => branchChoices(branches ?? [], rows, filter.storeNbr),
-    [branches, rows, filter.storeNbr],
-  );
-  const cashierOptions = useMemo(
-    () => cashierChoices(rows, users, filter.cashierId),
-    [rows, users, filter.cashierId],
-  );
-  const emptyKind = riwayatEmptyKind(rows, activeFilter, shown.length);
-  const selectedRow = rows.find((row) => row.id === selectedId) ?? null;
-  const hasRows = screen === "data" && rows.length > 0;
-  const narrowed = hasRows && isNarrowed(activeFilter) ? { shown: shown.length, total: counts[activeFilter.tab] } : null;
-
-  const chosenBranch = branchOptions.find((option) => option.storeNbr === filter.storeNbr);
-  const chosenCashier = cashierOptions.find((option) => option.id === filter.cashierId);
+  const branches = (data?.branches ?? []).map((branch) => ({ storeNbr: branch.store_nbr, name: branch.name }));
+  const cashiers = data?.cashiers ?? [];
+  const chosenBranch = branches.find((option) => option.storeNbr === filter.storeNbr);
+  const chosenCashier = cashiers.find((option) => option.id === filter.cashierId);
   const filterSummary = [
     filter.query.trim() ? `“${filter.query.trim()}”` : null,
     chosenBranch ? branchLabel(t, chosenBranch) : null,
@@ -170,39 +135,73 @@ export function TransactionHistoryPage() {
     .filter((part): part is string => part != null)
     .join(" · ");
   const lastUpdated =
-    transactions && live.updatedAt != null
-      ? formatClock(wibMinutes(new Date(live.updatedAt).toISOString()), lang)
-      : null;
+    data && live.updatedAt != null ? formatClock(wibMinutes(new Date(live.updatedAt).toISOString()), lang) : null;
+  const shiftFacts = !shiftId
+    ? null
+    : shift
+      ? t("riwayat.shift.facts", {
+          cashier: cashierLabel(t, { cashier: shift.cashier_name }),
+          date: shortDate(wibDate(shift.start_time), lang),
+        })
+      : t("riwayat.shift.unknown");
 
-  const panel = <RiwayatPanel row={selectedRow} onClose={() => setSelectedId(null)} docked={docked} />;
+  // The same 58 mm receipt as the success screen, from what the server recorded.
+  const reprint = (detail: TransactionDetail) =>
+    printReceipt(
+      receiptHtml(
+        t,
+        lang,
+        completedSaleFromDetail(detail),
+        { storeName: null, branchName: detail.branch_name, cashierName: detail.cashier_name },
+        new Date(),
+      ),
+    );
+
+  const panel = (
+    <RiwayatPanel
+      sale={
+        opened
+          ? {
+              row: opened,
+              detail: sold.detail,
+              detailFailed: sold.isError,
+              retrying: sold.isRetrying,
+              onRetry: sold.retry,
+              onClose: () => setPanelOpen(false),
+              onPrint: reprint,
+            }
+          : null
+      }
+      open={panelOpen}
+      onClose={() => setPanelOpen(false)}
+      docked={docked}
+    />
+  );
 
   return (
     <div className={RIWAYAT.page}>
-      <div className={cn(RIWAYAT.layout, docked && selectedRow && RIWAYAT.layoutWithPanel)}>
+      <div className={cn(RIWAYAT.layout, docked && panelOpen && RIWAYAT.layoutWithPanel)}>
         <div className={RIWAYAT.main}>
           <RiwayatHeader
             day={day}
-            summary={hasRows ? summarizeTransactions(rows) : null}
+            summary={data && hasRows ? data.summary : null}
             mine={mine}
-            partial={truncated}
+            shift={shiftFacts}
             showDemoChip={demo}
-            refreshing={isRetrying}
+            refreshing={live.isRetrying}
           />
 
-          {showErrorNote ? (
-            <ShiftErrorNote lastUpdated={lastUpdated} onRetry={live.retry} retrying={isRetrying} />
-          ) : null}
-          {screen === "data" && truncated ? (
-            <ShiftNote text={t("riwayat.truncated", { count: formatNumber(rows.length) })} />
+          {live.isError ? (
+            <ShiftErrorNote lastUpdated={lastUpdated} onRetry={live.retry} retrying={live.isRetrying} />
           ) : null}
 
           <RiwayatToolbar
             panelId={RESULTS_ID}
             filter={filter}
-            counts={screen === "data" ? counts : null}
+            counts={data?.counts ?? null}
             mine={mine}
-            branches={branchOptions}
-            cashiers={cashierOptions}
+            branches={branches}
+            cashiers={cashiers}
             day={day}
             today={today}
             narrowed={narrowed}
@@ -211,15 +210,16 @@ export function TransactionHistoryPage() {
             onBranch={(storeNbr) => updateFilter({ storeNbr })}
             onCashier={(cashierId) => updateFilter({ cashierId })}
             onDay={showDay}
+            onLeaveShift={shiftId ? () => router.replace(pathname) : null}
           />
 
           <section
             id={RESULTS_ID}
             role="tabpanel"
             aria-labelledby={`${RESULTS_ID}-tab-${filter.tab}`}
-            aria-busy={isRetrying}
+            aria-busy={live.isPrevious || live.isRetrying}
             hidden={screen === "error"}
-            className={cn(RIWAYAT.card, isRetrying && RIWAYAT.stale)}
+            className={cn(RIWAYAT.card, (live.isPrevious || live.isRetrying) && RIWAYAT.stale)}
           >
             {screen !== "data" ? (
               <RiwayatSkeleton />
@@ -228,6 +228,7 @@ export function TransactionHistoryPage() {
                 kind={emptyKind}
                 tab={filter.tab}
                 isToday={day === today}
+                inShift={shiftId != null}
                 filterSummary={filterSummary || null}
                 onClearFilters={clearFilters}
                 onShowAll={() => updateFilter({ tab: "all" })}
@@ -236,23 +237,23 @@ export function TransactionHistoryPage() {
               <>
                 <div className="hidden md:block">
                   <RiwayatTable
-                    rows={slice.items}
+                    rows={rows}
                     mine={mine}
                     selectedId={selectedId}
-                    onSelect={setSelectedId}
-                    compact={!docked || selectedRow != null}
+                    onSelect={openSale}
+                    compact={!docked || panelOpen}
                   />
                 </div>
                 <div className="md:hidden">
-                  <RiwayatList rows={slice.items} mine={mine} selectedId={selectedId} onSelect={setSelectedId} />
+                  <RiwayatList rows={rows} mine={mine} selectedId={selectedId} onSelect={openSale} />
                 </div>
                 <PenggunaPager
                   label={t("riwayat.page.label")}
-                  from={slice.from}
-                  to={slice.to}
-                  total={slice.total}
-                  page={slice.page}
-                  pageCount={slice.pageCount}
+                  from={shownPage.from}
+                  to={shownPage.to}
+                  total={data?.total ?? 0}
+                  page={shownPage.page}
+                  pageCount={shownPage.pageCount}
                   onPage={setPage}
                 />
               </>
@@ -265,8 +266,8 @@ export function TransactionHistoryPage() {
 
       {docked ? null : panel}
       <span className="sr-only" aria-live="polite">
-        {hasRows && !emptyKind
-          ? t("riwayat.filter.count", { shown: formatNumber(shown.length), total: formatNumber(rows.length) })
+        {data && hasRows && !emptyKind && !live.isPrevious
+          ? t("riwayat.filter.count", { shown: formatNumber(data.total), total: formatNumber(inDay) })
           : ""}
       </span>
     </div>

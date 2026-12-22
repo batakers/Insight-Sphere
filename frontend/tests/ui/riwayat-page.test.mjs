@@ -5,8 +5,7 @@ import { fileURLToPath } from "node:url";
 import test from "node:test";
 
 // Riwayat transaksi (SPEC 7 Tahap 2): halaman Ritma di atas data asli. Bagian
-// papan yang belum punya API (barang, uang diterima, refund, antrian, cetak
-// ulang) disembunyikan (SPEC 4.10). Aturannya diuji di riwayat-view.test.mjs.
+// papan yang belum punya API (refund, antrian) disembunyikan (SPEC 4.10). Aturannya diuji di riwayat-view.test.mjs.
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 const read = (path) => readFileSync(join(root, path), "utf8");
@@ -40,24 +39,47 @@ test("Riwayat: mockup lama diganti, nama ekspor untuk route tetap", () => {
 });
 
 test("Riwayat: bagian tanpa API disembunyikan dan dicatat di atas halaman", () => {
-  for (const missing of ["Barang", "kembalian", "Refund", "Antrian", "Cetak ulang struk"]) {
+  // Barang, kembalian, dan cetak ulang struk sudah punya API sejak T2-16 dan T2-17.
+  for (const missing of ["Refund", "Antrian"]) {
     assert.ok(pageHead.includes(missing), `the page note must mention "${missing}"`);
   }
-  assert.doesNotMatch(components.map((file) => file.source).join("\n"), /riwayat\.[a-z_.]*(?:refund|reprint|queue)/);
+  assert.doesNotMatch(components.map((file) => file.source).join("\n"), /riwayat\.[a-z_.]*(?:refund|queue)/);
 });
 
-test("Riwayat: admin dan pemilik memuat semua transaksi, kasir hanya miliknya", () => {
+test("Riwayat: rincian barang dan cetak ulang struk memakai jawaban server", () => {
+  const detail = component("RiwayatDetail.tsx");
+  assert.match(detail, /detailLines\(detail\)/);
+  assert.match(detail, /cashLine\(row\)/);
+  assert.match(detail, /disabled=\{detail == null\}/, "struk hanya dicetak dari rincian yang sudah dimuat");
+  assert.match(detail, /"riwayat\.panel\.print_blocked"/, "jendela cetak yang diblokir diberi tahu");
+  assert.match(page, /completedSaleFromDetail\(/);
+  assert.match(page, /printReceipt\(\s*receiptHtml\(/, "struk yang sama dengan layar sukses bayar");
+  assert.match(read("src/app/components/pos/PaymentModal.tsx"), /printReceipt\(/);
+});
+
+test("Riwayat: saringan, jumlah, dan halaman dihitung server", () => {
+  assert.match(hook, /transactionService\.fetchHistory\(query\)/);
+  for (const param of ["tab: filter.tab", "store_nbr: filter.storeNbr", "cashier_id: filter.cashierId", "offset:"]) {
+    assert.ok(hook.includes(param), `the server must receive ${param}`);
+  }
+  // Kasir hanya melihat miliknya: server yang memaksa, layar hanya menyembunyikan pilihan.
   assert.match(page, /hasRole\(ROLE_SETS\.adminOwner, role\)/);
-  assert.match(hook, /fetchTransactions/);
-  assert.match(hook, /fetchMyTransactions/);
-  assert.match(hook, /date_from: day, date_to: day/);
-  // `GET /auth/users` hanya untuk admin dan pemilik.
-  assert.match(hook, /queryKey: PENGGUNA_USERS_KEY,[\s\S]*?enabled: enabled && scope === "all"/);
   // Jawaban satu akun tidak boleh dipakai akun lain di browser yang sama.
-  assert.match(hook, /queryKey: \["riwayat", scope, selfId, day\]/);
+  for (const kind of ["list", "detail", "shift"]) {
+    assert.match(hook, new RegExp(`queryKey: \\["riwayat", "${kind}", selfId`));
+  }
   for (const { name, source } of files) {
     assert.doesNotMatch(source, /["'`]\/api\/|https?:\/\//, `${name} must call the backend through the clients`);
   }
+});
+
+test("Riwayat: tombol Transaksi shift ini membuka Riwayat yang disaring ke shift itu", () => {
+  assert.match(page, /shiftIdFrom\(useSearchParams\(\)\.get\("shift"\)\)/);
+  assert.match(page, /<Suspense/);
+  assert.match(page, /onLeaveShift=\{shiftId \? /);
+  const cash = read("src/app/components/pages/CashManagementPage.tsx");
+  assert.match(cash, /salesHref=\{!demo && selectedRow \? `\/riwayat-transaksi\?shift=\$\{selectedRow\.id\}` : null\}/);
+  assert.match(read("src/app/components/shift-kas/ShiftDetail.tsx"), /<Link href=\{salesHref\}/);
 });
 
 test("Riwayat: kasir boleh membuka halaman, dan Beranda kasir tidak meminta semua transaksi", () => {
@@ -72,18 +94,15 @@ test("Riwayat: kasir boleh membuka halaman, dan Beranda kasir tidak meminta semu
 });
 
 test("Riwayat: data contoh hanya di mode demo", () => {
-  const guard = page.indexOf("if (!isDemoDataEnabled()) return;");
-  const demoImport = page.indexOf('import("@/app/demo/transactions")');
-  assert.ok(guard >= 0 && demoImport > guard, "data contoh dimuat hanya di balik penjaga demo");
-  for (const { name, source } of files.filter((file) => file.name !== "TransactionHistoryPage.tsx")) {
+  const demoImports = [...hook.matchAll(/import\("@\/app\/demo\/transactions"\)/g)];
+  assert.equal(demoImports.length, 2);
+  for (const { index } of demoImports) {
+    const before = hook.slice(hook.lastIndexOf("async function", index), index);
+    assert.match(before, /if \(!isDemoDataEnabled\(\)\) return transactionService\./, "di balik penjaga demo");
+  }
+  for (const { name, source } of files.filter((file) => file.name !== "useRiwayatData.ts")) {
     assert.doesNotMatch(source, /@\/app\/demo\//, `${name} must not import demo data`);
   }
-});
-
-test("Riwayat: omzet tidak ditulis kalau daftar hari itu tidak lengkap", () => {
-  assert.match(page, /"riwayat\.truncated"/);
-  assert.match(page, /partial=\{truncated\}/);
-  assert.match(component("RiwayatHeader.tsx"), /!partial/);
 });
 
 test("Riwayat: token Ritma, tanpa warna mentah, label, atau ukuran huruf karangan", () => {
@@ -122,7 +141,7 @@ test("Riwayat di HP dan tablet: daftar di bawah 768 px, lembar dari bawah, targe
   assert.match(page, /<div className="hidden md:block">\s*<RiwayatTable/);
   assert.match(page, /<div className="md:hidden">\s*<RiwayatList/);
   assert.match(page, /useBreakpoint\("xl"\)/);
-  assert.match(page, /compact=\{!docked \|\| selectedRow != null\}/);
+  assert.match(page, /compact=\{!docked \|\| panelOpen\}/);
   const panel = component("RiwayatPanel.tsx");
   assert.match(panel, /MODAL\.maxHeight\.md/);
   assert.match(panel, /Dialog\.Root/);

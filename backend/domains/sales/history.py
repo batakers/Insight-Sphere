@@ -1,0 +1,85 @@
+"""
+Riwayat dan rincian transaksi (SPEC 4.2). Admin/owner melihat semua penjualan; peran lain
+hanya penjualannya sendiri.
+"""
+import re
+from datetime import date
+from typing import Optional
+from uuid import UUID
+
+from sqlalchemy.orm import Session
+
+from core import clock
+from domains.identity.constants import ADMIN_OWNER_ROLES
+from domains.sales import repository as sales_repo
+from domains.sales.exceptions import TransactionAccessDeniedError, TransactionNotFoundError
+from domains.sales.models import Transaction
+from domains.sales.service import CheckoutActor
+
+
+def list_history(
+    db: Session,
+    actor: CheckoutActor,
+    *,
+    day: Optional[date] = None,
+    tab: str = "all",
+    query: str = "",
+    store_nbr: Optional[int] = None,
+    cashier_id: Optional[UUID] = None,
+    cash_session_id: Optional[UUID] = None,
+    limit: int = 10,
+    offset: int = 0,
+) -> dict:
+    """
+    Satu halaman riwayat untuk `day` (WIB), atau untuk satu shift kalau `cash_session_id`
+    diisi. Tanpa keduanya: hari ini.
+    """
+    own = None if actor.role in ADMIN_OWNER_ROLES else actor.user_id
+    if own is not None:
+        cashier_id = own
+    if day is None and cash_session_id is None:
+        day = clock.today_wib()
+    scope = sales_repo.history_scope(day=day, cashier_id=own, cash_session_id=cash_session_id)
+
+    items, total = sales_repo.list_history(
+        db,
+        scope,
+        tab=tab,
+        number=re.sub(r"[\s#-]", "", query).lower(),
+        store_nbr=store_nbr,
+        cashier_id=cashier_id,
+        limit=limit,
+        offset=offset,
+    )
+    numbers = sales_repo.count_history(db, scope)
+    cashiers = [
+        {"id": user.id, "name": user.full_name or user.username}
+        for user in sales_repo.history_cashiers(db, scope, cashier_id)
+    ]
+    return {
+        "items": items,
+        "total": total,
+        "counts": {
+            "all": numbers["all"],
+            "cash": numbers["cash"],
+            "qris": numbers["qris"],
+            "discount": numbers["discounted"],
+        },
+        "summary": {
+            "count": numbers["all"],
+            "branches": numbers["branches"],
+            "revenue": numbers["revenue"],
+            "discount": numbers["discount"],
+        },
+        "cashiers": sorted(cashiers, key=lambda cashier: cashier["name"].casefold()),
+        "branches": sales_repo.history_branches(db, scope, store_nbr),
+    }
+
+
+def get_detail(db: Session, transaction_id: UUID, actor: CheckoutActor) -> Transaction:
+    transaction = sales_repo.get_transaction_detail(db, transaction_id)
+    if transaction is None:
+        raise TransactionNotFoundError("Transaction not found.")
+    if actor.role not in ADMIN_OWNER_ROLES and transaction.cashier_id != actor.user_id:
+        raise TransactionAccessDeniedError("You can only open your own sales.")
+    return transaction

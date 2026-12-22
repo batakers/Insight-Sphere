@@ -1,16 +1,14 @@
 /**
  * Data contoh Riwayat transaksi, hanya untuk mode demo (`isDemoDataEnabled()`).
  *
- * Bentuknya sama dengan jawaban `GET /transactions/`, jadi halaman memakai
- * aturan yang sama dengan data asli. Kasir dan cabang diambil dari contoh
+ * Menjawab seperti `GET /transactions/history` dan `GET /transactions/{id}`, jadi
+ * halaman memakai aturan yang sama dengan data asli. Kasir dan cabang diambil dari contoh
  * Pengguna, dan harinya mengikuti hari ini (WIB).
  */
 import { todayWib } from "@/app/lib/shift-kas-view";
-import type { TransactionListItem } from "@/app/types/pos";
+import type { TransactionHistoryQuery } from "@/app/services/transactionService";
+import type { TransactionDetail, TransactionHistoryItem, TransactionHistoryPage } from "@/app/types/pos";
 import { DEMO_USER_BRANCHES, DEMO_USERS } from "./users";
-
-export const DEMO_TRANSACTION_USERS = DEMO_USERS;
-export const DEMO_TRANSACTION_BRANCHES = DEMO_USER_BRANCHES;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** Pemberi diskon di contoh: pemilik. */
@@ -46,23 +44,88 @@ const SALES: DemoSale[] = [
   { code: "815be3f7", username: "ayu", daysAgo: 1, time: "10:22:05", method: "QRIS", subtotal: 55_000 },
 ];
 
-export const DEMO_TRANSACTIONS: TransactionListItem[] = SALES.map((sale) => {
+const TRANSACTIONS: TransactionHistoryItem[] = SALES.map((sale) => {
   const cashier = DEMO_USERS.find((user) => user.username === sale.username);
   const discount = Math.round((sale.subtotal * (sale.pct ?? 0)) / 100) + (sale.itemDiscount ?? 0);
+  const total = sale.subtotal - discount;
+  // Pelanggan membayar dengan uang pas ke atas kelipatan Rp 50.000.
+  const received = sale.method === "CASH" ? Math.ceil(total / 50_000) * 50_000 : null;
   return {
     id: `${sale.code}-0000-4000-8000-000000000000`,
     store_nbr: cashier?.store_nbr ?? 1,
+    branch_name: DEMO_USER_BRANCHES.find((branch) => branch.store_nbr === (cashier?.store_nbr ?? 1))?.name ?? null,
     date: todayWib(Date.now() - sale.daysAgo * DAY_MS),
     time: sale.time,
     subtotal_amount: sale.subtotal,
     discount_pct: sale.pct ?? 0,
     discount_amount: discount,
-    total_amount: sale.subtotal - discount,
+    total_amount: total,
     discount_approved_by: discount > 0 ? (APPROVER?.id ?? null) : null,
     discount_approved_by_name: discount > 0 ? (APPROVER?.full_name ?? null) : null,
     payment_method: sale.method,
+    cash_received: received,
+    change_amount: received == null ? null : received - total,
     cashier_id: cashier?.id ?? null,
+    cashier_name: cashier?.full_name ?? null,
     cash_session_id: null,
     client_txn_id: null,
   };
 });
+
+const IN_TAB: Record<TransactionHistoryQuery["tab"], (sale: TransactionHistoryItem) => boolean> = {
+  all: () => true,
+  cash: (sale) => sale.payment_method === "CASH",
+  qris: (sale) => sale.payment_method === "QRIS",
+  discount: (sale) => sale.discount_amount > 0,
+};
+
+export function demoHistory(query: TransactionHistoryQuery): TransactionHistoryPage {
+  const inDay = TRANSACTIONS.filter((sale) => sale.date === query.day);
+  const number = (query.query ?? "").replace(/[\s#-]/g, "").toLowerCase();
+  const matching = inDay.filter(
+    (sale) =>
+      IN_TAB[query.tab](sale) &&
+      (query.store_nbr == null || sale.store_nbr === query.store_nbr) &&
+      (query.cashier_id == null || sale.cashier_id === query.cashier_id) &&
+      sale.id.slice(0, 8).includes(number),
+  );
+  const count = (tab: TransactionHistoryQuery["tab"]) => inDay.filter(IN_TAB[tab]).length;
+  const cashiers = new Map(inDay.map((sale) => [sale.cashier_id ?? "", sale.cashier_name ?? ""]));
+  const branches = new Map(inDay.map((sale) => [sale.store_nbr, sale.branch_name ?? ""]));
+  return {
+    items: matching.slice(query.offset, query.offset + query.limit),
+    total: matching.length,
+    counts: { all: count("all"), cash: count("cash"), qris: count("qris"), discount: count("discount") },
+    summary: {
+      count: inDay.length,
+      branches: branches.size,
+      revenue: inDay.reduce((sum, sale) => sum + sale.total_amount, 0),
+      discount: inDay.reduce((sum, sale) => sum + sale.discount_amount, 0),
+    },
+    cashiers: [...cashiers].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name, "id")),
+    branches: [...branches].map(([store_nbr, name]) => ({ store_nbr, name })).sort((a, b) => a.store_nbr - b.store_nbr),
+  };
+}
+
+/** Satu barang per contoh, seharga seluruh penjualannya. */
+export function demoDetail(id: string): TransactionDetail {
+  const index = TRANSACTIONS.findIndex((sale) => sale.id === id);
+  const sale = TRANSACTIONS[index];
+  const itemDiscount = SALES[index].itemDiscount ?? 0;
+  return {
+    ...sale,
+    items: [
+      {
+        product_id: `demo-${index}`,
+        product_name: "Fotokopi dan jilid",
+        sku: "DEMO-1",
+        quantity: 1,
+        unit_price_at_time: sale.subtotal_amount,
+        discount_pct: itemDiscount > 0 ? (itemDiscount / sale.subtotal_amount) * 100 : 0,
+        discount_amount: itemDiscount,
+        transaction_discount_amount: sale.discount_amount - itemDiscount,
+        subtotal: sale.total_amount,
+      },
+    ],
+  };
+}

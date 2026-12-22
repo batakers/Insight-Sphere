@@ -85,6 +85,26 @@ test("a sale without an open shift, or with a shift at another branch, has its o
   }
 });
 
+test("money that is far too high, or an unknown payment method, has its own message", () => {
+  for (const [code, kind] of [
+    ["UANG_DITERIMA_TIDAK_WAJAR", "cash_too_high"],
+    ["METODE_BAYAR_TIDAK_DIKENAL", "payment_method"],
+  ]) {
+    const view = checkoutErrors.resolveCheckoutError(apiError(400, { code, message: "uang" }), names, "produk ini");
+    assert.equal(view.kind, kind);
+    assert.equal(view.refreshProducts, false);
+    const i18n = read("src/app/i18n.tsx");
+    for (const part of ["title", "desc"]) {
+      assert.equal(i18n.split(`"pos.checkout.error.${kind}.${part}":`).length - 1, 2, `${kind}.${part}`);
+    }
+  }
+});
+
+test("a cash sale sends the money received, a QRIS sale does not", () => {
+  assert.match(read("src/app/hooks/useCheckout.ts"), /cashReceived == null \? \{\} : \{ cash_received: cashReceived \}/);
+  assert.match(read("src/app/components/pages/KasirPage.tsx"), /sale\.method === "CASH" \? sale\.cashReceived : null/);
+});
+
 test("other errors keep their message", () => {
   const view = checkoutErrors.resolveCheckoutError(apiError(500, "Internal Server Error during checkout."), names, "x");
 

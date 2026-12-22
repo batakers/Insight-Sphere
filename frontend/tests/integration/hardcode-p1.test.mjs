@@ -56,6 +56,10 @@ test("P1 localizes POS receipt footer and date locale", () => {
   assert.doesNotMatch(paymentModal, /Smart Retail POS/);
   assert.doesNotMatch(paymentModal, /toLocaleDateString\("id-ID"/);
   // R4: tagline InsightSphere diganti baris kecil "dibuat dengan ritma" (SPEC 4.11).
-  assert.match(paymentModal, /t\("pos\.receipt\.made_with"\)/);
-  assert.match(paymentModal, /const receiptLocale = lang === "ID" \? "id-ID" : "en-US"/);
+  // Tahap 2: layar sukses dan cetak ulang memakai struk yang sama dari print-receipt.ts.
+  const receipt = read("src/app/lib/print-receipt.ts");
+  assert.match(paymentModal, /receiptHtml\(/);
+  assert.doesNotMatch(receipt, /Smart Retail POS|toLocaleDateString\("id-ID"/);
+  assert.match(receipt, /t\("pos\.receipt\.made_with"\)/);
+  assert.match(receipt, /lang === "ID" \? "id-ID" : "en-US"/);
 });

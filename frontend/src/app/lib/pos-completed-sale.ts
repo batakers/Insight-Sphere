@@ -5,7 +5,7 @@
  * disalin saat bayar, lalu digabung dengan transaksi yang dicatat backend:
  * total, harga per baris, tanggal, dan jam semuanya dari server.
  */
-import type { CartItem, TransactionResponse } from "../types/pos";
+import type { CartItem, TransactionDetail, TransactionItemResponse, TransactionResponse } from "../types/pos";
 import type { PaymentMethod } from "./pos-payment";
 
 /** Isi keranjang dan pembayaran saat tombol bayar ditekan. */
@@ -50,6 +50,9 @@ export interface CompletedSale {
   recordedAt: { date: string; time: string } | null;
 }
 
+/** Yang tercetak di struk. */
+export type ReceiptSale = Omit<CompletedSale, "method"> & { method: string };
+
 function linesFromCart(items: CartItem[]): CompletedSaleLine[] {
   return items.map((item) => ({
     name: item.name,
@@ -72,7 +75,7 @@ function linesFromServer(
 
   // Urutan relasi di backend tidak dijamin: ikuti urutan keranjang,
   // id yang tidak dikenal di belakang dengan urutan server.
-  return recorded
+  const ordered = recorded
     .map((item, serverIndex) => ({ item, serverIndex }))
     .sort((a, b) => {
       const posA = cartPosition.get(a.item.product_id) ?? Number.POSITIVE_INFINITY;
@@ -80,21 +83,29 @@ function linesFromServer(
       if (posA !== posB) return posA < posB ? -1 : 1;
       return a.serverIndex - b.serverIndex;
     })
-    .map(({ item }) => {
-      const amount = item.discount_amount ?? 0;
-      return {
-        name: names.get(item.product_id) ?? item.product_id,
-        quantity: item.quantity,
-        price: item.unit_price_at_time,
-        lineTotal: item.subtotal + amount + (item.transaction_discount_amount ?? 0),
-        ...(amount > 0 ? { discount: { pct: item.discount_pct ?? 0, amount } } : {}),
-      };
-    });
+    .map(({ item }) => item);
+  return recordedLines(ordered, names);
+}
+
+function recordedLines(
+  items: readonly TransactionItemResponse[],
+  names: ReadonlyMap<string, string>,
+): CompletedSaleLine[] {
+  return items.map((item) => {
+    const amount = item.discount_amount ?? 0;
+    return {
+      name: names.get(item.product_id) ?? item.product_id,
+      quantity: item.quantity,
+      price: item.unit_price_at_time,
+      lineTotal: item.subtotal + amount + (item.transaction_discount_amount ?? 0),
+      ...(amount > 0 ? { discount: { pct: item.discount_pct ?? 0, amount } } : {}),
+    };
+  });
 }
 
 type RecordedTransaction = Pick<
   TransactionResponse,
-  "id" | "total_amount" | "items" | "date" | "time" | "discount_pct" | "discount_amount" | "discount_approved_by_name"
+  "id" | "total_amount" | "cash_received" | "items" | "date" | "time" | "discount_pct" | "discount_amount" | "discount_approved_by_name"
 >;
 
 function recordedDiscount(transaction: RecordedTransaction): CompletedSaleDiscount | null {
@@ -114,14 +125,33 @@ export function buildCompletedSale(
 ): CompletedSale {
   const total = transaction.total_amount;
   const recorded = transaction.items;
+  // Kiriman ulang menjawab dengan penjualan pertama, jadi angka server yang dipakai.
+  const received = transaction.cash_received ?? sale.cashReceived;
   return {
     transactionId: transaction.id,
     total,
     method: sale.method,
     lines: recorded && recorded.length > 0 ? linesFromServer(sale.items, recorded) : linesFromCart(sale.items),
     discount: recordedDiscount(transaction),
-    cash: sale.method === "CASH" ? { received: sale.cashReceived, change: sale.cashReceived - total } : null,
+    cash: sale.method === "CASH" ? { received, change: received - total } : null,
     recordedAt: transaction.date && transaction.time ? { date: transaction.date, time: transaction.time } : null,
+  };
+}
+
+/** Struk cetak ulang dari `GET /transactions/{id}`: semua angkanya dari server. */
+export function completedSaleFromDetail(detail: TransactionDetail): ReceiptSale {
+  const names = new Map(detail.items.map((item) => [item.product_id, item.product_name]));
+  return {
+    transactionId: detail.id,
+    total: detail.total_amount,
+    method: detail.payment_method,
+    lines: recordedLines(detail.items, names).sort((a, b) => a.name.localeCompare(b.name, "id")),
+    discount: recordedDiscount(detail),
+    cash:
+      detail.cash_received == null
+        ? null
+        : { received: detail.cash_received, change: detail.cash_received - detail.total_amount },
+    recordedAt: { date: detail.date, time: detail.time },
   };
 }
 

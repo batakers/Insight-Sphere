@@ -123,6 +123,8 @@ export function useCheckout(storeNbr: number | null) {
     paymentMethod: PaymentMethod,
     clearCart: () => void,
     discount: AppliedDiscount | null = null,
+    /** Uang tunai dari pelanggan; null untuk QRIS. */
+    cashReceived: number | null = null,
   ): Promise<CheckoutResult | undefined> => {
     if (items.length === 0) return undefined;
     if (!user || storeNbr == null) {
@@ -149,6 +151,7 @@ export function useCheckout(storeNbr: number | null) {
         // Cabang shift yang terbuka; server menolak cabang lain (SPEC 4.3).
         store_nbr: storeNbr,
         payment_method: paymentMethod,
+        ...(cashReceived == null ? {} : { cash_received: cashReceived }),
         cashier_id: user.id,
         client_txn_id: attempt.clientTxnId,
         items: items.map((i) => ({
