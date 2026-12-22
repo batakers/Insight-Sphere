@@ -10,11 +10,12 @@ import { Product } from "../types/pos";
  * 2. Background refetching agar data stok tetap segar.
  * 3. Local filtering & searching untuk performa maksimal.
  */
-export function useProducts(store_nbr?: number) {
+export function useProducts(store_nbr?: number, enabled = true) {
   // Query utama untuk fetch semua produk & stok
   const query = useQuery<Product[]>({
     queryKey: ["pos", "products", store_nbr],
     queryFn: () => productService.getPOSProducts(store_nbr),
+    enabled,
     // Stale time pendek (30s) karena stok berubah cepat di lingkungan Kasir
     staleTime: 30_000,
     refetchOnWindowFocus: true,

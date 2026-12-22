@@ -5,25 +5,25 @@ import Link from "next/link";
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { Dialog } from "radix-ui";
 import { useRouter } from "next/navigation";
-import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, Search, WifiOff, X } from "lucide-react";
 import { Toaster } from "sonner";
 import { useTranslation } from "@/app/i18n";
 import { useAuth } from "@/app/context/AuthContext";
+import { useBranchScope } from "@/app/hooks/useBranchScope";
 import { hasRole, ROLE_SETS } from "@/app/domain/constants";
 import { routes } from "@/app/routes";
 import { useProducts } from "@/app/hooks/useProducts";
 import { useCart } from "@/app/hooks/useCart";
 import { useCartDiscount } from "@/app/hooks/useCartDiscount";
 import { useCheckout, type CheckoutFailure } from "@/app/hooks/useCheckout";
-import { useBranchName } from "@/app/hooks/useBranchName";
+import { useActiveBranchesQuery, useBranchName } from "@/app/hooks/useBranchName";
 import { useOnlineStatus } from "@/app/hooks/useOnlineStatus";
 import { useCurrentShift, useShiftActions } from "@/app/hooks/useShift";
 import { RitmaLogo } from "@/app/components/RitmaLogo";
 import { ProductCard } from "@/app/components/pos/ProductCard";
 import type { PaymentDraft } from "@/app/components/pos/CartPanel";
 import { formatClock, wibMinutes } from "@/app/lib/beranda-view";
-import { fetchBranches } from "@/app/lib/branch-client";
+import { tillBranch } from "@/app/lib/branch-scope";
 import { Z } from "@/app/lib/elevation";
 import { formatRupiah } from "@/app/lib/format";
 import { KASIR } from "@/app/lib/kasir-ui";
@@ -89,13 +89,15 @@ function CatalogSkeleton({ label }: { label: string }) {
 }
 
 /** Daftar kosong: satu kalimat pendek dan satu tombol (papan "Keadaan layar"). */
-function CatalogEmpty({ text, action, onAction }: { text: string; action: string; onAction: () => void }) {
+function CatalogEmpty({ text, action, onAction }: { text: string; action?: string; onAction?: () => void }) {
   return (
     <div className={KASIR.empty.box}>
       <p className={KASIR.empty.text}>{text}</p>
-      <button type="button" onClick={onAction} className={KASIR.empty.action}>
-        {action}
-      </button>
+      {action && (
+        <button type="button" onClick={onAction} className={KASIR.empty.action}>
+          {action}
+        </button>
+      )}
     </div>
   );
 }
@@ -164,7 +166,13 @@ export function KasirPage() {
   const currentShift = useCurrentShift(user?.id ?? null);
   const shiftActions = useShiftActions(user?.id ?? null);
   const { shift } = currentShift;
-  const storeNbr = shift?.store_nbr ?? user?.storeNbr ?? null;
+  const scope = useBranchScope();
+  // Null: admin atau pemilik belum memilih cabang; barang dua cabang tidak dicampur.
+  const storeNbr = tillBranch({
+    shiftStore: shift?.store_nbr ?? null,
+    storeNbr: scope.storeNbr,
+    branches: scope.branches,
+  });
   // Hanya kalau server menjawab "tidak ada shift", bukan selama memuat atau gagal.
   const needsShift = online && shift === null;
 
@@ -176,19 +184,14 @@ export function KasirPage() {
     dataUpdatedAt,
     categories,
     searchInCache,
-  } = useProducts(storeNbr ?? undefined);
+  } = useProducts(storeNbr ?? undefined, storeNbr !== null);
   const cart = useCart();
   const cartDiscount = useCartDiscount(cart.items);
   const checkout = useCheckout(storeNbr);
   const ownBranchName = useBranchName(storeNbr);
   const branchName = shift?.branch_name ?? ownBranchName;
-  // Kunci dan isinya sama dengan useBranchName: kasir menerima cabangnya, admin dan pemilik semua cabang aktif.
-  const branchList = useQuery({
-    queryKey: ["kasir", "branches"],
-    queryFn: () => fetchBranches({ status: "active" }),
-    enabled: needsShift,
-    staleTime: 5 * 60_000,
-  });
+  // Kasir menerima cabangnya sendiri, admin dan pemilik semua cabang aktif.
+  const branchList = useActiveBranchesQuery(needsShift);
   const { syncWithProducts } = cart;
 
   // Harga dan versi stok di keranjang mengikuti data produk terbaru (lihat lib/cart-sync.ts).
@@ -241,7 +244,7 @@ export function KasirPage() {
   });
 
   const branchText =
-    branchName ?? (storeNbr !== null ? t("shell.branch.own", { nbr: storeNbr }) : t("shell.branch.unset"));
+    branchName ?? (storeNbr !== null ? t("shell.branch.own", { nbr: storeNbr }) : t(scope.canChoose ? "shell.branch.unpicked" : "shell.branch.unset"));
   const receiptStore = useMemo<ReceiptStore>(
     // Nama toko menunggu tabel pengaturan (SPEC 9); sampai itu struk memakai judul umum.
     () => ({ storeName: null, branchName, cashierName: user?.name ?? null }),
@@ -408,7 +411,9 @@ export function KasirPage() {
   };
 
   let catalogBody;
-  if (isInitialLoading) {
+  if (storeNbr === null && (shift !== undefined || currentShift.isError)) {
+    catalogBody = <CatalogEmpty text={t("kasir.catalog.no_branch")} />;
+  } else if (isInitialLoading) {
     catalogBody = <CatalogSkeleton label={t("kasir.catalog.loading")} />;
   } else if (isError && products.length === 0) {
     catalogBody = (
@@ -614,7 +619,7 @@ export function KasirPage() {
       {needsShift && !completedSale && (
         <OpenShiftDialog
           cashierName={user?.name ?? null}
-          ownBranch={user?.storeNbr ?? null}
+          ownBranch={storeNbr ?? user?.storeNbr ?? null}
           canPickBranch={hasRole(ROLE_SETS.adminOwner, role)}
           branches={branchList.data?.map((branch) => ({ storeNbr: branch.store_nbr, name: branch.name })) ?? null}
           branchesFailed={branchList.isError}

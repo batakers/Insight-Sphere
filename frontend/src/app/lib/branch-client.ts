@@ -5,6 +5,8 @@ export type BranchStatus = "active" | "inactive" | "all";
 export interface BranchResponse {
   id: string;
   store_nbr: number;
+  /** Store in the training data the AI forecasts follow; null = none. */
+  ml_store_nbr: number | null;
   branch_code: string;
   name: string;
   address: string;
@@ -18,8 +20,32 @@ export interface BranchResponse {
   deleted_at: string | null;
 }
 
+/** One row of `GET /branches`. */
+export interface BranchListItem extends BranchResponse {
+  /** null for roles that see only their own branch. */
+  active_user_count: number | null;
+}
+
+/** One store of the AI training data (`GET /branches/ml-stores`). */
+export interface MlStoreItem {
+  store_nbr: number;
+  city: string;
+  type: string;
+}
+
+/** One entry of `GET /branches/{id}/history`, newest first. */
+export interface BranchHistoryItem {
+  id: string;
+  event_type: string;
+  timestamp: string;
+  actor_name: string | null;
+  changes: { field: string; old: unknown; new: unknown }[];
+}
+
 export interface BranchCreateRequest {
   store_nbr: number;
+  /** Not sent = the server uses the store with the same number, if there is one. */
+  ml_store_nbr?: number | null;
   branch_code: string;
   name: string;
   address: string;
@@ -30,7 +56,7 @@ export interface BranchCreateRequest {
 }
 
 export interface BranchUpdateRequest {
-  store_nbr?: number;
+  ml_store_nbr?: number | null;
   branch_code?: string;
   name?: string;
   address?: string;
@@ -49,7 +75,7 @@ export interface FetchBranchesParams {
 }
 
 export function fetchBranches(params: FetchBranchesParams = {}) {
-  return api<BranchResponse[]>("/branches", {
+  return api<BranchListItem[]>("/branches", {
     query: toQuery({
       status: params.status,
       search: params.search,
@@ -61,6 +87,14 @@ export function fetchBranches(params: FetchBranchesParams = {}) {
 
 export function fetchBranch(branchId: string) {
   return api<BranchResponse>(`/branches/${branchId}`);
+}
+
+export function fetchMlStores() {
+  return api<MlStoreItem[]>("/branches/ml-stores");
+}
+
+export function fetchBranchHistory(branchId: string) {
+  return api<BranchHistoryItem[]>(`/branches/${branchId}/history`);
 }
 
 export function createBranch(payload: BranchCreateRequest) {

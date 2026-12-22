@@ -94,6 +94,7 @@ const beranda: DashboardBerandaResponse = {
 const branches: BranchResponse[] = BRANCHES.map(({ nbr, name }) => ({
   id: `demo-branch-${nbr}`,
   store_nbr: nbr,
+  ml_store_nbr: null,
   branch_code: `DEMO${nbr}`,
   name,
   address: name,

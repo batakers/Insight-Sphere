@@ -15,7 +15,7 @@ test("branch client exposes typed branch CRUD helpers", () => {
   assert.match(source, /export interface BranchCreateRequest/);
   assert.match(source, /export interface BranchUpdateRequest/);
   assert.match(source, /export function fetchBranches/);
-  assert.match(source, /api<BranchResponse\[\]>\("\/branches"/);
+  assert.match(source, /api<BranchListItem\[\]>\("\/branches"/);
   assert.match(source, /export function createBranch/);
   assert.match(source, /method:\s*"POST"/);
   assert.match(source, /export function updateBranch/);

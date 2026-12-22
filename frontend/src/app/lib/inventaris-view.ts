@@ -54,6 +54,8 @@ export function cellState(cell: StockMatrixCell | null | undefined): CellState {
 export interface InventarisAccess {
   storeScoped: boolean;
   storeNbr: number | null;
+  /** Admin and owner: the branch chosen in the sidebar; empty = every branch. */
+  picked?: number | null;
 }
 
 export interface ViewCell {
@@ -137,7 +139,10 @@ export function formatRange(range: NumberRange | null): string {
 }
 
 export function visibleBranches(branches: StockMatrixBranch[], access: InventarisAccess): StockMatrixBranch[] {
-  if (!access.storeScoped) return branches;
+  if (!access.storeScoped) {
+    const { picked } = access;
+    return picked == null ? branches : branches.filter((branch) => branch.store_nbr === picked);
+  }
   return branches.filter((branch) => access.storeNbr != null && branch.store_nbr === access.storeNbr);
 }
 

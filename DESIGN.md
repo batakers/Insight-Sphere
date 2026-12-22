@@ -37,7 +37,7 @@ Satu-satunya acuan tampilan: merek, warna, huruf, navigasi, pola halaman, dan ke
 ## 3. Navigasi
 
 - **Navigasi:** satu sidebar kiri berisi semua halaman yang dikelompokkan, ditambah bar atas untuk alat. Polanya diambil dari video referensi dashboard POS multi-toko (keputusan pemilik project, 19 Des 2026). Sidebar ini menggantikan menu pil di atas dan rel ikon yang disetujui 18 Des.
-  - Sidebar, dari atas ke bawah: logo, pilihan cabang ("Semua cabang · 10 cabang"), menu per kelompok dengan label kecil, status sinkron cabang, dan profil. Menu profil berisi Profil dan Keluar.
+  - Sidebar, dari atas ke bawah: logo, pilihan cabang ("Semua cabang · 10 cabang", bisa ditekan untuk admin dan pemilik), menu per kelompok dengan label kecil, status sinkron cabang, dan profil. Menu profil berisi Profil dan Keluar.
   - Menu yang aktif tampil sebagai pil putih dengan ikon berlatar lime. Menu bisa membawa angka, misalnya Antrian 6 (arang) dan Inventaris 7 kritis (kuning).
   - Bar atas berisi pencarian (Ctrl K), mode gelap, bantuan, notifikasi, dan tombol lime "Buka kasir".
   - Kepala halaman: judul (di Beranda berupa sapaan "Selamat siang, Sari" berukuran 28 px, supaya tidak mengalahkan angka), lalu satu baris keterangan seperti tanggal dan status cabang. Status sinkron hanya ada di sidebar. Di kanan ada rentang waktu dan tombol halaman.
@@ -64,7 +64,7 @@ Satu-satunya acuan tampilan: merek, warna, huruf, navigasi, pola halaman, dan ke
     - Kasir melihat Beranda, Penjualan (Kasir, transaksinya sendiri, shiftnya), dan Profil.
     - Manajer stok melihat Beranda, Stok, dan Laporan.
   - Halaman kasir mengutamakan kecepatan: target sentuh besar dan pintasan keyboard.
-  - Halaman yang masih mockup tetap tampil di menu sampai tersambung. Antrian, Promo, dan Cabang baru muncul di tahap yang membuatnya. Sampai Tahap 6, menu Saran restok membuka Prediksi stok.
+  - Halaman yang masih mockup tetap tampil di menu sampai tersambung. Antrian dan Promo baru muncul di tahap yang membuatnya. Sampai Tahap 6, menu Saran restok membuka Prediksi stok.
   - Isi menu diambil dari `routes.tsx` lewat `src/app/lib/nav-menu.ts`, jadi aturan peran hanya punya satu sumber. Pencarian Ctrl K memakai aturan yang sama.
   - Angka di menu hanya dari data asli.
 
@@ -183,7 +183,7 @@ Hasil audit dengan skill dashboard-design, disetujui 20 Des 2026.
 - Ukuran huruf memakai kelas `text-display-lg`, `text-body`, `text-caption`, dan seterusnya. Judul halaman memakai `T.pageTitle`.
 - Kode baru memakai `C.ink`, `C.lime`, `C.danger`, dan `RITMA`. Bayangan hanya `shadow-e1`, `shadow-e2`, dan `shadow-e3`.
 - Token lama hanya untuk halaman yang belum didesain ulang; jangan dipakai di komponen Ritma: `buttons.ts`, `forms.ts`, `data.ts` (`TABLE`, `BADGE`), `containers.ts`, `feedback.ts`, `TABS` di `nav.ts`, tooltip di `charts.ts`, dan cincin fokus di `a11y.ts`.
-- Halaman yang masih memakai desain lama: tab Cabang dan Keluar di Pengaturan, Prediksi Stok, Penjelasan AI, dan MLOps.
+- Halaman yang masih memakai desain lama: tab Keluar di Pengaturan, Prediksi Stok, Penjelasan AI, dan MLOps.
 
 ## 14. Layar yang sudah didesain tetapi belum dibangun
 

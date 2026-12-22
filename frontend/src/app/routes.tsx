@@ -12,6 +12,7 @@ import {
   Users,
   User,
   FlaskConical,
+  Store,
 } from "lucide-react";
 import { ROLE_SETS } from "@/app/domain/constants";
 
@@ -115,6 +116,14 @@ export const routes = [
     labelKey: "nav.user_management",
     icon: Users,
     allowedRoles: ROLE_SETS.adminOnly,
+  },
+  {
+    id: "branches",
+    group: "system",
+    path: "/cabang",
+    labelKey: "nav.branches",
+    icon: Store,
+    allowedRoles: ROLE_SETS.adminOwner,
   },
   {
     id: "settings",

@@ -61,6 +61,8 @@ test("R2 reads the role rules of routes.tsx unchanged", () => {
       cash_management: "operational",
       stock_movement: "inventoryAccess",
       user_management: "adminOnly",
+      // T2-24: halaman Cabang untuk admin dan pemilik.
+      branches: "adminOwner",
       settings: "all",
       // R9: Profil is its own page for every role, reached through NAV_PROFILE.
       profile: "all",
@@ -76,7 +78,7 @@ test("R2 menu groups follow SPEC 4.11 and cover every route in routes.tsx", () =
       ["sales", ["kasir", "transactions", "cash_management"]],
       ["stock", ["inventory", "stock_movement", "predictions"]],
       ["reports", ["reports", "xai", "mlops"]],
-      ["settings", ["user_management", "settings"]],
+      ["settings", ["user_management", "branches", "settings"]],
     ],
   );
 
@@ -94,7 +96,7 @@ test("R2 owner sees every page except MLOps and Pengguna", () => {
     ["sales", ["kasir", "transactions", "cash_management"]],
     ["stock", ["inventory", "stock_movement", "predictions"]],
     ["reports", ["reports", "xai"]],
-    ["settings", ["settings"]],
+    ["settings", ["branches", "settings"]],
   ]);
 });
 
@@ -104,7 +106,7 @@ test("R2 admin sees every page, including MLOps and Pengguna", () => {
     ["sales", ["kasir", "transactions", "cash_management"]],
     ["stock", ["inventory", "stock_movement", "predictions"]],
     ["reports", ["reports", "xai", "mlops"]],
-    ["settings", ["user_management", "settings"]],
+    ["settings", ["user_management", "branches", "settings"]],
   ]);
 });
 
@@ -155,8 +157,8 @@ test("R2 menu links only to routes that exist in app/", () => {
   assert.equal(navMenu.NAV_PROFILE.path, "/profil");
 });
 
-test("R2 hides Antrian, Promo, and Cabang until the stages that build them", () => {
-  const hidden = /antrian|queue|promo|cabang|branch/i;
+test("R2 hides Antrian and Promo until the stages that build them", () => {
+  const hidden = /antrian|queue|promo/i;
   for (const role of Object.values(ROLE_CODES)) {
     for (const group of navMenu.buildNavMenu(routes, role)) {
       for (const item of group.items) {
@@ -165,7 +167,7 @@ test("R2 hides Antrian, Promo, and Cabang until the stages that build them", () 
     }
   }
   for (const file of ["src/app/components/Sidebar.tsx", "src/app/components/MobileMenu.tsx", "src/app/lib/nav-menu.ts"]) {
-    assert.doesNotMatch(read(file), /href=["'{`]*\/(?:antrian|promo|cabang)\b/, file);
+    assert.doesNotMatch(read(file), /href=["'{`]*\/(?:antrian|promo)\b/, file);
   }
 });
 
@@ -176,7 +178,7 @@ test("R2 phone menu merges the groups into three sections with Profil last", () 
     [
       ["home_sales", ["dashboard", "kasir", "transactions", "cash_management"]],
       ["stock", ["inventory", "stock_movement", "predictions"]],
-      ["reports_settings", ["reports", "xai", "settings", "profile"]],
+      ["reports_settings", ["reports", "xai", "branches", "settings", "profile"]],
     ],
   );
 
@@ -495,4 +497,12 @@ test("R2 branch label never claims all branches for a branch-bound role", () => 
   const i18n = read("src/app/i18n.tsx");
   assert.equal((i18n.match(/"shell\.branch\.unset":/g) ?? []).length, 2, "ID and EN");
   assert.match(read("src/app/components/BranchLabel.tsx"), /branchLabel\(role, storeNbr, ROLE_SETS\.adminOwner\)/);
+});
+
+test("setiap halaman di menu punya ikon", () => {
+  const icons = readFileSync(new URL("../../src/app/components/navIcons.ts", import.meta.url), "utf8");
+  const menu = readFileSync(new URL("../../src/app/lib/nav-menu.ts", import.meta.url), "utf8");
+  const ids = [...menu.matchAll(/routeId: "(\w+)"/g)].map((m) => m[1]);
+  assert.ok(ids.includes("branches"));
+  assert.deepEqual(ids.filter((id) => !new RegExp(`^  ${id}: \\w+,`, "m").test(icons)), []);
 });

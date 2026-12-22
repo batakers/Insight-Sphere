@@ -11,6 +11,7 @@
  */
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/app/context/AuthContext";
+import { useScopedFilter } from "@/app/hooks/useBranchScope";
 import { hasRole, ROLE_SETS } from "@/app/domain/constants";
 import { useShiftActions } from "@/app/hooks/useShift";
 import { useShiftKasData, useShiftPetty, useTodayWib } from "@/app/hooks/useShiftKasData";
@@ -33,7 +34,6 @@ import {
   summarizeShifts,
   tabCounts,
   type ShiftBranch,
-  type ShiftFilter,
 } from "@/app/lib/shift-kas-view";
 import { cn } from "@/app/lib/utils";
 import { CloseShiftDialog } from "../shift/CloseShiftDialog";
@@ -111,14 +111,13 @@ export function CashManagementPage() {
   );
   const counts = useMemo(() => tabCounts(rows), [rows]);
 
-  const [filter, setFilter] = useState<ShiftFilter>(DEFAULT_SHIFT_FILTER);
+  const [filter, updateFilter] = useScopedFilter(DEFAULT_SHIFT_FILTER);
   const [panel, setPanel] = useState<Panel>(null);
   const [closing, setClosing] = useState<CashSessionResponse | null>(null);
   const selectedId = panel?.kind === "shift" ? panel.id : null;
   const selectShift = (id: string) => setPanel({ kind: "shift", id });
   const closePanel = () => setPanel(null);
 
-  const updateFilter = (patch: Partial<ShiftFilter>) => setFilter((current) => ({ ...current, ...patch }));
   const clearFilters = () => updateFilter({ query: "", storeNbr: null });
   const showDay = (next: string) => {
     setPickedDay(next === today ? null : next);

@@ -43,7 +43,7 @@ import { useTranslation } from "@/app/i18n";
 import { useAuth } from "@/app/context/AuthContext";
 import { ROLE_SETS, hasRole } from "@/app/domain/constants";
 import { formatNumber, formatRupiah, formatRupiahKpi } from "@/app/lib/format";
-import { fetchBranches } from "@/app/lib/branch-client";
+import { useBranchScope } from "@/app/hooks/useBranchScope";
 import {
   exportReport,
   fetchExportHistory,
@@ -126,16 +126,11 @@ export function LaporanPage() {
   const canOpenKasir = hasRole(ROLE_SETS.operational, role);
 
   const [period, setPeriod] = useState<ReportPeriod>("month");
-  const [branchFilter, setBranchFilter] = useState<number | null>(null);
-  const storeNbr = canPickBranch && branchFilter !== null ? branchFilter : undefined;
+  const { picked: branchFilter, choose: setBranchFilter, branches } = useBranchScope();
+  const storeNbr = branchFilter ?? undefined;
   const { data: overview, loading, error, retry } = useLaporanData(period, storeNbr);
   const state = screenState({ data: overview, loading, error });
 
-  const branchesQuery = useQuery({
-    queryKey: ["branches", "active", "laporan"],
-    queryFn: () => fetchBranches({ status: "active", limit: 200 }),
-    enabled: canPickBranch,
-  });
   const historyQuery = useQuery({
     queryKey: ["reporting", "history", 5],
     queryFn: () => fetchExportHistory(5),
@@ -159,7 +154,7 @@ export function LaporanPage() {
   /** "1 transaction" / "2 transactions": the key ends in `.one` or `.other`. */
   const plural = (key: string, value: number) => t(`${key}.${pluralForm(value)}`, { count: count(value) });
 
-  const branchOptions = branchesQuery.data ?? [];
+  const branchOptions = branches ?? [];
   const selectedBranch = branchOptions.find((branch) => branch.store_nbr === branchFilter);
 
   /* ---------- Header line: from the loaded payload, not from the filter ---------- */

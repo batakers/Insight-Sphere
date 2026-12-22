@@ -43,10 +43,19 @@ export const SIDEBAR = {
   /** "ri" symbol when collapsed. */
   logoSymbol: "size-9",
 
-  /** Static branch label (becomes a picker in Tahap 2). */
+  /** Branch tile: a label for one-branch accounts, a picker for admin and owner. */
   branch:
-    "flex shrink-0 items-center gap-2.5 rounded-2xl border border-border-control " +
+    "relative flex shrink-0 items-center gap-2.5 rounded-2xl border border-border-control " +
     "bg-bg-panel py-2 pr-2.5 pl-2 text-text-primary",
+  /** Picker: the real select lies over the tile, invisible, so the phone opens its own list. */
+  branchPicker:
+    "hover:bg-bg-muted has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 " +
+    "has-[:focus-visible]:outline-focus-ring",
+  branchPickerMini:
+    "relative mx-auto rounded-xl has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 " +
+    "has-[:focus-visible]:outline-focus-ring",
+  branchSelect:
+    "absolute inset-0 size-full min-h-11 cursor-pointer appearance-none bg-bg-panel text-text-primary opacity-0",
   /** 36 px lime tile with the store icon. */
   branchTile:
     "flex size-9 shrink-0 items-center justify-center rounded-xl bg-brand-lime text-on-lime",

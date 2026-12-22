@@ -81,7 +81,7 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 | Pergerakan Stok | Jalan | Transfer dan Opname (Tahap 3) |
 | Opname, transfer, impor Excel, ekspor barang | Belum ada | Tahap 3 |
 | Pengguna | Jalan | Email undangan sungguhan (T7-04) |
-| Cabang | Sebagian | Halaman sendiri (T2-24), pilihan cabang di sidebar (T2-25) |
+| Cabang | Jalan | |
 | Laporan dan unduhan | Jalan | Laba kotor (K-02), tab Laba rugi dan Barang rusak (K-03) |
 | Notifikasi | Jalan | |
 | Pengaturan toko, struk, WhatsApp, AI | Belum ada | Belum ada tabel dan API (bagian 9) |
@@ -155,6 +155,7 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 - Pengguna, stok, transaksi, dan shift merujuk ke nomor itu dan dijaga database.
 - Cabang tidak pernah dihapus, hanya dinonaktifkan. Cabang yang masih punya pengguna aktif tidak bisa dinonaktifkan.
 - `branches.ml_store_nbr` menunjuk toko di data latih yang polanya dipakai untuk prediksi cabang itu.
+- Admin dan pemilik memilih satu cabang atau semua cabang di sidebar, dan semua halaman operasional mengikutinya. Kasir memakai cabang shift yang sedang buka; tanpa shift, satu cabang harus dipilih dulu.
 - Tabel `stores` hanya berisi data latih AI. Fitur kasir tidak boleh memakainya.
 
 ### 4.6 Stok

@@ -11,6 +11,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/app/context/AuthContext";
+import { usePageOfBranch, useScopedFilter } from "@/app/hooks/useBranchScope";
 import { hasRole, ROLE_SETS } from "@/app/domain/constants";
 import { useDebounce } from "@/app/hooks/useDebounce";
 import { useInventarisMatrix } from "@/app/hooks/useInventarisMatrix";
@@ -81,8 +82,8 @@ export function StockMovementPage() {
   // null follows today, also past midnight.
   const [pickedDay, setPickedDay] = useState<string | null>(null);
   const day = pickedDay ?? today;
-  const [filter, setFilter] = useState<GerakFilter>(DEFAULT_GERAK_FILTER);
-  const [page, setPage] = useState(1);
+  const [filter, patchFilter] = useScopedFilter(DEFAULT_GERAK_FILTER);
+  const [page, setPage] = usePageOfBranch(filter.storeNbr);
   const [recording, setRecording] = useState(false);
   // Every opening starts with an empty form.
   const [formNumber, setFormNumber] = useState(0);
@@ -90,7 +91,7 @@ export function StockMovementPage() {
   const record = useRecordMovement();
 
   const updateFilter = (patch: Partial<GerakFilter>) => {
-    setFilter((current) => ({ ...current, ...patch }));
+    patchFilter(patch);
     setPage(1);
   };
   const showDay = (next: string) => {
@@ -147,10 +148,10 @@ export function StockMovementPage() {
   /** Show the new record: today, recorded by staff, without filters that would hide it. */
   const handleSaved = (item: StockMovementItem) => {
     setPickedDay(null);
-    setFilter((current) => ({
+    patchFilter({
       ...DEFAULT_GERAK_FILTER,
-      storeNbr: current.storeNbr === item.store_nbr ? current.storeNbr : null,
-    }));
+      storeNbr: filter.storeNbr === item.store_nbr ? filter.storeNbr : null,
+    });
     setPage(1);
   };
   const closeForm = () => {
