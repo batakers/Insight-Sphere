@@ -33,6 +33,7 @@ from domains.sales import service as sales_service
 from domains.sales.models import Transaction, TransactionItem
 from domains.sales.schemas import TransactionItemCreate
 from main import app
+from tests.factories import add_open_shift
 
 STORE_NBR = 1
 OTHER_STORE_NBR = 2
@@ -75,6 +76,9 @@ def session_factory():
             )
         )
         db.commit()
+        # Keduanya sudah membuka shift di toko 1; test cabang lain memindahkan shift-nya.
+        for username in (CASHIER_USERNAME, ADMIN_USERNAME):
+            add_open_shift(db, username, STORE_NBR)
     yield factory
     Base.metadata.drop_all(bind=engine)
     engine.dispose()
@@ -115,6 +119,11 @@ def admin_checkout_client(anonymous_client):
     }
     yield anonymous_client
     app.dependency_overrides.pop(get_current_user_payload, None)
+
+
+def _move_shift(session_factory, username, store_nbr):
+    with session_factory() as db:
+        add_open_shift(db, username, store_nbr)
 
 
 def _user_id(session_factory, username):
@@ -284,6 +293,7 @@ def test_cashier_checkout_without_store_nbr_uses_own_store(checkout_client, sess
 
 
 def test_admin_can_checkout_for_any_store(admin_checkout_client, session_factory):
+    _move_shift(session_factory, ADMIN_USERNAME, OTHER_STORE_NBR)
     product_id = _add_product(session_factory, sku="SCP-3", base_price=5_000.0, stock=10, store_nbr=OTHER_STORE_NBR)
 
     response = admin_checkout_client.post(
@@ -298,6 +308,7 @@ def test_admin_can_checkout_for_any_store(admin_checkout_client, session_factory
 
 
 def test_checkout_records_store_nbr_on_transaction(admin_checkout_client, session_factory):
+    _move_shift(session_factory, ADMIN_USERNAME, OTHER_STORE_NBR)
     product_id = _add_product(session_factory, sku="SN-1", base_price=5_000.0, stock=10, store_nbr=OTHER_STORE_NBR)
 
     response = admin_checkout_client.post(
@@ -328,6 +339,7 @@ def _branch_id(session_factory, store_nbr):
 
 def test_checkout_works_at_branch_without_stores_row(admin_checkout_client, session_factory):
     _add_branch_without_store(session_factory)
+    _move_shift(session_factory, ADMIN_USERNAME, NEW_BRANCH_STORE_NBR)
     product_id = _add_product(session_factory, sku="NEW-1", base_price=5_000.0, stock=3, store_nbr=NEW_BRANCH_STORE_NBR)
 
     response = admin_checkout_client.post(
@@ -354,6 +366,7 @@ def test_checkout_accepts_branches_id_of_its_branch(checkout_client, session_fac
 
 
 def test_admin_checkout_with_only_branch_id_uses_that_branch(admin_checkout_client, session_factory):
+    _move_shift(session_factory, ADMIN_USERNAME, OTHER_STORE_NBR)
     product_id = _add_product(session_factory, sku="BID-2", base_price=5_000.0, stock=3, store_nbr=OTHER_STORE_NBR)
     body = _transaction([_item(product_id, 1)], branch_id=str(_branch_id(session_factory, OTHER_STORE_NBR)))
     body.pop("store_nbr")
@@ -576,6 +589,7 @@ def test_checkout_rejects_inactive_branch(admin_checkout_client, session_factory
 
 
 def test_checkout_audit_event_records_branch(admin_checkout_client, session_factory):
+    _move_shift(session_factory, ADMIN_USERNAME, OTHER_STORE_NBR)
     product_id = _add_product(session_factory, sku="AUD-1", base_price=5_000.0, stock=3, store_nbr=OTHER_STORE_NBR)
 
     response = admin_checkout_client.post(
@@ -800,6 +814,7 @@ def test_checkout_reused_client_txn_id_for_another_sale_returns_409_and_writes_n
 def test_checkout_reused_client_txn_id_from_another_store_does_not_reveal_that_sale(
     admin_checkout_client, session_factory
 ):
+    _move_shift(session_factory, ADMIN_USERNAME, OTHER_STORE_NBR)
     foreign_id = _add_product(session_factory, sku="IDEM-5", base_price=5_000.0, stock=10, store_nbr=OTHER_STORE_NBR)
     own_id = _add_product(session_factory, sku="IDEM-6", base_price=5_000.0, stock=10)
     first = admin_checkout_client.post(

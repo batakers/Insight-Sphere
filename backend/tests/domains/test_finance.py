@@ -8,6 +8,9 @@ from domains.observability.models import AuditEvent
 from tests.factories import add_branch
 
 STORE_SCOPED_ROLE_CASES = ["cashier", "inventory_manager"]
+# Kasir hanya melihat shift miliknya (T2-15, lihat test_shift.py), jadi "semua shift di
+# cabangnya" tinggal berlaku untuk manajer stok.
+BRANCH_WIDE_ROLE_CASES = ["inventory_manager"]
 # `store_id` belum dikaitkan ke toko (frontend mengirim UUID palsu dari `storeIdFromNbr`).
 # Sengaja memuat huruf: kolom UUID di SQLite ber-afinitas NUMERIC, jadi UUID yang
 # hanya berisi angka tersimpan sebagai integer dan gagal dibaca kembali.
@@ -21,7 +24,9 @@ WRITE_ENDPOINTS = [
         "/finance/cash-sessions/petty-cash",
         {"cash_session_id": SESSION_ID, "amount": 1000.0, "description": "Lakban"},
     ),
-    ("put", f"/finance/cash-sessions/{SESSION_ID}/close", {"actual_closing_balance": 0.0}),
+    ("put", f"/finance/cash-sessions/{SESSION_ID}/count", {"actual_closing_balance": 0.0}),
+    ("put", f"/finance/cash-sessions/{SESSION_ID}/close", {"note": "Catatan"}),
+    ("put", f"/finance/cash-sessions/{SESSION_ID}/check", {}),
 ]
 
 
@@ -45,10 +50,10 @@ def _petty_cash(client, session_id):
 
 
 def _close(client, session_id, actual=450000.0):
-    return client.put(
-        f"/finance/cash-sessions/{session_id}/close",
-        json={"actual_closing_balance": actual},
-    )
+    """Hitung, lalu tutup dengan catatan (SPEC 4.3). Mengembalikan jawaban pertama yang gagal."""
+    url = f"/finance/cash-sessions/{session_id}"
+    counted = client.put(f"{url}/count", json={"actual_closing_balance": actual})
+    return counted if counted.status_code != 200 else client.put(f"{url}/close", json={"note": "Catatan"})
 
 
 def _seed_session(db_session, store_nbr):
@@ -183,7 +188,7 @@ def test_get_cash_session_detail_not_found(admin_client):
     assert response.status_code == 404
 
 
-@pytest.mark.parametrize("role", STORE_SCOPED_ROLE_CASES)
+@pytest.mark.parametrize("role", BRANCH_WIDE_ROLE_CASES)
 def test_list_cash_sessions_only_own_store(login_as, db_session, role):
     own_ids = {_seed_session(db_session, store_nbr=1) for _ in range(2)}
     _seed_session(db_session, store_nbr=2)
@@ -197,7 +202,7 @@ def test_list_cash_sessions_only_own_store(login_as, db_session, role):
     assert data["total"] == len(own_ids)
 
 
-@pytest.mark.parametrize("role", STORE_SCOPED_ROLE_CASES)
+@pytest.mark.parametrize("role", BRANCH_WIDE_ROLE_CASES)
 def test_list_cash_sessions_total_counts_own_store_beyond_page(login_as, db_session, role):
     for _ in range(2):
         _seed_session(db_session, store_nbr=1)
@@ -236,7 +241,7 @@ def test_admin_owner_list_cash_sessions_of_every_store(login_as, db_session, rol
     assert data["total"] == len(all_ids)
 
 
-@pytest.mark.parametrize("role", STORE_SCOPED_ROLE_CASES)
+@pytest.mark.parametrize("role", BRANCH_WIDE_ROLE_CASES)
 def test_get_cash_session_detail_only_own_store(login_as, db_session, role):
     own_id = _seed_session(db_session, store_nbr=1)
     other_id = _seed_session(db_session, store_nbr=2)

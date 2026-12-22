@@ -61,6 +61,20 @@ class StoreAccessDeniedError(CheckoutError):
     code = "AKSES_TOKO_DITOLAK"
 
 
+class ShiftRequiredError(CheckoutError):
+    """Yang login belum membuka shift, jadi penjualannya tidak punya laci (SPEC 4.3)."""
+
+    status_code = 409
+    code = "SHIFT_BELUM_DIBUKA"
+
+
+class ShiftBranchMismatchError(CheckoutError):
+    """Penjualan untuk cabang lain dari cabang shift yang sedang terbuka."""
+
+    status_code = 409
+    code = "SHIFT_CABANG_LAIN"
+
+
 class BranchMismatchError(CheckoutError):
     """`branch_id` kiriman client bukan cabang milik `store_nbr` transaksi."""
 

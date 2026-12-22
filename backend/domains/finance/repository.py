@@ -3,51 +3,57 @@ Finance Repository — Data Access Layer.
 Hanya query database. Tidak ada hitungan bisnis di sini.
 """
 import re
-
-from sqlalchemy.orm import Session
-from sqlalchemy import func
+from datetime import datetime
+from typing import Iterable, Optional
 from uuid import UUID
+
+from sqlalchemy import func, or_
+from sqlalchemy.orm import Session, joinedload
 
 from domains.branches.models import Branch
 from domains.dataset.models import Store
 from domains.finance.models import CashSession, PettyCashTransaction
+from domains.identity.models import User
 from domains.sales.models import Transaction
 from domains.observability.models import AuditEvent
 
 PSEUDO_STORE_ID_PATTERN = r"00000000-0000-0000-0000-[0-9]{12}"
 
 
-def _coerce_uuid(value):
-    if isinstance(value, UUID):
-        return value
-    try:
-        return UUID(str(value))
-    except (TypeError, ValueError):
-        return None
+def lock_user(db: Session, user_id: UUID) -> None:
+    """Kunci baris pengguna, supaya dua permintaan buka shift orang yang sama berjalan bergantian."""
+    db.query(User.id).filter(User.id == user_id).with_for_update(key_share=True).first()
 
 
-def get_open_session_by_cashier(db: Session, cashier_id):
-    """Cek apakah kasir masih punya sesi menggantung."""
-    cashier_uuid = _coerce_uuid(cashier_id)
-    if cashier_uuid is None:
-        return None
-
-    return db.query(CashSession).filter(
-        CashSession.cashier_id == cashier_uuid,
-        CashSession.status == "open"
-    ).first()
+def get_open_session_by_cashier(db: Session, cashier_id: UUID) -> Optional[CashSession]:
+    return _with_names(db).filter(CashSession.cashier_id == cashier_id, CashSession.status == "open").first()
 
 
-def get_open_session_by_id(db: Session, session_id):
-    """Ambil sesi kasir berdasarkan ID (harus masih open)."""
-    session_uuid = _coerce_uuid(session_id)
-    if session_uuid is None:
-        return None
+def lock_open_session_by_cashier(db: Session, cashier_id: UUID) -> Optional[CashSession]:
+    """Shift terbuka milik kasir, dikunci sampai commit: penjualan dan tutup shift berjalan bergantian."""
+    return (
+        db.query(CashSession)
+        .filter(CashSession.cashier_id == cashier_id, CashSession.status == "open")
+        .populate_existing()
+        .with_for_update()
+        .first()
+    )
 
-    return db.query(CashSession).filter(
-        CashSession.id == session_uuid,
-        CashSession.status == "open"
-    ).first()
+
+def lock_session(db: Session, session_id: UUID) -> Optional[CashSession]:
+    return (
+        db.query(CashSession).filter(CashSession.id == session_id).populate_existing().with_for_update().first()
+    )
+
+
+def get_cash_session_by_id(db: Session, session_id: UUID) -> Optional[CashSession]:
+    return _with_names(db).filter(CashSession.id == session_id).first()
+
+
+def _with_names(db: Session):
+    return db.query(CashSession).options(
+        joinedload(CashSession.cashier), joinedload(CashSession.checker), joinedload(CashSession.branch)
+    )
 
 
 def get_store_nbr_by_legacy_store_id(db: Session, store_id) -> int | None:
@@ -76,70 +82,106 @@ def create_session(db: Session, cashier_id, store_nbr, store_id, opening_balance
     return db_session
 
 
-def list_cash_sessions(db: Session, limit: int = 50, offset: int = 0, store_nbr: int | None = None):
-    """
-    Ambil daftar sesi kasir terbaru untuk histori finance. `store_nbr` membatasi ke sesi
-    cabang itu (`cash_sessions.store_nbr`); None = semua toko.
-    """
-    query = db.query(CashSession)
+def list_cash_sessions(
+    db: Session,
+    *,
+    limit: int,
+    offset: int,
+    store_nbr: Optional[int] = None,
+    cashier_id: Optional[UUID] = None,
+    status: Optional[str] = None,
+    ran_between: Optional[tuple[datetime, datetime]] = None,
+) -> tuple[list[CashSession], int]:
+    """Shift terbaru dulu. `ran_between`: shift yang berjalan di rentang itu, termasuk yang belum ditutup."""
+    filters = []
     if store_nbr is not None:
-        query = query.filter(CashSession.store_nbr == store_nbr)
-    query = query.order_by(CashSession.start_time.desc())
-    total = query.count()
-    return query.offset(offset).limit(limit).all(), total
-
-
-def get_cash_session_by_id(db: Session, session_id):
-    """Ambil sesi kasir berdasarkan ID tanpa batasan status."""
-    session_uuid = _coerce_uuid(session_id)
-    if session_uuid is None:
-        return None
-    return db.query(CashSession).filter(CashSession.id == session_uuid).first()
-
-
-def sum_cash_sales(db: Session, session_id) -> float:
-    """Total penjualan tunai untuk session tertentu."""
-    session_uuid = _coerce_uuid(session_id)
-    if session_uuid is None:
-        return 0.0
-
-    return db.query(func.sum(Transaction.total_amount)).filter(
-        Transaction.cash_session_id == session_uuid,
-        Transaction.payment_method == "CASH"
-    ).scalar() or 0.0
-
-
-def sum_petty_expenses(db: Session, session_id) -> float:
-    """Total pengeluaran petty cash untuk session tertentu."""
-    session_uuid = _coerce_uuid(session_id)
-    if session_uuid is None:
-        return 0.0
-
-    return db.query(func.sum(PettyCashTransaction.amount)).filter(
-        PettyCashTransaction.cash_session_id == session_uuid,
-        PettyCashTransaction.type == "expense"
-    ).scalar() or 0.0
-
-
-def create_petty_cash(db: Session, cash_session_id, amount, description, type_str) -> PettyCashTransaction:
-    """Simpan transaksi petty cash."""
-    db_expense = PettyCashTransaction(
-        cash_session_id=cash_session_id,
-        amount=amount,
-        description=description,
-        type=type_str
+        filters.append(CashSession.store_nbr == store_nbr)
+    if cashier_id is not None:
+        filters.append(CashSession.cashier_id == cashier_id)
+    if status is not None:
+        filters.append(CashSession.status == status)
+    if ran_between is not None:
+        start, end = ran_between
+        filters += [CashSession.start_time < end, or_(CashSession.end_time.is_(None), CashSession.end_time >= start)]
+    total = db.query(func.count(CashSession.id)).filter(*filters).scalar()
+    items = (
+        _with_names(db).filter(*filters)
+        .order_by(CashSession.start_time.desc(), CashSession.id)
+        .offset(offset).limit(limit).all()
     )
-    db.add(db_expense)
-    return db_expense
+    return items, total
 
 
-def close_session(db: Session, session: CashSession, end_time, expected, actual, difference):
-    """Update sesi kasir menjadi closed."""
-    session.end_time = end_time
-    session.expected_closing_balance = expected
-    session.actual_closing_balance = actual
-    session.difference = difference
-    session.status = "closed"
+def sum_sales_by_method(db: Session, session_ids: Iterable[UUID]) -> dict[tuple[UUID, str], float]:
+    """Total yang dibayar per shift dan metode bayar."""
+    rows = (
+        db.query(Transaction.cash_session_id, Transaction.payment_method, func.sum(Transaction.total_amount))
+        .filter(Transaction.cash_session_id.in_(list(session_ids)))
+        .group_by(Transaction.cash_session_id, Transaction.payment_method)
+    )
+    return {(session_id, method): float(total or 0) for session_id, method, total in rows}
+
+
+def sum_petty_by_type(db: Session, session_ids: Iterable[UUID]) -> dict[tuple[UUID, str], float]:
+    rows = (
+        db.query(PettyCashTransaction.cash_session_id, PettyCashTransaction.type, func.sum(PettyCashTransaction.amount))
+        .filter(PettyCashTransaction.cash_session_id.in_(list(session_ids)))
+        .group_by(PettyCashTransaction.cash_session_id, PettyCashTransaction.type)
+    )
+    return {(session_id, kind): float(total or 0) for session_id, kind, total in rows}
+
+
+def _petty_with_names(db: Session):
+    return db.query(PettyCashTransaction).options(
+        joinedload(PettyCashTransaction.recorder),
+        joinedload(PettyCashTransaction.cash_session).joinedload(CashSession.branch),
+    )
+
+
+def get_petty_cash(db: Session, record_id: UUID) -> Optional[PettyCashTransaction]:
+    return _petty_with_names(db).filter(PettyCashTransaction.id == record_id).first()
+
+
+def create_petty_cash(db: Session, **values) -> PettyCashTransaction:
+    record = PettyCashTransaction(**values)
+    db.add(record)
+    return record
+
+
+def list_petty_cash(
+    db: Session,
+    *,
+    limit: int,
+    offset: int,
+    store_nbr: Optional[int] = None,
+    cashier_id: Optional[UUID] = None,
+    session_id: Optional[UUID] = None,
+    created_between: Optional[tuple[datetime, datetime]] = None,
+) -> tuple[list[PettyCashTransaction], int]:
+    """Catatan kas kecil, terbaru dulu. `cashier_id` adalah pemilik shift-nya."""
+    filters = []
+    if store_nbr is not None:
+        filters.append(CashSession.store_nbr == store_nbr)
+    if cashier_id is not None:
+        filters.append(CashSession.cashier_id == cashier_id)
+    if session_id is not None:
+        filters.append(PettyCashTransaction.cash_session_id == session_id)
+    if created_between is not None:
+        start, end = created_between
+        filters += [PettyCashTransaction.created_at >= start, PettyCashTransaction.created_at < end]
+    total = (
+        db.query(func.count(PettyCashTransaction.id))
+        .join(CashSession, CashSession.id == PettyCashTransaction.cash_session_id)
+        .filter(*filters).scalar()
+    )
+    items = (
+        _petty_with_names(db)
+        .join(CashSession, CashSession.id == PettyCashTransaction.cash_session_id)
+        .filter(*filters)
+        .order_by(PettyCashTransaction.created_at.desc(), PettyCashTransaction.id)
+        .offset(offset).limit(limit).all()
+    )
+    return items, total
 
 
 def create_audit_event(db: Session, store_nbr, event_type, event_data):

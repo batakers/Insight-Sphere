@@ -28,6 +28,7 @@ import * as authClient from "@/app/lib/auth-client";
 import type { BackendUser, BackendRole } from "@/app/lib/auth-client";
 import { ApiError, API_EVENTS } from "@/app/lib/api";
 import { useTranslation } from "@/app/i18n";
+import { ME_QUERY_KEY, endSession } from "@/app/lib/end-session";
 import { LOGIN_PATH, shouldHandleUnauthorizedRedirect, shouldHydrateAuth } from "@/app/lib/route-policy";
 import { profileCacheAction } from "@/app/lib/sign-in";
 import {
@@ -126,7 +127,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     data: backendUser,
     isLoading: isAuthQueryLoading,
   } = useQuery<BackendUser | null, ApiError>({
-    queryKey: ["auth", "me"],
+    queryKey: ME_QUERY_KEY,
     queryFn: async () => {
       try {
         return await authClient.fetchMe();
@@ -162,8 +163,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Listen global 401 dari `api` client (data endpoint) → otomatis logout.
   useEffect(() => {
     const handleUnauthorized = () => {
-      queryClient.setQueryData(["auth", "me"], null);
-      queryClient.clear();
+      if (!endSession(queryClient)) return;
       if (
         typeof window !== "undefined" &&
         shouldHandleUnauthorizedRedirect(window.location.pathname)
@@ -199,9 +199,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const storeSignedInUser = useCallback(
     (signedInUser: BackendUser | null) => {
       if (profileCacheAction(signedInUser) === "set") {
-        queryClient.setQueryData(["auth", "me"], signedInUser);
+        queryClient.setQueryData(ME_QUERY_KEY, signedInUser);
       } else {
-        queryClient.removeQueries({ queryKey: ["auth", "me"] });
+        queryClient.removeQueries({ queryKey: ME_QUERY_KEY });
       }
     },
     [queryClient]
@@ -256,8 +256,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch {
       // Cookie tetap di-clear oleh Next route handler meskipun backend error.
     }
-    queryClient.setQueryData(["auth", "me"], null);
-    queryClient.clear();
+    endSession(queryClient);
     router.push(LOGIN_PATH);
   }, [queryClient, router]);
 

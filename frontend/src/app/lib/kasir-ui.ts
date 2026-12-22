@@ -38,8 +38,16 @@ const shell = {
   subtitle: "mt-0.5 truncate text-small text-text-secondary",
   /** Chip status di kanan kepala (misalnya tidak tersambung). */
   statusChip:
-    "ml-auto flex min-h-9 shrink-0 items-center gap-2 rounded-full px-3 text-small",
+    "flex min-h-9 shrink-0 items-center gap-2 rounded-full px-3 text-small",
   statusOffline: "bg-danger-bg text-danger-text",
+  /** Kanan kepala: status sambungan dan shift yang sedang berjalan. */
+  headerEnd: "ml-auto flex shrink-0 items-center gap-2",
+  /** Chip shift; ditekan untuk menutup shift. */
+  shiftChip:
+    "pressable flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-border-control bg-bg-panel px-3.5 " +
+    "text-small text-text-primary tabular-nums hover:bg-bg-muted",
+  shiftChipPending: "border-transparent bg-warning-bg text-warning-text",
+  shiftDot: "size-2 shrink-0 rounded-full bg-brand-lime ring-2 ring-action-ink",
 
   /** Isi: katalog dan (dari 1024 px) panel pesanan di kanan. */
   body: "flex min-h-0 flex-1",

@@ -1,32 +1,22 @@
 /**
- * Shift & kas view rules (Ritma, SPEC 7 Tahap 2 "Manajemen Kas")
- * ==============================================================
- * Pure functions that turn `GET /finance/cash-sessions`, the account list, and
- * the branch list into what the page shows for one day: rows, order, tab
- * counts, search and branch filter, and the facts line. Components only
- * format and lay out; tested in `tests/ui/shift-kas-view.test.mjs`.
+ * Shift & kas view rules (Ritma, SPEC 4.3)
+ * ========================================
+ * Pure functions that turn the shifts and the petty cash of one day into what
+ * the page shows: rows, order, tab counts, search and branch filter, and the
+ * facts lines. Components only format and lay out; tested in
+ * `tests/ui/shift-kas-view.test.mjs`.
  *
  * Days and times are always WIB, whatever the device's time zone.
  * No value imports (types only), so `node --test` can load this file.
  */
-import type { BackendUserListItem } from "./auth-client";
 import type { BranchResponse } from "./branch-client";
-import type { CashSessionResponse } from "./finance-client";
+import type { CashSessionResponse, PettyCashResponse } from "./finance-client";
 
 export const SHIFT_RULES = {
-  /**
-   * The API pages from the newest `start_time` and has no date or status
-   * filter, so the page reads this far back before the chosen day: far enough
-   * to catch a shift somebody forgot to close.
-   */
-  lookbackDays: 30,
-  /** 10 × 200 shifts: about 100 days of a store with 10 branches and 2 shifts a day. */
-  maxPages: 10,
   /** Earliest day the date field accepts, so a half-typed year is not a day. */
   firstDay: "2020-01-01",
 } as const;
 
-const DAY_MS = 24 * 60 * 60 * 1000;
 const WIB_OFFSET_MS = 7 * 60 * 60 * 1000;
 const COLLATOR = new Intl.Collator("id", { sensitivity: "base" });
 
@@ -42,11 +32,6 @@ export function todayWib(nowMs: number): string {
   return new Date(nowMs + WIB_OFFSET_MS).toISOString().slice(0, 10);
 }
 
-/** Oldest `start_time` (epoch ms) the page asks for when it shows `day`. */
-export function windowStartMs(day: string): number {
-  return Date.parse(`${day}T00:00:00Z`) - WIB_OFFSET_MS - SHIFT_RULES.lookbackDays * DAY_MS;
-}
-
 /** The typed or picked day when it is a real day up to today; null otherwise. */
 export function parseDay(value: string, today: string): string | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value < SHIFT_RULES.firstDay || value > today) return null;
@@ -59,17 +44,15 @@ export function parseDay(value: string, today: string): string | null {
  * Rows
  * -----------------------------------------------------------------------*/
 
-export type ShiftUser = Pick<BackendUserListItem, "id" | "full_name" | "username">;
 export type ShiftBranch = Pick<BranchResponse, "store_nbr" | "name" | "is_active">;
 
 export interface ShiftRow {
   id: string;
-  /** Full name, else the username; null when the account is not in the list. */
+  /** Full name, else the username (the server decides); null when the account is gone. */
   cashier: string | null;
-  username: string | null;
   initial: string;
   storeNbr: number;
-  /** null when the branch list has no such branch ("Cabang 7"). */
+  /** null when the server has no such branch ("Cabang 7"). */
   branch: string | null;
   open: boolean;
   startDay: string;
@@ -77,12 +60,23 @@ export interface ShiftRow {
   endDay: string | null;
   endMinutes: number | null;
   opening: number;
-  /** Expected − opening: what cash sales and petty cash did to the drawer. */
-  movement: number | null;
+  /** What `moneyLines` (shift-cash.ts) breaks the expected amount down into. */
+  money: Pick<CashSessionResponse, "opening_balance" | "cash_sales" | "petty_income" | "petty_expense">;
+  /** Paid by QRIS during the shift: never in the drawer. */
+  qris: number | null;
+  /** Also known while open for admin and owner; a cashier sees it after counting. */
   expected: number | null;
+  /** null while the shift is open: a count can still be done again. */
   counted: number | null;
-  /** Counted − expected, in whole rupiah. */
+  /** Counted − expected, in whole rupiah; null while the shift is open. */
   difference: number | null;
+  /** The drawer was counted, but the shift was not closed yet. */
+  countPending: boolean;
+  /** Set when somebody counted more than once: the first difference stays visible. */
+  recount: { attempts: number; first: number } | null;
+  /** Why the money did not match, in the cashier's words. */
+  note: string | null;
+  check: { by: string | null; day: string; minutes: number } | null;
 }
 
 /** Whole rupiah: the API stores floats, and a leftover fraction is not a difference. `|| 0` drops −0. */
@@ -90,34 +84,38 @@ function rupiah(value: number | null): number | null {
   return value == null ? null : Math.round(value) || 0;
 }
 
-function toRow(
-  session: CashSessionResponse,
-  users: ReadonlyMap<string, ShiftUser>,
-  branches: ReadonlyMap<number, string>,
-): ShiftRow {
-  const user = users.get(session.cashier_id);
-  const cashier = user ? user.full_name?.trim() || user.username : null;
+function toRow(session: CashSessionResponse): ShiftRow {
+  const cashier = session.cashier_name?.trim() || null;
+  const open = session.status === "open";
   const start = wibParts(session.start_time);
   const end = session.end_time ? wibParts(session.end_time) : null;
-  const opening = rupiah(session.opening_balance) ?? 0;
-  const expected = rupiah(session.expected_closing_balance);
+  const first = rupiah(session.first_difference);
   return {
     id: session.id,
     cashier,
-    username: user?.username ?? null,
     initial: cashier ? cashier.charAt(0).toUpperCase() : "?",
     storeNbr: session.store_nbr,
-    branch: branches.get(session.store_nbr) ?? null,
-    open: session.status === "open",
+    branch: session.branch_name,
+    open,
     startDay: start.day,
     startMinutes: start.minutes,
     endDay: end?.day ?? null,
     endMinutes: end?.minutes ?? null,
-    opening,
-    movement: expected == null ? null : expected - opening,
-    expected,
-    counted: rupiah(session.actual_closing_balance),
-    difference: rupiah(session.difference),
+    opening: rupiah(session.opening_balance) ?? 0,
+    money: {
+      opening_balance: session.opening_balance,
+      cash_sales: session.cash_sales,
+      petty_income: session.petty_income,
+      petty_expense: session.petty_expense,
+    },
+    qris: rupiah(session.qris_sales),
+    expected: rupiah(session.expected_closing_balance),
+    counted: open ? null : rupiah(session.actual_closing_balance),
+    difference: open ? null : rupiah(session.difference),
+    countPending: open && session.counted_at != null,
+    recount: session.count_attempts > 1 && first != null ? { attempts: session.count_attempts, first } : null,
+    note: session.difference_note?.trim() || null,
+    check: session.checked_at ? { by: session.checked_by_name, ...wibParts(session.checked_at) } : null,
   };
 }
 
@@ -140,8 +138,6 @@ function compareRows(a: ShiftRow, b: ShiftRow): number {
 
 export interface ShiftRowsInput {
   sessions: readonly CashSessionResponse[];
-  users: readonly ShiftUser[];
-  branches: readonly ShiftBranch[];
   /** The day on screen and the real today, both WIB (YYYY-MM-DD). */
   day: string;
   today: string;
@@ -151,14 +147,12 @@ export interface ShiftRowsInput {
  * The shifts that ran on `day`: a night shift shows on both of its days, and
  * a shift nobody closed shows on every day until today.
  */
-export function buildShiftRows({ sessions, users, branches, day, today }: ShiftRowsInput): ShiftRow[] {
-  const usersById = new Map(users.map((user) => [user.id, user]));
-  const branchNames = new Map(branches.map((branch) => [branch.store_nbr, branch.name]));
+export function buildShiftRows({ sessions, day, today }: ShiftRowsInput): ShiftRow[] {
   // A shift opened between two page requests moves the list down by one, so
   // the same shift can arrive twice.
   const unique = new Map(sessions.map((session) => [session.id, session]));
   return [...unique.values()]
-    .map((session) => toRow(session, usersById, branchNames))
+    .map(toRow)
     .filter((row) => row.startDay <= day && day <= (row.endDay ?? today))
     .sort(compareRows);
 }
@@ -196,7 +190,7 @@ export function filterShifts(rows: readonly ShiftRow[], filter: ShiftFilter): Sh
     (row) =>
       inTab(row, filter.tab) &&
       (filter.storeNbr == null || row.storeNbr === filter.storeNbr) &&
-      (query === "" || [row.cashier, row.username].some((name) => name?.toLowerCase().includes(query))),
+      (query === "" || (row.cashier?.toLowerCase().includes(query) ?? false)),
   );
 }
 
@@ -216,10 +210,13 @@ export interface BranchChoice {
  */
 export function branchChoices(
   branches: readonly ShiftBranch[],
-  rows: readonly Pick<ShiftRow, "storeNbr">[],
+  rows: readonly { storeNbr: number; branch?: string | null }[],
   chosen: number | null,
 ): BranchChoice[] {
-  const names = new Map(branches.map((branch) => [branch.store_nbr, branch.name]));
+  const names = new Map<number, string | null>([
+    ...rows.map((row) => [row.storeNbr, row.branch ?? null] as const),
+    ...branches.map((branch) => [branch.store_nbr, branch.name] as const),
+  ]);
   const wanted = new Set([
     ...branches.filter((branch) => branch.is_active).map((branch) => branch.store_nbr),
     ...rows.map((row) => row.storeNbr),
@@ -244,6 +241,52 @@ export interface ShiftSummary {
 export function summarizeShifts(rows: readonly ShiftRow[]): ShiftSummary {
   const { all, open, closed } = tabCounts(rows);
   return { shifts: all, branches: new Set(rows.map((row) => row.storeNbr)).size, open, closed };
+}
+
+/* -------------------------------------------------------------------------
+ * Petty cash
+ * -----------------------------------------------------------------------*/
+
+export interface PettyRow {
+  id: string;
+  sessionId: string;
+  day: string;
+  minutes: number;
+  description: string;
+  storeNbr: number;
+  branch: string | null;
+  by: string | null;
+  /** What it did to the drawer: money out is negative. */
+  amount: number;
+}
+
+/** Newest first; follows the page's branch filter, not its tab or search. */
+export function buildPettyRows(items: readonly PettyCashResponse[], storeNbr: number | null): PettyRow[] {
+  return items
+    .filter((item) => storeNbr == null || item.store_nbr === storeNbr)
+    .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
+    .map((item) => ({
+      id: item.id,
+      sessionId: item.cash_session_id,
+      ...wibParts(item.created_at),
+      description: item.description,
+      storeNbr: item.store_nbr,
+      branch: item.branch_name,
+      by: item.recorded_by_name,
+      amount: Math.round(item.type === "expense" ? -item.amount : item.amount) || 0,
+    }));
+}
+
+export interface PettySummary {
+  count: number;
+  expense: number;
+  income: number;
+}
+
+export function summarizePetty(rows: readonly PettyRow[]): PettySummary {
+  const total = (sign: 1 | -1) =>
+    rows.reduce((sum, row) => (Math.sign(row.amount) === sign ? sum + Math.abs(row.amount) : sum), 0);
+  return { count: rows.length, expense: total(-1), income: total(1) };
 }
 
 /* -------------------------------------------------------------------------

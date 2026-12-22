@@ -141,6 +141,7 @@ Hasil audit dengan skill dashboard-design, disetujui 20 Des 2026.
 - Masalah ditandai di datanya. Daftar "Perlu ditangani" berisi masalah yang tidak punya tempat lain, dan tiap barisnya punya satu tombol kerja (Cek, Telepon, Kabari, Lihat).
 - Cabang ditandai "Sepi transaksi" kalau sedang buka menurut jam bukanya dan tidak ada transaksi selama 60 menit atau lebih (usulan, R6).
 - Dasar yang kecil tidak boleh berteriak. Persen tidak dihitung dari dasar di bawah 5 transaksi, dan omzet dengan "biasa" di bawah Rp 50.000 tidak diberi warna kuning atau merah (R6).
+- Tutup shift dua langkah: hitung dulu, lalu lihat selisih. Panel shift memuat linimasa dibuka → kas kecil → ditutup → dicek, dan kas kecil jadi tabel di bawah daftar shift.
 - Selisih kas ditampilkan sebagai jumlah selisih mutlak semua shift, jadi kurang dan lebih tidak saling menghapus. Kartu merah kalau ada satu shift saja yang selisih (R6).
 - Data contoh di semua papan memakai satu set angka yang saling cocok, dengan tanggal mengikuti kalender 2026 (18 Des 2026 jatuh hari Jumat). Kecocokannya dicek dengan skrip, bukan dengan mata.
 - Uang di kartu tampil dalam juta dengan 2 desimal mulai Rp 1 juta ("Rp 18,42 jt"), dan di bawah itu rupiah penuh. Jumlah yang sama tampil sama di semua halaman (`formatRupiahKpi`). Angka di kartu tidak dipotong dengan "…".
@@ -187,7 +188,7 @@ Hasil audit dengan skill dashboard-design, disetujui 20 Des 2026.
 
 Papannya sudah disetujui. Bagian yang datanya belum ada tetap disembunyikan (SPEC 4.10).
 
-- **Buka dan tutup shift:** tutup shift dua langkah, hitung dulu lalu lihat selisih. Panel Shift & kas memuat linimasa dibuka → kas kecil → ditutup → menunggu dicek. Kas kecil jadi tabel di bawah daftar shift.
+- **Shift & kas:** daftar "Transaksi shift ini" di panel shift.
 - **Pergerakan stok:** jenis Transfer dan Opname. Pratinjau transfer menampilkan stok kedua cabang sebelum disimpan.
 - **Panel barang di Inventaris:** ditambah saran restok, dan tombol Transfer dan Opname. Layanan dibuka lewat tombol Layanan.
 - **Riwayat transaksi:** panel berisi linimasa bayar → antrian → siap diambil dan daftar barang. Refund butuh PIN atasan.

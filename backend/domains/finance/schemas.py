@@ -1,9 +1,16 @@
 """
-Finance Domain Schemas — Kontrak validasi data Cash Management.
+Finance Domain Schemas — Kontrak validasi data shift dan kas.
 """
-from pydantic import BaseModel, ConfigDict, Field
 from datetime import datetime
+from typing import Annotated, Literal, Optional
 from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+
+# Uang selalu rupiah bulat; di atas batas ini pasti salah ketik.
+MAX_RUPIAH = 1_000_000_000
+Rupiah = Annotated[int, Field(ge=0, le=MAX_RUPIAH)]
+ShortText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 
 
 class CashSessionCreate(BaseModel):
@@ -12,32 +19,52 @@ class CashSessionCreate(BaseModel):
     )
     store_nbr: int | None = Field(
         None,
-        description="Cabang sesi kas. Kasir/inventory manager: tokonya sendiri (boleh kosong); admin/owner wajib.",
+        description="Cabang shift. Kasir/inventory manager: tokonya sendiri (boleh kosong); admin/owner wajib.",
     )
     store_id: UUID | None = Field(
         None, description="Lama (UUID palsu dari frontend). Dipakai hanya kalau store_nbr kosong; dihapus di PR 2d."
     )
-    opening_balance: float = Field(..., ge=0)
+    opening_balance: Rupiah
+
+
+class CashSessionCount(BaseModel):
+    actual_closing_balance: Rupiah = Field(..., description="Uang fisik di laci, dihitung tanpa melihat saldo.")
 
 
 class CashSessionClose(BaseModel):
-    actual_closing_balance: float = Field(..., ge=0)
+    note: Optional[Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)]] = Field(
+        None, description="Wajib kalau hitungannya selisih."
+    )
 
 
 class CashSessionResponse(BaseModel):
+    """
+    Satu shift. Rincian uang dan saldo seharusnya bernilai null selama shift masih buka dan
+    belum dihitung, kecuali untuk admin dan pemilik (hitung buta, SPEC 4.3).
+    """
+
     id: UUID
     cashier_id: UUID
+    cashier_name: str | None = None
     store_nbr: int
-    store_id: UUID | None = None
+    branch_name: str | None = None
     start_time: datetime
     end_time: datetime | None = None
     opening_balance: float
+    cash_sales: float | None = None
+    petty_income: float | None = None
+    petty_expense: float | None = None
+    qris_sales: float | None = Field(None, description="Tidak masuk laci, jadi tidak ikut hitungan.")
     expected_closing_balance: float | None = None
     actual_closing_balance: float | None = None
     difference: float | None = None
+    counted_at: datetime | None = None
+    count_attempts: int = 0
+    first_difference: float | None = Field(None, description="Selisih hitungan pertama, sebelum hitung ulang.")
+    difference_note: str | None = None
     status: str
-    
-    model_config = ConfigDict(from_attributes=True)
+    checked_by_name: str | None = None
+    checked_at: datetime | None = None
 
 
 class CashSessionListResponse(BaseModel):
@@ -47,9 +74,12 @@ class CashSessionListResponse(BaseModel):
 
 class PettyCashCreate(BaseModel):
     cash_session_id: UUID
-    amount: float = Field(..., gt=0)
-    description: str = Field(..., min_length=1)
-    type: str = "expense"
+    amount: Annotated[int, Field(gt=0, le=MAX_RUPIAH)]
+    description: ShortText
+    type: Literal["expense", "income"] = "expense"
+    client_id: UUID | None = Field(
+        None, description="Id dari browser, supaya kiriman ulang tidak tercatat dua kali."
+    )
 
 
 class PettyCashResponse(BaseModel):
@@ -59,5 +89,13 @@ class PettyCashResponse(BaseModel):
     description: str
     type: str
     created_at: datetime
-    
+    recorded_by_name: str | None = None
+    store_nbr: int
+    branch_name: str | None = None
+
     model_config = ConfigDict(from_attributes=True)
+
+
+class PettyCashListResponse(BaseModel):
+    items: list[PettyCashResponse]
+    total: int

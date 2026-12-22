@@ -1,34 +1,53 @@
 /**
- * Finance Client — Typed helpers untuk Cash Session API.
+ * Finance Client — helper bertipe untuk API shift dan kas (SPEC 4.3).
  *
- * Endpoints yang tersedia di backend (semua wajib login; token dipasang oleh proxy
- * `/api/backend`). Sesi kas milik toko kasirnya: petty-cash dan close untuk sesi toko
- * lain ditolak 403 bagi kasir/inventory_manager; admin/owner semua toko.
- *   POST /finance/cash-sessions/open        → buka shift kasir
- *   GET  /finance/cash-sessions             → list histori sesi kas
- *   GET  /finance/cash-sessions/{id}        → detail sesi kas
- *   PUT  /finance/cash-sessions/{id}/close  → tutup shift kasir
- *   POST /finance/cash-sessions/petty-cash  → catat pengeluaran petty cash
+ * Semua endpoint wajib login; token dipasang oleh proxy `/api/backend`. Kasir hanya
+ * melihat dan mengubah shift miliknya, manajer stok shift cabangnya, admin dan
+ * pemilik semua shift.
+ *   POST /finance/cash-sessions/open         → buka shift
+ *   GET  /finance/cash-sessions/current      → shift terbuka milik yang login, atau null
+ *   GET  /finance/cash-sessions              → daftar shift
+ *   PUT  /finance/cash-sessions/{id}/count   → simpan hitungan laci (langkah 1)
+ *   PUT  /finance/cash-sessions/{id}/close   → tutup shift dengan hitungan itu (langkah 2)
+ *   PUT  /finance/cash-sessions/{id}/check   → tandai sudah dicek (admin dan pemilik)
+ *   GET, POST /finance/cash-sessions/petty-cash → kas kecil
  */
 import { api, toQuery } from "@/app/lib/api";
-import { collectRecentPages, type RecentPages } from "@/app/lib/recent-pages";
+import { collectOffsetPages, collectRecentPages, type RecentPages } from "@/app/lib/recent-pages";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
+/**
+ * Satu shift. Rincian uang dan saldo seharusnya null selama shift masih buka dan
+ * belum dihitung, kecuali untuk admin dan pemilik (hitung buta).
+ */
 export interface CashSessionResponse {
   id: string;
   cashier_id: string;
+  cashier_name: string | null;
   /** Branch of the shift (`branches.store_nbr`). */
   store_nbr: number;
-  /** Legacy fake UUID, removed in PR 2d. */
-  store_id: string | null;
+  branch_name: string | null;
   start_time: string;      // ISO datetime
   end_time: string | null;
   opening_balance: number;
+  cash_sales: number | null;
+  petty_income: number | null;
+  petty_expense: number | null;
+  /** Never in the drawer, so not part of the count. */
+  qris_sales: number | null;
   expected_closing_balance: number | null;
   actual_closing_balance: number | null;
   difference: number | null;
+  /** null again after a sale or petty cash: the count no longer holds. */
+  counted_at: string | null;
+  count_attempts: number;
+  /** Difference of the first count, kept when somebody counts again. */
+  first_difference: number | null;
+  difference_note: string | null;
   status: "open" | "closed";
+  checked_by_name: string | null;
+  checked_at: string | null;
 }
 
 export interface CashSessionListResponse {
@@ -36,58 +55,63 @@ export interface CashSessionListResponse {
   total: number;
 }
 
+export interface PettyCashRequest {
+  cash_session_id: string;
+  amount: number;
+  description: string;
+  type: "expense" | "income";
+  /** Made in the browser: the same record sent twice is stored once. */
+  client_id: string;
+}
+
 export interface PettyCashResponse {
   id: string;
   cash_session_id: string;
   amount: number;
   description: string;
-  type: string;
+  type: "expense" | "income";
   created_at: string; // ISO datetime
+  recorded_by_name: string | null;
+  store_nbr: number;
+  branch_name: string | null;
 }
 
-// ─── Helpers ─────────────────────────────────────────────────────────────────
+export interface PettyCashListResponse {
+  items: PettyCashResponse[];
+  total: number;
+}
 
-/**
- * Derive a deterministic pseudo-UUID from store_nbr.
- * Backend `store_id` kolom tidak memiliki FK constraint ke tabel stores,
- * sehingga UUID buatan ini diterima oleh database.
- */
-export const storeIdFromNbr = (storeNbr: number | null): string =>
-  `00000000-0000-0000-0000-${String(storeNbr ?? 1).padStart(12, "0")}`;
+const SHIFTS = "/finance/cash-sessions";
 
-// ─── API Calls ───────────────────────────────────────────────────────────────
+// ─── Shift ───────────────────────────────────────────────────────────────────
 
-/**
- * Buka shift baru untuk user yang login (backend mengambil kasir dari token).
- * POST /finance/cash-sessions/open
- */
-export const openShift = (
-  storeId: string,
-  openingBalance: number
-): Promise<CashSessionResponse> =>
-  api<CashSessionResponse>("/finance/cash-sessions/open", {
+/** Buka shift untuk user yang login; kasirnya diambil backend dari token. */
+export const openShift = (storeNbr: number, openingBalance: number): Promise<CashSessionResponse> =>
+  api<CashSessionResponse>(`${SHIFTS}/open`, {
     method: "POST",
-    body: { store_id: storeId, opening_balance: openingBalance },
+    body: { store_nbr: storeNbr, opening_balance: openingBalance },
   });
 
-/**
- * Ambil histori sesi kas.
- * GET /finance/cash-sessions
- */
+/** Shift terbuka milik user yang login, atau null. */
+export const fetchCurrentShift = (): Promise<CashSessionResponse | null> =>
+  api<CashSessionResponse | null>(`${SHIFTS}/current`);
+
 export const fetchCashSessions = (params?: {
   limit?: number;
   offset?: number;
+  /** WIB day (YYYY-MM-DD): every shift that ran on it. */
+  day?: string;
+  status?: "open" | "closed";
+  store_nbr?: number;
 }): Promise<CashSessionListResponse> =>
-  api<CashSessionListResponse>("/finance/cash-sessions", {
-    query: toQuery(params ?? {}),
-  });
+  api<CashSessionListResponse>(SHIFTS, { query: toQuery(params ?? {}) });
 
 /**
- * Sesi kas yang mulai sejak `sinceMs` (epoch ms), untuk Beranda (R6) dan
- * Shift & kas. API mengurutkan dari `start_time` terbaru, jadi halaman
- * berikutnya hanya diambil selama sesi terakhir masih sesudah `sinceMs`, paling
- * banyak `maxPages` halaman. Kalau batas halaman tercapai sebelum jendela
- * habis, `truncated` bernilai true dan layar menandai data kas belum lengkap.
+ * Sesi kas yang mulai sejak `sinceMs` (epoch ms), untuk Beranda (R6). API
+ * mengurutkan dari `start_time` terbaru, jadi halaman berikutnya hanya diambil
+ * selama sesi terakhir masih sesudah `sinceMs`, paling banyak `maxPages`
+ * halaman. Kalau batas halaman tercapai sebelum jendela habis, `truncated`
+ * bernilai true dan layar menandai data kas belum lengkap.
  */
 export function fetchCashSessionsSince(
   sinceMs: number,
@@ -101,37 +125,46 @@ export function fetchCashSessionsSince(
   );
 }
 
-/**
- * Ambil detail sesi kas.
- * GET /finance/cash-sessions/{sessionId}
- */
-export const fetchCashSessionDetail = (sessionId: string): Promise<CashSessionResponse> =>
-  api<CashSessionResponse>(`/finance/cash-sessions/${sessionId}`);
+/** Semua shift yang berjalan di satu hari WIB, untuk Shift & kas. */
+export function fetchShiftsOfDay(day: string): Promise<RecentPages<CashSessionResponse>> {
+  return collectOffsetPages(
+    async (offset, limit) => (await fetchCashSessions({ day, limit, offset })).items,
+    { pageSize: 200, maxPages: 5 },
+  );
+}
 
-/**
- * Tutup shift aktif dengan saldo aktual.
- * PUT /finance/cash-sessions/{sessionId}/close
- */
-export const closeShift = (
-  sessionId: string,
-  actualClosingBalance: number
-): Promise<CashSessionResponse> =>
-  api<CashSessionResponse>(`/finance/cash-sessions/${sessionId}/close`, {
+/** Langkah 1: simpan uang yang dihitung. Jawabannya membawa saldo seharusnya dan selisih. */
+export const countShift = (sessionId: string, counted: number): Promise<CashSessionResponse> =>
+  api<CashSessionResponse>(`${SHIFTS}/${sessionId}/count`, {
     method: "PUT",
-    body: { actual_closing_balance: actualClosingBalance },
+    body: { actual_closing_balance: counted },
   });
 
-/**
- * Catat pengeluaran petty cash dalam shift aktif.
- * POST /finance/cash-sessions/petty-cash
- */
-export const recordPettyCash = (
-  sessionId: string,
-  amount: number,
-  description: string,
-  type: "expense" | "income" = "expense"
-): Promise<PettyCashResponse> =>
-  api<PettyCashResponse>("/finance/cash-sessions/petty-cash", {
-    method: "POST",
-    body: { cash_session_id: sessionId, amount, description, type },
+/** Langkah 2: tutup shift dengan hitungan terakhir. Catatan wajib kalau ada selisih. */
+export const closeShift = (sessionId: string, note: string | null): Promise<CashSessionResponse> =>
+  api<CashSessionResponse>(`${SHIFTS}/${sessionId}/close`, { method: "PUT", body: { note } });
+
+/** Tandai shift yang sudah ditutup sebagai sudah dicek (admin dan pemilik). */
+export const checkShift = (sessionId: string): Promise<CashSessionResponse> =>
+  api<CashSessionResponse>(`${SHIFTS}/${sessionId}/check`, { method: "PUT" });
+
+// ─── Kas kecil ───────────────────────────────────────────────────────────────
+
+export const fetchPettyCash = (params: {
+  day?: string;
+  store_nbr?: number;
+  cash_session_id?: string;
+  limit?: number;
+  offset?: number;
+}): Promise<PettyCashListResponse> => api<PettyCashListResponse>(`${SHIFTS}/petty-cash`, { query: toQuery(params) });
+
+/** Semua kas kecil di satu hari WIB, untuk Shift & kas. */
+export function fetchPettyCashOfDay(day: string): Promise<RecentPages<PettyCashResponse>> {
+  return collectOffsetPages(async (offset, limit) => (await fetchPettyCash({ day, limit, offset })).items, {
+    pageSize: 500,
+    maxPages: 4,
   });
+}
+
+export const recordPettyCash = (payload: PettyCashRequest): Promise<PettyCashResponse> =>
+  api<PettyCashResponse>(`${SHIFTS}/petty-cash`, { method: "POST", body: payload });

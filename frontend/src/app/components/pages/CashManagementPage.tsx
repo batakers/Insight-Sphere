@@ -1,31 +1,29 @@
 "use client";
 
 /**
- * Shift & kas (SPEC 7 Tahap 2, "Manajemen Kas"), on real data only:
- * `GET /finance/cash-sessions` for one WIB day, with the names from the
- * account and branch lists.
+ * Shift & kas (SPEC 4.3): the shifts and the petty cash of one WIB day.
+ * Admin and owner see every branch and mark a closed shift as checked; the
+ * server gives a cashier only their own shifts.
  *
- * Waiting for the backend, so not shown (SPEC 4.10):
- * - "Kas kecil": petty cash can only be posted, there is no list of it yet;
- * - "Catatan" on a difference and "Tandai sudah dicek": no field for either;
- * - cash sales, petty cash, and refunds of a shift as separate lines, and the
- *   expected money of a shift that is still open;
- * - "Buka shift" / "Tutup shift": they come with the change that links Kasir
- *   sales to the open shift. Until then every closed shift would show a false
- *   difference, which is also why the page carries a warning.
+ * On the board but not here yet (SPEC 4.10):
+ * - "Transaksi shift ini": Riwayat Transaksi cannot filter by shift yet (T2-18);
+ * - "Refund tunai": refunds come in Tahap 3.
  */
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/app/context/AuthContext";
-import { useShiftKasData, useTodayWib } from "@/app/hooks/useShiftKasData";
+import { hasRole, ROLE_SETS } from "@/app/domain/constants";
+import { useShiftActions } from "@/app/hooks/useShift";
+import { useShiftKasData, useShiftPetty, useTodayWib } from "@/app/hooks/useShiftKasData";
 import { useTranslation } from "@/app/i18n";
 import { formatClock, wibMinutes } from "@/app/lib/beranda-view";
 import { isDemoDataEnabled } from "@/app/lib/demo-mode";
-import type { CashSessionResponse } from "@/app/lib/finance-client";
+import type { CashSessionResponse, PettyCashResponse } from "@/app/lib/finance-client";
 import { formatNumber } from "@/app/lib/format";
 import { useBreakpoint } from "@/app/lib/responsive";
 import { SHIFT_KAS } from "@/app/lib/shift-kas-ui";
 import {
   branchChoices,
+  buildPettyRows,
   buildShiftRows,
   DEFAULT_SHIFT_FILTER,
   filterShifts,
@@ -36,9 +34,11 @@ import {
   tabCounts,
   type ShiftBranch,
   type ShiftFilter,
-  type ShiftUser,
 } from "@/app/lib/shift-kas-view";
 import { cn } from "@/app/lib/utils";
+import { CloseShiftDialog } from "../shift/CloseShiftDialog";
+import { PettyPanel } from "../shift-kas/PettyPanel";
+import { PettySection } from "../shift-kas/PettySection";
 import { branchLabel } from "../shift-kas/shift-text";
 import { ShiftHeader } from "../shift-kas/ShiftHeader";
 import { ShiftList } from "../shift-kas/ShiftList";
@@ -51,17 +51,21 @@ const RESULTS_ID = "shift-kas-results";
 
 interface DemoData {
   sessions: CashSessionResponse[];
-  users: ShiftUser[];
+  petty: PettyCashResponse[];
   branches: ShiftBranch[];
 }
 
+/** The right side holds one thing at a time: a shift, or the petty cash form. */
+type Panel = { kind: "shift"; id: string } | { kind: "petty" } | null;
+
 /**
  * The page fetches; the components only receive data. Sample shifts appear
- * only when `isDemoDataEnabled()`. Admin and owner only (`routes.tsx`): the
- * API still gives a cashier every shift of the branch, not just their own.
+ * only when `isDemoDataEnabled()`, without buttons that would save something.
  */
 export function CashManagementPage() {
-  const { user } = useAuth();
+  const { user, role } = useAuth();
+  const manages = hasRole(ROLE_SETS.adminOwner, role);
+  const userId = user?.id ?? null;
   const { t, lang } = useTranslation();
   const demo = isDemoDataEnabled();
   const docked = useBreakpoint("xl");
@@ -75,9 +79,9 @@ export function CashManagementPage() {
   useEffect(() => {
     if (!isDemoDataEnabled()) return;
     let cancelled = false;
-    void import("@/app/demo/cash-management").then(({ DEMO_CASH_SESSIONS, DEMO_CASH_USERS, DEMO_CASH_BRANCHES }) => {
+    void import("@/app/demo/cash-management").then(({ DEMO_CASH_SESSIONS, DEMO_PETTY_CASH, DEMO_CASH_BRANCHES }) => {
       if (!cancelled) {
-        setDemoData({ sessions: DEMO_CASH_SESSIONS, users: DEMO_CASH_USERS, branches: DEMO_CASH_BRANCHES });
+        setDemoData({ sessions: DEMO_CASH_SESSIONS, petty: DEMO_PETTY_CASH, branches: DEMO_CASH_BRANCHES });
       }
     });
     return () => {
@@ -85,9 +89,10 @@ export function CashManagementPage() {
     };
   }, []);
 
-  const live = useShiftKasData(day, today, !demo && Boolean(user));
+  const live = useShiftKasData({ userId, day, today, enabled: !demo && Boolean(user), allBranches: manages });
+  const actions = useShiftActions(userId);
   const sessions = demo ? (demoData?.sessions ?? null) : live.sessions;
-  const users = demo ? demoData?.users : live.users;
+  const petty = demo ? (demoData?.petty ?? null) : live.petty;
   const branches = demo ? demoData?.branches : live.branches;
   const isRetrying = !demo && live.isRetrying;
   const showErrorNote = !demo && live.isError;
@@ -101,19 +106,23 @@ export function CashManagementPage() {
         });
 
   const rows = useMemo(
-    () => (sessions ? buildShiftRows({ sessions, users: users ?? [], branches: branches ?? [], day, today }) : []),
-    [sessions, users, branches, day, today],
+    () => (sessions ? buildShiftRows({ sessions, day, today }) : []),
+    [sessions, day, today],
   );
   const counts = useMemo(() => tabCounts(rows), [rows]);
 
   const [filter, setFilter] = useState<ShiftFilter>(DEFAULT_SHIFT_FILTER);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [panel, setPanel] = useState<Panel>(null);
+  const [closing, setClosing] = useState<CashSessionResponse | null>(null);
+  const selectedId = panel?.kind === "shift" ? panel.id : null;
+  const selectShift = (id: string) => setPanel({ kind: "shift", id });
+  const closePanel = () => setPanel(null);
 
   const updateFilter = (patch: Partial<ShiftFilter>) => setFilter((current) => ({ ...current, ...patch }));
   const clearFilters = () => updateFilter({ query: "", storeNbr: null });
   const showDay = (next: string) => {
     setPickedDay(next === today ? null : next);
-    setSelectedId(null);
+    closePanel();
   };
 
   const deferredQuery = useDeferredValue(filter.query);
@@ -122,6 +131,16 @@ export function CashManagementPage() {
   const options = useMemo(() => branchChoices(branches ?? [], rows, filter.storeNbr), [branches, rows, filter.storeNbr]);
   const emptyKind = shiftEmptyKind(rows, activeFilter, shown.length);
   const selectedRow = rows.find((row) => row.id === selectedId) ?? null;
+  const openRows = useMemo(() => rows.filter((row) => row.open), [rows]);
+  const canRecord = !demo && day === today && openRows.length > 0;
+  const pettyRows = useMemo(() => (petty ? buildPettyRows(petty, filter.storeNbr) : null), [petty, filter.storeNbr]);
+  const livePetty = useShiftPetty(userId, demo ? null : (selectedRow?.id ?? null));
+  // Oldest first, as steps between "Shift dibuka" and "Shift ditutup".
+  const shiftPetty = useMemo(() => {
+    const items = demo ? (petty?.filter((item) => item.cash_session_id === selectedRow?.id) ?? null) : livePetty;
+    return items ? buildPettyRows(items, null).reverse() : null;
+  }, [demo, petty, livePetty, selectedRow?.id]);
+  const ownShift = sessions?.find((session) => session.status === "open" && session.cashier_id === userId)?.id ?? null;
   const hasRows = screen === "data" && rows.length > 0;
   const narrowed = hasRows && isFiltered(activeFilter) ? { shown: shown.length, total: counts[activeFilter.tab] } : null;
 
@@ -135,11 +154,41 @@ export function CashManagementPage() {
   const lastUpdated =
     sessions && live.updatedAt != null ? formatClock(wibMinutes(new Date(live.updatedAt).toISOString()), lang) : null;
 
-  const panel = <ShiftPanel row={selectedRow} day={day} onClose={() => setSelectedId(null)} docked={docked} />;
+  const checkSelected = async () => {
+    if (!selectedRow) return null;
+    const answer = await actions.check(selectedRow.id);
+    return answer.ok ? null : answer.failure;
+  };
+  const startClosing = () => {
+    // On phones the detail is a dialog too: only one of them at a time.
+    setClosing(sessions?.find((session) => session.id === selectedId) ?? null);
+    if (!docked) closePanel();
+  };
+
+  const recording = panel?.kind === "petty" && canRecord;
+  const side = recording ? (
+    <PettyPanel
+      shifts={openRows}
+      initialShift={ownShift ?? (openRows.length === 1 ? openRows[0].id : null)}
+      record={actions.recordPetty}
+      onClose={closePanel}
+      docked={docked}
+    />
+  ) : (
+    <ShiftPanel
+      row={selectedRow}
+      petty={shiftPetty}
+      day={day}
+      onClose={closePanel}
+      onCheck={!demo && manages && selectedRow && !selectedRow.open && !selectedRow.check ? checkSelected : null}
+      onCloseShift={!demo && selectedRow?.open ? startClosing : null}
+      docked={docked}
+    />
+  );
 
   return (
     <div className={SHIFT_KAS.page}>
-      <div className={cn(SHIFT_KAS.layout, docked && selectedRow && SHIFT_KAS.layoutWithPanel)}>
+      <div className={cn(SHIFT_KAS.layout, docked && (selectedRow || recording) && SHIFT_KAS.layoutWithPanel)}>
         <div className={SHIFT_KAS.main}>
           <ShiftHeader
             day={day}
@@ -151,7 +200,6 @@ export function CashManagementPage() {
           {showErrorNote ? (
             <ShiftErrorNote lastUpdated={lastUpdated} onRetry={live.retry} retrying={isRetrying} />
           ) : null}
-          {!demo && screen === "data" && counts.closed > 0 ? <ShiftNote text={t("shiftkas.unlinked")} /> : null}
           {!demo && screen === "data" && live.truncated ? <ShiftNote text={t("shiftkas.truncated")} /> : null}
 
           <ShiftToolbar
@@ -161,6 +209,7 @@ export function CashManagementPage() {
             branches={options}
             day={day}
             today={today}
+            searchable={manages}
             narrowed={narrowed}
             onTab={(tab) => updateFilter({ tab })}
             onQuery={(query) => updateFilter({ query })}
@@ -194,22 +243,43 @@ export function CashManagementPage() {
                     rows={shown}
                     day={day}
                     selectedId={selectedId}
-                    onSelect={setSelectedId}
-                    compact={docked && selectedRow != null}
+                    onSelect={selectShift}
+                    compact={docked && (selectedRow != null || recording)}
                   />
                 </div>
                 <div className="md:hidden">
-                  <ShiftList rows={shown} day={day} selectedId={selectedId} onSelect={setSelectedId} />
+                  <ShiftList rows={shown} day={day} selectedId={selectedId} onSelect={selectShift} />
                 </div>
               </>
             )}
           </section>
+
+          {screen === "data" && (pettyRows || !showErrorNote) ? (
+            <PettySection
+              titleId="shift-kas-petty"
+              day={day}
+              isToday={day === today}
+              rows={pettyRows}
+              onRecord={canRecord ? () => setPanel({ kind: "petty" }) : null}
+            />
+          ) : null}
         </div>
 
-        {docked ? panel : null}
+        {docked ? side : null}
       </div>
 
-      {docked ? null : panel}
+      {docked ? null : side}
+      {closing ? (
+        <CloseShiftDialog
+          shift={closing}
+          actions={actions}
+          onDismiss={() => setClosing(null)}
+          onClosed={() => {
+            selectShift(closing.id);
+            setClosing(null);
+          }}
+        />
+      ) : null}
       <span className="sr-only" aria-live="polite">
         {hasRows && !emptyKind
           ? t("shiftkas.filter.count", { shown: formatNumber(shown.length), total: formatNumber(rows.length) })

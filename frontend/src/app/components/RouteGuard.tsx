@@ -15,12 +15,14 @@ export function RouteGuard({ children }: { children: React.ReactNode }) {
   const { t } = useTranslation();
   const pathname = usePathname();
   const router = useRouter();
+  // Tanpa akun, halaman berdata tidak digambar: isinya hanya akan ditolak server.
+  const signedOut = !user && !isPublicPath(pathname);
 
   useEffect(() => {
     if (isLoading) return;
 
     // 1. If not logged in and not on a public route, go to the one sign-in page (R3)
-    if (!user && !isPublicPath(pathname)) {
+    if (signedOut) {
       router.replace(LOGIN_PATH);
       return;
     }
@@ -47,14 +49,14 @@ export function RouteGuard({ children }: { children: React.ReactNode }) {
         }
       }
     }
-  }, [user, role, pathname, isLoading, router, t]);
+  }, [user, signedOut, role, pathname, isLoading, router, t]);
 
-  if (isLoading) {
+  if (isLoading || signedOut) {
     return (
-      <div className="h-screen w-full flex items-center justify-center bg-slate-50 dark:bg-slate-950" role="status" aria-live="polite">
+      <div className="h-dvh w-full flex items-center justify-center bg-bg-page" role="status" aria-live="polite">
         <div className="flex flex-col items-center gap-4">
-          <div className="w-12 h-12 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin" />
-          <p className={cn(T.caption, "text-slate-400")}>Authenticating...</p>
+          <div className="size-10 rounded-full border-4 border-text-muted border-t-transparent motion-safe:animate-spin" />
+          <p className={cn(T.caption, "text-text-secondary")}>{t("common.loading")}</p>
         </div>
       </div>
     );

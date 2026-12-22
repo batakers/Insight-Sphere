@@ -272,7 +272,7 @@ test("R3 the session cookie is set as soon as the backend issues a token", () =>
   const context = read("src/app/context/AuthContext.tsx");
   assert.match(context, /profileCacheAction\(/);
   assert.equal(context.match(/storeSignedInUser\(result\.user\)/g)?.length, 2, "login and verifyTwoFactor");
-  assert.match(context, /removeQueries\(\{ queryKey: \["auth", "me"\] \}\)/);
+  assert.match(context, /removeQueries\(\{ queryKey: ME_QUERY_KEY \}\)/); // kuncinya kini satu tempat: lib/end-session.ts
   assert.match(read("src/app/lib/auth-client.ts"), /user: BackendUser \| null/);
 });
 

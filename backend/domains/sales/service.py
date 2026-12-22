@@ -28,6 +28,8 @@ from domains.sales.exceptions import (
     DiscountOfflineError,
     InsufficientStockError,
     ProductUnavailableError,
+    ShiftBranchMismatchError,
+    ShiftRequiredError,
     StockVersionConflictError,
     StoreAccessDeniedError,
 )
@@ -42,6 +44,8 @@ from domains.sales.schemas import (
 
 
 from domains.branches import repository as branch_repo
+from domains.finance import repository as finance_repo
+from domains.finance.service import note_money_moved
 from domains.inventory import repository as inv_repo
 from domains.dataset.models import Store
 
@@ -234,6 +238,21 @@ def stamp_time(transaction_data: TransactionCreate, now: datetime) -> Transactio
     return transaction_data.model_copy(update={"date": now.date(), "time": now.time().replace(microsecond=0)})
 
 
+def claim_open_shift(db: Session, store_nbr: int, cashier_id: UUID):
+    """
+    Shift terbuka milik yang login di cabang ini (SPEC 4.3), dikunci sampai penjualannya
+    tersimpan supaya shift tidak bisa ditutup di tengah penjualan.
+    """
+    shift = finance_repo.lock_open_session_by_cashier(db, cashier_id)
+    if shift is None:
+        raise ShiftRequiredError("Open a shift before selling.")
+    if shift.store_nbr != store_nbr:
+        raise ShiftBranchMismatchError(
+            f"The open shift belongs to branch {shift.store_nbr}.", store_nbr=shift.store_nbr
+        )
+    return shift
+
+
 def create_single_transaction(db: Session, transaction_data: TransactionCreate, actor: CheckoutActor):
     """
     [HARDENED] Buat satu transaksi baru atas nama `actor` dengan atomic stock deduction.
@@ -256,10 +275,19 @@ def _create_authorized_transaction(db: Session, transaction_data: TransactionCre
     if existing:
         return existing
 
-    # 3. ATOMIC PROCESS: persetujuan diskon, stok, dan transaksi memakai satu session.
+    # 3. ATOMIC PROCESS: shift, persetujuan diskon, stok, dan transaksi memakai satu session.
     # Repository commit persists all of them together. Kalau satu item gagal, rollback
     # membatalkan pengurangan stok item sebelumnya, dan kode persetujuan bisa dipakai lagi.
     try:
+        shift = claim_open_shift(db, transaction_data.store_nbr, actor.user_id)
+        # Kiriman kembar menunggu kunci shift tadi; yang pertama mungkin sudah tercatat.
+        existing = find_recorded_sale(db, transaction_data)
+        if existing:
+            db.rollback()
+            return existing
+        transaction_data = transaction_data.model_copy(update={"cash_session_id": shift.id})
+        note_money_moved(shift)
+
         sale = price_sale(price_items(db, transaction_data.items), transaction_data.discount_pct)
         grant = discounts.authorize_discount(db, transaction_data, sale, actor.user)
 

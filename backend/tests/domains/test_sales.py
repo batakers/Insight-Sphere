@@ -9,7 +9,7 @@ from domains.dataset.models import Store
 from domains.inventory.models import Inventory
 from domains.sales import service as sales_service
 from domains.sales.models import Transaction
-from tests.factories import add_branch, add_sale_today
+from tests.factories import add_branch, add_open_shift, add_sale_today
 
 STORE_SCOPED_ROLE_CASES = ["cashier", "inventory_manager"]
 
@@ -53,6 +53,7 @@ def test_create_transaction_and_summary(admin_client, db_session):
     assert prod_res.status_code == 201
     product_id = prod_res.json()["id"]
     store_nbr = _create_store_inventory(db_session, product_id)
+    add_open_shift(db_session, "admin_test", 1)
 
     payload = {
         "store_nbr": store_nbr,
@@ -89,6 +90,7 @@ def test_transactions_summary_range_authorized(admin_client, db_session, monkeyp
     assert prod_res.status_code == 201
     product_id = prod_res.json()["id"]
     store_nbr = _create_store_inventory(db_session, product_id)
+    add_open_shift(db_session, "admin_test", 1)
 
     payload = {
         "store_nbr": store_nbr,
@@ -126,6 +128,7 @@ def test_sync_offline_transactions(admin_client, db_session):
     assert prod_res.status_code == 201
     product_id = prod_res.json()["id"]
     store_nbr = _create_store_inventory(db_session, product_id)
+    add_open_shift(db_session, "admin_test", 1)
     client_txn_id = uuid.uuid4()
     payload = {
         "transactions": [
@@ -314,6 +317,7 @@ def test_today_figures_follow_wib_date_after_midnight(admin_client, db_session, 
         "base_price": 10000.0, "cost_price": 7000.0,
     }).json()["id"]
     store_nbr = _create_store_inventory(db_session, product_id)
+    add_open_shift(db_session, "admin_test", store_nbr)
 
     checkout = admin_client.post("/transactions/", json={
         "store_nbr": store_nbr,

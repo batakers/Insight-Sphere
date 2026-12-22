@@ -72,7 +72,9 @@ class TransactionCreate(BaseModel):
     time: Optional[TimeValue] = Field(default=None, description="Lihat `date`.")
     payment_method: str = Field(..., min_length=1)
     cashier_id: UUID | None = None
-    cash_session_id: UUID | None = None
+    cash_session_id: UUID | None = Field(
+        default=None, description="Diabaikan: server memakai shift terbuka milik yang login."
+    )
     client_txn_id: Optional[str] = Field(
         default=None,
         max_length=64,

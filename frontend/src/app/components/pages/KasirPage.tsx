@@ -4,10 +4,12 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { Dialog } from "radix-ui";
+import { useRouter } from "next/navigation";
+import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, Search, WifiOff, X } from "lucide-react";
 import { useTranslation } from "@/app/i18n";
 import { useAuth } from "@/app/context/AuthContext";
-import { hasRole } from "@/app/domain/constants";
+import { hasRole, ROLE_SETS } from "@/app/domain/constants";
 import { routes } from "@/app/routes";
 import { useProducts } from "@/app/hooks/useProducts";
 import { useCart } from "@/app/hooks/useCart";
@@ -15,9 +17,12 @@ import { useCartDiscount } from "@/app/hooks/useCartDiscount";
 import { useCheckout, type CheckoutFailure } from "@/app/hooks/useCheckout";
 import { useBranchName } from "@/app/hooks/useBranchName";
 import { useOnlineStatus } from "@/app/hooks/useOnlineStatus";
+import { useCurrentShift, useShiftActions } from "@/app/hooks/useShift";
 import { RitmaLogo } from "@/app/components/RitmaLogo";
 import { ProductCard } from "@/app/components/pos/ProductCard";
 import type { PaymentDraft } from "@/app/components/pos/CartPanel";
+import { formatClock, wibMinutes } from "@/app/lib/beranda-view";
+import { fetchBranches } from "@/app/lib/branch-client";
 import { Z } from "@/app/lib/elevation";
 import { formatRupiah } from "@/app/lib/format";
 import { KASIR } from "@/app/lib/kasir-ui";
@@ -108,6 +113,15 @@ const DiscountDialog = dynamic(
   { ssr: false, loading: () => <PosModalSkeleton /> }
 );
 
+const OpenShiftDialog = dynamic(
+  () => import("@/app/components/shift/OpenShiftDialog").then((mod) => mod.OpenShiftDialog),
+  { ssr: false, loading: () => <PosModalSkeleton /> }
+);
+const CloseShiftDialog = dynamic(
+  () => import("@/app/components/shift/CloseShiftDialog").then((mod) => mod.CloseShiftDialog),
+  { ssr: false, loading: () => <PosModalSkeleton /> }
+);
+
 const EMPTY_PAYMENT: PaymentDraft = { method: "CASH", cashReceived: 0 };
 
 /** Riwayat transaksi mengikuti aturan peran di routes.tsx. */
@@ -128,8 +142,12 @@ function cartKey(items: { product_id: string; quantity: number }[]): string {
  * dengan pratinjau struk 58 mm.
  *
  * Refund, Layanan, dan Antrian belum tampil di sini sampai benar-benar
- * berfungsi (SPEC 4.10; Tahap 3 dan 4). Chip shift juga belum, karena
- * penjualan belum terhubung ke shift (Tahap 1).
+ * berfungsi (SPEC 4.10; Tahap 3 dan 4).
+ *
+ * Penjualan butuh shift terbuka (SPEC 4.3). Tanpa shift, dialog Buka shift
+ * tampil di atas halaman; cabang penjualan selalu cabang shift itu. Chip shift
+ * di kepala membuka Tutup shift. Kalau status shift gagal dimuat, Bayar tetap
+ * bisa ditekan dan server yang memutuskan.
  *
  * Diskon dari kasir butuh username dan PIN atasan (papan "MintaDiskon"). Kode
  * persetujuannya terikat ke isi keranjang; lihat useCartDiscount.
@@ -139,9 +157,15 @@ function cartKey(items: { product_id: string; quantity: number }[]): string {
  */
 export function KasirPage() {
   const { t, lang } = useTranslation();
-  const { user, role } = useAuth();
+  const { user, role, logout } = useAuth();
+  const router = useRouter();
   const online = useOnlineStatus();
-  const storeNbr = user?.storeNbr ?? null;
+  const currentShift = useCurrentShift(user?.id ?? null);
+  const shiftActions = useShiftActions(user?.id ?? null);
+  const { shift } = currentShift;
+  const storeNbr = shift?.store_nbr ?? user?.storeNbr ?? null;
+  // Hanya kalau server menjawab "tidak ada shift", bukan selama memuat atau gagal.
+  const needsShift = online && shift === null;
 
   const {
     products,
@@ -154,8 +178,16 @@ export function KasirPage() {
   } = useProducts(storeNbr ?? undefined);
   const cart = useCart();
   const cartDiscount = useCartDiscount(cart.items);
-  const checkout = useCheckout();
-  const branchName = useBranchName(storeNbr);
+  const checkout = useCheckout(storeNbr);
+  const ownBranchName = useBranchName(storeNbr);
+  const branchName = shift?.branch_name ?? ownBranchName;
+  // Kunci dan isinya sama dengan useBranchName: kasir menerima cabangnya, admin dan pemilik semua cabang aktif.
+  const branchList = useQuery({
+    queryKey: ["kasir", "branches"],
+    queryFn: () => fetchBranches({ status: "active" }),
+    enabled: needsShift,
+    staleTime: 5 * 60_000,
+  });
   const { syncWithProducts } = cart;
 
   // Harga dan versi stok di keranjang mengikuti data produk terbaru (lihat lib/cart-sync.ts).
@@ -172,6 +204,8 @@ export function KasirPage() {
   const [focusCashSignal, setFocusCashSignal] = useState(0);
   const [showCashHint, setShowCashHint] = useState(false);
   const [discountOpen, setDiscountOpen] = useState(false);
+  const [closingShift, setClosingShift] = useState(false);
+  const [justClosed, setJustClosed] = useState(false);
   /** Naik setiap dialog diskon ditutup, supaya jawaban yang datang terlambat tidak dipakai. */
   const discountRequest = useRef(0);
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -231,6 +265,8 @@ export function KasirPage() {
     const result = await checkout.processCheckout(sale.items, sale.method, cart.clearCart, discount);
     if (!result) return;
     if (result.success) {
+      // Penjualan membatalkan hitungan laci yang sudah disimpan.
+      void currentShift.refresh();
       setCompletedSale(buildCompletedSale(sale, result.data));
       setPayment(EMPTY_PAYMENT);
       setShowCashHint(false);
@@ -238,6 +274,7 @@ export function KasirPage() {
     } else if (result.outcome === "rejected") {
       // Hasil yang belum pasti dan id yang sudah tercatat tampil lewat `notice`.
       setFailure({ view: result.failure, cart: attempted });
+      if (result.kind === "no_shift" || result.kind === "other_branch_shift") void currentShift.refresh();
       if (result.kind === "discount_approval" || result.kind === "discount_mismatch") cartDiscount.reject();
     }
   };
@@ -294,7 +331,7 @@ export function KasirPage() {
   // F2 memindahkan fokus ke kolom uang dan menampilkan kekurangannya.
   const onShortcut = useEffectEvent((e: KeyboardEvent) => {
     if (completedSale) return;
-    if (discountOpen) {
+    if (discountOpen || needsShift || closingShift) {
       if (e.key === "F1" || e.key === "F2") e.preventDefault();
       return;
     }
@@ -405,12 +442,34 @@ export function KasirPage() {
           <h1 className={KASIR.shell.title}>{t("kasir.title")}</h1>
           <p className={KASIR.shell.subtitle}>{branchText}</p>
         </div>
-        {!online && (
-          <span className={cn(KASIR.shell.statusChip, KASIR.shell.statusOffline)}>
-            <WifiOff className={SIZE.iconSm} aria-hidden="true" />
-            {t("kasir.offline_chip")}
-          </span>
-        )}
+        <div className={KASIR.shell.headerEnd}>
+          {!online && (
+            <span className={cn(KASIR.shell.statusChip, KASIR.shell.statusOffline)}>
+              <WifiOff className={SIZE.iconSm} aria-hidden="true" />
+              {t("kasir.offline_chip")}
+            </span>
+          )}
+          {online && shift && (
+            <button
+              type="button"
+              onClick={() => setClosingShift(true)}
+              aria-haspopup="dialog"
+              className={cn(KASIR.shell.shiftChip, shift.counted_at && KASIR.shell.shiftChipPending)}
+            >
+              <span aria-hidden="true" className={KASIR.shell.shiftDot} />
+              {shift.counted_at ? (
+                t("kasir.shift.resume")
+              ) : (
+                <>
+                  <span className="hidden sm:inline">
+                    {t("kasir.shift.since", { time: formatClock(wibMinutes(shift.start_time), lang) })} ·
+                  </span>
+                  {t("kasir.shift.close")}
+                </>
+              )}
+            </button>
+          )}
+        </div>
       </header>
 
       <div className={KASIR.shell.body}>
@@ -419,6 +478,19 @@ export function KasirPage() {
             <p role="status" className={cn(KASIR.note.base, KASIR.note.danger)}>
               {t("kasir.offline")}
             </p>
+          )}
+          {online && currentShift.isError && shift === undefined && (
+            <div role="status" className={cn(KASIR.note.base, KASIR.note.warning)}>
+              <span>{t("kasir.shift.error")}</span>
+              <button
+                type="button"
+                onClick={() => void currentShift.refresh()}
+                disabled={currentShift.isFetching}
+                className={KASIR.note.action}
+              >
+                {t("kasir.catalog.retry")}
+              </button>
+            </div>
           )}
           {online && isError && products.length > 0 && (
             <div role="status" className={cn(KASIR.note.base, KASIR.note.warning)}>
@@ -529,6 +601,40 @@ export function KasirPage() {
           cashierName={user?.name ?? null}
           onSubmit={submitDiscount}
           onClose={closeDiscount}
+        />
+      )}
+
+      {needsShift && !completedSale && (
+        <OpenShiftDialog
+          cashierName={user?.name ?? null}
+          ownBranch={user?.storeNbr ?? null}
+          canPickBranch={hasRole(ROLE_SETS.adminOwner, role)}
+          branches={branchList.data?.map((branch) => ({ storeNbr: branch.store_nbr, name: branch.name })) ?? null}
+          branchesFailed={branchList.isError}
+          onRetryBranches={() => void branchList.refetch()}
+          justClosed={justClosed}
+          onOpen={async (branch, opening) => {
+            const answer = await shiftActions.open(branch, opening);
+            if (!answer.ok) return answer.failure;
+            setJustClosed(false);
+            // Shift lama bisa ditutup dari Shift & kas selagi dialognya terbuka di sini.
+            setClosingShift(false);
+            return null;
+          }}
+          onBack={() => router.push("/")}
+          onLogout={() => void logout()}
+        />
+      )}
+
+      {closingShift && shift && (
+        <CloseShiftDialog
+          shift={shift}
+          actions={shiftActions}
+          onDismiss={() => setClosingShift(false)}
+          onClosed={() => {
+            setClosingShift(false);
+            setJustClosed(true);
+          }}
         />
       )}
 

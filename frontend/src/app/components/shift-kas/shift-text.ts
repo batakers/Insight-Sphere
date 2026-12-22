@@ -24,6 +24,12 @@ export function shortDate(day: string, lang: Lang): string {
   }).format(new Date(`${day}T00:00:00Z`));
 }
 
+/** "Buka", "Ditutup", or "Sudah dicek" once admin or owner looked at it. */
+export function statusLabel(t: Translate, row: Pick<ShiftRow, "open" | "check">): string {
+  if (row.open) return t("shiftkas.status.open");
+  return row.check ? t("shiftkas.status.checked") : t("shiftkas.status.closed");
+}
+
 /**
  * "07.58–14.02", or "sejak 08.02" while the shift is open. A shift that began
  * or ended on another day than the one on screen says which day.

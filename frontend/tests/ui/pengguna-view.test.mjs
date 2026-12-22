@@ -278,7 +278,7 @@ test("halaman yang bisa dibuka tiap peran diambil dari routes.tsx, ditambah Prof
   const pages = (role) => openablePages(navMenu.buildNavMenu(routes, role), navMenu.NAV_PROFILE);
   const ids = (role) => pages(role).map((page) => page.id);
 
-  assert.deepEqual(ids(ROLE_CODES.cashier), ["dashboard", "kasir", "transactions", "settings", "profile"]);
+  assert.deepEqual(ids(ROLE_CODES.cashier), ["dashboard", "kasir", "transactions", "cash_management", "settings", "profile"]);
   assert.deepEqual(ids(ROLE_CODES.inventoryManager), [
     "dashboard",
     "inventory",
@@ -294,7 +294,7 @@ test("halaman yang bisa dibuka tiap peran diambil dari routes.tsx, ditambah Prof
   // Label dari menu (menu.*), bukan teks yang ditulis di halaman.
   assert.deepEqual(
     pages(ROLE_CODES.cashier).map((page) => page.labelKey),
-    ["menu.home", "menu.kasir", "menu.transactions", "menu.settings", "menu.profile"],
+    ["menu.home", "menu.kasir", "menu.transactions", "menu.cash", "menu.settings", "menu.profile"],
   );
 });
 
