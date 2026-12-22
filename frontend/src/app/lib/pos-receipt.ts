@@ -2,13 +2,13 @@
  * Struk penjualan POS untuk printer thermal 58 mm.
  *
  * Fungsi murni: seluruh isi struk (barang, total, tunai, kembalian, tanggal,
- * jam) datang dari `CompletedSale`, yaitu data yang dicatat server.
+ * jam) datang dari `ReceiptSale`, yaitu data yang dicatat server.
  * Tanpa import nilai: pemformat uang disuntikkan agar bisa dites dengan node:test.
  *
  * Struk mencetak nama toko, bukan Ritma, lalu baris kecil "dibuat dengan
  * ritma" dengan logo satu warna hitam (SPEC 4.11, Tahap 1R).
  */
-import type { CompletedSale } from "./pos-completed-sale";
+import type { ReceiptSale } from "./pos-completed-sale";
 
 export interface ReceiptLabels {
   /** Judul struk kalau nama toko belum diatur. */
@@ -119,7 +119,7 @@ function discountRow(
 
 /** Subtotal dan diskon pesanan. Diskon per barang sudah tercetak di bawah barangnya. */
 function orderDiscountRows(
-  sale: CompletedSale,
+  sale: ReceiptSale,
   labels: ReceiptLabels,
   locale: ReceiptLocale,
   formatMoney: MoneyFormatter,
@@ -133,9 +133,11 @@ function orderDiscountRows(
   );
 }
 
-function paymentRows(sale: CompletedSale, labels: ReceiptLabels, formatMoney: MoneyFormatter): string {
+function paymentRows(sale: ReceiptSale, labels: ReceiptLabels, formatMoney: MoneyFormatter): string {
   if (!sale.cash) {
-    return summaryRow("QRIS", labels.paid);
+    // Tunai tanpa catatan uang diterima (penjualan lama) tetap ditulis tunai.
+    const method = sale.method.trim().toUpperCase();
+    return summaryRow(method === "CASH" ? labels.cash : method, labels.paid);
   }
   const { received, change } = sale.cash;
   const settle =
@@ -163,7 +165,7 @@ function madeWithRitma(labels: ReceiptLabels): string {
 }
 
 export function buildReceiptHtml(
-  sale: CompletedSale,
+  sale: ReceiptSale,
   labels: ReceiptLabels,
   locale: ReceiptLocale,
   printedAt: Date,

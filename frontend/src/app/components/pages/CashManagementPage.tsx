@@ -182,6 +182,7 @@ export function CashManagementPage() {
       onClose={closePanel}
       onCheck={!demo && manages && selectedRow && !selectedRow.open && !selectedRow.check ? checkSelected : null}
       onCloseShift={!demo && selectedRow?.open ? startClosing : null}
+      salesHref={!demo && selectedRow ? `/riwayat-transaksi?shift=${selectedRow.id}` : null}
       docked={docked}
     />
   );

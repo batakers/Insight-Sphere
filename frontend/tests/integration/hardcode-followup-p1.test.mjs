@@ -46,7 +46,8 @@ test("P1 product service does not silently fall back to POS demo products", () =
 test("P1 audited runtime pages load demo fixtures only through the demo gate", () => {
   const auditedFiles = [
     "src/app/components/pages/StockMovementPage.tsx",
-    "src/app/components/pages/TransactionHistoryPage.tsx",
+    // Riwayat transaksi reads its sample sales in the hook (Tahap 2).
+    "src/app/hooks/useRiwayatData.ts",
     "src/app/components/pages/MLOpsDashboardPage.tsx",
   ];
 
@@ -166,7 +167,8 @@ test("P1 demo fixtures are isolated outside runtime pages and service modules", 
   assert.match(demoMode, /NEXT_PUBLIC_ENABLE_DEMO_DATA/);
   assert.match(posFixtures, /DEMO_POS_PRODUCTS/);
   assert.match(stockFixtures, /DEMO_STOCK_MOVEMENTS/);
-  assert.match(transactionFixtures, /DEMO_TRANSACTIONS/);
+  // Riwayat (Tahap 2): sample sales answer in the server's shape.
+  assert.match(transactionFixtures, /export function demoHistory/);
   assert.match(mlopsFixtures, /DEMO_MLOPS_DASHBOARD/);
   assert.match(dashboardFixtures, /DEMO_DASHBOARD/);
   assert.match(inventoryFixtures, /DEMO_INVENTORY_PRODUCTS/);

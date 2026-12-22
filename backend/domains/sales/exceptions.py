@@ -61,6 +61,18 @@ class StoreAccessDeniedError(CheckoutError):
     code = "AKSES_TOKO_DITOLAK"
 
 
+class PaymentMethodUnknownError(CheckoutError):
+    """Metode bayar selain Tunai (`CASH`) dan QRIS (SPEC 4.2)."""
+
+    code = "METODE_BAYAR_TIDAK_DIKENAL"
+
+
+class CashReceivedTooHighError(CheckoutError):
+    """Uang diterima jauh di atas totalnya, biasanya barcode yang ter-scan ke kolom uang (SPEC 4.2)."""
+
+    code = "UANG_DITERIMA_TIDAK_WAJAR"
+
+
 class ShiftRequiredError(CheckoutError):
     """Yang login belum membuka shift, jadi penjualannya tidak punya laci (SPEC 4.3)."""
 
@@ -90,6 +102,18 @@ class ClientTxnIdReusedError(CheckoutError):
 
     status_code = 409
     code = "TRANSAKSI_SUDAH_TERCATAT"
+
+
+class TransactionNotFoundError(CheckoutError):
+    status_code = 404
+    code = "TRANSAKSI_TIDAK_DITEMUKAN"
+
+
+class TransactionAccessDeniedError(CheckoutError):
+    """Selain admin/owner hanya boleh membuka penjualannya sendiri."""
+
+    status_code = 403
+    code = "AKSES_TRANSAKSI_DITOLAK"
 
 
 # --- Diskon dengan persetujuan atasan (SPEC 4.1) ---

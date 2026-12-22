@@ -25,6 +25,14 @@ export function discountLabel(t: Translate, row: RiwayatRow, withApprover = true
   return withApprover && mark.approver ? t("riwayat.tag.approver", { tag, name: mark.approver }) : tag;
 }
 
+/** "Diskon 15% · −Rp 750" under a discounted item. */
+export function itemDiscountText(t: Translate, discount: { pct: number; amount: number }): string {
+  const label = discount.pct > 0
+    ? t("riwayat.panel.discount_pct", { value: percentText(discount.pct) })
+    : t("riwayat.panel.discount");
+  return `${label} · ${formatRupiah(-discount.amount)}`;
+}
+
 export function rowLabel(t: Translate, lang: Lang, row: RiwayatRow): string {
   return t("riwayat.row.open", {
     code: row.code,

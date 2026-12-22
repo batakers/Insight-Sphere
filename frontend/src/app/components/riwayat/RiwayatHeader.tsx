@@ -13,18 +13,18 @@ interface RiwayatHeaderProps {
   summary: RiwayatSummary | null;
   /** Only the signed-in cashier's own sales. */
   mine: boolean;
-  /** Not every sale of the day was loaded: no sums, because they would be too low. */
-  partial: boolean;
+  /** "Shift Ayu · 22 Des" while the page shows one shift; null for a day. */
+  shift: string | null;
   showDemoChip: boolean;
   refreshing: boolean;
 }
 
 /** Title and one facts line: "Jumat, 18 Des · 1.284 transaksi di 10 cabang · omzet Rp 18,42 jt" (board). */
-export function RiwayatHeader({ day, summary, mine, partial, showDemoChip, refreshing }: RiwayatHeaderProps) {
+export function RiwayatHeader({ day, summary, mine, shift, showDemoChip, refreshing }: RiwayatHeaderProps) {
   const { t, lang } = useTranslation();
 
-  const facts = [formatFactsDate(`${day}T12:00:00+07:00`, lang)];
-  if (summary && summary.count > 0 && !partial) {
+  const facts = [shift ?? formatFactsDate(`${day}T12:00:00+07:00`, lang)];
+  if (summary && summary.count > 0) {
     const one = summary.count === 1;
     const count = { count: formatNumber(summary.count) };
     if (mine) {

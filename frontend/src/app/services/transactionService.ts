@@ -4,7 +4,8 @@ import {
   DiscountApprovalResponse,
   StoreTransactionCreate,
   TransactionCreate,
-  TransactionListItem,
+  TransactionDetail,
+  TransactionHistoryPage,
   TransactionResponse,
 } from "../types/pos";
 
@@ -25,6 +26,18 @@ export const fetchTransactionSummary = (params: {
   api<TransactionSummaryResponse>("/transactions/summary", {
     query: toQuery(params),
   });
+
+export interface TransactionHistoryQuery {
+  /** WIB day; empty with `cash_session_id`: every day of that shift. */
+  day?: string;
+  cash_session_id?: string;
+  tab: "all" | "cash" | "qris" | "discount";
+  query?: string;
+  store_nbr?: number;
+  cashier_id?: string;
+  limit: number;
+  offset: number;
+}
 
 /**
  * Transaction Service — Menangani pengiriman data transaksi Kasir ke Backend.
@@ -72,34 +85,13 @@ export const transactionService = {
     });
   },
 
-  /**
-   * Mengambil semua transaksi (admin / owner).
-   * GET /transactions/?skip=&limit=&date_from=&date_to=&cashier_id=
-   */
-  async fetchTransactions(params?: {
-    skip?: number;
-    limit?: number;
-    date_from?: string;
-    date_to?: string;
-    cashier_id?: string;
-  }): Promise<TransactionListItem[]> {
-    return await api<TransactionListItem[]>("/transactions/", {
-      query: toQuery(params ?? {}),
-    });
+  /** Satu halaman riwayat. Kasir hanya menerima penjualannya sendiri. */
+  async fetchHistory(params: TransactionHistoryQuery): Promise<TransactionHistoryPage> {
+    return await api<TransactionHistoryPage>("/transactions/history", { query: toQuery({ ...params }) });
   },
 
-  /**
-   * Mengambil transaksi milik kasir yang sedang login.
-   * GET /transactions/mine?skip=&limit=&date_from=&date_to=
-   */
-  async fetchMyTransactions(params?: {
-    skip?: number;
-    limit?: number;
-    date_from?: string;
-    date_to?: string;
-  }): Promise<TransactionListItem[]> {
-    return await api<TransactionListItem[]>("/transactions/mine", {
-      query: toQuery(params ?? {}),
-    });
+  /** Satu transaksi beserta barangnya. */
+  async fetchDetail(id: string): Promise<TransactionDetail> {
+    return await api<TransactionDetail>(`/transactions/${id}`);
   },
 };

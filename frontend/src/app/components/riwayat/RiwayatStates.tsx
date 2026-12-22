@@ -27,6 +27,8 @@ interface RiwayatEmptyProps {
   kind: RiwayatEmptyKind;
   tab: RiwayatTab;
   isToday: boolean;
+  /** One shift is on screen instead of a day. */
+  inShift: boolean;
   /** Short summary of the active filters, e.g. "“F1DC” · Rawamangun". */
   filterSummary: string | null;
   onClearFilters: () => void;
@@ -34,11 +36,11 @@ interface RiwayatEmptyProps {
 }
 
 /** One short sentence and at most one real button. */
-export function RiwayatEmpty({ kind, tab, isToday, filterSummary, onClearFilters, onShowAll }: RiwayatEmptyProps) {
+export function RiwayatEmpty({ kind, tab, isToday, inShift, filterSummary, onClearFilters, onShowAll }: RiwayatEmptyProps) {
   const { t } = useTranslation();
   const title =
     kind === "day"
-      ? t(isToday ? "riwayat.empty.today" : "riwayat.empty.day")
+      ? t(inShift ? "riwayat.empty.shift" : isToday ? "riwayat.empty.today" : "riwayat.empty.day")
       : kind === "filter"
         ? t("riwayat.empty.filter")
         : t(`riwayat.empty.tab_${tab}`);

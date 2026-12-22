@@ -74,8 +74,8 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 | Beranda | Jalan | Baris antrian (T4-03), saran restok (T6-01) |
 | Kasir: tunai, QRIS, diskon, struk | Jalan | Uang diterima dan kembalian belum tersimpan (T2-17) |
 | Buka dan tutup shift | Jalan | Refund tunai belum dihitung (T3-01) |
-| Shift & kas | Jalan | Daftar transaksi per shift (T2-18), refund (T3-01) |
-| Riwayat Transaksi | Sebagian | Rincian barang (T2-16), cetak ulang struk (T2-17) |
+| Shift & kas | Jalan | Refund (T3-01) |
+| Riwayat Transaksi | Jalan | Refund (T3-01), antrian (Tahap 4) |
 | Inventaris: daftar stok | Jalan | Saran restok di panel (T6-01) |
 | Tambah dan ubah barang | Jalan | Foto barang belum bisa diunggah |
 | Pergerakan Stok | Jalan | Transfer dan Opname (Tahap 3) |
@@ -119,9 +119,11 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 - Setiap transaksi membawa `client_txn_id`, supaya pengiriman ulang tidak mencatat penjualan dua kali. Kiriman ulang dengan cabang, metode bayar, dan jumlah per barang yang sama mengembalikan transaksi yang sudah tercatat. Id yang sama untuk penjualan lain ditolak (409 `TRANSAKSI_SUDAH_TERCATAT`) tanpa mencatat apa pun, dengan id dan total transaksi lama kalau cabangnya sama.
 - Kasir dan cabang diambil dari akun yang login, bukan dari kiriman browser.
 - Tanggal dan jam memakai waktu Indonesia Barat (Asia/Jakarta). Untuk penjualan biasa, server yang menentukan. Untuk penjualan offline, dipakai jam perangkat kasir saat transaksi terjadi.
-- Metode bayar hanya Tunai dan QRIS. QRIS hanya dicatat, tanpa terhubung ke bank. Bayar Split tidak dipakai.
+- Metode bayar hanya Tunai dan QRIS, dan server menolak yang lain. QRIS hanya dicatat, tanpa terhubung ke bank. Bayar Split tidak dipakai.
 - Kalau hasil bayar tidak pasti (jaringan putus, server error), bayar berikutnya mengirim `client_txn_id` yang sama, juga setelah halaman dimuat ulang. Id itu dilepas hanya setelah jawaban pasti dari server atau lewat "Mulai transaksi baru".
 - Uang diterima paling banyak total + Rp 1.000.000, supaya barcode yang tidak sengaja di-scan ke kolom uang tidak menghasilkan kembalian yang salah.
+- Uang diterima dan kembalian disimpan untuk penjualan tunai. Kurang dari total berarti kurang bayar; kosong berarti tidak tercatat, dan tidak pernah ditebak.
+- Riwayat transaksi disaring, dihitung, dan dibagi per halaman di server. Admin dan pemilik melihat semua penjualan; yang lain hanya miliknya sendiri. Struk cetak ulang memakai angka yang tersimpan, bukan harga sekarang.
 
 ### 4.3 Shift dan kas
 

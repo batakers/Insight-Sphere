@@ -2,14 +2,16 @@
 Sales Repository — Data Access Layer.
 Hanya bertugas ngobrol dengan database. Tidak ada logika bisnis di sini.
 """
-from typing import Optional
+from typing import Iterable, Optional
 from datetime import date, datetime
 from uuid import UUID, uuid4
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy import String, case, cast, func, or_
+from sqlalchemy.orm import Session, joinedload, selectinload
 from domains.sales.models import DiscountApproval, Transaction, TransactionItem
 from domains.sales.pricing import PricedSale
 from domains.observability.models import AuditEvent
 from domains.branches.models import Branch
+from domains.identity.models import User
 from domains.dataset.models import Store
 
 
@@ -40,6 +42,120 @@ def get_transactions_with_items(
     if date_to is not None:
         q = q.filter(Transaction.date <= date_to)
     return q.order_by(Transaction.created_at.desc()).offset(skip).limit(limit).all()
+
+
+# --- Riwayat dan rincian ---
+
+_IS_CASH = Transaction.payment_method == "CASH"
+_IS_QRIS = Transaction.payment_method == "QRIS"
+_HAS_DISCOUNT = Transaction.discount_amount > 0
+_TAB_FILTERS = {"cash": _IS_CASH, "qris": _IS_QRIS, "discount": _HAS_DISCOUNT}
+
+
+def history_scope(*, day: Optional[date], cashier_id: Optional[UUID], cash_session_id: Optional[UUID]) -> list:
+    """Batas data yang boleh dilihat dan dihitung: hari, shift, dan pemiliknya."""
+    scope = []
+    if day is not None:
+        scope.append(Transaction.date == day)
+    if cashier_id is not None:
+        scope.append(Transaction.cashier_id == cashier_id)
+    if cash_session_id is not None:
+        scope.append(Transaction.cash_session_id == cash_session_id)
+    return scope
+
+
+def list_history(
+    db: Session,
+    scope: list,
+    *,
+    tab: str,
+    number: str,
+    store_nbr: Optional[int],
+    cashier_id: Optional[UUID],
+    limit: int,
+    offset: int,
+) -> tuple[list[Transaction], int]:
+    """Satu halaman penjualan terbaru dulu dan jumlah semua yang cocok. `number`: nomor tanpa tanda hubung."""
+    query = db.query(Transaction).filter(*scope)
+    if tab in _TAB_FILTERS:
+        query = query.filter(_TAB_FILTERS[tab])
+    if store_nbr is not None:
+        query = query.filter(Transaction.store_nbr == store_nbr)
+    if cashier_id is not None:
+        query = query.filter(Transaction.cashier_id == cashier_id)
+    if number:
+        # Nomor di struk adalah 8 huruf pertama id; id lengkap yang ditempel juga cocok.
+        digits = func.replace(cast(Transaction.id, String), "-", "")
+        query = query.filter(
+            or_(
+                func.substr(digits, 1, 8).contains(number, autoescape=True),
+                digits.startswith(number, autoescape=True),
+            )
+        )
+    items = (
+        query.options(
+            joinedload(Transaction.cashier),
+            joinedload(Transaction.branch),
+            joinedload(Transaction.discount_approver),
+        )
+        .order_by(
+            Transaction.date.desc(), Transaction.time.desc(), Transaction.created_at.desc(), Transaction.id.desc()
+        )
+        .offset(offset)
+        .limit(limit)
+        .all()
+    )
+    return items, query.count()
+
+
+def count_history(db: Session, scope: list) -> dict:
+    """Jumlah per tab dan ringkasan uang seluruh `scope`."""
+    row = (
+        db.query(
+            func.count(Transaction.id).label("all"),
+            func.coalesce(func.sum(case((_IS_CASH, 1), else_=0)), 0).label("cash"),
+            func.coalesce(func.sum(case((_IS_QRIS, 1), else_=0)), 0).label("qris"),
+            func.coalesce(func.sum(case((_HAS_DISCOUNT, 1), else_=0)), 0).label("discounted"),
+            func.count(func.distinct(Transaction.store_nbr)).label("branches"),
+            func.coalesce(func.sum(Transaction.total_amount), 0).label("revenue"),
+            func.coalesce(func.sum(Transaction.discount_amount), 0).label("discount"),
+        )
+        .filter(*scope)
+        .one()
+    )
+    return dict(row._mapping)
+
+
+def history_cashiers(db: Session, scope: list, chosen: Optional[UUID]) -> Iterable[User]:
+    """Kasir yang berjualan di `scope`, ditambah yang sedang dipilih di filter."""
+    sold = db.query(Transaction.cashier_id).filter(*scope, Transaction.cashier_id.is_not(None))
+    return db.query(User).filter(or_(User.id.in_(sold), User.id == chosen)).all()
+
+
+def history_branches(db: Session, scope: list, chosen: Optional[int]) -> list[Branch]:
+    """Cabang yang berjualan di `scope`, ditambah yang sedang dipilih di filter."""
+    sold = db.query(Transaction.store_nbr).filter(*scope)
+    return (
+        db.query(Branch)
+        .filter(or_(Branch.store_nbr.in_(sold), Branch.store_nbr == chosen))
+        .order_by(Branch.store_nbr)
+        .all()
+    )
+
+
+def get_transaction_detail(db: Session, transaction_id: UUID) -> Optional[Transaction]:
+    """Transaksi beserta barang dan nama produknya; produk yang sudah dihapus tetap terbaca."""
+    return (
+        db.query(Transaction)
+        .options(
+            selectinload(Transaction.items).joinedload(TransactionItem.product),
+            joinedload(Transaction.cashier),
+            joinedload(Transaction.branch),
+            joinedload(Transaction.discount_approver),
+        )
+        .filter(Transaction.id == transaction_id)
+        .first()
+    )
 
 
 def get_store_nbr_by_branch_id(db: Session, branch_id: UUID) -> Optional[int]:
@@ -184,6 +300,7 @@ def create_transaction(
             total_amount=sale.total_amount,
             discount_approved_by=discount_approved_by,
             payment_method=transaction_data.payment_method,
+            cash_received=transaction_data.cash_received,
             cashier_id=getattr(transaction_data, "cashier_id", None),
             cash_session_id=getattr(transaction_data, "cash_session_id", None),
             client_txn_id=getattr(transaction_data, "client_txn_id", None)

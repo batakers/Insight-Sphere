@@ -21,12 +21,14 @@ from domains.identity.models import User
 from domains.sales.exceptions import (
     BranchInactiveError,
     BranchMismatchError,
+    CashReceivedTooHighError,
     CheckoutError,
     ClientTxnIdReusedError,
     DiscountApprovalInvalidError,
     DiscountEmptyError,
     DiscountOfflineError,
     InsufficientStockError,
+    PaymentMethodUnknownError,
     ProductUnavailableError,
     ShiftBranchMismatchError,
     ShiftRequiredError,
@@ -34,6 +36,9 @@ from domains.sales.exceptions import (
     StoreAccessDeniedError,
 )
 from domains.sales.schemas import (
+    MAX_CHANGE,
+    PAYMENT_CASH,
+    PAYMENT_METHODS,
     DiscountApprovalRequest,
     DiscountedItem,
     TransactionCreate,
@@ -89,6 +94,28 @@ def authorize_checkout(transaction_data: TransactionCreate, actor: CheckoutActor
     """
     store_nbr = authorize_store(transaction_data.store_nbr, actor)
     return transaction_data.model_copy(update={"cashier_id": actor.user_id, "store_nbr": store_nbr})
+
+
+def settle_payment(transaction_data: TransactionCreate) -> TransactionCreate:
+    """Metode bayar dalam penulisan yang disimpan (SPEC 4.2); uang diterima hanya untuk Tunai."""
+    method = transaction_data.payment_method.strip().upper()
+    if method not in PAYMENT_METHODS:
+        raise PaymentMethodUnknownError("Payment method must be CASH or QRIS.")
+    return transaction_data.model_copy(update={
+        "payment_method": method,
+        "cash_received": transaction_data.cash_received if method == PAYMENT_CASH else None,
+    })
+
+
+def check_cash_received(cash_received: Optional[float], total_amount: float) -> None:
+    """
+    Uang diterima yang kurang dari total tetap dicatat: harga bisa naik saat kasir membayar,
+    dan uangnya sudah berpindah.
+    """
+    if cash_received is not None and cash_received > total_amount + MAX_CHANGE:
+        raise CashReceivedTooHighError(
+            "Cash received is far above the total.", cash_received=cash_received, total_amount=total_amount
+        )
 
 
 def require_open_branch(db: Session, store_nbr: int):
@@ -260,12 +287,12 @@ def create_single_transaction(db: Session, transaction_data: TransactionCreate, 
     database, dan rollback eksplisit kalau ada item yang gagal.
     """
     # Checkout biasa: jam ditentukan server, bukan jam perangkat kasir.
-    transaction_data = stamp_time(transaction_data, now_wib())
+    transaction_data = settle_payment(stamp_time(transaction_data, now_wib()))
     return _create_authorized_transaction(db, authorize_checkout(transaction_data, actor), actor)
 
 
 def _create_authorized_transaction(db: Session, transaction_data: TransactionCreate, actor: CheckoutActor):
-    """Buat transaksi yang sudah melewati `authorize_checkout`."""
+    """Buat transaksi yang sudah melewati `authorize_checkout` dan `settle_payment`."""
     # 1. Cabang transaksi dari tabel branches; tolak branch_id milik toko lain
     transaction_data = resolve_branch(db, transaction_data)
 
@@ -289,6 +316,7 @@ def _create_authorized_transaction(db: Session, transaction_data: TransactionCre
         note_money_moved(shift)
 
         sale = price_sale(price_items(db, transaction_data.items), transaction_data.discount_pct)
+        check_cash_received(transaction_data.cash_received, sale.total_amount)
         grant = discounts.authorize_discount(db, transaction_data, sale, actor.user)
 
         # Dibuat di sini supaya catatan stok bisa menunjuk ke transaksinya.
@@ -384,7 +412,7 @@ def sync_offline_transactions(db: Session, batch: TransactionBatchCreate, actor:
     for tx in batch.transactions:
         try:
             # Otorisasi dulu supaya cek duplikat tidak membuka id transaksi toko lain.
-            tx = authorize_checkout(tx, actor)
+            tx = settle_payment(authorize_checkout(tx, actor))
             # Penjualan offline memakai jam perangkat; server mengisi hanya kalau kosong.
             if tx.date is None or tx.time is None:
                 tx = stamp_time(tx, now_wib())

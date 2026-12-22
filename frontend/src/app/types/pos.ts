@@ -57,6 +57,7 @@ export interface TransactionCreate {
   cashier_id?: string;
   client_txn_id?: string; // Untuk Idempotency/Offline Sync
   discount_pct?: number; // Persen diskon pesanan; server yang menghitung nilainya
+  cash_received?: number; // Uang tunai dari pelanggan; tidak dikirim untuk QRIS
   discount_approval_code?: string; // Dari POST /transactions/discount-approvals, wajib untuk kasir
   items: TransactionItemCreate[];
 }
@@ -117,6 +118,8 @@ export interface TransactionResponse {
   discount_approved_by_name?: string | null;
   total_amount: number; // Yang dibayar
   payment_method?: string | null;
+  cash_received?: number | null; // null: QRIS, atau uangnya tidak tercatat
+  change_amount?: number | null; // Minus: kurang bayar
   cashier_id?: string | null;
   cash_session_id?: string | null;
   client_txn_id?: string | null;
@@ -124,10 +127,11 @@ export interface TransactionResponse {
   _mock?: boolean;
 }
 
-/** Satu baris `GET /transactions/` dan `GET /transactions/mine`. Belum memuat rincian barang. */
-export interface TransactionListItem {
+/** Satu baris `GET /transactions/history`. */
+export interface TransactionHistoryItem {
   id: string;
   store_nbr: number;
+  branch_name: string | null;
   date: string; // "YYYY-MM-DD" (WIB)
   time: string; // "HH:mm:ss" (WIB)
   subtotal_amount: number; // Sebelum diskon
@@ -137,9 +141,35 @@ export interface TransactionListItem {
   discount_approved_by: string | null;
   discount_approved_by_name: string | null;
   payment_method: string;
+  cash_received: number | null; // null: QRIS, atau uangnya tidak tercatat
+  change_amount: number | null; // Minus: kurang bayar
   cashier_id: string | null;
+  cashier_name: string | null;
   cash_session_id: string | null;
   client_txn_id: string | null;
+}
+
+/**
+ * `GET /transactions/history`: satu halaman. `total` mengikuti semua filter; `counts` dan
+ * `summary` untuk seluruh hari (atau shift) itu.
+ */
+export interface TransactionHistoryPage {
+  items: TransactionHistoryItem[];
+  total: number;
+  counts: { all: number; cash: number; qris: number; discount: number };
+  summary: { count: number; branches: number; revenue: number; discount: number };
+  cashiers: { id: string; name: string }[];
+  branches: { store_nbr: number; name: string }[];
+}
+
+export interface TransactionDetailItem extends Required<TransactionItemResponse> {
+  product_name: string;
+  sku: string;
+}
+
+/** `GET /transactions/{id}`. */
+export interface TransactionDetail extends TransactionHistoryItem {
+  items: TransactionDetailItem[];
 }
 
 /**
