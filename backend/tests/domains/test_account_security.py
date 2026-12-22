@@ -428,9 +428,7 @@ def test_changing_the_pin_signs_out_other_sessions(client, db_session):
     assert client.post("/auth/refresh", headers=_bearer(renewed)).status_code == 200
 
 
-def test_resetting_the_pin_by_link_signs_out_every_session(client, db_session, monkeypatch):
-    # SQLite gives naive datetimes back (same workaround as the invite tests).
-    monkeypatch.setattr(service, "_utcnow", lambda: datetime.now(timezone.utc).replace(tzinfo=None))
+def test_resetting_the_pin_by_link_signs_out_every_session(client, db_session):
     user = _make_user(db_session, "reset_pin_sesi", email="reset@example.com")
     old = _session(client, user.username)
     reset = service.create_password_reset(db_session, user)

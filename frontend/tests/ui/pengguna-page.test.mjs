@@ -5,9 +5,7 @@ import { fileURLToPath } from "node:url";
 import test from "node:test";
 
 // Pengguna (SPEC 7 Tahap 2, "Manajemen Pengguna"): halaman Ritma di atas data
-// asli. Fitur yang belum punya API (undangan, waktu terakhir masuk, tanda
-// terkunci) disembunyikan (4.10). Aturannya sendiri diuji di
-// pengguna-view.test.mjs.
+// asli. Aturannya sendiri diuji di pengguna-view.test.mjs.
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 const read = (path) => readFileSync(join(root, path), "utf8");
@@ -26,10 +24,6 @@ const files = [
   { name: "usePenggunaData.ts", source: read("src/app/hooks/usePenggunaData.ts") },
 ];
 const allSources = files.map((file) => file.source).join("\n");
-// The page starts with a note on what waits for the backend; the checks for
-// hidden features read the code after it.
-const pageHead = page.slice(0, page.indexOf("export function UserManagementPage"));
-const codeSources = allSources.replace(pageHead, "");
 const component = (name) => components.find((file) => file.name === name)?.source ?? "";
 
 // Kelas warna Tailwind mentah dari palet lama (sama dengan sisa-desain-lama.test.mjs).
@@ -44,13 +38,46 @@ test("Pengguna: halaman lama diganti, nama ekspor untuk route tetap", () => {
   assert.doesNotMatch(allSources, /from "@\/app\/lib\/(?:buttons|forms|data)"/, "token lama (SPEC 1R, sisa desain lama)");
 });
 
-test("Pengguna: fitur tanpa API disembunyikan dan dicatat di atas halaman", () => {
-  // Tab Undangan, tombol Undang pegawai, panel undangan.
-  assert.doesNotMatch(codeSources, /inviteUser|invite-user|pengguna\.(?:tab\.invites|invite)/);
-  // Kolom Terakhir masuk dan tanda terkunci.
-  assert.doesNotMatch(codeSources, /last_login|lastLogin|pengguna\.(?:table\.last_login|locked)/);
-  assert.match(pageHead, /last_login_at/);
-  assert.match(pageHead, /PR 4/);
+test("Pengguna: undangan lewat client auth dan proxy Next", () => {
+  const client = read("src/app/lib/auth-client.ts");
+  assert.match(client, /export function fetchInvitations\(/);
+  assert.match(client, /export async function revokeInvitation\(inviteId: string\)/);
+  assert.match(client, /export function createPinResetLink\(userId: string\)/);
+  const hook = read("src/app/hooks/usePenggunaData.ts");
+  assert.match(hook, /fetchInvitations\(/);
+  assert.match(hook, /invalidateQueries\(\{ queryKey: PENGGUNA_INVITES_KEY \}\)/);
+
+  const list = read("app/api/auth/invitations/route.ts");
+  assert.match(list, /export async function GET/);
+  const revoke = read("app/api/auth/invitations/[id]/route.ts");
+  assert.match(revoke, /export async function DELETE/);
+  assert.match(revoke, /UUID_PATTERN\.test\(id\)/);
+  assert.match(revoke, /status: 204/, "jawaban 204 tidak boleh berisi badan");
+  const reset = read("app/api/auth/users/[id]/reset-pin-link/route.ts");
+  assert.match(reset, /export async function POST/);
+  assert.match(reset, /UUID_PATTERN\.test\(id\)/);
+});
+
+test("Pengguna: tautan bisa disalin atau dibuka di WhatsApp, dan pesannya jujur", () => {
+  const share = component("ShareLink.tsx");
+  assert.match(share, /buildShareUrl\("whatsapp"/);
+  assert.match(share, /rel="noopener noreferrer"/);
+  assert.match(share, /navigator\.clipboard\.writeText/);
+  assert.match(share, /pengguna\.share\.copy_failed/, "gagal menyalin tidak boleh ditulis tersalin");
+  for (const name of ["InviteDetail.tsx", "UserDetail.tsx"]) assert.match(component(name), /<ShareLink/);
+  // Membatalkan undangan lewat konfirmasi.
+  assert.match(component("InviteDetail.tsx"), /"pengguna\.invite\.cancel_confirm"/);
+});
+
+test("Pengguna: kolom Terakhir masuk dan tanda terkunci", () => {
+  const table = component("UserTable.tsx");
+  assert.match(table, /pengguna\.table\.last_login/);
+  assert.match(table, /row\.locked/);
+  assert.match(component("UserList.tsx"), /rowStatus\(t, row\)/);
+});
+
+test("Pengguna: tombol undang tidak tampil di mode demo", () => {
+  assert.match(page, /onInvite=\{demo \? null :/);
 });
 
 test("Pengguna: data lewat client auth dan cabang, tanpa URL backend di komponen", () => {
@@ -146,13 +173,17 @@ test("Pengguna: semua teks ada dalam bahasa Indonesia dan Inggris", () => {
   }
   // Kunci yang dibentuk dari data.
   for (const role of ["admin", "owner", "inventory_manager", "cashier"]) used.add(`pengguna.role.${role}`);
-  for (const tab of ["all", "active", "inactive"]) used.add(`pengguna.tab.${tab}`);
+  for (const tab of ["all", "active", "invited", "inactive"]) used.add(`pengguna.tab.${tab}`);
   for (const code of [
     "self_role",
     "self_deactivate",
     "branch_required",
     "branch_invalid",
     "email_taken",
+    "invite_gone",
+    "has_email",
+    "inactive",
+    "not_staff",
     "invalid_input",
     "not_found",
     "forbidden",
@@ -199,4 +230,24 @@ test("Pengguna di HP dan tablet: target 44 px, daftar di bawah 768 px, lembar da
   assert.match(detail, /type="email"/);
   assert.match(detail, /type="tel"/);
   assert.match(detail, /inputMode="tel"/);
+});
+
+test("halaman PIN baru tidak menyebut email: tautannya bisa datang dari admin", () => {
+  const lines = read("src/app/i18n.tsx").match(/"auth\.newpin\.subtitle": "[^"]+"/g) ?? [];
+  assert.equal(lines.length, 2);
+  for (const line of lines) assert.doesNotMatch(line, /email/i);
+});
+
+test("kotak pilihan bisa ditekan setinggi bingkainya, bukan hanya di teksnya", () => {
+  for (const file of ["pengguna-ui.ts", "inventaris-ui.ts"]) {
+    const select = read(`src/app/lib/${file}`).match(/"min-w-0 flex-1 [^"]*appearance-none[^"]*"/)?.[0] ?? "";
+    assert.match(select, /self-stretch/, file);
+  }
+});
+
+test("kotak konfirmasi selalu terlihat utuh di lembar ponsel dan membawa fokus", () => {
+  const box = component("ConfirmBox.tsx");
+  assert.match(box, /scrollIntoView\(\{ block: "nearest" \}\)/);
+  assert.match(box, /focus\(\{ preventScroll: true \}\)/);
+  for (const name of ["InviteDetail.tsx", "UserDetail.tsx"]) assert.match(component(name), /<ConfirmBox/, name);
 });

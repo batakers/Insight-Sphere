@@ -154,7 +154,7 @@ Hasil audit dengan skill dashboard-design, disetujui 20 Des 2026.
 
 - Judul dan satu baris keterangan, lalu tab berangka, satu baris filter, tabel, dan panel kanan dengan tombol tutup. Angka tab berwarna merah kalau menandai masalah, misalnya Ada selisih.
 - Formulir dibuka di panel kanan. Tombolnya ada di kepala halaman. Mengubah satu data memakai panel yang sama dengan rinciannya.
-- Panel ada di kanan mulai 1280 px. Di bawahnya menjadi lembar: dari kanan di tablet, dari bawah atau layar penuh di HP.
+- Panel ada di kanan mulai 1280 px. Di bawahnya menjadi lembar: dari kanan di tablet, dari bawah atau layar penuh di HP. Kotak konfirmasi di dalam lembar harus langsung terlihat utuh.
 - Status stok: habis merah, kritis kuning, pesan ulang abu. Habis dan kritis juga ditandai ▾, dan habis diberi lingkaran garis.
 - Halaman data harian menampilkan satu hari (WIB), bawaan hari ini, dengan pilihan tanggal dan tombol "Hari ini".
 - Kalau batas pengambilan data tercapai, halaman menulis bahwa daftarnya belum lengkap dan tidak menampilkan jumlah yang kurang.

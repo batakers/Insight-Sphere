@@ -170,7 +170,7 @@ export function resetPin(token: string, payload: { new_pin: string }): Promise<{
 export interface InvitePreview {
   role: BackendRole;
   full_name: string | null;
-  email: string;
+  email: string | null;
   store_nbr: number | null;
   /** Nama cabang dari `branches`; null kalau undangan tanpa cabang. */
   branch_name: string | null;
@@ -244,6 +244,10 @@ export interface LoginActivityItem {
 
 export interface BackendUserListItem extends BackendUser {
   created_at?: string;
+  /** Only in `GET /auth/users`: last successful sign-in, null when there was none. */
+  last_login_at?: string | null;
+  /** Only in `GET /auth/users`: too many wrong PINs, so sign-in is refused for now. */
+  login_locked?: boolean;
 }
 
 // ---- 2FA ----
@@ -296,7 +300,8 @@ export interface UserUpdateRequest {
 }
 
 export interface InviteUserRequest {
-  email: string;
+  /** null: the invite is only its link. */
+  email: string | null;
   role: string;
   store_nbr?: number | null;
   full_name?: string | null;
@@ -322,8 +327,48 @@ export function unlockUserLogin(userId: string): Promise<{ message: string }> {
   return postJson<{ message: string }>(`/api/auth/users/${encodeURIComponent(userId)}/unlock-login`);
 }
 
-export function inviteUser(payload: InviteUserRequest): Promise<{ id: string; email: string }> {
-  return postJson<{ id: string; email: string }>("/api/auth/invite-user", payload);
+/** `queued` means handed to the mail server, not that it arrived. */
+export type InviteEmailStatus = "none" | "not_configured" | "queued";
+
+/** One waiting invite (backend `InviteRead`), with the link to send. */
+export interface PendingInvite {
+  id: string;
+  email: string | null;
+  email_status: InviteEmailStatus;
+  link: string;
+  role: BackendUser["role"];
+  store_nbr: number | null;
+  full_name: string | null;
+  inviter_name: string | null;
+  accepted: boolean;
+  expires_at: string;
+  created_at: string;
+}
+
+export function inviteUser(payload: InviteUserRequest): Promise<PendingInvite> {
+  return postJson<PendingInvite>("/api/auth/invite-user", payload);
+}
+
+/** Invites that are neither accepted nor expired, newest first. */
+export function fetchInvitations(limit: number): Promise<PendingInvite[]> {
+  return getJson<PendingInvite[]>(`/api/auth/invitations?limit=${limit}`);
+}
+
+export async function revokeInvitation(inviteId: string): Promise<void> {
+  await deleteJson<unknown>(`/api/auth/invitations/${encodeURIComponent(inviteId)}`);
+}
+
+export interface PinResetLink {
+  link: string;
+  expires_at: string;
+}
+
+/**
+ * A one-time link where a store employee without email sets a new PIN
+ * (admin/owner). Audited as `PIN_RESET_LINK` on the server.
+ */
+export function createPinResetLink(userId: string): Promise<PinResetLink> {
+  return postJson<PinResetLink>(`/api/auth/users/${encodeURIComponent(userId)}/reset-pin-link`);
 }
 
 // ---- User List (admin/owner) ----

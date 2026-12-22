@@ -11,7 +11,7 @@ Apa yang sedang dan akan dikerjakan. Aturan bisnis ada di [`SPEC.md`](SPEC.md), 
 
 ## Sekarang
 
-Tahap 2, bagian E: Manajemen Pengguna. Rencana Tahap 2 disetujui pemilik pada 22 Desember 2026, termasuk semua tugas bertanda (izin).
+Tahap 2, bagian F: Cabang. Rencana Tahap 2 disetujui pemilik pada 22 Desember 2026, termasuk semua tugas bertanda (izin).
 
 ## Tahap 2 — Halaman operasional tersambung
 
@@ -50,10 +50,10 @@ Sisa Tahap 1 (shift) ikut di bagian C, karena halaman Shift & kas baru benar set
 
 ### E. Pengguna
 
-- [ ] **T2-20** API undangan mengembalikan tautannya, dan email tetap dikirim kalau ada.
-- [ ] **T2-21** Tab Undangan, tombol Undang pegawai, dan panel undangan dengan tautan yang bisa disalin atau dibuka di WhatsApp.
-- [ ] **T2-22** Kolom Terakhir masuk dan tanda akun terkunci.
-- [ ] **T2-23** **(izin)** Admin dan pemilik bisa mengatur ulang PIN pegawai yang tidak punya email.
+- [x] **T2-20** API undangan mengembalikan tautannya, dan email tetap dikirim kalau ada. ([PR 37](https://github.com/batakers/Insight-Sphere/pull/37))
+- [x] **T2-21** Tab Undangan, tombol Undang pegawai, dan panel undangan dengan tautan yang bisa disalin atau dibuka di WhatsApp. ([PR 37](https://github.com/batakers/Insight-Sphere/pull/37))
+- [x] **T2-22** Kolom Terakhir masuk dan tanda akun terkunci. ([PR 37](https://github.com/batakers/Insight-Sphere/pull/37))
+- [x] **T2-23** **(izin)** Admin dan pemilik bisa mengatur ulang PIN pegawai yang tidak punya email. ([PR 37](https://github.com/batakers/Insight-Sphere/pull/37))
 
 ### F. Cabang
 

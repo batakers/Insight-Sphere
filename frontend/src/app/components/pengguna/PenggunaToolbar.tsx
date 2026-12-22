@@ -35,10 +35,9 @@ interface PenggunaToolbarProps {
 const ALL = "__all__";
 
 /**
- * Tabs with counts (Semua, Aktif, Nonaktif), then one filter row: search,
+ * Tabs with counts (Semua, Aktif, Undangan, Nonaktif), then one filter row: search,
  * Peran, Cabang (SPEC 4.11). On phones the tabs become one grey pill with
- * the device's own picker (board "Transaksi HP"). The Undangan tab waits for
- * the invite API (backend PR 4).
+ * the device's own picker (board "Transaksi HP").
  */
 export function PenggunaToolbar({
   panelId,

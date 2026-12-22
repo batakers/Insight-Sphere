@@ -1,9 +1,11 @@
 "use client";
 
+import { UserPlus } from "lucide-react";
 import { useTranslation } from "@/app/i18n";
 import { formatNumber } from "@/app/lib/format";
 import { PENGGUNA } from "@/app/lib/pengguna-ui";
 import type { PenggunaSummary } from "@/app/lib/pengguna-view";
+import { SIZE } from "@/app/lib/spacing";
 import { cn } from "@/app/lib/utils";
 import { ViewAsMenu } from "./ViewAsMenu";
 
@@ -16,6 +18,8 @@ interface PenggunaHeaderProps {
   factsPending: boolean;
   showDemoChip: boolean;
   refreshing: boolean;
+  /** Opens the invite form; null in demo mode, where nothing is sent to a server. */
+  onInvite: (() => void) | null;
 }
 
 type Translate = ReturnType<typeof useTranslation>["t"];
@@ -29,12 +33,11 @@ function roleFact(t: Translate, role: string, count: number): string {
 }
 
 /**
- * Title and one facts line: "36 akun aktif · 6 manajer stok, 28 kasir"
- * (board). On the right, "Lihat sebagai" (Mode Cermin). "Undang pegawai"
- * and the waiting invites in the facts line wait for the invite API
- * (backend PR 4).
+ * Title and one facts line: "36 akun aktif · 6 manajer stok, 28 kasir · 3
+ * undangan menunggu" (board). On the right, "Lihat sebagai" (Mode Cermin) and
+ * "Undang pegawai".
  */
-export function PenggunaHeader({ summary, truncatedAt, factsPending, showDemoChip, refreshing }: PenggunaHeaderProps) {
+export function PenggunaHeader({ summary, truncatedAt, factsPending, showDemoChip, refreshing, onInvite }: PenggunaHeaderProps) {
   const { t } = useTranslation();
 
   const facts: string[] = [];
@@ -46,6 +49,13 @@ export function PenggunaHeader({ summary, truncatedAt, factsPending, showDemoChi
     );
     if (summary.roles.length > 0) {
       facts.push(summary.roles.map((part) => roleFact(t, part.role, part.count)).join(", "));
+    }
+    if (summary.invites > 0) {
+      facts.push(
+        t(summary.invites === 1 ? "pengguna.facts.invites_one" : "pengguna.facts.invites", {
+          count: formatNumber(summary.invites),
+        }),
+      );
     }
     if (truncatedAt != null) facts.push(t("pengguna.facts.truncated", { count: formatNumber(truncatedAt) }));
   }
@@ -69,6 +79,12 @@ export function PenggunaHeader({ summary, truncatedAt, factsPending, showDemoChi
         ) : null}
         {showDemoChip ? <span className={PENGGUNA.chip}>{t("pengguna.demo_chip")}</span> : null}
         <ViewAsMenu />
+        {onInvite ? (
+          <button type="button" onClick={onInvite} className={PENGGUNA.primaryButton}>
+            <UserPlus className={SIZE.iconMd} aria-hidden="true" />
+            {t("pengguna.invite.button")}
+          </button>
+        ) : null}
       </div>
     </div>
   );

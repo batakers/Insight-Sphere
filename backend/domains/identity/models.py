@@ -10,6 +10,7 @@ from sqlalchemy import (
     Enum as SQLAlchemyEnum, func, text,
 )
 from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.orm import relationship
 
 from core.base_model import AbstractBase, get_utc_now
 from core.database import Base
@@ -125,7 +126,8 @@ class LoginActivity(Base):
 
 class UserInvite(AbstractBase):
     """
-    Undangan untuk user baru. Token dikirim via email; user accept dgn set username + PIN.
+    Undangan untuk user baru, dikirim sebagai tautan (WhatsApp) dan juga lewat email kalau ada.
+    User menerima dengan membuat username + PIN.
 
     Catatan keamanan:
     - `token` di-generate dgn `secrets.token_urlsafe(32)` (~256-bit entropy).
@@ -135,7 +137,7 @@ class UserInvite(AbstractBase):
     """
     __tablename__ = "user_invites"
 
-    email = Column(String(255), nullable=False, index=True)
+    email = Column(String(255), nullable=True, index=True)  # kosong: pegawai tanpa email
     token = Column(String(128), nullable=False, unique=True, index=True)
     role = Column(String(50), nullable=False)             # 'admin'/'owner'/'inventory_manager'/'cashier'
     store_nbr = Column(
@@ -150,6 +152,7 @@ class UserInvite(AbstractBase):
         nullable=True,
         index=True,
     )
+    inviter = relationship("User", foreign_keys=[invited_by])
     accepted = Column(Boolean, nullable=False, default=False, index=True)
     accepted_at = Column(DateTime(timezone=True), nullable=True)
     expires_at = Column(DateTime(timezone=True), nullable=False)

@@ -3,6 +3,7 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Dialog } from "radix-ui";
 import { Check, ChevronDown, Lock, X } from "lucide-react";
+import type { PinResetLink } from "@/app/lib/auth-client";
 import type { PenggunaActions, PenggunaBranch, PenggunaResult } from "@/app/hooks/usePenggunaData";
 import { useTranslation } from "@/app/i18n";
 import { buildNavMenu, NAV_PROFILE } from "@/app/lib/nav-menu";
@@ -24,10 +25,13 @@ import {
   type PenggunaErrorCode,
   type UserRow,
 } from "@/app/lib/pengguna-view";
+import { formatHistoryTime } from "@/app/lib/profil-view";
 import { SIZE } from "@/app/lib/spacing";
 import { cn } from "@/app/lib/utils";
 import { routes } from "@/app/routes";
-import { branchLabel, roleLabel, UserAvatar } from "./UserTable";
+import { ConfirmBox } from "./ConfirmBox";
+import { ShareLink } from "./ShareLink";
+import { branchLabel, roleLabel, scopeLabel, UserAvatar } from "./UserTable";
 
 export interface UserDetailProps {
   row: UserRow;
@@ -44,7 +48,7 @@ export interface UserDetailProps {
   titleId: string;
 }
 
-type Busy = "save" | "deactivate" | "reactivate" | "unlock" | null;
+type Busy = "save" | "deactivate" | "reactivate" | "unlock" | "reset" | null;
 type Message =
   | { kind: "done"; text: string }
   | { kind: "error"; code: PenggunaErrorCode }
@@ -72,12 +76,14 @@ function Box({ label, children, help }: { label: string; children: ReactNode; he
  * branch, status, 2FA, email, phone, and the pages that role can open, read
  * from `routes.tsx` through the menu. Actions: Ubah (inline form, `PATCH`),
  * Nonaktifkan (after a confirmation, `DELETE`), Aktifkan kembali (`PATCH
- * is_active`), and Buka kunci masuk (`POST …/unlock-login`). Every message
+ * is_active`), Buka kunci masuk while the account is locked (`POST
+ * …/unlock-login`), and Reset PIN for store staff without email (`POST
+ * …/reset-pin-link`: a link where they set the PIN themselves). Every message
  * appears only after the server answered. The admin's own account has no
  * role change and no deactivation (the server refuses both too).
  */
 export function UserDetail({ row, selfId, branches, server, demo, onClose, inDialog, titleId }: UserDetailProps) {
-  const { t } = useTranslation();
+  const { t, lang } = useTranslation();
   const actions = userActions(row, selfId);
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState<EditForm>(() => editFormFrom(row));
@@ -85,15 +91,11 @@ export function UserDetail({ row, selfId, branches, server, demo, onClose, inDia
   const [confirmingDeactivate, setConfirmingDeactivate] = useState(false);
   const [busy, setBusy] = useState<Busy>(null);
   const [message, setMessage] = useState<Message>(null);
+  const [resetLink, setResetLink] = useState<PinResetLink | null>(null);
 
   const firstName = row.name.split(/\s+/)[0] || row.name;
   const pages = openablePages(buildNavMenu(routes, row.role), NAV_PROFILE);
-  const scope =
-    row.branch.kind === "all"
-      ? t("pengguna.panel.scope_all")
-      : row.branch.kind === "unset"
-        ? t("pengguna.panel.scope_unset")
-        : t("pengguna.panel.scope_branch", { branch: branchLabel(t, row.branch) });
+  const resetExpires = resetLink ? formatHistoryTime(resetLink.expires_at, lang) : "";
 
   const changes = editChanges(row, form, actions.isSelf);
   const hasChanges = Object.keys(changes).length > 0;
@@ -144,6 +146,15 @@ export function UserDetail({ row, selfId, branches, server, demo, onClose, inDia
     if (done) setConfirmingDeactivate(false);
   };
 
+  const resetPin = async () => {
+    setBusy("reset");
+    setMessage(null);
+    const result = await server.resetPin(row.id);
+    setBusy(null);
+    if (result.ok) setResetLink(result.data);
+    else setMessage({ kind: "error", code: classifyUserError(result.failure) });
+  };
+
   const heading = (
     <h2 {...(inDialog ? {} : { id: titleId })} className={PENGGUNA.panelTitle}>
       {row.name}
@@ -177,6 +188,9 @@ export function UserDetail({ row, selfId, branches, server, demo, onClose, inDia
         <span className={cn(PENGGUNA.chipBase, row.active ? PENGGUNA.chipGood : PENGGUNA.chipPlain)}>
           {row.active ? t("pengguna.status.active") : t("pengguna.status.inactive")}
         </span>
+        {row.locked && row.active ? (
+          <span className={cn(PENGGUNA.chipBase, PENGGUNA.statusLocked)}>{t("pengguna.status.locked")}</span>
+        ) : null}
         {actions.isSelf ? (
           <span className={cn(PENGGUNA.chipBase, PENGGUNA.chipPlain)}>{t("pengguna.panel.self")}</span>
         ) : null}
@@ -367,6 +381,17 @@ export function UserDetail({ row, selfId, branches, server, demo, onClose, inDia
       ) : (
         <>
           <div className={PENGGUNA.boxes}>
+            {resetLink ? (
+              <ShareLink
+                // A new link replaces the old one, so its "Tersalin" starts over.
+                key={resetLink.link}
+                label={t("pengguna.reset.link", { name: firstName })}
+                link={resetLink.link}
+                message={t("pengguna.reset.message", { name: firstName, link: resetLink.link, time: resetExpires })}
+                help={t("pengguna.reset.link_help", { time: resetExpires })}
+                focusOnMount
+              />
+            ) : null}
             <div className="grid grid-cols-2 gap-2">
               <Box label={t("pengguna.panel.username")}>
                 <p className={PENGGUNA.boxMono}>@{row.username}</p>
@@ -377,6 +402,11 @@ export function UserDetail({ row, selfId, branches, server, demo, onClose, inDia
                 </p>
               </Box>
             </div>
+            <Box label={t("pengguna.table.last_login")}>
+              <p className={cn(PENGGUNA.boxValue, !row.lastLoginAt && PENGGUNA.noValue)}>
+                {row.lastLoginAt ? formatHistoryTime(row.lastLoginAt, lang) : t("pengguna.last_login.never")}
+              </p>
+            </Box>
             <Box label={t("pengguna.panel.email")}>
               <p className={cn(PENGGUNA.boxValue, !row.email && PENGGUNA.noValue)}>
                 {row.email ?? t("pengguna.panel.not_filled")}
@@ -387,7 +417,7 @@ export function UserDetail({ row, selfId, branches, server, demo, onClose, inDia
                 {row.phone ?? t("pengguna.panel.not_filled")}
               </p>
             </Box>
-            <Box label={t("pengguna.panel.pages", { name: firstName })} help={scope}>
+            <Box label={t("pengguna.panel.pages", { name: firstName })} help={scopeLabel(t, row.branch)}>
               <p className={PENGGUNA.boxValue}>{pages.map((page) => t(page.labelKey)).join(", ")}</p>
             </Box>
           </div>
@@ -395,24 +425,14 @@ export function UserDetail({ row, selfId, branches, server, demo, onClose, inDia
           {demo ? (
             <p className={PENGGUNA.actionHelp}>{t("pengguna.panel.demo_note")}</p>
           ) : confirmingDeactivate ? (
-            <div role="group" aria-labelledby={fieldId("confirm")} className={PENGGUNA.confirm}>
-              <p id={fieldId("confirm")} className="m-0">
-                {t("pengguna.deactivate.confirm", { name: row.name })}
-              </p>
-              <div className={PENGGUNA.confirmActions}>
-                <button type="button" disabled={busy != null} onClick={() => void deactivate()} className={PENGGUNA.dangerButton}>
-                  {busy === "deactivate" ? t("pengguna.busy") : t("pengguna.deactivate.yes")}
-                </button>
-                <button
-                  type="button"
-                  disabled={busy != null}
-                  onClick={() => setConfirmingDeactivate(false)}
-                  className={PENGGUNA.actionButton}
-                >
-                  {t("pengguna.deactivate.cancel")}
-                </button>
-              </div>
-            </div>
+            <ConfirmBox
+              question={t("pengguna.deactivate.confirm", { name: row.name })}
+              confirmLabel={busy === "deactivate" ? t("pengguna.busy") : t("pengguna.deactivate.yes")}
+              cancelLabel={t("pengguna.deactivate.cancel")}
+              disabled={busy != null}
+              onConfirm={() => void deactivate()}
+              onCancel={() => setConfirmingDeactivate(false)}
+            />
           ) : (
             <div className={PENGGUNA.actions}>
               {actions.canEdit ? (
@@ -448,6 +468,25 @@ export function UserDetail({ row, selfId, branches, server, demo, onClose, inDia
                 >
                   {t("pengguna.action.deactivate")}
                 </button>
+              ) : null}
+              {actions.canResetPin ? (
+                <>
+                  <button
+                    type="button"
+                    disabled={busy != null}
+                    onClick={() => void resetPin()}
+                    aria-describedby={fieldId("reset-help")}
+                    className={PENGGUNA.actionButton}
+                  >
+                    {busy === "reset" ? t("pengguna.reset.busy") : t("pengguna.reset.button")}
+                  </button>
+                  <p id={fieldId("reset-help")} className={PENGGUNA.actionHelp}>
+                    {t("pengguna.reset.help", { name: firstName })}
+                  </p>
+                </>
+              ) : null}
+              {actions.pinByEmail ? (
+                <p className={PENGGUNA.actionHelp}>{t("pengguna.reset.by_email", { name: firstName })}</p>
               ) : null}
               {actions.canUnlock ? (
                 <>

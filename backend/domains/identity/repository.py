@@ -4,11 +4,12 @@ from __future__ import annotations
 
 from datetime import datetime
 from typing import Iterable
+from uuid import UUID
 
-from sqlalchemy import func, text
-from sqlalchemy.orm import Session
+from sqlalchemy import func, or_, text
+from sqlalchemy.orm import Session, joinedload
 
-from domains.identity.models import LoginActivity, LoginStatus, User
+from domains.identity.models import LoginActivity, LoginStatus, User, UserInvite
 
 # Sama dengan panjang kolom `login_activities.username_attempted`; service
 # memotong username sepanjang ini saat mencatat.
@@ -85,3 +86,73 @@ def count_login_failures_since(
         .scalar()
     )
     return int(count or 0)
+
+
+def usernames_with_login_failures(
+    db: Session,
+    usernames: Iterable[str],
+    since: datetime,
+    reasons: Iterable[str],
+    minimum: int,
+) -> set[str]:
+    """Username yang gagal masuk sedikitnya `minimum` kali, dengan aturan `count_login_failures_since`.
+
+    Satu query untuk seluruh daftar pengguna.
+    """
+    names = {username[:USERNAME_ATTEMPTED_MAX_LENGTH] for username in usernames}
+    if not names:
+        return set()
+    last_success = (
+        db.query(
+            LoginActivity.username_attempted.label("username"),
+            func.max(LoginActivity.timestamp).label("at"),
+        )
+        .filter(
+            LoginActivity.username_attempted.in_(names),
+            LoginActivity.status == LoginStatus.SUCCESS,
+            LoginActivity.timestamp >= since,
+        )
+        .group_by(LoginActivity.username_attempted)
+        .subquery()
+    )
+    rows = (
+        db.query(LoginActivity.username_attempted)
+        .outerjoin(last_success, last_success.c.username == LoginActivity.username_attempted)
+        .filter(
+            LoginActivity.username_attempted.in_(names),
+            LoginActivity.status == LoginStatus.FAILED,
+            LoginActivity.failure_reason.in_(tuple(reasons)),
+            LoginActivity.timestamp >= since,
+            or_(last_success.c.at.is_(None), LoginActivity.timestamp > last_success.c.at),
+        )
+        .group_by(LoginActivity.username_attempted)
+        .having(func.count(LoginActivity.id) >= minimum)
+        .all()
+    )
+    return {username for (username,) in rows}
+
+
+def last_login_times(db: Session, user_ids: Iterable[UUID]) -> dict[UUID, datetime]:
+    """Masuk terakhir yang berhasil per pengguna; yang belum pernah masuk tidak ada di hasil."""
+    ids = list(user_ids)
+    if not ids:
+        return {}
+    rows = (
+        db.query(LoginActivity.user_id, func.max(LoginActivity.timestamp))
+        .filter(LoginActivity.user_id.in_(ids), LoginActivity.status == LoginStatus.SUCCESS)
+        .group_by(LoginActivity.user_id)
+        .all()
+    )
+    return {user_id: at for user_id, at in rows}
+
+
+def list_pending_invites(db: Session, now: datetime, limit: int) -> list[UserInvite]:
+    """Undangan yang belum diterima dan belum kedaluwarsa, terbaru dulu, dengan pengundangnya."""
+    return (
+        db.query(UserInvite)
+        .options(joinedload(UserInvite.inviter))
+        .filter(UserInvite.accepted.is_(False), UserInvite.expires_at > now)
+        .order_by(UserInvite.created_at.desc())
+        .limit(limit)
+        .all()
+    )
