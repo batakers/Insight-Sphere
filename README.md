@@ -6,7 +6,9 @@ Sistem Point of Sale (POS) untuk UMKM multi-cabang dengan fokus pada keamanan ka
 - **Backend:** Python 3.12, FastAPI, SQLAlchemy 2.1 + Alembic, PostgreSQL (driver psycopg2),
   Redis + Celery, model ML (XGBoost, LightGBM, SHAP). Kode domain di `backend/domains/<domain>/`.
 - **Frontend:** Next.js (App Router) di `frontend/`.
-- **Tujuan, aturan bisnis, dan urutan kerja:** [`SPEC.md`](SPEC.md).
+- **Tujuan dan aturan bisnis:** [`SPEC.md`](SPEC.md).
+- **Daftar tugas:** [`TASKS.md`](TASKS.md).
+- **Aturan tampilan (merek Ritma):** [`DESIGN.md`](DESIGN.md).
 - **Pedoman untuk AI agent:** [`AGENTS.md`](AGENTS.md).
 
 ## Struktur singkat
