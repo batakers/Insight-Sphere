@@ -231,6 +231,38 @@ def test_sales_export_filters_branch_without_stores_row(login_as, db_session):
 
 
 
+def test_sales_export_shows_the_discount_of_each_item(login_as, db_session):
+    """Harga x jumlah - diskon = subtotal, dan jumlah subtotal = total yang dibayar."""
+    product = Product(
+        sku="DSC-EXP", name="Diskon", family="G", category="C", unit="pcs", base_price=10000.0, cost_price=500.0,
+    )
+    db_session.add(product)
+    add_branch(db_session, 1)
+    transaction = add_sale_today(db_session, 1, 15300.0)
+    db_session.add(
+        TransactionItem(
+            transaction_id=transaction.id,
+            product_id=product.id,
+            quantity=2,
+            unit_price_at_time=10000.0,
+            discount_pct=15.0,
+            discount_amount=3000.0,
+            transaction_discount_amount=1700.0,
+            subtotal=15300.0,
+        )
+    )
+    db_session.commit()
+
+    response = _export(login_as("admin"), "SALES", store_nbr=1)
+
+    assert response.status_code == 200, response.text
+    row = next(csv.DictReader(io.StringIO(response.text.lstrip("\ufeff"))))  # BOM untuk Excel
+    assert float(row["discount"]) == 4700.0
+    assert float(row["unit_price"]) * float(row["quantity"]) - float(row["discount"]) == float(row["subtotal"])
+    templates = {item["export_type"]: item for item in login_as("owner").get("/reporting/templates").json()}
+    assert templates["SALES"]["columns"] == list(row)
+
+
 def test_export_rejects_unknown_branch_filter(login_as):
     response = _export(login_as("admin"), "SALES", store_nbr=404)
 

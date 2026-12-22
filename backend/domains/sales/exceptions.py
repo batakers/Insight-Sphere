@@ -6,10 +6,13 @@ Turunan ValueError supaya penangan lama yang menangkap ValueError tetap jalan.
 """
 from typing import Any, Optional
 
+from domains.identity.constants import LOGIN_FAILURE_WINDOW_MINUTES
+
 
 class CheckoutError(ValueError):
     status_code = 400
     code = "CHECKOUT_INVALID"
+    headers: Optional[dict[str, str]] = None
 
     def __init__(self, message: str, *, product_id: Optional[str] = None, **extra: Any) -> None:
         super().__init__(message)
@@ -66,10 +69,70 @@ class BranchMismatchError(CheckoutError):
 
 class ClientTxnIdReusedError(CheckoutError):
     """
-    `client_txn_id` sudah tercatat untuk penjualan lain (barang, jumlah, cabang,
-    atau metode bayar berbeda). Penjualan baru tidak dicatat; detail berisi id
+    `client_txn_id` sudah tercatat untuk penjualan lain (barang, jumlah, diskon,
+    cabang, atau metode bayar berbeda). Penjualan baru tidak dicatat; detail berisi id
     dan total transaksi yang tersimpan kalau transaksinya di cabang yang sama.
     """
 
     status_code = 409
     code = "TRANSAKSI_SUDAH_TERCATAT"
+
+
+# --- Diskon dengan persetujuan atasan (SPEC 4.1) ---
+# Tidak ada yang memakai 401: frontend mengeluarkan pengguna yang login saat menerima
+# 401, padahal yang salah di sini PIN atasan, bukan sesi kasirnya.
+
+
+class DiscountEmptyError(CheckoutError):
+    """Minta persetujuan tanpa satu pun diskon."""
+
+    code = "DISKON_KOSONG"
+
+
+class DiscountApprovalRequiredError(CheckoutError):
+    """Penjualan berdiskon dari pengguna yang tidak boleh memberi diskon, tanpa kode persetujuan."""
+
+    status_code = 403
+    code = "DISKON_BUTUH_PERSETUJUAN"
+
+
+class DiscountOfflineError(CheckoutError):
+    """Penjualan offline tidak boleh membawa diskon: persetujuannya butuh server."""
+
+    code = "DISKON_BUTUH_KONEKSI"
+
+
+class DiscountApprovalInvalidError(CheckoutError):
+    """Kode tidak dikenal, sudah dipakai, lewat 5 menit, atau milik kasir atau cabang lain."""
+
+    status_code = 409
+    code = "PERSETUJUAN_TIDAK_BERLAKU"
+
+
+class DiscountApprovalMismatchError(CheckoutError):
+    """Barang, jumlah, diskon, atau totalnya (harga berubah) berbeda dari yang disetujui atasan."""
+
+    status_code = 409
+    code = "PERSETUJUAN_TIDAK_COCOK"
+
+
+class ApproverRejectedError(CheckoutError):
+    """Username atau PIN atasan salah, atau akunnya nonaktif (sengaja tidak dibedakan)."""
+
+    status_code = 403
+    code = "PENYETUJU_DITOLAK"
+
+
+class ApproverNotAllowedError(CheckoutError):
+    """PIN benar, tetapi perannya tidak boleh menyetujui diskon di cabang ini."""
+
+    status_code = 403
+    code = "PENYETUJU_TIDAK_BERHAK"
+
+
+class ApproverLockedError(CheckoutError):
+    """Terlalu banyak PIN salah untuk username atasan ini (batas yang sama dengan halaman Masuk)."""
+
+    status_code = 429
+    code = "PENYETUJU_TERKUNCI"
+    headers = {"Retry-After": str(LOGIN_FAILURE_WINDOW_MINUTES * 60)}

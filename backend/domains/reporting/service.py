@@ -113,7 +113,7 @@ TEMPLATES = [
         "description": "Detail transaksi POS per item dalam rentang waktu tertentu.",
         "columns": [
             "transaction_id", "date", "time", "store_nbr", "branch_id", "payment_method",
-            "product_sku", "product_name", "quantity", "unit_price", "subtotal",
+            "product_sku", "product_name", "quantity", "unit_price", "discount", "subtotal",
         ],
     },
     {
@@ -277,6 +277,8 @@ class ReportingService:
                 Product.name.label("product_name"),
                 TransactionItem.quantity.label("quantity"),
                 TransactionItem.unit_price_at_time.label("unit_price"),
+                # Diskon barang + bagian diskon transaksi: quantity x unit_price - discount = subtotal.
+                (TransactionItem.discount_amount + TransactionItem.transaction_discount_amount).label("discount"),
                 TransactionItem.subtotal.label("subtotal"),
             )
             .join(TransactionItem, TransactionItem.transaction_id == Transaction.id)
@@ -288,7 +290,7 @@ class ReportingService:
         rows = q.all()
         return pd.DataFrame(rows, columns=[
             "transaction_id", "date", "time", "store_nbr", "branch_id", "payment_method",
-            "product_sku", "product_name", "quantity", "unit_price", "subtotal",
+            "product_sku", "product_name", "quantity", "unit_price", "discount", "subtotal",
         ])
 
     def _build_prediction_df(
