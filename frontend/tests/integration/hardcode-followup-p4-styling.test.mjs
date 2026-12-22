@@ -8,7 +8,9 @@ const root = fileURLToPath(new URL("../..", import.meta.url));
 const read = (path) => readFileSync(join(root, path), "utf8");
 
 const PAGE_MODAL_FILES = [
-  "src/app/components/pages/CashManagementPage.tsx",
+  // Shift & kas (Tahap 2): the page has no modal any more; the detail sheet is
+  // in components/shift-kas/ and takes its phone max height from MODAL.maxHeight.
+  "src/app/components/shift-kas/ShiftPanel.tsx",
   "src/app/components/pages/StockMovementPage.tsx",
   "src/app/components/pages/TransactionHistoryPage.tsx",
   // Pengguna (Tahap 2): the page has no modal any more; the detail sheet moved
