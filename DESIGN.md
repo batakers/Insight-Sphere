@@ -151,7 +151,7 @@ Hasil audit dengan skill dashboard-design, disetujui 20 Des 2026.
 ## 10. Pola halaman
 
 - Judul dan satu baris keterangan, lalu tab berangka, satu baris filter, tabel, dan panel kanan dengan tombol tutup. Angka tab berwarna merah kalau menandai masalah, misalnya Ada selisih.
-- Formulir dibuka di panel kanan. Tombolnya ada di kepala halaman.
+- Formulir dibuka di panel kanan. Tombolnya ada di kepala halaman. Mengubah satu data memakai panel yang sama dengan rinciannya.
 - Panel ada di kanan mulai 1280 px. Di bawahnya menjadi lembar: dari kanan di tablet, dari bawah atau layar penuh di HP.
 - Status stok: habis merah, kritis kuning, pesan ulang abu. Habis dan kritis juga ditandai ▾, dan habis diberi lingkaran garis.
 - Halaman data harian menampilkan satu hari (WIB), bawaan hari ini, dengan pilihan tanggal dan tombol "Hari ini".
@@ -189,7 +189,7 @@ Papannya sudah disetujui. Bagian yang datanya belum ada tetap disembunyikan (SPE
 
 - **Buka dan tutup shift:** tutup shift dua langkah, hitung dulu lalu lihat selisih. Panel Shift & kas memuat linimasa dibuka → kas kecil → ditutup → menunggu dicek. Kas kecil jadi tabel di bawah daftar shift.
 - **Pergerakan stok:** jenis Transfer dan Opname. Pratinjau transfer menampilkan stok kedua cabang sebelum disimpan.
-- **Panel barang di Inventaris:** ditambah saran restok, dan tombol Transfer, Opname, dan Ubah barang. Layanan dibuka lewat tombol Layanan.
+- **Panel barang di Inventaris:** ditambah saran restok, dan tombol Transfer dan Opname. Layanan dibuka lewat tombol Layanan.
 - **Riwayat transaksi:** panel berisi linimasa bayar → antrian → siap diambil dan daftar barang. Refund butuh PIN atasan.
 - **Undangan pengguna:** status, tautan yang bisa disalin atau dikirim lewat WhatsApp, email, dan halaman yang bisa dibuka pegawai itu.
 - **Cabang:** tabel nomor, nama dan alamat, kode, jam buka, jumlah pegawai, acuan AI, dan status. Panel untuk mengubah: nomor terkunci, acuan AI bisa dipilih, riwayat perubahan, dan tombol nonaktifkan yang mati selama masih ada pegawai aktif.

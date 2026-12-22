@@ -77,7 +77,19 @@ def get_active_products_by_ids(db: Session, product_ids) -> dict[UUID, Product]:
 
 
 def get_product_by_sku(db: Session, sku: str) -> Optional[Product]:
-    return db.query(Product).filter(Product.sku == sku).first()
+    """Barang dengan SKU itu, termasuk yang nonaktif. Huruf besar dan kecil dianggap sama."""
+    return db.query(Product).filter(func.lower(Product.sku) == sku.lower()).first()
+
+
+def find_category(db: Session, category: str):
+    """(category, family) yang paling banyak dipakai untuk kategori itu, atau None kalau belum pernah dipakai."""
+    return (
+        db.query(Product.category, Product.family)
+        .filter(func.lower(Product.category) == category.lower())
+        .group_by(Product.category, Product.family)
+        .order_by(func.count(Product.id).desc(), Product.category, Product.family)
+        .first()
+    )
 
 
 def create_product(db: Session, product_data: dict) -> Product:
@@ -88,8 +100,7 @@ def create_product(db: Session, product_data: dict) -> Product:
 
 def update_product(db: Session, product: Product, update_data: dict) -> Product:
     for key, value in update_data.items():
-        if value is not None:
-            setattr(product, key, value)
+        setattr(product, key, value)
     return product
 
 
@@ -128,6 +139,21 @@ def create_inventory(db: Session, inv_data: dict) -> Inventory:
     db_inv = Inventory(**inv_data)
     db.add(db_inv)
     return db_inv
+
+
+def list_stocked_branches(db: Session, product_id: UUID) -> set[int]:
+    """Nomor cabang yang sudah punya baris stok barang ini."""
+    return {row.store_nbr for row in db.query(Inventory.store_nbr).filter(Inventory.product_id == product_id)}
+
+
+def set_stock_limits(
+    db: Session, product_id: UUID, min_stock: int, reorder_point: int, store_nbr: Optional[int] = None
+) -> None:
+    """Minimum dan batas pesan di semua cabang barang ini, atau satu cabang. Jumlah stok tidak berubah."""
+    query = db.query(Inventory).filter(Inventory.product_id == product_id)
+    if store_nbr is not None:
+        query = query.filter(Inventory.store_nbr == store_nbr)
+    query.update({"min_stock": min_stock, "reorder_point": reorder_point}, synchronize_session=False)
 
 
 def lock_active_stock(db: Session, product_id: UUID, store_nbr: int) -> Optional[Inventory]:

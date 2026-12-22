@@ -160,7 +160,9 @@ test("Inventaris: panel barang menampilkan pergerakan terakhir dari API yang sam
   const detail = read("src/app/components/inventaris/ProductDetail.tsx");
   const inventaris = read("src/app/components/pages/InventarisPage.tsx");
   assert.match(inventaris, /useRecentMovements\(/, "halaman mengambil data, panel hanya menampilkan");
-  assert.equal([...inventaris.matchAll(/recent=\{recent\}/g)].length, 2);
+  // Panel samping dan panel geser memakai satu kumpulan props (T2-08).
+  assert.match(inventaris, /const detail = \{[^}]*\brecent,/);
+  assert.equal([...inventaris.matchAll(/<ProductPanel \{\.\.\.detail\}/g)].length, 2);
   assert.match(detail, /"gerak\.recent\.title"/);
   assert.match(hook, /export function useRecentMovements/);
 });

@@ -1,6 +1,7 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useState, type RefObject } from "react";
+import { Plus } from "lucide-react";
 import { useTranslation } from "@/app/i18n";
 import { formatNumber, formatRupiahJuta } from "@/app/lib/format";
 import { INVENTARIS } from "@/app/lib/inventaris-ui";
@@ -15,16 +16,31 @@ interface InventarisHeaderProps {
   factsPending: boolean;
   showDemoChip: boolean;
   refreshing: boolean;
+  /** Not with sample data, and not for an account without a branch. */
+  canAdd: boolean;
+  adding: boolean;
+  onAdd: () => void;
+  addButtonRef: RefObject<HTMLButtonElement | null>;
 }
 
 /**
  * Title and one facts line (SPEC 4.11): products, categories, and the stock
  * value at cost. The value shows only when cost prices are filled in; when
  * only some products have one, the line says how many (rule in SPEC R8).
- * Impor Excel, Barang baru, and the Layanan count are not shown until their
- * stage (SPEC 4.10).
+ * Impor Excel and the Layanan count are not shown until their stage
+ * (SPEC 4.10).
  */
-export function InventarisHeader({ counts, stockValue, factsPending, showDemoChip, refreshing }: InventarisHeaderProps) {
+export function InventarisHeader({
+  counts,
+  stockValue,
+  factsPending,
+  showDemoChip,
+  refreshing,
+  canAdd,
+  adding,
+  onAdd,
+  addButtonRef,
+}: InventarisHeaderProps) {
   const { t } = useTranslation();
   const tipId = useId();
   // The partial-value note opens on tap or keyboard too; `title` alone only works with a mouse.
@@ -95,7 +111,7 @@ export function InventarisHeader({ counts, stockValue, factsPending, showDemoChi
           <span aria-hidden="true" className={cn(INVENTARIS.skeletonBlock, "mt-2 h-4 w-56")} />
         ) : null}
       </div>
-      {refreshing || showDemoChip ? (
+      {refreshing || showDemoChip || canAdd ? (
         <div className={INVENTARIS.headerTools}>
           {refreshing ? (
             <span role="status" className={INVENTARIS.refreshing}>
@@ -104,6 +120,18 @@ export function InventarisHeader({ counts, stockValue, factsPending, showDemoChi
             </span>
           ) : null}
           {showDemoChip ? <span className={INVENTARIS.chip}>{t("inventaris.demo_chip")}</span> : null}
+          {canAdd ? (
+            <button
+              ref={addButtonRef}
+              type="button"
+              onClick={onAdd}
+              aria-expanded={adding}
+              className={INVENTARIS.outlineButton}
+            >
+              <Plus className="size-4" aria-hidden="true" />
+              {t("inventaris.new")}
+            </button>
+          ) : null}
         </div>
       ) : null}
     </div>

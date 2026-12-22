@@ -2,7 +2,7 @@
 
 import { useId, useState } from "react";
 import { Dialog } from "radix-ui";
-import { X } from "lucide-react";
+import { Check, Pencil, X } from "lucide-react";
 import type { RecentMovementsState } from "@/app/hooks/usePergerakanData";
 import { useTranslation } from "@/app/i18n";
 import { formatClock } from "@/app/lib/beranda-view";
@@ -20,6 +20,10 @@ import { CellPill } from "./StockMatrixTable";
 interface ProductDetailProps {
   row: ProductRow;
   recent: RecentMovementsState;
+  /** "Tersimpan …", right after Barang baru or Ubah barang. */
+  savedNote: string | null;
+  /** Absent when this account cannot change products here. */
+  onEdit?: () => void;
   onClose: () => void;
   /** Inside the sheet the heading is the dialog title. */
   inDialog: boolean;
@@ -78,10 +82,10 @@ function RecentMovements({ recent, titleId }: { recent: RecentMovementsState; ti
 /**
  * Real fields only: name, SKU, category, supplier, photo when there is one,
  * prices, minimum and reorder point, totals, stock per branch, and the last
- * movements. The restock suggestion (Tahap 6), Transfer and Opname (Tahap 3),
- * and Ubah barang (Tahap 2) are not shown (SPEC 4.10).
+ * movements. The restock suggestion (Tahap 6), Transfer, and Opname (Tahap 3)
+ * are not shown (SPEC 4.10).
  */
-function ProductDetail({ row, recent, onClose, inDialog, titleId }: ProductDetailProps) {
+function ProductDetail({ row, recent, savedNote, onEdit, onClose, inDialog, titleId }: ProductDetailProps) {
   const { t } = useTranslation();
   const unit = row.unit ? ` ${row.unit}` : "";
   const stocked = row.cells.filter((cell) => cell.current != null);
@@ -110,6 +114,15 @@ function ProductDetail({ row, recent, onClose, inDialog, titleId }: ProductDetai
           <X className="size-4" aria-hidden="true" />
         </button>
       </div>
+
+      {savedNote ? (
+        <p role="status" className={INVENTARIS.saved}>
+          <span aria-hidden="true" className={INVENTARIS.savedIcon}>
+            <Check className="size-3.5" />
+          </span>
+          {savedNote}
+        </p>
+      ) : null}
 
       {row.imageUrl ? (
         // eslint-disable-next-line @next/next/no-img-element -- product photos are arbitrary external URLs
@@ -176,6 +189,15 @@ function ProductDetail({ row, recent, onClose, inDialog, titleId }: ProductDetai
       ) : null}
 
       <RecentMovements recent={recent} titleId={titleId} />
+
+      {onEdit ? (
+        <div className={INVENTARIS.panelActions}>
+          <button type="button" onClick={onEdit} className={cn(INVENTARIS.outlineButton, "flex-1")}>
+            <Pencil className="size-4" aria-hidden="true" />
+            {t("inventaris.edit")}
+          </button>
+        </div>
+      ) : null}
     </>
   );
 }
@@ -184,13 +206,15 @@ interface ProductPanelProps {
   row: ProductRow | null;
   /** Last movements of `row`, loaded by the page. */
   recent: RecentMovementsState;
+  savedNote: string | null;
+  onEdit?: () => void;
   onClose: () => void;
   /** From 1280 px the panel sits beside the table; below it is a sheet. */
   docked: boolean;
 }
 
 /** Right panel (desktop) or sheet: full screen on phones, from the right on tablets. */
-export function ProductPanel({ row, recent, onClose, docked }: ProductPanelProps) {
+export function ProductPanel({ row, recent, savedNote, onEdit, onClose, docked }: ProductPanelProps) {
   const { t } = useTranslation();
   const titleId = useId();
   // Keep the last product while the sheet fades out, so it never flashes empty.
@@ -203,7 +227,15 @@ export function ProductPanel({ row, recent, onClose, docked }: ProductPanelProps
     return (
       <aside aria-labelledby={titleId} className={INVENTARIS.aside}>
         <div className={INVENTARIS.panelScroll}>
-          <ProductDetail row={row} recent={recent} onClose={onClose} inDialog={false} titleId={titleId} />
+          <ProductDetail
+            row={row}
+            recent={recent}
+            savedNote={savedNote}
+            onEdit={onEdit}
+            onClose={onClose}
+            inDialog={false}
+            titleId={titleId}
+          />
         </div>
       </aside>
     );
@@ -221,7 +253,15 @@ export function ProductPanel({ row, recent, onClose, docked }: ProductPanelProps
         <Dialog.Content aria-describedby={undefined} className={cn(Z.modal, INVENTARIS.sheet)}>
           {shown ? (
             <div className={INVENTARIS.panelScroll}>
-              <ProductDetail row={shown} recent={recent} onClose={onClose} inDialog titleId={titleId} />
+              <ProductDetail
+                row={shown}
+                recent={recent}
+                savedNote={savedNote}
+                onEdit={onEdit}
+                onClose={onClose}
+                inDialog
+                titleId={titleId}
+              />
             </div>
           ) : (
             <Dialog.Title className="sr-only">{t("inventaris.panel.branches")}</Dialog.Title>

@@ -1,12 +1,15 @@
 "use client";
 
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/app/context/AuthContext";
 import { INVENTORY_UNITS, ROLE_SETS, hasRole } from "@/app/domain/constants";
+import { useBarangSave } from "@/app/hooks/useBarangSave";
 import { useInventarisMatrix } from "@/app/hooks/useInventarisMatrix";
 import { useRecentMovements, type RecentMovementsState } from "@/app/hooks/usePergerakanData";
 import { useTranslation } from "@/app/i18n";
+import { openBranches } from "@/app/lib/barang-view";
 import { formatClock, wibMinutes } from "@/app/lib/beranda-view";
 import type { StockSummaryResponse } from "@/app/lib/dashboard-client";
 import { isDemoDataEnabled } from "@/app/lib/demo-mode";
@@ -20,11 +23,13 @@ import {
   paginate,
   type InventarisAccess,
   type InventarisFilter,
+  type ProductRow,
 } from "@/app/lib/inventaris-view";
 import type { StockMatrixResponse, StockMovementList, StockMovementQuery } from "@/app/lib/inventory-client";
 import { GERAK_RULES } from "@/app/lib/pergerakan-view";
 import { useBreakpoint } from "@/app/lib/responsive";
 import { cn } from "@/app/lib/utils";
+import { BarangPanel } from "../inventaris/BarangPanel";
 import { InventarisHeader } from "../inventaris/InventarisHeader";
 import { InventarisPager } from "../inventaris/InventarisPager";
 import { InventarisEmpty, InventarisErrorNote, InventarisSkeleton } from "../inventaris/InventarisStates";
@@ -42,11 +47,31 @@ const FALLBACK_UNIT = INVENTORY_UNITS[0];
 const RESULTS_ID = "inventaris-results";
 
 /**
+ * Ctrl K "Tambah produk baru" comes here as `?barang=baru`. The panel opens and
+ * the address goes back to the plain page, so a reload does not open it again.
+ */
+function OpenFromAddress({ onOpen }: { onOpen: () => void }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const wanted = useSearchParams().get("barang") === "baru";
+  const onOpenRef = useRef(onOpen);
+  useEffect(() => {
+    onOpenRef.current = onOpen;
+  });
+  useEffect(() => {
+    if (!wanted) return;
+    onOpenRef.current();
+    router.replace(pathname, { scroll: false });
+  }, [wanted, router, pathname]);
+  return null;
+}
+
+/**
  * Inventaris (R8, SPEC 7 Tahap 1R). The page fetches; the components only
  * receive data. Real data only: `GET /inventory/stock/matrix`. Sample data
  * appears only when `isDemoDataEnabled()`. Buttons for work that is not built
- * yet (Impor Excel, Barang baru, ekspor, Opname, Transfer, Layanan, Saran
- * restok) are not shown (SPEC 4.10).
+ * yet (Impor Excel, ekspor, Opname, Transfer, Layanan, Saran restok) are not
+ * shown (SPEC 4.10).
  */
 export function InventarisPage() {
   const { user, role } = useAuth();
@@ -120,6 +145,36 @@ export function InventarisPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const resultsRef = useRef<HTMLElement>(null);
 
+  // Barang baru and Ubah barang share the right panel with the detail. The
+  // number makes every opening start with a fresh form.
+  const [editor, setEditor] = useState<{ open: boolean; number: number; row: ProductRow | null }>({
+    open: false,
+    number: 0,
+    row: null,
+  });
+  const [saved, setSaved] = useState<{ productId: string; mode: "new" | "edit" } | null>(null);
+  const addButtonRef = useRef<HTMLButtonElement>(null);
+  const saveBarang = useBarangSave();
+  const canEdit = !demo && Boolean(user) && screen !== "no_branches";
+  const editing = canEdit && editor.open;
+
+  const openEditor = (row: ProductRow | null) => {
+    setSaved(null);
+    if (!row) setSelectedId(null);
+    setEditor((current) =>
+      current.open && !row && !current.row ? current : { open: true, number: current.number + 1, row },
+    );
+  };
+  const closeEditor = () => {
+    setEditor((current) => ({ ...current, open: false }));
+    if (!editor.row) addButtonRef.current?.focus();
+  };
+  const selectProduct = (id: string | null) => {
+    setSaved(null);
+    setSelectedId(id);
+    setEditor((current) => (current.open ? { ...current, open: false } : current));
+  };
+
   const updateFilter = (patch: Partial<InventarisFilter>) => {
     setFilter((current) => ({ ...current, ...patch }));
     setPage(1);
@@ -147,6 +202,23 @@ export function InventarisPage() {
         }
       : liveRecent;
 
+  const suppliers = useMemo(
+    () => [...new Set((view?.rows ?? []).flatMap((row) => (row.supplier ? [row.supplier] : [])))].sort(),
+    [view],
+  );
+  const editedRow = editor.row ? (view?.rows.find((row) => row.id === editor.row?.id) ?? editor.row) : null;
+  const startBranches = editedRow
+    ? openBranches(editedRow)
+    : (view?.branches.map((branch) => ({ storeNbr: branch.store_nbr, name: branch.name })) ?? null);
+  const savedNote = saved && saved.productId === selectedId ? t(`inventaris.saved.${saved.mode}`) : null;
+  const detail = {
+    row: editing ? null : selectedRow,
+    recent,
+    savedNote,
+    onEdit: canEdit ? () => openEditor(selectedRow) : undefined,
+    onClose: () => selectProduct(null),
+  };
+
   const filterSummary = [filter.query.trim() ? `“${filter.query.trim()}”` : null, filter.category]
     .filter((part): part is string => Boolean(part))
     .join(" · ");
@@ -155,7 +227,7 @@ export function InventarisPage() {
 
   return (
     <div className={INVENTARIS.page}>
-      <div className={cn(INVENTARIS.layout, docked && selectedRow && INVENTARIS.layoutWithPanel)}>
+      <div className={cn(INVENTARIS.layout, docked && (editing || selectedRow) && INVENTARIS.layoutWithPanel)}>
         <div className={INVENTARIS.main}>
           <InventarisHeader
             counts={screen === "data" ? (view?.counts ?? null) : null}
@@ -163,6 +235,10 @@ export function InventarisPage() {
             factsPending={screen === "loading"}
             showDemoChip={demo}
             refreshing={isRetrying}
+            canAdd={canEdit}
+            adding={editing && !editor.row}
+            onAdd={() => openEditor(null)}
+            addButtonRef={addButtonRef}
           />
 
           {showErrorNote ? (
@@ -222,11 +298,11 @@ export function InventarisPage() {
                             branches={view.branches}
                             rows={slice.items}
                             selectedId={selectedId}
-                            onSelect={setSelectedId}
+                            onSelect={selectProduct}
                           />
                         </div>
                         <div className="md:hidden">
-                          <StockProductList rows={slice.items} selectedId={selectedId} onSelect={setSelectedId} />
+                          <StockProductList rows={slice.items} selectedId={selectedId} onSelect={selectProduct} />
                         </div>
                         <InventarisPager
                           from={slice.from}
@@ -247,10 +323,32 @@ export function InventarisPage() {
           ) : null}
         </div>
 
-        {docked ? <ProductPanel row={selectedRow} recent={recent} onClose={() => setSelectedId(null)} docked /> : null}
+        {docked ? <ProductPanel {...detail} docked /> : null}
+        {/* One place for both layouts, so turning a tablet keeps what was typed. */}
+        <BarangPanel
+          key={editor.number}
+          open={editing}
+          docked={docked}
+          row={editor.row}
+          branches={startBranches}
+          loadError={live.isError}
+          onRetry={live.retry}
+          categories={view?.categories ?? []}
+          suppliers={suppliers}
+          save={saveBarang}
+          onSaved={(productId, mode) => {
+            setSelectedId(productId);
+            setSaved({ productId, mode });
+            setEditor((current) => ({ ...current, open: false }));
+          }}
+          onClose={closeEditor}
+        />
       </div>
 
-      {!docked ? <ProductPanel row={selectedRow} recent={recent} onClose={() => setSelectedId(null)} docked={false} /> : null}
+      {!docked ? <ProductPanel {...detail} docked={false} /> : null}
+      <Suspense fallback={null}>
+        <OpenFromAddress onOpen={() => openEditor(null)} />
+      </Suspense>
       <span className="sr-only" aria-live="polite">
         {screen === "data" && view && !emptyKind
           ? t("inventaris.page.range", { from: slice.from, to: slice.to, total: slice.total })

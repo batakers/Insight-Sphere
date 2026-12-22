@@ -2,6 +2,7 @@
 Inventory Service — Business Logic Layer.
 Logika bisnis: status stok, sisa hari, deduct dari penjualan, validasi.
 """
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from typing import Optional
 from datetime import date, datetime, time, timedelta, timezone
@@ -9,10 +10,13 @@ from uuid import UUID, uuid4
 
 from core import clock
 from domains.inventory import repository as inv_repo
-from domains.inventory.exceptions import MovementIdReusedError, NotEnoughStockError, StockNotFoundError
-from domains.inventory.models import Inventory, StockMovement
+from domains.inventory.exceptions import (
+    BranchNotFoundError, MovementIdReusedError, NotEnoughStockError, ProductNotFoundError, SkuTakenError,
+    StockExistsError, StockNotFoundError,
+)
+from domains.inventory.models import Inventory, Product, StockMovement
 from domains.inventory.schemas import (
-    ProductCreate, ProductUpdate, StockMovementCreate, InventoryResponse, StockSummaryResponse,
+    ProductCreate, ProductUpdate, StockMovementCreate, StockStart, InventoryResponse, StockSummaryResponse,
 )
 
 
@@ -50,26 +54,131 @@ def calculate_days_remaining(current_stock: int, avg_daily_demand: float) -> flo
 # PRODUCT OPERATIONS
 # ========================
 
-def create_product(db: Session, product_data: ProductCreate):
-    """Buat produk baru. Tolak jika SKU sudah ada."""
-    existing = inv_repo.get_product_by_sku(db, product_data.sku)
-    if existing:
-        raise ValueError(f"Product with SKU '{product_data.sku}' already exists.")
-    
-    product = inv_repo.create_product(db, product_data.model_dump())
-    db.commit()
+FIRST_STOCK_REASON = "Stok awal"
+
+
+def _check_first_stock(db: Session, stocks: list[StockStart], product_id: Optional[UUID] = None) -> None:
+    """Cabangnya harus aktif dan belum punya stok barang ini. Dipanggil sebelum ada yang ditulis."""
+    if not stocks:
+        return
+    wanted = {stock.store_nbr for stock in stocks}
+    missing = wanted - {branch.store_nbr for branch in inv_repo.list_counted_branches(db)}
+    if missing:
+        raise BranchNotFoundError(f"No active branch: {sorted(missing)}.", store_nbrs=sorted(missing))
+    taken = wanted & inv_repo.list_stocked_branches(db, product_id) if product_id else set()
+    if taken:
+        raise StockExistsError(f"Product already has stock at: {sorted(taken)}.", store_nbrs=sorted(taken))
+
+
+def _add_first_stock(db: Session, product: Product, stocks: list[StockStart], performed_by: UUID) -> None:
+    """Baris stok baru per cabang; jumlah di atas 0 dicatat sebagai barang masuk (SPEC 4.6). Pemanggil yang commit."""
+    for stock in stocks:
+        row = inv_repo.create_inventory(
+            db,
+            {
+                "id": uuid4(),
+                "product_id": product.id,
+                "store_nbr": stock.store_nbr,
+                "current_stock": stock.quantity,
+                "min_stock": stock.min_stock,
+                "reorder_point": stock.reorder_point,
+                "last_restock_date": clock.today_wib() if stock.quantity else None,
+            },
+        )
+        try:
+            db.flush()
+        except IntegrityError as error:
+            # Stok awal cabang yang sama dikirim dua kali bersamaan: yang kedua ditolak oleh index unik.
+            raise StockExistsError(
+                f"Product already has stock at: [{stock.store_nbr}].", store_nbrs=[stock.store_nbr]
+            ) from error
+        if stock.quantity:
+            inv_repo.create_movement(
+                db,
+                inventory_id=row.id,
+                movement_type="IN",
+                quantity=stock.quantity,
+                stock_after=stock.quantity,
+                reason=FIRST_STOCK_REASON,
+                source="staff",
+                performed_by=performed_by,
+            )
+
+
+def _settle_category(db: Session, values: dict) -> None:
+    """Kategori memakai ejaan yang sudah ada, dan family AI ikut barang lain di kategori itu.
+
+    Kategori yang belum pernah dipakai menjadi family-nya sendiri, jadi barangnya
+    tidak ikut diprediksi sampai family-nya diisi.
+    """
+    known = inv_repo.find_category(db, values["category"])
+    if known is not None:
+        values["category"] = known.category
+    if not values.get("family"):
+        values["family"] = known.family if known is not None else values["category"]
+
+
+def create_product(db: Session, product_data: ProductCreate, performed_by: UUID):
+    """Buat barang beserta stok awalnya dalam satu penyimpanan. SKU tidak membedakan huruf besar kecil."""
+    if inv_repo.get_product_by_sku(db, product_data.sku):
+        raise SkuTakenError(f"SKU '{product_data.sku}' is already used.")
+    _check_first_stock(db, product_data.initial_stocks)
+
+    values = product_data.model_dump(exclude={"initial_stocks"})
+    _settle_category(db, values)
+    try:
+        product = inv_repo.create_product(db, values)
+        try:
+            db.flush()
+        except IntegrityError as error:
+            # Dua kiriman SKU yang sama bersamaan: yang kedua ditolak oleh index unik.
+            raise SkuTakenError(f"SKU '{product_data.sku}' is already used.") from error
+        _add_first_stock(db, product, product_data.initial_stocks, performed_by)
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
     db.refresh(product)
     return product
 
 
-def update_product(db: Session, product_id: str, update_data: ProductUpdate):
-    """Update produk. Hanya field yang dikirim yang diubah."""
-    product = inv_repo.get_product_by_id(db, product_id)
-    if not product:
-        raise ValueError("Product not found.")
-    
-    inv_repo.update_product(db, product, update_data.model_dump(exclude_unset=True))
-    db.commit()
+# Kolom yang boleh dikosongkan; null di kolom lain berarti tidak diubah.
+CLEARABLE = {"supplier", "image_url"}
+
+
+def update_product(
+    db: Session, product_id: str, update_data: ProductUpdate, performed_by: UUID, store_nbr: Optional[int] = None
+):
+    """Ubah field yang dikirim. `store_nbr` membatasi minimum dan batas pesan ke satu cabang (manajer stok)."""
+    product = get_product_by_id(db, product_id)
+    _check_first_stock(db, update_data.initial_stocks, product.id)
+    values = {
+        key: value
+        for key, value in update_data.model_dump(
+            exclude_unset=True, exclude={"initial_stocks", "min_stock", "reorder_point"}
+        ).items()
+        if value is not None or key in CLEARABLE
+    }
+    if values.get("category"):
+        known = inv_repo.find_category(db, values["category"])
+        # Ganti kategori ikut mengganti family AI; menyimpan kategori yang sama tidak mengubahnya.
+        if values["category"].casefold() != product.category.casefold():
+            _settle_category(db, values)
+        elif known is not None:
+            values["category"] = known.category
+    if "base_price" in values:
+        # Satu harga jual: harga khusus kasir yang lama tidak boleh menahan harga baru.
+        values["default_price"] = None
+
+    try:
+        inv_repo.update_product(db, product, values)
+        if update_data.min_stock is not None:
+            inv_repo.set_stock_limits(db, product.id, update_data.min_stock, update_data.reorder_point, store_nbr)
+        _add_first_stock(db, product, update_data.initial_stocks, performed_by)
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
     db.refresh(product)
     return product
 
@@ -78,7 +187,7 @@ def delete_product(db: Session, product_id: str):
     """Soft delete produk (set is_active = False)."""
     product = inv_repo.get_product_by_id(db, product_id)
     if not product:
-        raise ValueError("Product not found.")
+        raise ProductNotFoundError("Product not found.")
     
     product.is_active = False
     product.deleted_at = datetime.now(timezone.utc)
@@ -95,7 +204,7 @@ def get_products(
 def get_product_by_id(db: Session, product_id: str):
     product = inv_repo.get_product_by_id(db, product_id)
     if not product:
-        raise ValueError("Product not found.")
+        raise ProductNotFoundError("Product not found.")
     return product
 
 

@@ -381,9 +381,15 @@ test("R2 command palette quick actions follow the route rules per role", () => {
   for (const role of Object.values(ROLE_CODES)) {
     for (const action of navMenu.buildQuickActions(routes, role)) {
       assert.ok(action.route.allowedRoles.includes(role), `${role} must not get ${action.id}`);
-      assert.equal(action.path, action.route.path);
+      assert.equal(action.path, `${action.route.path}${action.query ?? ""}`);
     }
   }
+
+  // "Tambah produk baru" opens the panel itself, not only the page (T2-08).
+  assert.equal(
+    navMenu.buildQuickActions(routes, ROLE_CODES.owner).find((action) => action.id === "add-product")?.path,
+    "/inventaris?barang=baru",
+  );
 
   const palette = read("src/app/components/CommandPalette.tsx");
   assert.match(palette, /buildQuickActions\(routes, role\)/);

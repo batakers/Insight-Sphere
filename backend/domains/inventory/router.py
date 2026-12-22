@@ -19,15 +19,16 @@ from core.security import (
 )
 from domains.identity.constants import ADMIN_OWNER_ROLES, ROLE_INVENTORY_MANAGER, STORE_SCOPED_ROLES
 from domains.identity.models import User
+from domains.inventory.models import Product
 from domains.inventory.schemas import (
     ProductCreate, ProductUpdate, ProductResponse,
     InventoryResponse, StockSummaryResponse, StockMatrixResponse,
     MovementSource, MovementType, StockMovementCreate, StockMovementListResponse, StockMovementResponse,
 )
 from domains.inventory import service as inv_service
-from domains.inventory.exceptions import StockMovementError
+from domains.inventory.exceptions import InventoryError
 
-# Peran yang boleh membuka Inventaris dan mencatat stok (frontend ROLE_SETS.inventoryAccess).
+# Peran yang boleh membuka Inventaris, mengubah barang, dan mencatat stok (frontend ROLE_SETS.inventoryAccess).
 STOCK_ROLES = [*ADMIN_OWNER_ROLES, ROLE_INVENTORY_MANAGER]
 
 # Batas tanggal daftar pergerakan: di luar ini pasti salah ketik.
@@ -44,7 +45,16 @@ router = APIRouter(
 # PRODUCT ENDPOINTS
 # ========================
 
-@router.get("/products", response_model=List[ProductResponse], dependencies=[Depends(get_current_user_payload)])
+def _product_for(product: Product, payload: dict) -> ProductResponse:
+    """Harga modal dan supplier hanya untuk peran yang mengurus stok (SPEC 4.6)."""
+    response = ProductResponse.model_validate(product)
+    if payload.get("role") not in STOCK_ROLES:
+        response.cost_price = None
+        response.supplier = None
+    return response
+
+
+@router.get("/products", response_model=List[ProductResponse])
 def list_products(
     family: Optional[str] = Query(None, description="Filter by ML family: GROCERY I, BEVERAGES, dll"),
     category: Optional[str] = Query(None, description="Filter by UI category: Sembako, Minuman, dll"),
@@ -59,14 +69,16 @@ def list_products(
     ),
     skip: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=500),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    payload: dict = Depends(get_current_user_payload),
 ):
     """List semua produk dengan filter opsional.
     
     **Offline PWA support**: Gunakan `updated_since` untuk incremental sync —
     cuma download produk yang berubah sejak sync terakhir, hemat bandwidth.
     """
-    return inv_service.get_products(db, family, category, is_active, search, skip, limit, updated_since)
+    products = inv_service.get_products(db, family, category, is_active, search, skip, limit, updated_since)
+    return [_product_for(product, payload) for product in products]
 
 
 @router.get("/products/filters", dependencies=[Depends(get_current_user_payload)])
@@ -75,36 +87,51 @@ def get_filter_options(db: Session = Depends(get_db)):
     return inv_service.get_filter_options(db)
 
 
-@router.get("/products/{product_id}", response_model=ProductResponse, dependencies=[Depends(get_current_user_payload)])
-def get_product(product_id: str, db: Session = Depends(get_db)):
+@router.get("/products/{product_id}", response_model=ProductResponse)
+def get_product(
+    product_id: str, db: Session = Depends(get_db), payload: dict = Depends(get_current_user_payload)
+):
     """Detail 1 produk berdasarkan ID."""
     try:
-        return inv_service.get_product_by_id(db, product_id)
+        return _product_for(inv_service.get_product_by_id(db, product_id), payload)
     except ValueError as e:
         raise HTTPException(status_code=404, detail=str(e))
 
 
-@router.post(
-    "/products",
-    response_model=ProductResponse,
-    status_code=201,
-    dependencies=[Depends(require_owner_or_admin)],
-)
-def create_product(product: ProductCreate, db: Session = Depends(get_db)):
-    """Tambah produk baru ke katalog."""
+@router.post("/products", response_model=ProductResponse, status_code=201)
+def create_product(
+    product: ProductCreate,
+    db: Session = Depends(get_db),
+    payload: dict = Depends(require_roles(STOCK_ROLES)),
+    user: User = Depends(get_current_user),
+):
+    """Tambah barang beserta stok awal per cabang. Manajer stok hanya mengisi stok cabangnya."""
+    for stock in product.initial_stocks:
+        require_store_access(stock.store_nbr, payload)
     try:
-        return inv_service.create_product(db, product)
-    except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        return inv_service.create_product(db, product, performed_by=user.id)
+    except InventoryError as e:
+        raise HTTPException(status_code=e.status_code, detail=e.to_detail())
 
 
-@router.put("/products/{product_id}", response_model=ProductResponse, dependencies=[Depends(require_owner_or_admin)])
-def update_product(product_id: str, update_data: ProductUpdate, db: Session = Depends(get_db)):
-    """Update field produk. Hanya field yang dikirim yang berubah."""
+@router.put("/products/{product_id}", response_model=ProductResponse)
+def update_product(
+    product_id: str,
+    update_data: ProductUpdate,
+    db: Session = Depends(get_db),
+    payload: dict = Depends(require_roles(STOCK_ROLES)),
+    user: User = Depends(get_current_user),
+):
+    """Ubah barang. Nama dan harga berlaku di semua cabang; minimum dan batas pesan di cabang yang boleh diubah."""
+    if update_data.is_active is not None:
+        require_owner_or_admin(payload)
+    for stock in update_data.initial_stocks:
+        require_store_access(stock.store_nbr, payload)
+    store_nbr = resolve_store_scope(None, payload)
     try:
-        return inv_service.update_product(db, product_id, update_data)
-    except ValueError as e:
-        raise HTTPException(status_code=404, detail=str(e))
+        return inv_service.update_product(db, product_id, update_data, performed_by=user.id, store_nbr=store_nbr)
+    except InventoryError as e:
+        raise HTTPException(status_code=e.status_code, detail=e.to_detail())
 
 
 @router.delete("/products/{product_id}", dependencies=[Depends(require_owner_or_admin)])
@@ -180,7 +207,7 @@ def record_stock_movement(
     require_store_access(movement.store_nbr, payload)
     try:
         return inv_service.record_stock_movement(db, movement, performed_by=user.id)
-    except StockMovementError as e:
+    except InventoryError as e:
         raise HTTPException(status_code=e.status_code, detail=e.to_detail())
 
 

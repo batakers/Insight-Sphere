@@ -77,7 +77,7 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 | Shift & kas | Bug | Selisih belum menghitung penjualan tunai (T2-10), rincian dan kas kecil (T2-14) |
 | Riwayat Transaksi | Sebagian | Rincian barang (T2-16), cetak ulang struk (T2-17) |
 | Inventaris: daftar stok | Jalan | Saran restok di panel (T6-01) |
-| Tambah dan ubah barang | Bug | Stok awal gagal disimpan, harga modal ditimpa 80% harga jual. Tidak tampil (T2-06) |
+| Tambah dan ubah barang | Jalan | Foto barang belum bisa diunggah |
 | Pergerakan Stok | Jalan | Transfer dan Opname (Tahap 3) |
 | Opname, transfer, impor Excel, ekspor barang | Belum ada | Tahap 3 |
 | Pengguna | Sebagian | Undangan (T2-20), terakhir masuk dan tanda terkunci (T2-22) |
@@ -167,7 +167,12 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
   - Cabang tanpa baris stok untuk barang itu tidak punya status ("—").
 - "Stok kritis" di Beranda, angka menu Inventaris, dan Inventaris adalah jumlah baris stok yang habis atau kritis, hanya untuk barang aktif dan cabang aktif yang tidak dihapus. "Stok rendah" di Laporan adalah habis + kritis + pesan ulang dari baris yang sama.
 - Nilai stok = Σ stok × harga modal. Barang yang harga modalnya belum diisi (0) tidak dihitung, dan halaman menulis berapa barang yang dihitung.
-- Tabel stok semua cabang membawa harga modal dan supplier, jadi hanya untuk admin, pemilik, dan manajer stok (cabangnya sendiri).
+- Tabel stok semua cabang membawa harga modal dan supplier, jadi hanya untuk admin, pemilik, dan manajer stok (cabangnya sendiri). Daftar barang yang dibaca kasir tidak membawa keduanya.
+- Admin, pemilik, dan manajer stok boleh menambah dan mengubah barang. Manajer stok hanya mengisi stok awal, minimum, dan batas pesan cabangnya sendiri. Menonaktifkan barang hanya untuk admin dan pemilik.
+- Stok awal diisi per cabang dan tersimpan bersama barangnya sebagai catatan `IN` "Stok awal". Cabang yang dikosongkan tidak menjual barang itu. Setelah ada, jumlahnya hanya berubah lewat pergerakan stok.
+- SKU tidak membedakan huruf besar dan kecil, tidak boleh kembar (termasuk dengan barang yang sudah dihapus), dan tidak bisa diubah.
+- Harga modal diisi pengguna dan tidak pernah dihitung dari harga jual. Nilai 0 berarti belum diisi.
+- Barang ikut kelompok AI dari kategorinya. Kategori yang benar-benar baru tidak ikut diprediksi sampai kelompoknya diisi.
 
 ### 4.7 AI
 

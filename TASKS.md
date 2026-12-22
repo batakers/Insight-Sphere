@@ -11,7 +11,7 @@ Apa yang sedang dan akan dikerjakan. Aturan bisnis ada di [`SPEC.md`](SPEC.md), 
 
 ## Sekarang
 
-Tahap 2, bagian B: Barang. Rencana Tahap 2 disetujui pemilik pada 22 Desember 2026, termasuk semua tugas bertanda (izin).
+Tahap 2, bagian C: Shift dan kas. Rencana Tahap 2 disetujui pemilik pada 22 Desember 2026, termasuk semua tugas bertanda (izin).
 
 ## Tahap 2 — Halaman operasional tersambung
 
@@ -27,10 +27,10 @@ Sisa Tahap 1 (shift) ikut di bagian C, karena halaman Shift & kas baru benar set
 
 ### B. Barang
 
-- [ ] **T2-06** API tambah barang menyimpan stok awal per cabang sebagai catatan masuk, dan harga modal diisi pengguna (bukan 80% harga jual).
-- [ ] **T2-07** **(izin)** Manajer stok boleh menambah dan mengubah barang (skenario langkah 2). Sekarang hanya admin dan pemilik.
-- [ ] **T2-08** Panel Barang baru dan Ubah barang di Inventaris. Aksi Ctrl K "Tambah produk baru" membuka panel itu.
-- [ ] **T2-09** **(izin)** Harga modal dan supplier tidak lagi dikirim ke kasir lewat `GET /inventory/products`.
+- [x] **T2-06** API tambah barang menyimpan stok awal per cabang sebagai catatan masuk, dan harga modal diisi pengguna (bukan 80% harga jual). ([PR 34](https://github.com/batakers/Insight-Sphere/pull/34))
+- [x] **T2-07** **(izin)** Manajer stok boleh menambah dan mengubah barang (skenario langkah 2). Sekarang hanya admin dan pemilik. ([PR 34](https://github.com/batakers/Insight-Sphere/pull/34))
+- [x] **T2-08** Panel Barang baru dan Ubah barang di Inventaris. Aksi Ctrl K "Tambah produk baru" membuka panel itu. ([PR 34](https://github.com/batakers/Insight-Sphere/pull/34))
+- [x] **T2-09** **(izin)** Harga modal dan supplier tidak lagi dikirim ke kasir lewat `GET /inventory/products`. ([PR 34](https://github.com/batakers/Insight-Sphere/pull/34))
 
 ### C. Shift dan kas
 
@@ -58,7 +58,7 @@ Sisa Tahap 1 (shift) ikut di bagian C, karena halaman Shift & kas baru benar set
 ### F. Cabang
 
 - [ ] **T2-24** Halaman Cabang: nomor terkunci saat diubah, toko acuan AI bisa dipilih, dan riwayat perubahan.
-- [ ] **T2-25** Pilihan cabang di sidebar berfungsi untuk admin dan pemilik.
+- [ ] **T2-25** Pilihan cabang di sidebar berfungsi untuk admin dan pemilik, juga di Kasir (sekarang barang dua cabang tampil ganda).
 
 ### G. Penutup tahap
 

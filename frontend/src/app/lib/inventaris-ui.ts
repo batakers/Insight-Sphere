@@ -143,6 +143,16 @@ export const INVENTARIS = {
   branchLimits: "block text-caption text-text-secondary tabular-nums",
   branchStock: "flex shrink-0 items-center gap-2",
 
+  /** Bottom of the panel (board): stays there when the detail is short. */
+  panelActions: "mt-auto flex flex-wrap gap-2",
+  /** "Tersimpan": the server confirmed it. */
+  saved: "m-0 flex items-center gap-2.5 text-small text-text-primary",
+  savedIcon: "flex size-6 shrink-0 items-center justify-center rounded-full bg-brand-lime text-on-lime",
+
+  /* ---------- Barang baru / Ubah barang ---------- */
+  formPair: "grid grid-cols-2 items-start gap-3",
+  startStock: "flex w-32 shrink-0 items-center gap-2",
+
   /* ---------- Sheet below 1280 px ---------- */
   overlay:
     "fixed inset-0 bg-on-lime/40 " +
