@@ -1,0 +1,154 @@
+# TASKS — Daftar tugas Ritma (InsightSphere)
+
+Apa yang sedang dan akan dikerjakan. Aturan bisnis ada di [`SPEC.md`](SPEC.md), aturan tampilan di [`DESIGN.md`](DESIGN.md), dan cara bekerja di [`AGENTS.md`](AGENTS.md).
+
+**Cara memakai:**
+
+- Satu tugas paling panjang dua baris. Laporan kerja, hasil uji, dan tangkapan layar masuk ke PR, tidak ke sini.
+- Tugas dikerjakan urut dari atas. Centang di PR yang sama dengan kodenya, lalu tulis nomor PR-nya.
+- Satu PR berisi satu bagian yang bisa dicoba sendiri: tampilan dan backend-nya sekaligus.
+- **(izin)** berarti menyangkut penghapusan data, hak akses, atau uang. Tugas ini boleh jalan kalau rencana tahapnya sudah disetujui; kalau isinya berubah dari yang tertulis, tanya pemilik dulu.
+
+## Sekarang
+
+Tahap 2, bagian A: Pergerakan Stok. Rencana Tahap 2 menunggu persetujuan pemilik.
+
+## Tahap 2 — Halaman operasional tersambung
+
+Sisa Tahap 1 (shift) ikut di bagian C, karena halaman Shift & kas baru benar setelah penjualan terhubung ke shift.
+
+### A. Pergerakan Stok
+
+- [ ] **T2-01** API catat stok: server yang menentukan tambah atau kurang sesuai SPEC 4.6, dan nama pencatat diambil dari akun yang login.
+- [ ] **T2-02** **(izin)** Hanya admin, pemilik, dan manajer stok (cabangnya sendiri) yang boleh mencatat stok. Sekarang kasir juga bisa lewat API.
+- [ ] **T2-03** API daftar pergerakan: per hari, cabang, jenis, dan sumber (staf atau kasir), dengan sisa stok setelah tiap catatan.
+- [ ] **T2-04** Halaman Pergerakan Stok dalam desain Ritma, dengan panel "Catat pergerakan" untuk Masuk, Pemakaian, dan Rusak.
+- [ ] **T2-05** Pergerakan terakhir tampil di panel barang Inventaris.
+
+### B. Barang
+
+- [ ] **T2-06** API tambah barang menyimpan stok awal per cabang sebagai catatan masuk, dan harga modal diisi pengguna (bukan 80% harga jual).
+- [ ] **T2-07** **(izin)** Manajer stok boleh menambah dan mengubah barang (skenario langkah 2). Sekarang hanya admin dan pemilik.
+- [ ] **T2-08** Panel Barang baru dan Ubah barang di Inventaris. Aksi Ctrl K "Tambah produk baru" membuka panel itu.
+- [ ] **T2-09** **(izin)** Harga modal dan supplier tidak lagi dikirim ke kasir lewat `GET /inventory/products`.
+
+### C. Shift dan kas
+
+- [ ] **T2-10** **(izin)** Kasir wajib membuka shift sebelum berjualan, dan setiap penjualan tersimpan dengan `cash_session_id`.
+- [ ] **T2-11** **(izin)** Saldo seharusnya ikut menghitung pemasukan kas kecil (SPEC 4.3). Catatan wajib diisi kalau ada selisih.
+- [ ] **T2-12** Layar Buka shift dan Tutup shift dengan hitung buta, dan chip shift di Kasir.
+- [ ] **T2-13** API daftar shift: filter tanggal dan status, rincian penjualan tunai dan kas kecil per shift, dan daftar kas kecil.
+- [ ] **T2-14** Shift & kas menampilkan rincian itu, formulir kas kecil, catatan selisih, dan "Tandai sudah dicek".
+- [ ] **T2-15** **(izin)** Kasir membuka Shift & kas untuk shift miliknya saja. Sekarang API memberi kasir semua shift di cabangnya.
+
+### D. Riwayat Transaksi
+
+- [ ] **T2-16** API detail transaksi, dan rincian barang di panel Riwayat Transaksi.
+- [ ] **T2-17** Uang diterima dan kembalian tersimpan, lalu struk bisa dicetak ulang dari Riwayat Transaksi.
+- [ ] **T2-18** Jumlah total dan filter (cabang, metode, nomor) dihitung di server.
+- [ ] **T2-19** Server menolak metode bayar selain Tunai dan QRIS. Sekarang teks apa pun diterima.
+
+### E. Pengguna
+
+- [ ] **T2-20** API undangan mengembalikan tautannya, dan email tetap dikirim kalau ada.
+- [ ] **T2-21** Tab Undangan, tombol Undang pegawai, dan panel undangan dengan tautan yang bisa disalin atau dibuka di WhatsApp.
+- [ ] **T2-22** Kolom Terakhir masuk dan tanda akun terkunci.
+- [ ] **T2-23** **(izin)** Admin dan pemilik bisa mengatur ulang PIN pegawai yang tidak punya email.
+
+### F. Cabang
+
+- [ ] **T2-24** Halaman Cabang: nomor terkunci saat diubah, toko acuan AI bisa dipilih, dan riwayat perubahan.
+- [ ] **T2-25** Pilihan cabang di sidebar berfungsi untuk admin dan pemilik.
+
+### G. Penutup tahap
+
+- [ ] **T2-26** Langkah 1, 2, 3, 4, 6, dan 8 di skenario SPEC bagian 1 dicoba berurutan, dan selisih kasnya Rp 0.
+- [ ] **T2-27** Semua layar Tahap 1 dan 2 dilihat pemilik di HP sungguhan.
+
+**Selesai kalau:** langkah 1, 2, 3, 4, 6, dan 8 berjalan. Buka shift → jual dengan diskon → cetak struk → tutup shift menghasilkan selisih Rp 0.
+
+## Tahap 3 — Refund dan stok lanjutan
+
+- [ ] **T3-01** **(izin)** Refund sesuai SPEC 4.4, termasuk hitungan kas shift.
+- [ ] **T3-02** Tab, tanda, dan panel refund di Riwayat Transaksi.
+- [ ] **T3-03** Stock opname di Inventaris dan Pergerakan Stok.
+- [ ] **T3-04** Transfer antar cabang, dengan pratinjau stok kedua cabang sebelum disimpan.
+- [ ] **T3-05** Impor produk dari Excel. Baris yang gagal masuk `dead_letter_queue`.
+- [ ] **T3-06** Ekspor daftar barang dari Inventaris.
+
+**Selesai kalau:** langkah 5 dan 7 berjalan, dan selisih kas tetap Rp 0 setelah refund tunai.
+
+## Tahap 4 — Layanan, antrian, dan promo
+
+- [ ] **T4-01** Layanan sebagai produk tanpa stok dengan satuannya, mengikuti daftar harga situs Lisna. Termasuk tab Layanan di Kasir dan Inventaris.
+- [ ] **T4-02** Antrian pekerjaan: dibayar di depan, lalu menunggu → dikerjakan → selesai → diambil.
+- [ ] **T4-03** Antrian di layar lain: chip di Kasir, "Lewat janji" di Beranda, tanda dan linimasa di Riwayat Transaksi.
+- [ ] **T4-04** WhatsApp otomatis lewat Fonnte saat pesanan dibuat dan saat selesai, dengan tombol kirim manual kalau gagal.
+- [ ] **T4-05** Promo otomatis per produk, kategori, atau layanan, per cabang, dan berjadwal. Kasir menampilkan baris promo.
+- [ ] **T4-06** Porsi layanan dan barang di Laporan.
+
+**Selesai kalau:** langkah 9 berjalan.
+
+## Tahap 5 — Rapikan repo dan staging
+
+- [ ] **T5-01** **(izin)** Hapus file sisa: `backend/test_data.json` (berisi token login lama), `frontend/app/page_old.tsx`, `insightsphere_kasir_v2.html`, `backend/domains/intelligence/artifacts_backup_20260418_214004/`.
+- [ ] **T5-02** Hapus skrip migrasi lama di `backend/scripts/`: `alter_db.py`, `migrate_*.py`, `init_db_*.py`.
+- [ ] **T5-03** **(izin)** Hapus kolom lama `transactions.branch_id` dan `cash_sessions.store_id`.
+- [ ] **T5-04** Bersihkan `docker-compose.yml` dari folder yang tidak ada (`mlops`, `SuperMarket Analysis.csv`).
+- [ ] **T5-05** **(izin)** Pindahkan file model AI (sekitar 27 MB) dari git ke Cloudflare R2.
+- [ ] **T5-06** Hapus komponen yang tidak dipakai: `PageHeader`, `KPICards`, `FilterBar`, `Breadcrumbs`, `LowStockAlert`, `UserProfilePage`, `ExportShareModal`, dan modal lama yang sudah diganti.
+- [ ] **T5-07** Data contoh dan akun demo dibuat dengan satu perintah.
+- [ ] **T5-08** Pengaturan toko dan struk (jadwalnya usulan, lihat SPEC bagian 9): tabel, API, dan tampilannya. Nama toko lalu tampil di struk dan layar masuk.
+- [ ] **T5-09** Staging online, mengikuti "Deploy staging" di README.
+- [ ] **T5-10** Pemilik memeriksa daftar admin di database staging. Celah pembuatan admin sudah ditutup 21 Des, tetapi akun lama tidak terhapus otomatis.
+
+**Selesai kalau:** langkah 1–9 berjalan di staging.
+
+## Tahap 6 — Saran restok dan AI
+
+- [ ] **T6-01** Saran restok sederhana dari penjualan toko sendiri, menggantikan halaman Prediksi Stok. Kartunya tampil di Beranda dan Inventaris.
+- [ ] **T6-02** Batch AI demo berjalan tiap malam di Cloudflare Containers, dan prediksi di staging terisi.
+- [ ] **T6-03** Tampilan prediksi menyebutkan bahwa model demo memakai data supermarket publik.
+- [ ] **T6-04** Penjelasan AI memakai data asli, dan nama faktor model ditulis sebagai kalimat biasa.
+- [ ] **T6-05** MLOps menampilkan status pelatihan yang sebenarnya. Backend menyimpan nama metrik huruf besar, halaman mencari huruf kecil.
+- [ ] **T6-06** Pengaturan AI tersimpan per cabang.
+- [ ] **T6-07** Pembanding akurasi (WAPE) di MLOps, misalnya model sebelumnya (usulan).
+
+**Selesai kalau:** langkah 10 berjalan.
+
+## Tahap 7 — Siap dipakai toko
+
+- [ ] **T7-01** Kasir bisa berjualan saat offline lalu tersinkron otomatis, sesuai pengecualian stok minus di SPEC 4.2.
+- [ ] **T7-02** Situs Lisna membaca produk, harga, promo, dan stok dari InsightSphere.
+- [ ] **T7-03** Situs Lisna mengirim penjualan online yang sudah dibayar ke InsightSphere.
+- [ ] **T7-04** Email sungguhan (undangan, Lupa PIN) lewat Resend setelah domain toko diverifikasi. Sekarang di lokal hanya dicatat di log.
+- [ ] **T7-05** Data produk dan layanan asli toko dimasukkan.
+- [ ] **T7-06** Hosting untuk toko diputuskan dan disiapkan (SPEC bagian 9).
+- [ ] **T7-07** Nama dan logo Ritma dicek di PDKI, dan domainnya dicek.
+- [ ] **T7-08** Model dilatih ulang dari data toko setelah sekitar 6 bulan berjualan.
+
+## Kecil, belum dijadwalkan
+
+Diambil kalau halamannya sedang dikerjakan.
+
+- [ ] **K-01** Email baru dikonfirmasi lewat tautan sebelum dipakai untuk Lupa PIN.
+- [ ] **K-02** Laba kotor di Laporan: butuh kolom harga modal di setiap baris penjualan, supaya laba bulan lalu tidak berubah saat harga modal diganti.
+- [ ] **K-03** Tab Laba rugi dan Barang rusak di Laporan: baru ada unduhannya, belum ada API untuk tampilan.
+- [ ] **K-04** Batas hari di unduhan Laba rugi dan Barang rusak dipastikan WIB.
+- [ ] **K-05** Profil: foto, waktu terakhir ganti PIN, dan "Persetujuan kamu hari ini". Ketiganya menunggu API.
+- [ ] **K-06** Atur PIN baru menampilkan nama akun dan jam berakhir tautan. Menunggu API baca token.
+- [ ] **K-07** Aplikasi authenticator menampilkan "Ritma", bukan "InsightSphere" (`APP_NAME` backend).
+- [ ] **K-08** Mode Cermin bisa memilih cabang. Sekarang Inventaris kosong saat admin melihat sebagai manajer stok.
+- [ ] **K-09** Status sinkron di sidebar ikut berubah saat server tidak tersambung.
+- [ ] **K-10** Langkah "Undang kasir" di Beranda untuk toko baru. Menunggu jumlah pegawai di API.
+- [ ] **K-11** Kasir yang belum membuka shift langsung diarahkan ke Buka shift setelah masuk (usulan).
+- [ ] **K-12** Laporan punya data contoh di mode demo.
+
+## Selesai
+
+Rinciannya ada di PR masing-masing.
+
+- **Tahap 0 — Fondasi:** dependency terkunci, CI, checkout memakai harga server, login wajib dan dibatasi per cabang, `branches` jadi master cabang.
+- **Tahap 1 — Kasir benar (kecuali shift, lihat T2-10):** layar sukses dan struk 58 mm, waktu WIB dari server, fitur palsu disembunyikan, bayar Split dihapus, dan diskon dengan PIN atasan (PR 26 dan 28).
+- **Tahap 1R — Redesign Ritma:** pedoman merek, desain semua halaman, dan penerapannya R1–R9: token, kerangka, layar masuk, Kasir, Beranda, Laporan, Inventaris, Profil, serta perbaikan keamanan (PR 15–25).
+- **Tahap 2 sejauh ini:** Pengguna tanpa undangan (PR 27), Shift & kas untuk membaca (PR 29), Pengaturan tanpa tombol palsu (PR 30), Riwayat Transaksi (PR 31).

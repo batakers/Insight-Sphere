@@ -3,23 +3,40 @@
 Berlaku untuk seluruh repo. Urutan prioritas kalau ada konflik:
 
 1. Instruksi langsung dari user.
-2. [`SPEC.md`](SPEC.md): tujuan, aturan bisnis, dan urutan kerja.
-3. File ini: cara bekerja di repo.
-4. Pola yang sudah ada di kode.
+2. [`SPEC.md`](SPEC.md): tujuan, aturan bisnis, dan keputusan.
+3. [`DESIGN.md`](DESIGN.md): aturan tampilan.
+4. File ini: cara bekerja di repo.
+5. Pola yang sudah ada di kode.
 
 ## 1. Cara kerja
 
-- Baca `SPEC.md` sebelum mulai. Kerjakan satu bagian dari urutan kerja per PR, sesuai permintaan user.
+- Mulai dari [`TASKS.md`](TASKS.md): ambil tugas teratas yang belum selesai. Baca bagian `SPEC.md` dan `DESIGN.md` yang terkait saja.
+- Satu PR berisi satu bagian yang bisa dicoba sendiri, tampilan dan backend-nya sekaligus. Usahakan kecil.
+- **Izin sekali per tahap.** Rencana satu tahap di `TASKS.md` disetujui user satu kali. Setelah itu commit, push, buka PR, nyalakan Auto-fix, dan merge setelah CI lulus tanpa bertanya lagi, lalu lanjut ke tugas berikutnya.
+- **Tetap berhenti dan tanya** kalau tugasnya menghapus data, mengubah hak akses, atau mengubah hitungan uang di luar yang tertulis di rencana yang disetujui, atau kalau butuh keputusan baru.
+- Satu sesi kerja saja. Jangan menjalankan sesi paralel di repo ini.
 - Jangan percaya klaim "selesai" tanpa bukti. Cek kodenya, jalankan aplikasinya, lalu lihat datanya di database.
 - Tulis test dulu untuk perilaku baru atau bug, pastikan gagal, baru perbaiki.
 - Jalankan perintah di bagian "Test dan lint" README sebelum menyatakan selesai.
-- Perbarui tabel status dan centang di `SPEC.md` di PR yang sama.
-- Jangan commit atau push tanpa permintaan user.
+- Centang tugas di `TASKS.md` dan perbarui tabel status `SPEC.md` bagian 3 di PR yang sama.
+- Di luar tahap yang rencananya sudah disetujui, jangan commit atau push tanpa permintaan user.
 
 ## 2. Dokumentasi
 
-- Hanya ada tiga dokumen acuan: `README.md` (menjalankan), `SPEC.md` (tujuan dan rencana), `AGENTS.md` (cara bekerja).
-- Jangan membuat file `.md` baru untuk rencana, audit, atau laporan. Hasil yang perlu diingat masuk ke `SPEC.md`; catatan kerja sementara tidak di-commit.
+Setiap hal punya satu tempat:
+
+| File | Isi | Bukan tempatnya |
+|---|---|---|
+| `README.md` | Cara menjalankan, test, dan deploy | |
+| `SPEC.md` | Tujuan, aturan bisnis, keputusan, status fitur satu baris | Laporan kerja, daftar tugas |
+| `DESIGN.md` | Merek, warna, huruf, pola halaman, keadaan layar | Riwayat perubahan desain |
+| `TASKS.md` | Tugas bernomor, paling panjang dua baris | Hasil uji, catatan sesi |
+| `AGENTS.md` | Cara bekerja di repo | |
+| Deskripsi PR | Apa yang dibangun, hasil uji, yang ditunda | |
+
+- Jangan membuat file `.md` lain. Catatan kerja sementara tidak di-commit.
+- Aturan baru yang lahir dari sebuah PR masuk ke `SPEC.md` atau `DESIGN.md` sebagai satu kalimat aturan, bukan cerita.
+- Nomor bagian `SPEC.md` dirujuk komentar kode. Jangan mengubahnya; tambah nomor baru di belakang.
 
 ## 3. Backend (`backend/`)
 
@@ -56,7 +73,7 @@ Berlaku untuk seluruh repo. Urutan prioritas kalau ada konflik:
 - Halaman mengambil data; komponen tampilan menerima data lewat props.
 - Pesan sukses hanya muncul setelah server mengonfirmasi. Jangan meniru penyimpanan dengan `setTimeout`.
 - Data demo hanya boleh muncul kalau `isDemoDataEnabled()`.
-- Warna, huruf, dan jarak memakai token di `src/app/lib/`. Teks memakai `i18n.tsx` (ID dan EN).
+- Ikuti `DESIGN.md`. Warna, huruf, dan jarak memakai token di `src/app/lib/`. Teks memakai `i18n.tsx` (ID dan EN).
 - Komponen `PascalCase.tsx`, hook `useSesuatu.ts`, util `camelCase`. Hindari `any`.
 - Route baru ikut ditambahkan ke `src/app/routes.tsx` dan `tests/integration/route-policy.test.mjs`.
 - Test `hardcode-*` menjaga nilai hardcoded. Jangan dihapus tanpa konfirmasi.
