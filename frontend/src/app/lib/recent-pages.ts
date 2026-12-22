@@ -31,3 +31,20 @@ export async function collectRecentPages<T>(
   }
   return { items, truncated: true };
 }
+
+/**
+ * Collect a list that pages by offset and gives no total (`GET /transactions/`).
+ * A page shorter than the limit is the last one.
+ */
+export async function collectOffsetPages<T>(
+  fetchPage: (skip: number, limit: number) => Promise<T[]>,
+  { pageSize, maxPages }: { pageSize: number; maxPages: number },
+): Promise<RecentPages<T>> {
+  const items: T[] = [];
+  for (let page = 0; page < maxPages; page += 1) {
+    const rows = await fetchPage(page * pageSize, pageSize);
+    items.push(...rows);
+    if (rows.length < pageSize) return { items, truncated: false };
+  }
+  return { items, truncated: true };
+}

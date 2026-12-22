@@ -55,7 +55,9 @@ export function DashboardPage() {
     () => ({
       cash: canOpen(role, "/manajemen-kas"),
       stock: canOpen(role, "/inventaris"),
-      transactions: canOpen(role, "/riwayat-transaksi"),
+      // Not the route rule: a cashier may open the page, but `GET /transactions/`
+      // (every sale) is for admin and owner only.
+      transactions: hasRole(ROLE_SETS.adminOwner, role),
       reports: canOpen(role, "/laporan"),
       pos: canOpen(role, "/kasir"),
       branches: hasRole(ROLE_SETS.adminOwner, role),

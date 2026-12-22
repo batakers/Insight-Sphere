@@ -21,6 +21,8 @@ const tablePages = [
   "src/app/components/pengguna/UserTable.tsx",
   // Shift & kas (Tahap 2): the shift table moved to components/shift-kas/.
   "src/app/components/shift-kas/ShiftTable.tsx",
+  // Riwayat transaksi (Tahap 2): the table moved to components/riwayat/.
+  "src/app/components/riwayat/RiwayatTable.tsx",
 ];
 
 test("P4 routes sticky table columns through TABLE sticky tokens", () => {

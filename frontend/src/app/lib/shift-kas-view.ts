@@ -216,7 +216,7 @@ export interface BranchChoice {
  */
 export function branchChoices(
   branches: readonly ShiftBranch[],
-  rows: readonly ShiftRow[],
+  rows: readonly Pick<ShiftRow, "storeNbr">[],
   chosen: number | null,
 ): BranchChoice[] {
   const names = new Map(branches.map((branch) => [branch.store_nbr, branch.name]));

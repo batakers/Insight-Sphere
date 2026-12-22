@@ -12,7 +12,8 @@ const PAGE_MODAL_FILES = [
   // in components/shift-kas/ and takes its phone max height from MODAL.maxHeight.
   "src/app/components/shift-kas/ShiftPanel.tsx",
   "src/app/components/pages/StockMovementPage.tsx",
-  "src/app/components/pages/TransactionHistoryPage.tsx",
+  // Riwayat transaksi (Tahap 2): the detail sheet is in components/riwayat/.
+  "src/app/components/riwayat/RiwayatPanel.tsx",
   // Pengguna (Tahap 2): the page has no modal any more; the detail sheet moved
   // to components/pengguna/ and takes its phone max height from MODAL.maxHeight.
   "src/app/components/pengguna/PenggunaPanel.tsx",

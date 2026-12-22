@@ -124,6 +124,24 @@ export interface TransactionResponse {
   _mock?: boolean;
 }
 
+/** Satu baris `GET /transactions/` dan `GET /transactions/mine`. Belum memuat rincian barang. */
+export interface TransactionListItem {
+  id: string;
+  store_nbr: number;
+  date: string; // "YYYY-MM-DD" (WIB)
+  time: string; // "HH:mm:ss" (WIB)
+  subtotal_amount: number; // Sebelum diskon
+  discount_pct: number; // Persen diskon pesanan
+  discount_amount: number; // Semua diskon: per barang + pesanan
+  total_amount: number; // Yang dibayar
+  discount_approved_by: string | null;
+  discount_approved_by_name: string | null;
+  payment_method: string;
+  cashier_id: string | null;
+  cash_session_id: string | null;
+  client_txn_id: string | null;
+}
+
 /**
  * Ringkasan Kalkulasi Keranjang.
  */
