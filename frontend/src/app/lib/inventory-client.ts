@@ -103,6 +103,45 @@ export interface StockMatrixResponse {
   products: StockMatrixProduct[];
 }
 
+/** One stock movement, newest first in the list. */
+export interface StockMovementItem {
+  id: string;
+  movement_type: StockMovementType;
+  source: StockMovementSource;
+  /** Signed: positive adds, negative takes away. */
+  quantity: number;
+  /** null for records older than this column. */
+  stock_after: number | null;
+  reason: string;
+  /** Transaction id of a cashier sale. */
+  reference_id: string | null;
+  created_at: string;
+  product_id: string;
+  product_name: string;
+  product_sku: string;
+  product_unit: string | null;
+  store_nbr: number;
+  branch_name: string;
+  performed_by: string | null;
+  performed_by_name: string | null;
+}
+
+export interface StockMovementSummary {
+  movement_type: StockMovementType;
+  count: number;
+  /** Quantity × today's cost price, without a minus sign. */
+  value: number;
+  /** Records whose product has no cost price: not in `value`. */
+  without_cost: number;
+}
+
+export interface StockMovementList {
+  items: StockMovementItem[];
+  total: number;
+  /** Per type, for the same filters without `movement_type`. */
+  summary: StockMovementSummary[];
+}
+
 export interface BackendFilterOptions {
   families: string[];
   categories: string[];
@@ -146,12 +185,32 @@ export interface InventoryCreateRequest {
   location?: string;
 }
 
+export type StockMovementType = "IN" | "OUT" | "ADJUSTMENT" | "WASTE";
+/** "staff": recorded by a person. "cashier": written by a sale. */
+export type StockMovementSource = "staff" | "cashier";
+
+/** `POST /inventory/stock/movement`. The server decides the sign and takes the recorder from the login. */
 export interface StockMovementRequest {
-  inventory_id: string;
-  movement_type: "IN" | "OUT" | "ADJUSTMENT" | "WASTE";
+  product_id: string;
+  store_nbr: number;
+  movement_type: StockMovementType;
+  /** Always positive. ADJUSTMENT: the counted amount. */
   quantity: number;
   reason: string;
-  performed_by?: string;
+  /** Made once per record, so sending it again after a lost answer counts once. */
+  client_id: string;
+}
+
+export interface StockMovementQuery {
+  /** WIB day; every day when absent. */
+  day?: string;
+  store_nbr?: number;
+  movement_type?: StockMovementType;
+  source?: StockMovementSource;
+  product_id?: string;
+  search?: string;
+  skip?: number;
+  limit?: number;
 }
 
 // ============================================================
@@ -204,11 +263,15 @@ export const createInventoryStock = (data: InventoryCreateRequest) =>
     body: data,
   });
 
+/** Record stock in, used, broken, or counted. The answer carries the stock that remains. */
 export const recordStockMovement = (data: StockMovementRequest) =>
-  api<{ id: string; inventory_id: string; movement_type: string; quantity: number; created_at: string }>(
-    "/inventory/stock/movement",
-    {
-      method: "POST",
-      body: data,
-    }
-  );
+  api<StockMovementItem>("/inventory/stock/movement", {
+    method: "POST",
+    body: data,
+  });
+
+/** Movements of a day, branch, type, source, or product; filtered and paged on the server. */
+export const fetchStockMovements = (query: StockMovementQuery) =>
+  api<StockMovementList>("/inventory/stock/movements", {
+    query: toQuery({ ...query }),
+  });

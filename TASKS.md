@@ -11,7 +11,7 @@ Apa yang sedang dan akan dikerjakan. Aturan bisnis ada di [`SPEC.md`](SPEC.md), 
 
 ## Sekarang
 
-Tahap 2, bagian A: Pergerakan Stok. Rencana Tahap 2 menunggu persetujuan pemilik.
+Tahap 2, bagian B: Barang. Rencana Tahap 2 disetujui pemilik pada 22 Desember 2026, termasuk semua tugas bertanda (izin).
 
 ## Tahap 2 — Halaman operasional tersambung
 
@@ -19,11 +19,11 @@ Sisa Tahap 1 (shift) ikut di bagian C, karena halaman Shift & kas baru benar set
 
 ### A. Pergerakan Stok
 
-- [ ] **T2-01** API catat stok: server yang menentukan tambah atau kurang sesuai SPEC 4.6, dan nama pencatat diambil dari akun yang login.
-- [ ] **T2-02** **(izin)** Hanya admin, pemilik, dan manajer stok (cabangnya sendiri) yang boleh mencatat stok. Sekarang kasir juga bisa lewat API.
-- [ ] **T2-03** API daftar pergerakan: per hari, cabang, jenis, dan sumber (staf atau kasir), dengan sisa stok setelah tiap catatan.
-- [ ] **T2-04** Halaman Pergerakan Stok dalam desain Ritma, dengan panel "Catat pergerakan" untuk Masuk, Pemakaian, dan Rusak.
-- [ ] **T2-05** Pergerakan terakhir tampil di panel barang Inventaris.
+- [x] **T2-01** API catat stok: server yang menentukan tambah atau kurang sesuai SPEC 4.6, dan nama pencatat diambil dari akun yang login. ([PR 33](https://github.com/batakers/Insight-Sphere/pull/33))
+- [x] **T2-02** **(izin)** Hanya admin, pemilik, dan manajer stok (cabangnya sendiri) yang boleh mencatat stok. ([PR 33](https://github.com/batakers/Insight-Sphere/pull/33))
+- [x] **T2-03** API daftar pergerakan: per hari, cabang, jenis, dan sumber (staf atau kasir), dengan sisa stok setelah tiap catatan. ([PR 33](https://github.com/batakers/Insight-Sphere/pull/33))
+- [x] **T2-04** Halaman Pergerakan Stok dalam desain Ritma, dengan panel "Catat pergerakan" untuk Masuk, Pemakaian, dan Rusak. ([PR 33](https://github.com/batakers/Insight-Sphere/pull/33))
+- [x] **T2-05** Pergerakan terakhir tampil di panel barang Inventaris. ([PR 33](https://github.com/batakers/Insight-Sphere/pull/33))
 
 ### B. Barang
 

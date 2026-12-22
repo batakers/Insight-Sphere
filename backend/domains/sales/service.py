@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import func
 from datetime import date, datetime
 from typing import Iterable, Optional
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from core import clock
 from core.clock import now_wib
@@ -150,13 +150,34 @@ def price_items(db: Session, items: Iterable[DiscountedItem]) -> list[PricedItem
     return priced
 
 
-def deduct_item_stock(db: Session, item: TransactionItemCreate, store_nbr: Optional[int]) -> None:
+def deduct_item_stock(
+    db: Session,
+    item: TransactionItemCreate,
+    store_nbr: Optional[int],
+    *,
+    transaction_id: UUID,
+    cashier_id: UUID,
+) -> None:
     """
-    Kurangi stok satu item. Kalau gagal, bedakan stok tidak cukup dari
-    version conflict supaya UI bisa menampilkan pesan yang tepat.
+    Kurangi stok satu item dan tulis catatannya di `stock_movements` (SPEC 4.6).
+    Kalau gagal, bedakan stok tidak cukup dari version conflict supaya UI bisa
+    menampilkan pesan yang tepat.
     """
     product_id = str(item.product_id)
     if inv_repo.deduct_stock_atomic(db, product_id, store_nbr, item.quantity, item.version_at_transaction):
+        # Barisnya masih dikunci UPDATE tadi, jadi sisa stok ini pasti milik penjualan ini.
+        left = inv_repo.get_stock_snapshot(db, product_id, store_nbr)
+        inv_repo.create_movement(
+            db,
+            inventory_id=left.id,
+            movement_type="OUT",
+            quantity=-item.quantity,
+            stock_after=left.current_stock,
+            reason="Penjualan kasir",
+            source="cashier",
+            reference_id=transaction_id,
+            performed_by=cashier_id,
+        )
         return
 
     snapshot = inv_repo.get_stock_snapshot(db, product_id, store_nbr)
@@ -242,13 +263,18 @@ def _create_authorized_transaction(db: Session, transaction_data: TransactionCre
         sale = price_sale(price_items(db, transaction_data.items), transaction_data.discount_pct)
         grant = discounts.authorize_discount(db, transaction_data, sale, actor.user)
 
+        # Dibuat di sini supaya catatan stok bisa menunjuk ke transaksinya.
+        transaction_id = uuid4()
         for item in transaction_data.items:
-            deduct_item_stock(db, item, transaction_data.store_nbr)
+            deduct_item_stock(
+                db, item, transaction_data.store_nbr, transaction_id=transaction_id, cashier_id=actor.user_id
+            )
 
         return sales_repo.create_transaction(
             db,
             transaction_data,
             sale,
+            transaction_id=transaction_id,
             discount_approved_by=grant.approved_by if grant else None,
             discount_approval_id=grant.approval_id if grant else None,
         )

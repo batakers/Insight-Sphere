@@ -3,17 +3,23 @@
 import { useId, useState } from "react";
 import { Dialog } from "radix-ui";
 import { X } from "lucide-react";
+import type { RecentMovementsState } from "@/app/hooks/usePergerakanData";
 import { useTranslation } from "@/app/i18n";
+import { formatClock } from "@/app/lib/beranda-view";
 import { Z } from "@/app/lib/elevation";
 import { formatNumber, formatRupiah } from "@/app/lib/format";
 import { INVENTARIS } from "@/app/lib/inventaris-ui";
 import { formatRange, problemChips, type ProductRow } from "@/app/lib/inventaris-view";
+import { buildMovementRows } from "@/app/lib/pergerakan-view";
 import { cn } from "@/app/lib/utils";
+import { quantityLabel, stockLabel } from "../pergerakan/gerak-text";
+import { shortDate } from "../shift-kas/shift-text";
 import { ProblemChips } from "./ProblemChips";
 import { CellPill } from "./StockMatrixTable";
 
 interface ProductDetailProps {
   row: ProductRow;
+  recent: RecentMovementsState;
   onClose: () => void;
   /** Inside the sheet the heading is the dialog title. */
   inDialog: boolean;
@@ -30,13 +36,52 @@ function Box({ label, value, sub }: { label: string; value: string; sub?: string
   );
 }
 
+/** "Pergerakan terakhir": what changed, where, when, and what remained. */
+function RecentMovements({ recent, titleId }: { recent: RecentMovementsState; titleId: string }) {
+  const { t, lang } = useTranslation();
+  const rows = buildMovementRows(recent.items ?? []);
+  return (
+    <section aria-labelledby={`${titleId}-recent`} className="flex flex-col gap-1">
+      <p id={`${titleId}-recent`} className={INVENTARIS.sectionLabel}>
+        {t("gerak.recent.title")}
+      </p>
+      {recent.items == null ? (
+        <p role="status" className="m-0 py-2 text-small text-text-secondary">
+          {t(recent.isError ? "gerak.recent.error" : "gerak.recent.loading")}
+        </p>
+      ) : rows.length === 0 ? (
+        <p className="m-0 py-2 text-small text-text-secondary">{t("gerak.recent.empty")}</p>
+      ) : (
+        <ul className={INVENTARIS.branchList}>
+          {rows.map((row) => (
+            <li key={row.id} className={INVENTARIS.branchRow}>
+              <span className={INVENTARIS.branchName}>
+                {t(`gerak.kind.${row.kind}`)} · {row.branch}
+                <span className={INVENTARIS.branchLimits}>
+                  {shortDate(row.day, lang)}, {formatClock(row.minutes, lang)}
+                </span>
+              </span>
+              <span className="shrink-0 text-right text-body tabular-nums">
+                <span className="block font-medium">{quantityLabel(row)}</span>
+                <span className="block text-caption text-text-secondary">
+                  {t("gerak.list.stock", { stock: stockLabel(row) })}
+                </span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 /**
  * Real fields only: name, SKU, category, supplier, photo when there is one,
- * prices, minimum and reorder point, totals, and stock per branch. Recent
- * movements (no list API yet), the restock suggestion (Tahap 6), Transfer and
- * Opname (Tahap 3), and Ubah barang (Tahap 2) are not shown (SPEC 4.10).
+ * prices, minimum and reorder point, totals, stock per branch, and the last
+ * movements. The restock suggestion (Tahap 6), Transfer and Opname (Tahap 3),
+ * and Ubah barang (Tahap 2) are not shown (SPEC 4.10).
  */
-function ProductDetail({ row, onClose, inDialog, titleId }: ProductDetailProps) {
+function ProductDetail({ row, recent, onClose, inDialog, titleId }: ProductDetailProps) {
   const { t } = useTranslation();
   const unit = row.unit ? ` ${row.unit}` : "";
   const stocked = row.cells.filter((cell) => cell.current != null);
@@ -129,19 +174,23 @@ function ProductDetail({ row, onClose, inDialog, titleId }: ProductDetailProps) 
           </ul>
         </section>
       ) : null}
+
+      <RecentMovements recent={recent} titleId={titleId} />
     </>
   );
 }
 
 interface ProductPanelProps {
   row: ProductRow | null;
+  /** Last movements of `row`, loaded by the page. */
+  recent: RecentMovementsState;
   onClose: () => void;
   /** From 1280 px the panel sits beside the table; below it is a sheet. */
   docked: boolean;
 }
 
 /** Right panel (desktop) or sheet: full screen on phones, from the right on tablets. */
-export function ProductPanel({ row, onClose, docked }: ProductPanelProps) {
+export function ProductPanel({ row, recent, onClose, docked }: ProductPanelProps) {
   const { t } = useTranslation();
   const titleId = useId();
   // Keep the last product while the sheet fades out, so it never flashes empty.
@@ -154,7 +203,7 @@ export function ProductPanel({ row, onClose, docked }: ProductPanelProps) {
     return (
       <aside aria-labelledby={titleId} className={INVENTARIS.aside}>
         <div className={INVENTARIS.panelScroll}>
-          <ProductDetail row={row} onClose={onClose} inDialog={false} titleId={titleId} />
+          <ProductDetail row={row} recent={recent} onClose={onClose} inDialog={false} titleId={titleId} />
         </div>
       </aside>
     );
@@ -172,7 +221,7 @@ export function ProductPanel({ row, onClose, docked }: ProductPanelProps) {
         <Dialog.Content aria-describedby={undefined} className={cn(Z.modal, INVENTARIS.sheet)}>
           {shown ? (
             <div className={INVENTARIS.panelScroll}>
-              <ProductDetail row={shown} onClose={onClose} inDialog titleId={titleId} />
+              <ProductDetail row={shown} recent={recent} onClose={onClose} inDialog titleId={titleId} />
             </div>
           ) : (
             <Dialog.Title className="sr-only">{t("inventaris.panel.branches")}</Dialog.Title>

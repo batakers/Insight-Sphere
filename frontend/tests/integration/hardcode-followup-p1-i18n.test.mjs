@@ -64,7 +64,8 @@ test("P1 localizes priority inventory transfer, opname, and import modal copy", 
 });
 
 test("P1 localizes priority stock movement and POS shell copy", () => {
-  const stockMovementFile = "src/app/components/pages/StockMovementPage.tsx";
+  // Pergerakan stok (Tahap 2): the form moved to components/pergerakan/.
+  const stockMovementFile = "src/app/components/pergerakan/RecordForm.tsx";
   const kasirFile = "src/app/components/pages/KasirPage.tsx";
   const cartFile = "src/app/components/pos/CartPanel.tsx";
   const stockMovement = read(stockMovementFile);
@@ -106,10 +107,11 @@ test("P1 localizes priority stock movement and POS shell copy", () => {
   ].forEach((literal) => assertNoLiteral(cart, literal, cartFile));
 
   [
-    "sm.validation.product_required",
-    "sm.modal.product_placeholder",
-    "sm.drawer.stockChange",
-    "sm.status.cancelled",
+    // Pergerakan stok (Tahap 2): the texts of the old mockup became gerak.*.
+    "gerak.form.product_required",
+    "gerak.form.product_search",
+    "gerak.form.after",
+    "gerak.error.server",
     "pos.version",
     "pos.category_heading",
     "pos.cart.min_qty",

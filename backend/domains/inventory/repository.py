@@ -3,12 +3,13 @@ Inventory Repository — Data Access Layer.
 Query database murni. Tidak ada logika bisnis.
 """
 from sqlalchemy.orm import Session, joinedload
-from sqlalchemy import and_, case, func
+from sqlalchemy import and_, case, func, or_
 from typing import Optional
 from uuid import UUID
 from datetime import datetime
 
 from domains.branches.models import Branch
+from domains.identity.models import User
 from domains.inventory.models import Product, Inventory, StockMovement
 
 
@@ -123,33 +124,32 @@ def get_inventory_list(db: Session, store_nbr: Optional[int] = None, skip: int =
     return query.offset(skip).limit(limit).all()
 
 
-def get_inventory_by_product_store(db: Session, product_id: str, store_nbr: int) -> Optional[Inventory]:
-    product_uuid = _coerce_uuid(product_id)
-    if product_uuid is None:
-        return None
-    return db.query(Inventory).filter(
-        Inventory.product_id == product_uuid,
-        Inventory.store_nbr == store_nbr
-    ).first()
-
-
-def get_inventory_by_id(db: Session, inventory_id: str) -> Optional[Inventory]:
-    inventory_uuid = _coerce_uuid(inventory_id)
-    if inventory_uuid is None:
-        return None
-    return db.query(Inventory).options(
-        joinedload(Inventory.product)
-    ).filter(Inventory.id == inventory_uuid).first()
-
-
 def create_inventory(db: Session, inv_data: dict) -> Inventory:
     db_inv = Inventory(**inv_data)
     db.add(db_inv)
     return db_inv
 
 
-def update_stock(db: Session, inventory: Inventory, new_stock: int):
-    inventory.current_stock = new_stock
+def lock_active_stock(db: Session, product_id: UUID, store_nbr: int) -> Optional[Inventory]:
+    """Baris stok barang aktif di cabang aktif, dikunci sampai commit atau rollback.
+
+    Dibaca ulang dari database (`populate_existing`), jadi jumlahnya yang terbaru
+    walaupun baris itu tadi ditunggu dari penjualan lain.
+    """
+    return (
+        db.query(Inventory)
+        .join(Product, Inventory.product_id == Product.id)
+        .join(Branch, Inventory.store_nbr == Branch.store_nbr)
+        .filter(
+            Inventory.product_id == product_id,
+            Inventory.store_nbr == store_nbr,
+            *_counted_product(),
+            *_counted_branch(),
+        )
+        .populate_existing()
+        .with_for_update(of=Inventory)
+        .first()
+    )
 
 
 def deduct_stock_atomic(db: Session, product_id: str, store_nbr: int, quantity: int, expected_version: int) -> bool:
@@ -177,11 +177,11 @@ def deduct_stock_atomic(db: Session, product_id: str, store_nbr: int, quantity: 
 
 
 def get_stock_snapshot(db: Session, product_id: str, store_nbr: int):
-    """Ambil (current_stock, version) terbaru langsung dari database, tanpa identity map."""
+    """Ambil (id, current_stock, version) terbaru langsung dari database, tanpa identity map."""
     product_uuid = _coerce_uuid(product_id)
     if product_uuid is None:
         return None
-    return db.query(Inventory.current_stock, Inventory.version).filter(
+    return db.query(Inventory.id, Inventory.current_stock, Inventory.version).filter(
         Inventory.product_id == product_uuid,
         Inventory.store_nbr == store_nbr,
     ).first()
@@ -283,13 +283,99 @@ def list_products_with_stock(db: Session, store_nbrs: list[int]):
 # STOCK MOVEMENT QUERIES
 # ========================
 
-def create_movement(db: Session, movement_data: dict) -> StockMovement:
-    db_movement = StockMovement(**movement_data)
-    db.add(db_movement)
-    return db_movement
+def create_movement(db: Session, **values) -> StockMovement:
+    """Tambah satu catatan stok di sesi ini. Pemanggil yang commit."""
+    movement = StockMovement(**values)
+    db.add(movement)
+    return movement
 
 
-def get_movements_by_inventory(db: Session, inventory_id: str, limit: int = 50):
-    return db.query(StockMovement).filter(
-        StockMovement.inventory_id == inventory_id
-    ).order_by(StockMovement.created_at.desc()).limit(limit).all()
+def _movement_rows(db: Session):
+    """Catatan beserta barang, cabang, dan pencatatnya. Barang dan cabang yang sudah nonaktif tetap ikut."""
+    return (
+        db.query(
+            StockMovement.id,
+            StockMovement.movement_type,
+            StockMovement.source,
+            StockMovement.quantity,
+            StockMovement.stock_after,
+            StockMovement.reason,
+            StockMovement.reference_id,
+            StockMovement.created_at,
+            StockMovement.performed_by,
+            Product.id.label("product_id"),
+            Product.name.label("product_name"),
+            Product.sku.label("product_sku"),
+            Product.unit.label("product_unit"),
+            Inventory.store_nbr,
+            Branch.name.label("branch_name"),
+            func.coalesce(User.full_name, User.username).label("performed_by_name"),
+        )
+        .select_from(StockMovement)
+        .join(Inventory, StockMovement.inventory_id == Inventory.id)
+        .join(Product, Inventory.product_id == Product.id)
+        .join(Branch, Inventory.store_nbr == Branch.store_nbr)
+        .outerjoin(User, StockMovement.performed_by == User.id)
+    )
+
+
+def get_movement_row(db: Session, movement_id: UUID):
+    """Satu catatan dalam bentuk baris daftar, atau None."""
+    return _movement_rows(db).filter(StockMovement.id == movement_id).first()
+
+
+def list_movements(
+    db: Session,
+    *,
+    start: Optional[datetime] = None,
+    end: Optional[datetime] = None,
+    store_nbr: Optional[int] = None,
+    product_id: Optional[UUID] = None,
+    source: Optional[str] = None,
+    search: Optional[str] = None,
+    movement_type: Optional[str] = None,
+    skip: int = 0,
+    limit: int = 50,
+):
+    """(baris satu halaman, ringkasan per jenis). `start` inklusif, `end` eksklusif.
+
+    Ringkasan memakai semua filter kecuali `movement_type`, untuk angka di tab.
+    """
+    filters = []
+    if start is not None:
+        filters.append(StockMovement.created_at >= start)
+    if end is not None:
+        filters.append(StockMovement.created_at < end)
+    if store_nbr is not None:
+        filters.append(Inventory.store_nbr == store_nbr)
+    if product_id is not None:
+        filters.append(Inventory.product_id == product_id)
+    if source is not None:
+        filters.append(StockMovement.source == source)
+    if search:
+        filters.append(
+            or_(Product.name.icontains(search, autoescape=True), Product.sku.icontains(search, autoescape=True))
+        )
+
+    cost = func.coalesce(Product.cost_price, 0)
+    summary = (
+        db.query(
+            StockMovement.movement_type,
+            func.count(StockMovement.id).label("count"),
+            func.sum(func.abs(StockMovement.quantity) * cost).label("value"),
+            func.sum(case((cost <= 0, 1), else_=0)).label("without_cost"),
+        )
+        .select_from(StockMovement)
+        .join(Inventory, StockMovement.inventory_id == Inventory.id)
+        .join(Product, Inventory.product_id == Product.id)
+        .filter(*filters)
+        .group_by(StockMovement.movement_type)
+        .order_by(StockMovement.movement_type)
+        .all()
+    )
+
+    page = _movement_rows(db).filter(*filters)
+    if movement_type is not None:
+        page = page.filter(StockMovement.movement_type == movement_type)
+    rows = page.order_by(StockMovement.created_at.desc(), StockMovement.id.desc()).offset(skip).limit(limit).all()
+    return rows, summary

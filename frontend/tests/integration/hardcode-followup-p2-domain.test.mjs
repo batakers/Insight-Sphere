@@ -18,8 +18,6 @@ test("P2 centralizes frontend domain constants for roles, inventory, auth, and s
     "DEFAULT_ROLE",
     "INVENTORY_CATEGORIES",
     "INVENTORY_UNITS",
-    "STOCK_MOVEMENT_PERIODS",
-    "STOCK_MOVEMENT_STATUS",
     "AUTH_SESSION_DAYS",
     "AUTH_COOKIE_MAX_AGE_SECONDS",
     "WHAT_IF_SIMULATOR_RULES",
@@ -38,13 +36,19 @@ test("P2 routes simulator business numbers through domain constants", () => {
 });
 
 test("P2 routes inventory filter domains through shared constants", () => {
-  const stockMovement = read("src/app/components/pages/StockMovementPage.tsx");
+  // Pergerakan stok (Tahap 2) was rebuilt on the API: the category, period, and
+  // status filters of the old mockup are gone, and the units come from the product.
+  const stockMovement = [
+    "src/app/components/pages/StockMovementPage.tsx",
+    "src/app/components/pergerakan/GerakToolbar.tsx",
+    "src/app/components/pergerakan/RecordForm.tsx",
+  ]
+    .map(read)
+    .join("\n");
   const inventory = read("src/app/components/pages/InventarisPage.tsx");
 
-  assert.match(stockMovement, /INVENTORY_CATEGORIES/);
-  assert.match(stockMovement, /INVENTORY_UNITS/);
-  assert.match(stockMovement, /STOCK_MOVEMENT_PERIODS/);
-  assert.match(stockMovement, /STOCK_MOVEMENT_STATUS/);
+  assert.match(stockMovement, /RECORD_KINDS/);
+  assert.match(stockMovement, /visibleTabs/);
   assert.doesNotMatch(stockMovement, /const CATEGORY_OPTIONS\s*=/);
   assert.doesNotMatch(stockMovement, /const UNITS\s*=/);
   assert.doesNotMatch(stockMovement, /const DATE_PERIODS\s*=/);

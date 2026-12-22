@@ -165,6 +165,7 @@ Hasil audit dengan skill dashboard-design, disetujui 20 Des 2026.
 - **Toko baru:** kerangka halaman tetap tampil, dan "Perlu ditangani" diganti langkah memulai. Halaman tidak pernah menulis "semua aman" kalau datanya belum ada.
 - **Data sedikit:** tidak ada persen untuk angka di bawah 5. Pembanding ditulis abu, misalnya "kemarin 1", dan hari tanpa data bergaris putus-putus.
 - **Daftar kosong:** satu kalimat pendek dan satu tombol. Hasil filter yang kosong punya tombol Hapus filter.
+- **Pesan hasil simpan di atas formulir** menetap sampai Simpan berikutnya dan menyebut barangnya, supaya isian di bawahnya tidak bergeser saat orang sedang memilih.
 
 ## 12. HP dan tablet
 
@@ -180,15 +181,15 @@ Hasil audit dengan skill dashboard-design, disetujui 20 Des 2026.
 - Ukuran huruf memakai kelas `text-display-lg`, `text-body`, `text-caption`, dan seterusnya. Judul halaman memakai `T.pageTitle`.
 - Kode baru memakai `C.ink`, `C.lime`, `C.danger`, dan `RITMA`. Bayangan hanya `shadow-e1`, `shadow-e2`, dan `shadow-e3`.
 - Token lama hanya untuk halaman yang belum didesain ulang; jangan dipakai di komponen Ritma: `buttons.ts`, `forms.ts`, `data.ts` (`TABLE`, `BADGE`), `containers.ts`, `feedback.ts`, `TABS` di `nav.ts`, tooltip di `charts.ts`, dan cincin fokus di `a11y.ts`.
-- Halaman yang masih memakai desain lama: Pergerakan Stok, tab Cabang dan Keluar di Pengaturan, Prediksi Stok, Penjelasan AI, dan MLOps.
+- Halaman yang masih memakai desain lama: tab Cabang dan Keluar di Pengaturan, Prediksi Stok, Penjelasan AI, dan MLOps.
 
 ## 14. Layar yang sudah didesain tetapi belum dibangun
 
 Papannya sudah disetujui. Bagian yang datanya belum ada tetap disembunyikan (SPEC 4.10).
 
 - **Buka dan tutup shift:** tutup shift dua langkah, hitung dulu lalu lihat selisih. Panel Shift & kas memuat linimasa dibuka → kas kecil → ditutup → menunggu dicek. Kas kecil jadi tabel di bawah daftar shift.
-- **Pergerakan stok:** pilihan catatan staf atau penjualan dari kasir. Filter Masuk, Transfer, Pemakaian, Rusak, dan Opname. Tiap baris berisi jumlah, sisa stok, dan pencatat. "Catat pergerakan" menampilkan pratinjau stok (kedua cabang untuk transfer) sebelum disimpan.
-- **Panel barang di Inventaris:** ditambah pergerakan terakhir, saran restok, dan tombol Transfer, Opname, dan Ubah barang. Layanan dibuka lewat tombol Layanan.
+- **Pergerakan stok:** jenis Transfer dan Opname. Pratinjau transfer menampilkan stok kedua cabang sebelum disimpan.
+- **Panel barang di Inventaris:** ditambah saran restok, dan tombol Transfer, Opname, dan Ubah barang. Layanan dibuka lewat tombol Layanan.
 - **Riwayat transaksi:** panel berisi linimasa bayar → antrian → siap diambil dan daftar barang. Refund butuh PIN atasan.
 - **Undangan pengguna:** status, tautan yang bisa disalin atau dikirim lewat WhatsApp, email, dan halaman yang bisa dibuka pegawai itu.
 - **Cabang:** tabel nomor, nama dan alamat, kode, jam buka, jumlah pegawai, acuan AI, dan status. Panel untuk mengubah: nomor terkunci, acuan AI bisa dipilih, riwayat perubahan, dan tombol nonaktifkan yang mati selama masih ada pegawai aktif.
