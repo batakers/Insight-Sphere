@@ -210,6 +210,8 @@ export interface NavQuickActionConfig {
   readonly labelKey: string;
   readonly descriptionKey: string;
   readonly keywords: string;
+  /** Added to the route path when the action opens something on that page. */
+  readonly query?: string;
 }
 
 export const NAV_QUICK_ACTIONS: readonly NavQuickActionConfig[] = [
@@ -219,7 +221,8 @@ export const NAV_QUICK_ACTIONS: readonly NavQuickActionConfig[] = [
     group: "actions",
     labelKey: "cmd.action.add_product",
     descriptionKey: "cmd.action.add_product_desc",
-    keywords: "tambah produk baru inventaris add product",
+    keywords: "tambah produk baru barang inventaris add product",
+    query: "?barang=baru",
   },
   {
     id: "new-sale",
@@ -274,7 +277,7 @@ export function buildQuickActions<R extends NavRouteLike>(routes: readonly R[], 
   return NAV_QUICK_ACTIONS.flatMap((action) => {
     const route = byId.get(action.routeId);
     if (!route || !isAllowed(route, role)) return [];
-    return [{ ...action, path: route.path, route }];
+    return [{ ...action, path: `${route.path}${action.query ?? ""}`, route }];
   });
 }
 

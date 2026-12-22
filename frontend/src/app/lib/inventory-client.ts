@@ -151,38 +151,41 @@ export interface BackendFilterOptions {
 // Request types
 // ============================================================
 
+/** Start stock of a product at one branch; above 0 the server also writes an IN record. */
+export interface StockStartRequest {
+  store_nbr: number;
+  quantity: number;
+  min_stock: number;
+  reorder_point: number;
+}
+
+/** `POST /inventory/products`. The server fills the AI family from the category. */
 export interface ProductCreateRequest {
   sku: string;
   name: string;
-  family: string;
   category: string;
   unit: string;
   base_price: number;
-  default_price: number;
-  cost_price?: number;
-  supplier?: string;
+  /** 0 means not filled in. */
+  cost_price: number;
+  supplier: string | null;
+  /** Branches that are absent do not sell the product. */
+  initial_stocks: StockStartRequest[];
 }
 
+/** `PUT /inventory/products/{id}`: only the fields that change. */
 export interface ProductUpdateRequest {
   name?: string;
-  family?: string;
   category?: string;
   unit?: string;
   base_price?: number;
-  default_price?: number;
   cost_price?: number;
-  supplier?: string;
-  is_active?: boolean;
-}
-
-export interface InventoryCreateRequest {
-  product_id: string;
-  store_nbr: number;
-  current_stock: number;
-  min_stock: number;
-  max_stock: number;
-  reorder_point: number;
-  location?: string;
+  supplier?: string | null;
+  /** Together with `reorder_point`, for every branch in scope. */
+  min_stock?: number;
+  reorder_point?: number;
+  /** Only branches without a stock row for this product. */
+  initial_stocks?: StockStartRequest[];
 }
 
 export type StockMovementType = "IN" | "OUT" | "ADJUSTMENT" | "WASTE";
@@ -255,12 +258,6 @@ export const updateProduct = (id: string, data: ProductUpdateRequest) =>
 export const softDeleteProduct = (id: string) =>
   api<{ message: string }>(`/inventory/products/${id}`, {
     method: "DELETE",
-  });
-
-export const createInventoryStock = (data: InventoryCreateRequest) =>
-  api<BackendInventoryItem>("/inventory/stock", {
-    method: "POST",
-    body: data,
   });
 
 /** Record stock in, used, broken, or counted. The answer carries the stock that remains. */

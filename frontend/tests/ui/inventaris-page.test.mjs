@@ -31,7 +31,7 @@ test("R8 hides the buttons of work that is not built yet", () => {
     "StockOpnameModal", // Opname: Tahap 3
     "StockTransferModal", // Transfer: Tahap 3
     "ExportShareModal", // ekspor / bagikan
-    "ProductForm", // Barang baru and Ubah barang: Tahap 2 (initial stock is not saved, cost becomes 80 % of price)
+    "ProductForm", // the old form: Barang baru and Ubah barang are `BarangForm` now (T2-08)
     "StockUpdateModal", // Catat pergerakan: Tahap 2
     "StockHistoryTable", // no list API yet
   ]) {
@@ -39,6 +39,7 @@ test("R8 hides the buttons of work that is not built yet", () => {
   }
   assert.doesNotMatch(allSources, /toast\./, "success messages only after the server confirms (none on this page)");
   assert.doesNotMatch(allSources, /inventaris\.(?:tab\.services|btn\.|restock_card|movement)/);
+  // Saving a product goes through `useBarangSave` (T2-08); recording stock stays on Pergerakan stok.
   assert.doesNotMatch(allSources, /createProduct|updateProduct|recordStockMovement|createInventoryStock/);
 });
 

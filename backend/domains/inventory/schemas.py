@@ -1,7 +1,7 @@
 """
 Inventory Domain Schemas — Kontrak validasi untuk Product, Stock, dan Movement.
 """
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints, model_validator
 from typing import Annotated, Literal, Optional
 from datetime import date, datetime
 from uuid import UUID
@@ -11,44 +11,88 @@ from uuid import UUID
 # PRODUCT SCHEMAS
 # ========================
 
+def _text(max_length: int):
+    return StringConstraints(strip_whitespace=True, min_length=1, max_length=max_length)
+
+
+class StockStart(BaseModel):
+    """Stok awal satu barang di satu cabang. Jumlah di atas 0 dicatat sebagai barang masuk."""
+
+    store_nbr: int
+    quantity: int = Field(default=0, ge=0, le=1_000_000)
+    min_stock: int = Field(default=10, ge=0, le=1_000_000)
+    reorder_point: int = Field(default=20, ge=0, le=1_000_000)
+
+    @model_validator(mode="after")
+    def check_limits(self):
+        if self.reorder_point < self.min_stock:
+            raise ValueError("reorder_point must not be below min_stock")
+        return self
+
+
+def _one_per_branch(stocks: list[StockStart]) -> list[StockStart]:
+    if len({stock.store_nbr for stock in stocks}) != len(stocks):
+        raise ValueError("each branch may appear once")
+    return stocks
+
+
+StockStarts = Annotated[list[StockStart], Field(max_length=500), AfterValidator(_one_per_branch)]
+
+
 class ProductCreate(BaseModel):
-    sku: str = Field(..., min_length=1, max_length=50)
-    name: str = Field(..., min_length=1, max_length=200)
-    family: str = Field(..., min_length=1, description="Link ke ML prediction. Contoh: GROCERY I, BEVERAGES")
-    category: str = Field(..., min_length=1, description="Label UI. Contoh: Sembako, Minuman")
-    unit: str = Field(default="pcs")
+    sku: Annotated[str, _text(50)]
+    name: Annotated[str, _text(200)]
+    family: Optional[Annotated[str, _text(100)]] = Field(
+        default=None, description="Family data latih AI, mis. BEVERAGES. Kosong = ikut barang lain di kategori itu"
+    )
+    category: Annotated[str, _text(100)] = Field(description="Label UI. Contoh: Sembako, Minuman")
+    unit: Annotated[str, _text(20)] = "pcs"
     base_price: float = Field(..., gt=0)
-    default_price: Optional[float] = Field(default=None, gt=0, description="Harga default untukPOS")
-    cost_price: float = Field(default=0.0, ge=0)
-    supplier: Optional[str] = None
+    default_price: Optional[float] = Field(default=None, gt=0, description="Harga default untuk POS")
+    cost_price: float = Field(default=0.0, ge=0, description="Harga modal; 0 berarti belum diisi")
+    supplier: Optional[Annotated[str, _text(200)]] = None
     image_url: Optional[str] = None
+    initial_stocks: StockStarts = Field(default_factory=list, description="Cabang yang tidak disebut tidak punya stok")
 
     model_config = ConfigDict(
         json_schema_extra={
             "example": {
                 "sku": "SKU-001",
                 "name": "Beras Premium 5kg",
-                "family": "GROCERY I",
                 "category": "Sembako",
                 "unit": "pcs",
                 "base_price": 75000,
                 "cost_price": 62000,
-                "supplier": "PT Beras Nusantara"
+                "supplier": "PT Beras Nusantara",
+                "initial_stocks": [{"store_nbr": 1, "quantity": 20, "min_stock": 10, "reorder_point": 20}],
             }
         }
     )
 
 
 class ProductUpdate(BaseModel):
-    name: Optional[str] = None
-    family: Optional[str] = None
-    category: Optional[str] = None
-    unit: Optional[str] = None
+    """Hanya field yang dikirim yang berubah. Jumlah stok yang sudah ada tidak bisa diubah dari sini."""
+
+    name: Optional[Annotated[str, _text(200)]] = None
+    family: Optional[Annotated[str, _text(100)]] = None
+    category: Optional[Annotated[str, _text(100)]] = None
+    unit: Optional[Annotated[str, _text(20)]] = None
     base_price: Optional[float] = Field(default=None, gt=0)
     cost_price: Optional[float] = Field(default=None, ge=0)
-    supplier: Optional[str] = None
-    is_active: Optional[bool] = None
+    supplier: Optional[Annotated[str, _text(200)]] = Field(default=None, description="null mengosongkan supplier")
+    is_active: Optional[bool] = Field(default=None, description="Hanya admin dan pemilik")
     image_url: Optional[str] = None
+    min_stock: Optional[int] = Field(default=None, ge=0, le=1_000_000, description="Untuk semua cabang dalam cakupan")
+    reorder_point: Optional[int] = Field(default=None, ge=0, le=1_000_000)
+    initial_stocks: StockStarts = Field(default_factory=list, description="Cabang yang belum punya stok barang ini")
+
+    @model_validator(mode="after")
+    def check_limits(self):
+        if (self.min_stock is None) != (self.reorder_point is None):
+            raise ValueError("min_stock and reorder_point must be sent together")
+        if self.min_stock is not None and self.reorder_point < self.min_stock:
+            raise ValueError("reorder_point must not be below min_stock")
+        return self
 
 
 class ProductResponse(BaseModel):

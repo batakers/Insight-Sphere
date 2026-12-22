@@ -1,10 +1,10 @@
-"""Error pergerakan stok dengan kode stabil untuk UI (`detail.code`)."""
+"""Error barang dan pergerakan stok dengan kode stabil untuk UI (`detail.code`)."""
 from typing import Any
 
 
-class StockMovementError(ValueError):
+class InventoryError(ValueError):
     status_code = 400
-    code = "PERGERAKAN_TIDAK_VALID"
+    code = "STOK_TIDAK_VALID"
 
     def __init__(self, message: str, **extra: Any) -> None:
         super().__init__(message)
@@ -13,6 +13,42 @@ class StockMovementError(ValueError):
 
     def to_detail(self) -> dict:
         return {"code": self.code, "message": self.message, **self.extra}
+
+
+class StockMovementError(InventoryError):
+    code = "PERGERAKAN_TIDAK_VALID"
+
+
+class ProductError(InventoryError):
+    code = "BARANG_TIDAK_VALID"
+
+
+class ProductNotFoundError(ProductError):
+    """Barang tidak ada, nonaktif, atau sudah dihapus."""
+
+    status_code = 404
+    code = "BARANG_TIDAK_DITEMUKAN"
+
+
+class SkuTakenError(ProductError):
+    """SKU dipakai barang lain, termasuk barang yang sudah dihapus."""
+
+    status_code = 409
+    code = "SKU_SUDAH_DIPAKAI"
+
+
+class BranchNotFoundError(ProductError):
+    """Stok awal diisi untuk cabang yang tidak ada atau tidak aktif."""
+
+    status_code = 404
+    code = "CABANG_TIDAK_DITEMUKAN"
+
+
+class StockExistsError(ProductError):
+    """Barang sudah punya stok di cabang itu; jumlahnya hanya berubah lewat pergerakan stok."""
+
+    status_code = 409
+    code = "STOK_SUDAH_ADA"
 
 
 class StockNotFoundError(StockMovementError):
