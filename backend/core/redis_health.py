@@ -54,8 +54,10 @@ def is_production() -> bool:
     return settings.APP_ENV.strip().lower() in PRODUCTION_ENV_VALUES
 
 def should_skip_enqueue() -> bool:
-    """True kalau dev tanpa Redis (skip + warn-once); False kalau production."""
+    """True kalau `REDIS_URL` kosong, atau dev tanpa Redis (skip + warn-once); False kalau production."""
     global _dev_warning_logged
+    if not settings.REDIS_URL:
+        return True
     if is_production():
         return False
     if is_redis_reachable():
