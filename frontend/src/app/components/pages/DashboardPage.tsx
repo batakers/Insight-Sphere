@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useAuth } from "@/app/context/AuthContext";
 import { ROLE_SETS, hasRole, type UserRole } from "@/app/domain/constants";
 import { useBerandaSources } from "@/app/hooks/useBerandaSources";
+import { useBranchScope } from "@/app/hooks/useBranchScope";
 import { useTranslation } from "@/app/i18n";
 import { BERANDA } from "@/app/lib/beranda-ui";
 import {
@@ -25,6 +26,7 @@ import { BerandaKpiCards } from "../beranda/BerandaKpiCards";
 import { BerandaErrorNote, BerandaSkeleton } from "../beranda/BerandaStates";
 import { BranchHeatmapCard } from "../beranda/BranchHeatmapCard";
 import { HourlyRevenueCard } from "../beranda/HourlyRevenueCard";
+import { RestokCard } from "../beranda/RestokCard";
 import { TopSellersCard } from "../beranda/TopSellersCard";
 
 /** Same rule as the route guard: may this role open `path`? */
@@ -49,6 +51,7 @@ const noMinuteOnServer = () => null;
 export function DashboardPage() {
   const { user, role } = useAuth();
   const { lang } = useTranslation();
+  const { storeNbr: scopeStore } = useBranchScope();
   const demo = isDemoDataEnabled();
 
   const access = useMemo<BerandaAccess>(
@@ -139,7 +142,8 @@ export function DashboardPage() {
             <div className={BERANDA.slotHeat}>
               <BranchHeatmapCard heatmap={view.heatmap} lang={lang} />
             </div>
-            <div className={BERANDA.slotAttention}>
+            <div className={cn(BERANDA.slotAttention, "flex flex-col gap-3 md:gap-3.5")}>
+              {!demo && canOpen(role, "/saran-restok") ? <RestokCard storeNbr={scopeStore} /> : null}
               <AttentionCard attention={view.attention} lang={lang} />
             </div>
             <div className={BERANDA.slotHourly}>

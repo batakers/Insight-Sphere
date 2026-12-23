@@ -12,7 +12,9 @@ import { useRestock } from "@/app/hooks/useRestock";
 import { useTranslation } from "@/app/i18n";
 import { formatNumber, formatRupiah } from "@/app/lib/format";
 import { paginate } from "@/app/lib/inventaris-view";
+import { saveBlobAsFile } from "@/app/lib/reporting-client";
 import { useBreakpoint } from "@/app/lib/responsive";
+import { downloadShoppingList } from "@/app/lib/restock-client";
 import { RESTOK } from "@/app/lib/restok-ui";
 import {
   filterRestok,
@@ -20,15 +22,19 @@ import {
   restokCounts,
   restokKey,
   shoppingTotal,
+  withQuantity,
   type RestokTab,
 } from "@/app/lib/restok-view";
+import { todayWib } from "@/app/lib/shift-kas-view";
 import { cn } from "@/app/lib/utils";
 import { DockedPanel } from "../DockedPanel";
 import { PenggunaPager } from "../pengguna/PenggunaStates";
+import { RestokBasket } from "../restok/RestokBasket";
 import { RestokDetail } from "../restok/RestokDetail";
 import { RestokRows } from "../restok/RestokRows";
 
 const ALL = "";
+const fileName = () => `daftar-belanja-${todayWib(Date.now())}.xlsx`;
 
 export function SaranRestokPage() {
   const { user } = useAuth();
@@ -42,11 +48,39 @@ export function SaranRestokPage() {
   const [page, setPage] = usePageOfBranch(storeNbr);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
 
-  const items = useMemo(() => advice?.items ?? [], [advice]);
+  /** Amounts that differ from the advice, and the items on the shopping list, both by `restokKey`. */
+  const [amounts, setAmounts] = useState<Record<string, number>>({});
+  const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
+  const [download, setDownload] = useState<"idle" | "busy" | "failed">("idle");
+
+  const advised = useMemo(() => advice?.items ?? [], [advice]);
+  const items = useMemo(() => advised.map((item) => withQuantity(item, amounts[restokKey(item)])), [advised, amounts]);
   const counts = restokCounts(items);
   const slice = paginate(filterRestok(items, { tab, query }), page);
   const selected = items.find((item) => restokKey(item) === selectedKey) ?? null;
   const total = shoppingTotal(items);
+  const basket = items.filter((item) => chosen.has(restokKey(item)));
+
+  const mark = (keys: string[], add: boolean) => {
+    setDownload("idle");
+    setChosen((current) => {
+      const next = new Set(current);
+      for (const key of keys) {
+        if (add) next.add(key);
+        else next.delete(key);
+      }
+      return next;
+    });
+  };
+  const handleDownload = async () => {
+    setDownload("busy");
+    try {
+      saveBlobAsFile(await downloadShoppingList(basket), fileName());
+      setDownload("idle");
+    } catch {
+      setDownload("failed");
+    }
+  };
   const facts = [
     t("restok.facts.count", { count: formatNumber(counts.all), critical: formatNumber(counts.critical) }),
     t("restok.facts.total", { amount: formatRupiah(total.amount) }),
@@ -149,6 +183,8 @@ export function SaranRestokPage() {
                     items={slice.items}
                     selectedKey={selectedKey}
                     onSelect={setSelectedKey}
+                    chosen={chosen}
+                    onChoose={mark}
                     showBranch={canChoose && storeNbr === null}
                   />
                   <PenggunaPager
@@ -164,15 +200,28 @@ export function SaranRestokPage() {
               )}
             </section>
           ) : null}
+          {basket.length > 0 ? (
+            <RestokBasket
+              count={basket.length}
+              amount={shoppingTotal(basket).amount}
+              state={download}
+              onDownload={() => void handleDownload()}
+              onClear={() => mark([...chosen], false)}
+            />
+          ) : null}
           {items.length > 0 ? <p className={RESTOK.help}>{t("restok.help")}</p> : null}
         </div>
 
         <DockedPanel open={selected != null} docked={docked} onClose={() => setSelectedKey(null)}>
           {(frame) =>
-            selected && advice ? (
+            selected && selectedKey && advice ? (
               <RestokDetail
                 key={selectedKey}
+                advised={advised.find((item) => restokKey(item) === selectedKey) ?? selected}
                 item={selected}
+                onQuantity={(quantity) => setAmounts((current) => ({ ...current, [selectedKey]: quantity }))}
+                chosen={chosen.has(selectedKey)}
+                onChoose={(add) => mark([selectedKey], add)}
                 dateFrom={advice.date_from}
                 onClose={() => setSelectedKey(null)}
                 {...frame}

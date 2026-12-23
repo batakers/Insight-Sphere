@@ -5,6 +5,13 @@ from uuid import UUID
 from pydantic import BaseModel, Field
 
 
+class BranchWithSpare(BaseModel):
+    store_nbr: int
+    name: str
+    current_stock: int
+    spare: int = Field(description="Stok di atas kebutuhan 2 minggu dan minimum cabang itu")
+
+
 class RestockItem(BaseModel):
     """Satu barang di satu cabang yang perlu dibeli."""
 
@@ -28,9 +35,22 @@ class RestockItem(BaseModel):
     days_left: Optional[int] = Field(None, description="Perkiraan hari sampai habis; null = tidak terjual")
     cost_price: Optional[float] = Field(None, description="Harga modal; null = belum diisi")
     cost: Optional[float] = None
+    other_branches: list[BranchWithSpare] = Field(
+        description="Cabang lain yang kelebihan stok, terbanyak dulu. Hanya untuk admin dan pemilik."
+    )
 
 
 class RestockResponse(BaseModel):
     date_from: date
     date_to: date
     items: list[RestockItem] = Field(description="Yang paling cepat habis lebih dulu")
+
+
+class ShoppingLine(BaseModel):
+    product_id: UUID
+    store_nbr: int
+    quantity: int = Field(ge=1, le=1_000_000)
+
+
+class ShoppingListRequest(BaseModel):
+    items: list[ShoppingLine] = Field(min_length=1, max_length=1_000)

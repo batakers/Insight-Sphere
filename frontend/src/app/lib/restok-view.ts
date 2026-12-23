@@ -1,5 +1,5 @@
 /** Aturan tampilan Saran restok (SPEC 4.7). Hitungannya sendiri ada di server. */
-import type { RestockItem } from "./restock-client";
+import type { BranchWithSpare, RestockItem } from "./restock-client";
 
 export const RESTOK_TABS = ["all", "critical", "reorder"] as const;
 export type RestokTab = (typeof RESTOK_TABS)[number];
@@ -45,6 +45,7 @@ export function runsOut(item: RestockItem): { key: string; params?: { count: num
   if (item.current_stock <= 0) return { key: "restok.left.now" };
   if (item.days_left === null) return { key: "restok.left.unknown" };
   if (item.days_left < 1) return { key: "restok.left.today" };
+  if (item.days_left === 1) return { key: "restok.left.one" };
   return { key: "restok.left.days", params: { count: item.days_left } };
 }
 
@@ -65,4 +66,32 @@ export function weekBars(weeks: readonly number[], dateFrom: string, lang: "ID" 
     sold,
     percent: most === 0 ? 0 : Math.round((sold / most) * 100),
   }));
+}
+
+/** Jumlah lain dari saran server; biayanya ikut. */
+export function withQuantity(item: RestockItem, quantity: number | undefined): RestockItem {
+  if (quantity === undefined || quantity === item.quantity) return item;
+  return { ...item, quantity, cost: item.cost_price === null ? null : quantity * item.cost_price };
+}
+
+/** Tombol − dan +: ke kelipatan dus berikutnya, paling sedikit satu dus. */
+export function nextAmount(quantity: number, packSize: number | null, direction: 1 | -1): number {
+  const pack = packSize ?? 1;
+  if (direction === 1) return (Math.floor(quantity / pack) + 1) * pack;
+  const lower = (Math.ceil(quantity / pack) - 1) * pack;
+  return lower >= pack ? lower : Math.min(quantity, pack);
+}
+
+/** Kirim sebanyak yang dibutuhkan, tanpa membuat cabang pengirim kekurangan. */
+export const transferAmount = (item: RestockItem, from: BranchWithSpare) => Math.min(item.needed, from.spare);
+
+export const transferHref = (item: RestockItem, from: BranchWithSpare) =>
+  `/pergerakan-stok?transfer=${item.product_id}&dari=${from.store_nbr}&ke=${item.store_nbr}&jumlah=${transferAmount(item, from)}`;
+
+const URGENT_DAYS = 7;
+
+/** Untuk kartu di Beranda: barang teratas, kalau habisnya dalam seminggu. */
+export function mostUrgent(items: readonly RestockItem[]): RestockItem | null {
+  const first = items[0];
+  return first && first.days_left !== null && first.days_left <= URGENT_DAYS ? first : null;
 }

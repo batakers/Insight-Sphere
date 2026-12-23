@@ -1,7 +1,9 @@
 """Saran restok dari penjualan toko sendiri (SPEC 4.7, T6-01), dengan angka yang dihitung tangan."""
+import io
 from datetime import datetime, time, timedelta
 
 import pytest
+from openpyxl import load_workbook
 
 from core import clock
 from domains.identity.models import User
@@ -186,3 +188,88 @@ def test_a_stock_manager_only_sees_the_own_branch(shop, login_as):
 
 def test_the_cashier_does_not_see_it(shop, login_as):
     assert login_as("cashier", 1).get(URL).status_code == 403
+
+
+# --- Kirim dari cabang lain ---
+
+
+def test_other_branches_offer_only_what_they_do_not_need(shop, login_as):
+    add_branch(shop.db, 3, name="Matraman")
+    paper = shop.product("KERTAS", [(1, 2, 10), (2, 66, 10), (3, 40, 10)], pack_size=5)
+    shop.sell(paper, 72, days_ago=2)
+    shop.sell(paper, 32, days_ago=2, store_nbr=2)  # butuh 16 + 10, jadi lebih 40
+    shop.sell(paper, 60, days_ago=2, store_nbr=3)  # butuh 30 + 10, jadi pas
+
+    owner = login_as("owner")
+    (row,) = owner.get(URL).json()["items"]
+    assert (row["store_nbr"], row["needed"]) == (1, 44)
+    assert row["other_branches"] == [{"store_nbr": 2, "name": "Rawamangun", "current_stock": 66, "spare": 40}]
+    # Satu cabang yang dibuka tidak menyembunyikan kelebihan cabang lain.
+    assert owner.get(URL, params={"store_nbr": 1}).json()["items"][0]["other_branches"] == row["other_branches"]
+
+
+def test_a_stock_manager_does_not_see_the_stock_of_other_branches(shop, login_as):
+    shop.product("KERTAS", [(1, 0, 10), (2, 500, 10)])
+    (row,) = login_as("inventory_manager", 1).get(URL).json()["items"]
+    assert row["other_branches"] == []
+
+
+# --- Daftar belanja ---
+
+LIST_URL = f"{URL}/shopping-list"
+
+
+def _lines(response):
+    assert response.status_code == 200, response.text
+    return [list(line) for line in load_workbook(io.BytesIO(response.content)).active.values]
+
+
+def test_the_shopping_list_uses_the_chosen_amounts(shop, login_as):
+    paper = shop.product("KERTAS", [(1, 2, 10)], pack_size=5, supplier="PT Sinar")
+    pen = shop.product("PULPEN", [(2, 1, 10)], cost_price=0.0, unit="pcs")
+    formula = shop.product("=1+1", [(1, 0, 10)], supplier="CV Arsip", cost_price=1_000.0)
+    items = [
+        {"product_id": str(product.id), "store_nbr": store_nbr, "quantity": quantity}
+        for product, store_nbr, quantity in ((paper, 1, 45), (pen, 2, 12), (formula, 1, 3))
+    ]
+
+    lines = _lines(login_as("owner").post(LIST_URL, json={"items": items}))
+
+    assert lines == [
+        ["Supplier", "Barang", "SKU", "Cabang", "Jumlah", "Satuan", "Dus", "Harga modal", "Perkiraan biaya"],
+        ["CV Arsip", "=1+1", "=1+1", "Kelapa Gading", 3, "rim", None, 1_000, 3_000],
+        ["PT Sinar", "KERTAS", "KERTAS", "Kelapa Gading", 45, "rim", 9, 41_500, 1_867_500],
+        # Tanpa supplier paling bawah; harga modal yang belum diisi dibiarkan kosong.
+        [None, "PULPEN", "PULPEN", "Rawamangun", 12, "pcs", None, None, None],
+        ["Total", None, None, None, None, None, None, None, 1_870_500],
+    ]
+
+
+def test_an_amount_that_is_not_full_packs_shows_the_fraction(shop, login_as):
+    paper = shop.product("KERTAS", [(1, 2, 10)], pack_size=5)
+    items = [{"product_id": str(paper.id), "store_nbr": 1, "quantity": 12}]
+    assert _lines(login_as("owner").post(LIST_URL, json={"items": items}))[1][6] == 2.4
+
+
+def test_the_shopping_list_stays_inside_the_own_branch(shop, login_as):
+    paper = shop.product("KERTAS", [(1, 2, 10), (2, 2, 10)])
+    line = {"product_id": str(paper.id), "store_nbr": 2, "quantity": 1}
+
+    manager = login_as("inventory_manager", 1)
+    assert manager.post(LIST_URL, json={"items": [line]}).status_code == 403
+    assert manager.post(LIST_URL, json={"items": [{**line, "store_nbr": 1}]}).status_code == 200
+
+
+@pytest.mark.parametrize("change", [{"quantity": 0}, {"quantity": 1_000_001}, {"product_id": "bukan-id"}])
+def test_the_shopping_list_refuses_wrong_lines(shop, login_as, change):
+    paper = shop.product("KERTAS", [(1, 2, 10)])
+    line = {"product_id": str(paper.id), "store_nbr": 1, "quantity": 1}
+    assert login_as("owner").post(LIST_URL, json={"items": [{**line, **change}]}).status_code == 422
+
+
+def test_an_empty_list_or_an_unknown_item_makes_no_file(shop, login_as):
+    owner = login_as("owner")
+    assert owner.post(LIST_URL, json={"items": []}).status_code == 422
+    service = shop.product("LAYANAN", [(1, 0, 10)], is_service=True)
+    line = {"product_id": str(service.id), "store_nbr": 1, "quantity": 1}
+    assert owner.post(LIST_URL, json={"items": [line]}).status_code == 404

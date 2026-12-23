@@ -85,9 +85,10 @@ test("R6 every Beranda string exists in Indonesian and English", () => {
 test("R6 touch targets: every action on Beranda is at least 44 px", () => {
   const ui = read("src/app/lib/beranda-ui.ts");
   assert.match(ui, /outlineButton:\s*\n?\s*"pressable inline-flex min-h-11/);
+  assert.match(read("src/app/lib/restok-ui.ts"), /heroLink:\s*\n?\s*"pressable flex size-11/);
   for (const { name, source } of components) {
     for (const match of source.matchAll(/<(?:Link|a|button)\b[^>]*className=\{([^}]+)\}/g)) {
-      assert.match(match[1], /BERANDA\.outlineButton/, `${name}: action without the 44 px outline button`);
+      assert.match(match[1], /BERANDA\.outlineButton|RESTOK\.heroLink/, `${name}: action without a 44 px button`);
     }
   }
 });

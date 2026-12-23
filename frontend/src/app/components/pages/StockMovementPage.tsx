@@ -60,23 +60,32 @@ interface DemoData {
   branches: StockMatrixBranch[];
 }
 
+/** What the link already knows; the form still asks for the rest. */
+type TransferLink = Pick<MovementForm, "storeNbr" | "toStore" | "quantity">;
+
 /**
- * "Transfer" on an item in Inventaris comes here as `?transfer=<id>`. The form
- * opens once the products are here, and the address goes back to the plain page.
+ * "Transfer" on an item in Inventaris comes here as `?transfer=<id>`, and Saran
+ * restok adds `&dari=&ke=&jumlah=`. The form opens once the products are here,
+ * and the address goes back to the plain page.
  */
-function OpenTransfer({ ready, onOpen }: { ready: boolean; onOpen: (productId: string) => void }) {
+function OpenTransfer({ ready, onOpen }: { ready: boolean; onOpen: (productId: string, link: TransferLink) => void }) {
   const router = useRouter();
   const pathname = usePathname();
-  const productId = useSearchParams().get("transfer");
+  const params = useSearchParams();
+  const productId = params.get("transfer");
   const onOpenRef = useRef(onOpen);
   useEffect(() => {
     onOpenRef.current = onOpen;
   });
   useEffect(() => {
     if (!productId || !ready) return;
-    onOpenRef.current(productId);
+    onOpenRef.current(productId, {
+      storeNbr: Number(params.get("dari")) || null,
+      toStore: Number(params.get("ke")) || null,
+      quantity: params.get("jumlah") ?? "",
+    });
     router.replace(pathname, { scroll: false });
-  }, [productId, ready, router, pathname]);
+  }, [params, productId, ready, router, pathname]);
   return null;
 }
 
@@ -178,9 +187,13 @@ export function StockMovementPage() {
   };
   const initialStore = access.storeScoped ? storeNbr : filter.storeNbr;
   const canRecord = !demo && Boolean(user) && hasBranch;
-  const openTransfer = (productId: string) => {
-    const form: MovementForm = { ...emptyMovementForm(initialStore), kind: "transfer" };
-    setPrefilled(stock.matrix ? pickProduct(form, stock.matrix, productId) : form);
+  const openTransfer = (productId: string, link: TransferLink) => {
+    const form: MovementForm = { ...emptyMovementForm(link.storeNbr ?? initialStore), kind: "transfer" };
+    setPrefilled(
+      stock.matrix
+        ? { ...pickProduct(form, stock.matrix, productId), toStore: link.toStore, quantity: link.quantity }
+        : form,
+    );
     setFormNumber((current) => current + 1);
     setRecording(true);
   };

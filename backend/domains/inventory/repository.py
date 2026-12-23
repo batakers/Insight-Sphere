@@ -421,6 +421,7 @@ def list_stock_to_restock(db: Session, store_nbr: Optional[int] = None):
     """Baris stok barang aktif di cabang aktif, dengan yang dipakai saran restok (SPEC 4.7)."""
     query = (
         db.query(
+            Inventory.id.label("inventory_id"),
             Product.id.label("product_id"),
             Product.sku,
             Product.name,

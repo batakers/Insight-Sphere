@@ -67,14 +67,15 @@ export const BERANDA = {
   /**
    * Phone: one column, "Perlu ditangani" first. Tablet: heatmap across, then
    * "Perlu ditangani" left and chart + top sellers right. Desktop (1280 px+):
-   * heatmap and chart 2/3, the lists 1/3.
+   * heatmap and chart 2/3, the lists 1/3, each column without a gap: the
+   * flexible middle row takes the difference in height.
    */
-  boards: "grid grid-cols-1 items-start gap-3 md:grid-cols-2 md:gap-3.5 xl:grid-cols-3",
+  boards: "grid grid-cols-1 items-start gap-3 md:grid-cols-2 md:gap-3.5 xl:grid-cols-3 xl:grid-rows-[auto_1fr_auto]",
   slotHeat: "order-2 md:order-none md:col-span-2 md:row-start-1 xl:col-start-1 xl:row-start-1",
   slotAttention:
-    "order-1 md:order-none md:col-start-1 md:row-span-2 md:row-start-2 xl:col-start-3 xl:row-span-1 xl:row-start-1",
-  slotHourly: "order-3 md:order-none md:col-start-2 md:row-start-2 xl:col-span-2 xl:col-start-1",
-  slotTop: "order-4 md:order-none md:col-start-2 md:row-start-3 xl:col-start-3 xl:row-start-2",
+    "order-1 md:order-none md:col-start-1 md:row-span-2 md:row-start-2 xl:col-start-3 xl:row-start-1",
+  slotHourly: "order-3 md:order-none md:col-start-2 md:row-start-2 xl:col-span-2 xl:col-start-1 xl:row-span-2",
+  slotTop: "order-4 md:order-none md:col-start-2 md:row-start-3 xl:col-start-3",
 
   /* ---------- Heatmap ---------- */
   heatTable: "w-full min-w-160 border-separate border-spacing-0 text-small",
