@@ -68,7 +68,7 @@ test("semua teks shift.* ada dalam bahasa Indonesia dan Inggris, dan semuanya di
   for (const source of users) {
     for (const match of source.matchAll(/["`](shift\.[a-z_.0-9]+)["`]/g)) used.add(match[1]);
   }
-  for (const key of ["opening", "cash_sales", "petty_income", "petty_expense"]) used.add(`shift.line.${key}`);
+  for (const key of ["opening", "cash_sales", "petty_income", "petty_expense", "cash_refunds"]) used.add(`shift.line.${key}`);
   const cash = read("src/app/lib/shift-cash.ts");
   const failures = cash.slice(cash.indexOf("export type ShiftFailure ="), cash.indexOf("const FAILURE_BY_CODE"));
   for (const match of failures.matchAll(/\| "([a-z_]+)"/g)) used.add(`shift.error.${match[1]}`);

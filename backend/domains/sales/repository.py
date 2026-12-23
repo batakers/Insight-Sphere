@@ -5,9 +5,9 @@ Hanya bertugas ngobrol dengan database. Tidak ada logika bisnis di sini.
 from typing import Iterable, Optional
 from datetime import date, datetime
 from uuid import UUID, uuid4
-from sqlalchemy import String, case, cast, func, or_
+from sqlalchemy import String, case, cast, func, or_, select
 from sqlalchemy.orm import Session, joinedload, selectinload
-from domains.sales.models import DiscountApproval, Transaction, TransactionItem
+from domains.sales.models import DiscountApproval, Refund, RefundItem, Transaction, TransactionItem
 from domains.sales.pricing import PricedSale
 from domains.observability.models import AuditEvent
 from domains.branches.models import Branch
@@ -72,6 +72,44 @@ def history_scope(
     return scope
 
 
+def refund_scope(
+    *,
+    day: Optional[date],
+    processed_by: Optional[UUID],
+    cash_session_id: Optional[UUID],
+    store_nbr: Optional[int] = None,
+) -> list:
+    """Sama seperti `history_scope`, tetapi untuk refund: harinya, pemrosesnya, lacinya, dan cabangnya."""
+    scope = []
+    if day is not None:
+        scope.append(Refund.date == day)
+    if processed_by is not None:
+        scope.append(Refund.processed_by == processed_by)
+    if cash_session_id is not None:
+        scope.append(Refund.cash_session_id == cash_session_id)
+    if store_nbr is not None:
+        scope.append(Refund.store_nbr == store_nbr)
+    return scope
+
+
+def refunded_sales(scope: list):
+    """Filter penjualan yang punya refund di `refund_scope` ini."""
+    return Transaction.id.in_(select(Refund.transaction_id).where(*scope))
+
+
+def count_refunds(db: Session, scope: list) -> dict:
+    """Jumlah penjualan yang di-refund dan total uangnya."""
+    row = (
+        db.query(
+            func.count(func.distinct(Refund.transaction_id)).label("count"),
+            func.coalesce(func.sum(Refund.total_amount), 0).label("amount"),
+        )
+        .filter(*scope)
+        .one()
+    )
+    return dict(row._mapping)
+
+
 def list_history(
     db: Session,
     scope: list,
@@ -102,6 +140,7 @@ def list_history(
             joinedload(Transaction.cashier),
             joinedload(Transaction.branch),
             joinedload(Transaction.discount_approver),
+            selectinload(Transaction.refunds),
         )
         .order_by(
             Transaction.date.desc(), Transaction.time.desc(), Transaction.created_at.desc(), Transaction.id.desc()
@@ -148,19 +187,62 @@ def history_branches(db: Session, scope: list, chosen: Optional[int]) -> list[Br
     )
 
 
-def get_transaction_detail(db: Session, transaction_id: UUID) -> Optional[Transaction]:
-    """Transaksi beserta barang dan nama produknya; produk yang sudah dihapus tetap terbaca."""
-    return (
-        db.query(Transaction)
-        .options(
-            selectinload(Transaction.items).joinedload(TransactionItem.product),
-            joinedload(Transaction.cashier),
-            joinedload(Transaction.branch),
-            joinedload(Transaction.discount_approver),
-        )
-        .filter(Transaction.id == transaction_id)
-        .first()
+def _details(db: Session):
+    """Transaksi beserta barang, nama produk, dan refundnya; produk yang sudah dihapus tetap terbaca."""
+    refunds = selectinload(Transaction.refunds)
+    return db.query(Transaction).options(
+        selectinload(Transaction.items).joinedload(TransactionItem.product),
+        selectinload(Transaction.items).selectinload(TransactionItem.refund_items),
+        joinedload(Transaction.cashier),
+        joinedload(Transaction.branch),
+        joinedload(Transaction.discount_approver),
+        refunds.joinedload(Refund.processor),
+        refunds.joinedload(Refund.approver),
+        refunds.selectinload(Refund.items),
     )
+
+
+def get_transaction_detail(db: Session, transaction_id: UUID) -> Optional[Transaction]:
+    return _details(db).filter(Transaction.id == transaction_id).first()
+
+
+def find_transaction_by_number(db: Session, number: str) -> Optional[Transaction]:
+    """Penjualan dengan nomor struk ini: 8 huruf pertama id, dicari lewat rentang id."""
+    first, last = UUID(number + "0" * 24), UUID(number + "f" * 24)
+    return (
+        _details(db).filter(Transaction.id.between(first, last)).order_by(Transaction.created_at.desc()).first()
+    )
+
+
+# --- Refund ---
+
+
+def lock_transaction_detail(db: Session, transaction_id: UUID) -> Transaction:
+    """Transaksi yang dikunci sampai commit, dibaca ulang supaya refund yang baru tercatat ikut terhitung."""
+    db.query(Transaction.id).filter(Transaction.id == transaction_id).with_for_update().one()
+    return _details(db).filter(Transaction.id == transaction_id).populate_existing().one()
+
+
+def get_refund_by_client_id(db: Session, client_refund_id: str) -> Optional[Refund]:
+    return db.query(Refund).filter(Refund.client_refund_id == client_refund_id).first()
+
+
+def add_refund(db: Session, lines: Iterable, **values) -> Refund:
+    """Simpan refund dan barisnya di sesi ini. Pemanggil yang commit."""
+    refund = Refund(**values)
+    db.add(refund)
+    db.flush()
+    db.add_all(
+        RefundItem(
+            refund_id=refund.id,
+            transaction_item_id=line.item.id,
+            quantity=line.quantity,
+            amount=line.amount,
+            damaged=line.damaged,
+        )
+        for line in lines
+    )
+    return refund
 
 
 def get_store_nbr_by_branch_id(db: Session, branch_id: UUID) -> Optional[int]:
@@ -323,6 +405,7 @@ def create_transaction(
                 discount_amount=line.discount_amount,
                 transaction_discount_amount=line.transaction_discount_amount,
                 subtotal=line.subtotal,
+                unit_cost_at_time=line.unit_cost,
             )
             for line in sale.lines
         ]

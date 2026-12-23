@@ -75,8 +75,8 @@ def test_history_finds_a_number_and_counts_the_day(pg_session: Session) -> None:
     try:
         everything = history.list_history(pg_session, owner, day=DAY)
         assert [item.id for item in everything["items"]] == ids[::-1]
-        assert everything["counts"] == {"all": 2, "cash": 1, "qris": 1, "discount": 0}
-        assert everything["summary"] == {"count": 2, "branches": 1, "revenue": 20_000, "discount": 0}
+        assert everything["counts"] == {"all": 2, "cash": 1, "qris": 1, "discount": 0, "refund": 0}
+        assert everything["summary"] == {"count": 2, "branches": 1, "revenue": 20_000, "discount": 0, "refund": 0}
 
         assert history.list_history(pg_session, owner, day=DAY, query="AB")["total"] == 2
         assert history.list_history(pg_session, owner, day=DAY, query="cd34")["items"][0].id == ids[0]

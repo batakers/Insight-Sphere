@@ -86,6 +86,9 @@ test("jenis: keluar dari staf = pemakaian, keluar dari kasir = penjualan dengan 
   ]);
   assert.deepEqual(kinds.map((row) => row.kind), ["out", "waste", "opname", "sale"]);
   assert.equal(kinds[3].saleCode, "F1DC341A");
+  // Barang yang kembali lewat kasir adalah refund, bukan penjualan (SPEC 4.4).
+  const [back] = buildMovementRows([item({ source: "cashier", movement_type: "IN", quantity: 1 })]);
+  assert.equal(back.kind, "refund");
 });
 
 test("catatan lama: sisa, satuan, dan pencatat yang tidak ada tetap null", () => {

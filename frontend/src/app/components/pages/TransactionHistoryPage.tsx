@@ -3,14 +3,15 @@
 /**
  * Riwayat transaksi (SPEC 7 Tahap 2), on real data only: `GET /transactions/history`
  * for one WIB day or one shift (`?shift=`), filtered and counted by the server, and
- * `GET /transactions/{id}` for the panel. A cashier only gets their own sales.
+ * `GET /transactions/{id}` for the panel. A cashier only gets their own sales,
+ * and the sale of a colleague by its full receipt number to refund it (SPEC 4.4).
  *
  * Waiting for the backend, so not shown (SPEC 4.10):
- * - "Refund" (tab, mark, and button): Tahap 3;
  * - "Antrian" (mark, timeline, and customer): Tahap 4.
  */
 import { Suspense, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/app/context/AuthContext";
 import { usePageOfBranch, useScopedFilter } from "@/app/hooks/useBranchScope";
 import { hasRole, ROLE_SETS } from "@/app/domain/constants";
@@ -21,7 +22,7 @@ import { formatClock, wibDate, wibMinutes } from "@/app/lib/beranda-view";
 import { isDemoDataEnabled } from "@/app/lib/demo-mode";
 import { formatNumber } from "@/app/lib/format";
 import { completedSaleFromDetail } from "@/app/lib/pos-completed-sale";
-import { printReceipt, receiptHtml } from "@/app/lib/print-receipt";
+import { printReceipt, receiptHtml, refundReceiptHtml } from "@/app/lib/print-receipt";
 import { useBreakpoint } from "@/app/lib/responsive";
 import { RIWAYAT } from "@/app/lib/riwayat-ui";
 import {
@@ -36,8 +37,10 @@ import {
 } from "@/app/lib/riwayat-view";
 import { shiftScreen } from "@/app/lib/shift-kas-view";
 import { cn } from "@/app/lib/utils";
+import { transactionService } from "@/app/services/transactionService";
 import type { TransactionDetail } from "@/app/types/pos";
 import { PenggunaPager } from "../pengguna/PenggunaStates";
+import { RefundDialog } from "../riwayat/RefundDialog";
 import { RiwayatHeader } from "../riwayat/RiwayatHeader";
 import { RiwayatList } from "../riwayat/RiwayatList";
 import { RiwayatPanel } from "../riwayat/RiwayatPanel";
@@ -83,6 +86,9 @@ function RiwayatView({ shiftId }: { shiftId: string | null }) {
   // The opened sale stays known while the sheet closes, and on another page of the list.
   const [opened, setOpened] = useState<RiwayatRow | null>(null);
   const [panelOpen, setPanelOpen] = useState(false);
+  // `sale` null: the receipt number is asked first.
+  const [refund, setRefund] = useState<{ sale: TransactionDetail | null } | null>(null);
+  const queryClient = useQueryClient();
 
   const live = useRiwayatData({ day, today, shiftId, selfId, filter, page, enabled: demo || Boolean(user) });
   const { data } = live;
@@ -100,7 +106,7 @@ function RiwayatView({ shiftId }: { shiftId: string | null }) {
       : shiftScreen({ hasData: data != null, isLoading: live.isLoading, isError: live.isError });
   const inDay = data?.counts.all ?? 0;
   const emptyKind = riwayatEmptyKind({ inDay, matching: data?.total ?? 0 }, filter);
-  const hasRows = screen === "data" && inDay > 0;
+  const hasRows = screen === "data" && (inDay > 0 || (data?.counts.refund ?? 0) > 0);
   const narrowed =
     data && hasRows && !live.isPrevious && isNarrowed(filter)
       ? { shown: data.total, total: data.counts[filter.tab] }
@@ -170,6 +176,7 @@ function RiwayatView({ shiftId }: { shiftId: string | null }) {
               onRetry: sold.retry,
               onClose: () => setPanelOpen(false),
               onPrint: reprint,
+              onRefund: mine || demo ? null : (sale) => setRefund({ sale }),
             }
           : null
       }
@@ -190,6 +197,7 @@ function RiwayatView({ shiftId }: { shiftId: string | null }) {
             shift={shiftFacts}
             showDemoChip={demo}
             refreshing={live.isRetrying}
+            onRefund={demo ? null : () => setRefund({ sale: null })}
           />
 
           {live.isError ? (
@@ -239,6 +247,7 @@ function RiwayatView({ shiftId }: { shiftId: string | null }) {
                 <div className="hidden md:block">
                   <RiwayatTable
                     rows={rows}
+                    day={day}
                     mine={mine}
                     selectedId={selectedId}
                     onSelect={openSale}
@@ -246,7 +255,7 @@ function RiwayatView({ shiftId }: { shiftId: string | null }) {
                   />
                 </div>
                 <div className="md:hidden">
-                  <RiwayatList rows={rows} mine={mine} selectedId={selectedId} onSelect={openSale} />
+                  <RiwayatList rows={rows} day={day} mine={mine} selectedId={selectedId} onSelect={openSale} />
                 </div>
                 <PenggunaPager
                   label={t("riwayat.page.label")}
@@ -266,6 +275,21 @@ function RiwayatView({ shiftId }: { shiftId: string | null }) {
       </div>
 
       {docked ? null : panel}
+      {refund ? (
+        <RefundDialog
+          sale={refund.sale}
+          needsApproval={mine}
+          onFind={(number) => transactionService.fetchByNumber(number)}
+          onSubmit={async (sale, request) => {
+            const recorded = await transactionService.createRefund(sale.id, request);
+            // Riwayat, stok, dan laci shift berubah bersamaan.
+            void queryClient.invalidateQueries();
+            return recorded;
+          }}
+          onPrint={(sale, recorded) => printReceipt(refundReceiptHtml(t, lang, sale, recorded, new Date()))}
+          onClose={() => setRefund(null)}
+        />
+      ) : null}
       <span className="sr-only" aria-live="polite">
         {data && hasRows && !emptyKind && !live.isPrevious
           ? t("riwayat.filter.count", { shown: formatNumber(data.total), total: formatNumber(inDay) })

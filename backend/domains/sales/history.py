@@ -1,6 +1,6 @@
 """
 Riwayat dan rincian transaksi (SPEC 4.2). Admin/owner melihat semua penjualan; peran lain
-hanya penjualannya sendiri.
+hanya penjualannya sendiri dan yang refundnya ia proses.
 """
 import re
 from datetime import date
@@ -43,9 +43,18 @@ def list_history(
     # Cabang yang dipilih adalah dasar semua angka (SPEC 4.5), bukan saringan daftar.
     scope = sales_repo.history_scope(day=day, cashier_id=own, cash_session_id=cash_session_id, store_nbr=store_nbr)
 
+    # Refund dihitung di hari refund, oleh yang memprosesnya, jadi penjualannya bisa dari hari lain.
+    refund_scope = sales_repo.refund_scope(
+        day=day, processed_by=own, cash_session_id=cash_session_id, store_nbr=store_nbr
+    )
+    if tab == "refund":
+        listed, cashier_id = [sales_repo.refunded_sales(refund_scope)], None if own is not None else cashier_id
+    else:
+        listed = scope
+
     items, total = sales_repo.list_history(
         db,
-        scope,
+        listed,
         tab=tab,
         number=re.sub(r"[\s#-]", "", query).lower(),
         cashier_id=cashier_id,
@@ -53,6 +62,7 @@ def list_history(
         offset=offset,
     )
     numbers = sales_repo.count_history(db, scope)
+    refunds = sales_repo.count_refunds(db, refund_scope)
     cashiers = [
         {"id": user.id, "name": user.full_name or user.username}
         for user in sales_repo.history_cashiers(db, scope, cashier_id)
@@ -65,12 +75,14 @@ def list_history(
             "cash": numbers["cash"],
             "qris": numbers["qris"],
             "discount": numbers["discounted"],
+            "refund": refunds["count"],
         },
         "summary": {
             "count": numbers["all"],
             "branches": numbers["branches"],
             "revenue": numbers["revenue"],
             "discount": numbers["discount"],
+            "refund": refunds["amount"],
         },
         "cashiers": sorted(cashiers, key=lambda cashier: cashier["name"].casefold()),
         "branches": sales_repo.history_branches(db, everywhere, store_nbr),
@@ -81,6 +93,7 @@ def get_detail(db: Session, transaction_id: UUID, actor: CheckoutActor) -> Trans
     transaction = sales_repo.get_transaction_detail(db, transaction_id)
     if transaction is None:
         raise TransactionNotFoundError("Transaction not found.")
-    if actor.role not in ADMIN_OWNER_ROLES and transaction.cashier_id != actor.user_id:
+    handled = {transaction.cashier_id, *(refund.processed_by for refund in transaction.refunds)}
+    if actor.role not in ADMIN_OWNER_ROLES and actor.user_id not in handled:
         raise TransactionAccessDeniedError("You can only open your own sales.")
     return transaction

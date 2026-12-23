@@ -1,7 +1,9 @@
 """
 Sales Domain Schemas — Kontrak validasi data transaksi.
 """
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator
+from pydantic import (
+    AfterValidator, BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator,
+)
 from typing import Annotated, List, Literal, Optional
 from datetime import date, datetime, time
 from datetime import date as DateValue, time as TimeValue
@@ -168,6 +170,7 @@ class CheckoutResponse(TransactionResponse):
 class TransactionHistoryItem(TransactionResponse):
     cashier_name: str | None = None
     branch_name: str | None = None
+    refunded_amount: float = Field(0, description="Semua refund penjualan ini, di hari apa pun.")
 
 
 class HistoryCounts(BaseModel):
@@ -175,6 +178,7 @@ class HistoryCounts(BaseModel):
     cash: int
     qris: int
     discount: int
+    refund: int = Field(description="Penjualan yang di-refund di hari (atau shift) itu.")
 
 
 class HistorySummary(BaseModel):
@@ -182,6 +186,7 @@ class HistorySummary(BaseModel):
     branches: int
     revenue: float
     discount: float
+    refund: float
 
 
 class CashierChoice(BaseModel):
@@ -194,7 +199,7 @@ class BranchChoice(BaseModel):
     name: str
 
 
-HistoryTab = Literal["all", "cash", "qris", "discount"]
+HistoryTab = Literal["all", "cash", "qris", "discount", "refund"]
 
 
 class TransactionHistoryResponse(BaseModel):
@@ -212,12 +217,75 @@ class TransactionHistoryResponse(BaseModel):
 
 
 class TransactionDetailItem(TransactionItemResponse):
+    id: UUID
     product_name: str
     sku: str
+    refunded_quantity: int
+
+
+# --- Refund (SPEC 4.4) ---
+
+
+class RefundItemCreate(BaseModel):
+    item_id: UUID = Field(..., description="`items[].id` dari rincian transaksi.")
+    quantity: int = Field(..., gt=0, le=MAX_QUANTITY)
+    damaged: bool = Field(False, description="Barang rusak tidak kembali ke stok.")
+
+
+class RefundCreate(BaseModel):
+    """Selain admin dan pemilik wajib membawa username dan PIN atasan. PIN dicek sekali dan tidak disimpan."""
+
+    items: List[RefundItemCreate] = Field(..., min_length=1)
+    reason: Literal["damaged", "wrong_item", "changed_mind", "other"]
+    note: Optional[Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)]] = Field(
+        None, description="Wajib untuk alasan `other`."
+    )
+    total_amount: int = Field(..., ge=0, description="Total yang dilihat atasan; ditolak kalau hitungan server beda.")
+    client_refund_id: Optional[str] = Field(
+        None, max_length=64, description="Id dari browser, supaya kiriman ulang tidak tercatat dua kali."
+    )
+    username: Optional[str] = Field(None, max_length=150)
+    pin: Optional[str] = Field(None, max_length=64)
+
+    @model_validator(mode="after")
+    def check_content(self):
+        if len({item.item_id for item in self.items}) != len(self.items):
+            raise ValueError("each item can appear only once")
+        if self.reason == "other" and not self.note:
+            raise ValueError("a note is required for this reason")
+        return self
+
+
+class RefundItemResponse(BaseModel):
+    product_name: str
+    sku: str
+    quantity: int
+    amount: float
+    damaged: bool
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class RefundResponse(BaseModel):
+    id: UUID
+    date: date
+    time: time
+    total_amount: float
+    payment_method: str
+    reason: str
+    note: str | None = None
+    processed_by_name: str | None = None
+    approved_by_name: str | None = None
+    items: List[RefundItemResponse]
+
+    model_config = ConfigDict(from_attributes=True)
 
 
 class TransactionDetailResponse(TransactionHistoryItem):
     items: List[TransactionDetailItem]
+    refunds: List[RefundResponse]
+    refund_state: Literal["open", "expired", "done"]
+    refund_until: DateValue
 
 
 class DiscountApprovalRequest(BaseModel):

@@ -197,8 +197,8 @@ def test_history_lists_one_day_newest_first_with_names(admin_client, a_day):
 
     assert _ids(body) == [str(a_day[key].id) for key in ("qris", "discount", "first", "old_method")]
     assert body["total"] == 4
-    assert body["counts"] == {"all": 4, "cash": 2, "qris": 1, "discount": 1}
-    assert body["summary"] == {"count": 4, "branches": 2, "revenue": 44_000, "discount": 1_000}
+    assert body["counts"] == {"all": 4, "cash": 2, "qris": 1, "discount": 1, "refund": 0}
+    assert body["summary"] == {"count": 4, "branches": 2, "revenue": 44_000, "discount": 1_000, "refund": 0}
     assert (body["items"][1]["cashier_name"], body["items"][1]["branch_name"]) == ("Bayu", "Cabang 2")
     assert [cashier["name"] for cashier in body["cashiers"]] == ["Ayu", "Bayu"]
     assert body["branches"] == [{"store_nbr": 1, "name": "Cabang 1"}, {"store_nbr": 2, "name": "Cabang 2"}]
@@ -237,7 +237,7 @@ def test_chosen_branch_and_cashier_stay_in_the_choices_on_a_day_without_them(adm
 
     assert body["branches"] == [{"store_nbr": 2, "name": "Cabang 2"}]
     assert [cashier["name"] for cashier in body["cashiers"]] == ["Ayu"]
-    assert body["summary"] == {"count": 0, "branches": 0, "revenue": 0, "discount": 0}
+    assert body["summary"] == {"count": 0, "branches": 0, "revenue": 0, "discount": 0, "refund": 0}
 
 
 @pytest.mark.parametrize("role", ["cashier", "inventory_manager"])

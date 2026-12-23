@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Printer, X } from "lucide-react";
+import { Printer, Undo2, X } from "lucide-react";
 import { Dialog } from "radix-ui";
 import { useTranslation } from "@/app/i18n";
 import { formatClock, formatFactsDate } from "@/app/lib/beranda-view";
@@ -10,7 +10,7 @@ import { RIWAYAT } from "@/app/lib/riwayat-ui";
 import { cashLine, detailLines, discountTag, type RiwayatRow } from "@/app/lib/riwayat-view";
 import { SIZE } from "@/app/lib/spacing";
 import { cn } from "@/app/lib/utils";
-import { branchLabel, cashierLabel } from "../shift-kas/shift-text";
+import { branchLabel, cashierLabel, shortDate } from "../shift-kas/shift-text";
 import type { TransactionDetail } from "@/app/types/pos";
 import { itemDiscountText, methodLabel, percentText } from "./riwayat-text";
 
@@ -24,6 +24,8 @@ export interface RiwayatDetailData {
   onClose: () => void;
   /** Opens the browser's print window; false when the browser blocked it. */
   onPrint: (detail: TransactionDetail) => boolean;
+  /** Admin and owner start a refund here; null for a cashier, who types the receipt number. */
+  onRefund: ((detail: TransactionDetail) => void) | null;
 }
 
 interface RiwayatDetailProps extends RiwayatDetailData {
@@ -41,6 +43,7 @@ export function RiwayatDetail({
   onRetry,
   onClose,
   onPrint,
+  onRefund,
   inDialog,
   titleId,
 }: RiwayatDetailProps) {
@@ -49,6 +52,8 @@ export function RiwayatDetail({
   const cash = cashLine(row);
   const branch = branchLabel(t, { storeNbr: row.storeNbr, name: row.branch });
   const mark = discountTag(row);
+  // The panel's own answer is newer than the row it was opened from.
+  const refunded = detail ? Math.round(detail.refunded_amount) : row.refunded;
   const people = [
     { role: `${t("riwayat.panel.cashier_role")} · ${branch}`, name: cashierLabel(t, row), initial: row.initial },
     ...(mark?.approver
@@ -86,6 +91,11 @@ export function RiwayatDetail({
         <span className={cn(RIWAYAT.chipBase, RIWAYAT.chipGood)}>
           {t("riwayat.panel.paid", { method: methodLabel(t, row) })}
         </span>
+        {refunded > 0 ? (
+          <span className={cn(RIWAYAT.chipBase, RIWAYAT.chipRefund)}>
+            {t("riwayat.tag.refund", { amount: formatRupiah(refunded) })}
+          </span>
+        ) : null}
       </div>
 
       <SoldItems detail={detail} failed={detailFailed} retrying={retrying} onRetry={onRetry} />
@@ -144,12 +154,23 @@ export function RiwayatDetail({
         </ul>
       </div>
 
+      {detail && detail.refunds.length > 0 ? <Refunds refunds={detail.refunds} /> : null}
+
+      {onRefund && detail?.refund_state === "expired" ? (
+        <p className={RIWAYAT.fieldHelp}>{t("refund.error.expired")}</p>
+      ) : null}
       {printBlocked ? (
         <p role="alert" className={cn(RIWAYAT.formError, "m-0")}>
           {t("riwayat.panel.print_blocked")}
         </p>
       ) : null}
       <div className={RIWAYAT.formActions}>
+        {onRefund && detail?.refund_state === "open" ? (
+          <button type="button" onClick={() => onRefund(detail)} className={RIWAYAT.actionButton}>
+            <Undo2 className="size-4" aria-hidden="true" />
+            {t("riwayat.refund")}
+          </button>
+        ) : null}
         <button
           type="button"
           disabled={detail == null}
@@ -163,6 +184,43 @@ export function RiwayatDetail({
         </button>
       </div>
     </>
+  );
+}
+
+/** What came back: when, which goods, how much, why, and who handled it. */
+function Refunds({ refunds }: { refunds: TransactionDetail["refunds"] }) {
+  const { t, lang } = useTranslation();
+  return (
+    <div className="flex flex-col gap-2">
+      <p className={RIWAYAT.boxLabel}>{t("riwayat.refund")}</p>
+      <ul className={RIWAYAT.refunds}>
+        {refunds.map((refund) => {
+          const [hours, minutes] = refund.time.split(":").map(Number);
+          return (
+            <li key={refund.id} className={RIWAYAT.item}>
+              <span className="min-w-0">
+                <span className={RIWAYAT.itemName}>
+                  {refund.items.map((item) => `${formatNumber(item.quantity)} × ${item.product_name}`).join(", ")}
+                </span>
+                <span className={RIWAYAT.itemMeta}>
+                  {[t(`refund.reason.${refund.reason}`), refund.note].filter(Boolean).join(" · ")}
+                </span>
+                <span className={RIWAYAT.itemMeta}>
+                  {shortDate(refund.date, lang)} {formatClock(hours * 60 + minutes, lang)} ·{" "}
+                  {refund.processed_by_name === refund.approved_by_name
+                    ? refund.processed_by_name
+                    : t("riwayat.panel.refund_people", {
+                        name: refund.processed_by_name ?? "—",
+                        approver: refund.approved_by_name ?? "—",
+                      })}
+                </span>
+              </span>
+              <span className={RIWAYAT.sumValue}>{formatRupiah(-refund.total_amount)}</span>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }
 

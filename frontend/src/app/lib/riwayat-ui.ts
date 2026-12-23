@@ -31,4 +31,18 @@ export const RIWAYAT = {
   itemName: "block break-words",
   itemMeta: "block text-caption text-text-secondary tabular-nums",
   itemSkeleton: "block h-9 rounded-lg bg-bg-muted",
+
+  /** Refund mark (board): red, because money went out of the drawer. */
+  tagRefund: "bg-danger-bg text-danger-text",
+  tags: "flex flex-wrap items-center gap-1",
+  chipRefund: "bg-danger-bg text-danger-text",
+  refunds: "m-0 flex list-none flex-col gap-3 p-0",
+
+  /* ---------- Refund dialog ---------- */
+  /** Number between − and +: typed for large orders, such as 120 sheets. */
+  quantityInput:
+    "h-11 w-13 rounded-xl border border-border-input bg-bg-field px-1 text-center text-body font-medium tabular-nums " +
+    "text-text-primary outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring",
+  checkRow: "flex min-h-11 cursor-pointer items-center gap-2.5 self-start pr-2 text-small text-text-strong",
+  checkbox: "size-5 shrink-0 cursor-pointer accent-action-ink",
 } as const;

@@ -25,6 +25,11 @@ export function discountLabel(t: Translate, row: RiwayatRow, withApprover = true
   return withApprover && mark.approver ? t("riwayat.tag.approver", { tag, name: mark.approver }) : tag;
 }
 
+/** "Refund Rp 12.000"; null when nothing was refunded. */
+export function refundLabel(t: Translate, row: Pick<RiwayatRow, "refunded">): string | null {
+  return row.refunded > 0 ? t("riwayat.tag.refund", { amount: formatRupiah(row.refunded) }) : null;
+}
+
 /** "Diskon 15% · −Rp 750" under a discounted item. */
 export function itemDiscountText(t: Translate, discount: { pct: number; amount: number }): string {
   const label = discount.pct > 0

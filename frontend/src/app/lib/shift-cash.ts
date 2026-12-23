@@ -70,9 +70,9 @@ export function countTotal(count: CashCount): number | null {
  * Hasil hitungan
  * -----------------------------------------------------------------------*/
 
-type ShiftMoney = Pick<CashSessionResponse, "opening_balance" | "cash_sales" | "petty_income" | "petty_expense">;
+type ShiftMoney = Pick<CashSessionResponse, "opening_balance" | "cash_sales" | "petty_income" | "petty_expense" | "cash_refunds">;
 
-export type MoneyLineKey = "opening" | "cash_sales" | "petty_income" | "petty_expense";
+export type MoneyLineKey = "opening" | "cash_sales" | "petty_income" | "petty_expense" | "cash_refunds";
 
 export interface MoneyLine {
   key: MoneyLineKey;
@@ -81,7 +81,7 @@ export interface MoneyLine {
 
 /**
  * Dari mana saldo seharusnya datang; jumlah semua baris sama dengan saldo itu.
- * Pemasukan kas kecil hanya tampil kalau ada. Selama server belum memberi
+ * Pemasukan kas kecil dan refund hanya tampil kalau ada. Selama server belum memberi
  * rinciannya (hitung buta), hanya kas awal yang tampil.
  */
 export function moneyLines(shift: ShiftMoney): MoneyLine[] {
@@ -89,6 +89,7 @@ export function moneyLines(shift: ShiftMoney): MoneyLine[] {
   if (shift.cash_sales != null) lines.push({ key: "cash_sales", amount: Math.round(shift.cash_sales) });
   if (shift.petty_income) lines.push({ key: "petty_income", amount: Math.round(shift.petty_income) });
   if (shift.petty_expense != null) lines.push({ key: "petty_expense", amount: -Math.round(shift.petty_expense) || 0 });
+  if (shift.cash_refunds) lines.push({ key: "cash_refunds", amount: -Math.round(shift.cash_refunds) });
   return lines;
 }
 

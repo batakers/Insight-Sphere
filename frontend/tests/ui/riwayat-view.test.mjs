@@ -129,8 +129,8 @@ test("Riwayat: struk cetak ulang memakai angka yang tersimpan di server", () => 
   assert.equal(receipt.method, detail.payment_method);
 });
 
-test("Riwayat: tab; Refund belum ada karena belum ada datanya", () => {
-  assert.deepEqual(RIWAYAT_TABS, ["all", "cash", "qris", "discount"]);
+test("Riwayat: tab sesuai papan, dengan Refund paling akhir", () => {
+  assert.deepEqual(RIWAYAT_TABS, ["all", "cash", "qris", "discount", "refund"]);
 });
 
 test("Riwayat: pencarian, cabang, dan kasir menyempitkan daftar; tab punya jumlah sendiri", () => {

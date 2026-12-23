@@ -49,6 +49,8 @@ export interface RiwayatRow {
   /** Negative when the customer paid too little. */
   change: number | null;
   approver: string | null;
+  /** Every refund of this sale, on whatever day. */
+  refunded: number;
 }
 
 /** Same as `shortTransactionCode` (pos-completed-sale), copied to keep this module free of value imports. */
@@ -85,6 +87,7 @@ export function buildTransactionRows(items: readonly TransactionHistoryItem[]): 
       received: item.cash_received == null ? null : rupiah(item.cash_received),
       change: item.change_amount == null ? null : rupiah(item.change_amount),
       approver: item.discount_approved_by_name?.trim() || null,
+      refunded: rupiah(item.refunded_amount),
     };
   });
 }
@@ -163,9 +166,9 @@ export function discountTag(
  * Tabs, filters, facts
  * -----------------------------------------------------------------------*/
 
-/** The board's "Refund" tab joins in Tahap 3, with the refund API. */
-export type RiwayatTab = "all" | "cash" | "qris" | "discount";
-export const RIWAYAT_TABS: readonly RiwayatTab[] = ["all", "cash", "qris", "discount"];
+/** "refund" lists what was refunded that day, so the sale itself may be from another day. */
+export type RiwayatTab = "all" | "cash" | "qris" | "discount" | "refund";
+export const RIWAYAT_TABS: readonly RiwayatTab[] = ["all", "cash", "qris", "discount", "refund"];
 
 export interface RiwayatFilter {
   tab: RiwayatTab;

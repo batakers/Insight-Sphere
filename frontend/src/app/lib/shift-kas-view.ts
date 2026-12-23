@@ -61,7 +61,7 @@ export interface ShiftRow {
   endMinutes: number | null;
   opening: number;
   /** What `moneyLines` (shift-cash.ts) breaks the expected amount down into. */
-  money: Pick<CashSessionResponse, "opening_balance" | "cash_sales" | "petty_income" | "petty_expense">;
+  money: Pick<CashSessionResponse, "opening_balance" | "cash_sales" | "petty_income" | "petty_expense" | "cash_refunds">;
   /** Paid by QRIS during the shift: never in the drawer. */
   qris: number | null;
   /** Also known while open for admin and owner; a cashier sees it after counting. */
@@ -107,6 +107,7 @@ function toRow(session: CashSessionResponse): ShiftRow {
       cash_sales: session.cash_sales,
       petty_income: session.petty_income,
       petty_expense: session.petty_expense,
+      cash_refunds: session.cash_refunds,
     },
     qris: rupiah(session.qris_sales),
     expected: rupiah(session.expected_closing_balance),

@@ -44,6 +44,7 @@ function demoSession(shift: DemoShift, index: number): CashSessionResponse {
     cash_sales: sales,
     petty_income: 0,
     petty_expense: expense,
+    cash_refunds: 0,
     qris_sales: 380_000,
     expected_closing_balance: shift.closed?.expected ?? shift.opening + sales - expense,
     actual_closing_balance: shift.closed?.counted ?? null,

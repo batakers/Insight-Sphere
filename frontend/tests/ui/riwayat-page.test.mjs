@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import test from "node:test";
 
 // Riwayat transaksi (SPEC 7 Tahap 2): halaman Ritma di atas data asli. Bagian
-// papan yang belum punya API (refund, antrian) disembunyikan (SPEC 4.10). Aturannya diuji di riwayat-view.test.mjs.
+// papan yang belum punya API (antrian) disembunyikan (SPEC 4.10). Refund: refund.test.mjs. Aturannya diuji di riwayat-view.test.mjs.
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 const read = (path) => readFileSync(join(root, path), "utf8");
@@ -40,10 +40,10 @@ test("Riwayat: mockup lama diganti, nama ekspor untuk route tetap", () => {
 
 test("Riwayat: bagian tanpa API disembunyikan dan dicatat di atas halaman", () => {
   // Barang, kembalian, dan cetak ulang struk sudah punya API sejak T2-16 dan T2-17.
-  for (const missing of ["Refund", "Antrian"]) {
+  for (const missing of ["Antrian"]) {
     assert.ok(pageHead.includes(missing), `the page note must mention "${missing}"`);
   }
-  assert.doesNotMatch(components.map((file) => file.source).join("\n"), /riwayat\.[a-z_.]*(?:refund|queue)/);
+  assert.doesNotMatch(components.map((file) => file.source).join("\n"), /riwayat\.[a-z_.]*queue/);
 });
 
 test("Riwayat: rincian barang dan cetak ulang struk memakai jawaban server", () => {
@@ -125,8 +125,8 @@ test("Riwayat: semua teks ada dalam bahasa Indonesia dan Inggris", () => {
   for (const { source } of files) {
     for (const match of source.matchAll(/["`](riwayat\.[a-z_.]+)["`]/g)) used.add(match[1]);
   }
-  for (const tab of ["all", "cash", "qris", "discount"]) used.add(`riwayat.tab.${tab}`);
-  for (const tab of ["cash", "qris", "discount"]) used.add(`riwayat.empty.tab_${tab}`);
+  for (const tab of ["all", "cash", "qris", "discount", "refund"]) used.add(`riwayat.tab.${tab}`);
+  for (const tab of ["cash", "qris", "discount", "refund"]) used.add(`riwayat.empty.tab_${tab}`);
 
   assert.ok(used.size > 30, "expected the components to use riwayat.* keys");
   for (const key of used) {

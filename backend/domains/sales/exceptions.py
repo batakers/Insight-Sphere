@@ -154,6 +154,47 @@ class DiscountApprovalMismatchError(CheckoutError):
     code = "PERSETUJUAN_TIDAK_COCOK"
 
 
+# --- Refund (SPEC 4.4) ---
+
+
+class RefundApprovalRequiredError(CheckoutError):
+    """Refund dari selain admin/owner tanpa username dan PIN atasan."""
+
+    status_code = 403
+    code = "REFUND_BUTUH_PERSETUJUAN"
+
+
+class RefundExpiredError(CheckoutError):
+    status_code = 409
+    code = "REFUND_LEWAT_WAKTU"
+
+
+class RefundItemUnknownError(CheckoutError):
+    code = "BARANG_BUKAN_DARI_TRANSAKSI"
+
+
+class RefundQuantityError(CheckoutError):
+    """Jumlahnya melebihi yang dibeli dan belum kembali."""
+
+    status_code = 409
+    code = "REFUND_MELEBIHI_PEMBELIAN"
+
+
+class RefundTotalMismatchError(CheckoutError):
+    """Totalnya berbeda dari yang dilihat atasan, misalnya karena sebagian baru saja di-refund."""
+
+    status_code = 409
+    code = "REFUND_BERUBAH"
+
+
+class RefundIdReusedError(CheckoutError):
+    status_code = 409
+    code = "REFUND_SUDAH_TERCATAT"
+
+
+# --- PIN atasan, dipakai diskon dan refund ---
+
+
 class ApproverRejectedError(CheckoutError):
     """Username atau PIN atasan salah, atau akunnya nonaktif (sengaja tidak dibedakan)."""
 
@@ -162,7 +203,7 @@ class ApproverRejectedError(CheckoutError):
 
 
 class ApproverNotAllowedError(CheckoutError):
-    """PIN benar, tetapi perannya tidak boleh menyetujui diskon di cabang ini."""
+    """PIN benar, tetapi perannya tidak boleh menyetujui di cabang ini."""
 
     status_code = 403
     code = "PENYETUJU_TIDAK_BERHAK"

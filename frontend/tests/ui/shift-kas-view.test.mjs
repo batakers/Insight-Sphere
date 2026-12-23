@@ -44,6 +44,7 @@ const base = (id, cashier, store, start, opening) => ({
   cash_sales: null,
   petty_income: null,
   petty_expense: null,
+  cash_refunds: null,
   qris_sales: null,
   expected_closing_balance: null,
   actual_closing_balance: null,
@@ -62,6 +63,7 @@ const closed = (id, cashier, store, start, end, opening, expected, actual) => ({
   cash_sales: expected - opening,
   petty_income: 0,
   petty_expense: 0,
+  cash_refunds: 0,
   qris_sales: 0,
   expected_closing_balance: expected,
   actual_closing_balance: actual,
@@ -120,7 +122,7 @@ test("baris: nama, cabang, jam WIB, dan uang dari server", () => {
     endMinutes: 842, // 14.02
     opening: 300_000,
     // Bahan `moneyLines` (shift-cash.test.mjs) untuk rincian di panel.
-    money: { opening_balance: 300_000, cash_sales: 1_000_000, petty_income: 0, petty_expense: 0 },
+    money: { opening_balance: 300_000, cash_sales: 1_000_000, petty_income: 0, petty_expense: 0, cash_refunds: 0 },
     qris: 0,
     expected: 1_300_000,
     counted: 1_255_000,

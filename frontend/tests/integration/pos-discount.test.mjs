@@ -315,8 +315,7 @@ test("a retried payment counts as the same sale only with the same discount, lik
 
 test("the discount dialog asks for a PIN without letting the browser keep it", () => {
   const dialog = read("src/app/components/pos/DiscountDialog.tsx");
-  assert.match(dialog, /<PinField/);
-  assert.match(dialog, /autoComplete="one-time-code"/);
+  assert.match(dialog, /<ApproverFields/, "isian atasan bersama dengan refund (refund.test.mjs)");
   assert.match(dialog, /inputMode="decimal"/);
   assert.doesNotMatch(dialog, /localStorage|sessionStorage/);
   assert.doesNotMatch(read("src/app/hooks/useCartDiscount.ts"), /localStorage|sessionStorage/);

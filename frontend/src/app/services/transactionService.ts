@@ -2,6 +2,8 @@ import { api, toQuery } from "../lib/api";
 import {
   DiscountApprovalRequest,
   DiscountApprovalResponse,
+  RefundRequest,
+  RefundResponse,
   StoreTransactionCreate,
   TransactionCreate,
   TransactionDetail,
@@ -31,7 +33,7 @@ export interface TransactionHistoryQuery {
   /** WIB day; empty with `cash_session_id`: every day of that shift. */
   day?: string;
   cash_session_id?: string;
-  tab: "all" | "cash" | "qris" | "discount";
+  tab: "all" | "cash" | "qris" | "discount" | "refund";
   query?: string;
   store_nbr?: number;
   cashier_id?: string;
@@ -93,5 +95,15 @@ export const transactionService = {
   /** Satu transaksi beserta barangnya. */
   async fetchDetail(id: string): Promise<TransactionDetail> {
     return await api<TransactionDetail>(`/transactions/${id}`);
+  },
+
+  /** Penjualan dengan nomor struk lengkap, juga milik kasir lain di cabang yang sama (untuk refund). */
+  async fetchByNumber(number: string): Promise<TransactionDetail> {
+    return await api<TransactionDetail>(`/transactions/by-number/${number}`);
+  },
+
+  /** @throws {ApiError} Dibaca `classifyRefundError`. */
+  async createRefund(id: string, payload: RefundRequest): Promise<RefundResponse> {
+    return await api<RefundResponse>(`/transactions/${id}/refunds`, { method: "POST", body: payload });
   },
 };

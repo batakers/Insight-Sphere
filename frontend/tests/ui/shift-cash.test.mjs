@@ -57,6 +57,7 @@ const shift = (patch) => ({
   cash_sales: 1_000_000,
   petty_income: 0,
   petty_expense: 45_000,
+  cash_refunds: 0,
   qris_sales: 250_000,
   expected_closing_balance: 1_255_000,
   actual_closing_balance: 1_210_000,
@@ -82,8 +83,14 @@ test("rincian uang: kas awal, penjualan tunai, kas kecil; QRIS tidak ikut", () =
   assert.equal(total, 1_275_000);
 });
 
+test("rincian uang: refund tunai mengurangi laci, dan hanya tampil kalau ada", () => {
+  const lines = moneyLines(shift({ cash_refunds: 20_000 }));
+  assert.deepEqual(lines.at(-1), { key: "cash_refunds", amount: -20_000 });
+  assert.equal(moneyLines(shift()).some((line) => line.key === "cash_refunds"), false);
+});
+
 test("hitung buta: tanpa rincian dari server tidak ada baris selain kas awal", () => {
-  const blind = shift({ cash_sales: null, petty_income: null, petty_expense: null, qris_sales: null });
+  const blind = shift({ cash_sales: null, petty_income: null, petty_expense: null, cash_refunds: null, qris_sales: null });
   assert.deepEqual(moneyLines(blind), [{ key: "opening", amount: 300_000 }]);
 });
 

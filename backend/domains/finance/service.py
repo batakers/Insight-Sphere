@@ -27,9 +27,11 @@ from domains.identity.constants import ADMIN_OWNER_ROLES, ROLE_CASHIER
 from domains.identity.models import User
 
 
-def calculate_expected_balance(opening: float, cash_sales: float, petty_income: float, petty_expense: float) -> float:
+def calculate_expected_balance(
+    opening: float, cash_sales: float, petty_income: float, petty_expense: float, cash_refunds: float
+) -> float:
     """Uang yang seharusnya ada di laci."""
-    return opening + cash_sales + petty_income - petty_expense
+    return opening + cash_sales + petty_income - petty_expense - cash_refunds
 
 
 def detect_fraud_type(difference: float) -> str:
@@ -74,12 +76,14 @@ def _money_in_shift(db: Session, sessions: Iterable[CashSession]) -> dict[UUID, 
         return {}
     sales = finance_repo.sum_sales_by_method(db, ids)
     petty = finance_repo.sum_petty_by_type(db, ids)
+    refunds = finance_repo.sum_refunds(db, ids)
     return {
         session_id: {
             "cash_sales": sales.get((session_id, "CASH"), 0.0),
             "qris_sales": sales.get((session_id, "QRIS"), 0.0),
             "petty_income": petty.get((session_id, "income"), 0.0),
             "petty_expense": petty.get((session_id, "expense"), 0.0),
+            "cash_refunds": refunds.get(session_id, 0.0),
         }
         for session_id in ids
     }
@@ -88,7 +92,8 @@ def _money_in_shift(db: Session, sessions: Iterable[CashSession]) -> dict[UUID, 
 def _expected(session: CashSession, money: dict[str, float]) -> float:
     return round(
         calculate_expected_balance(
-            session.opening_balance, money["cash_sales"], money["petty_income"], money["petty_expense"]
+            session.opening_balance, money["cash_sales"], money["petty_income"], money["petty_expense"],
+            money["cash_refunds"],
         ), 2,
     )
 

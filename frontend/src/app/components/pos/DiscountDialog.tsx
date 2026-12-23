@@ -1,11 +1,9 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Dialog } from "radix-ui";
-import { Loader2, LockKeyhole, X } from "lucide-react";
-import { PinField } from "@/app/components/auth/PinField";
+import { Loader2, X } from "lucide-react";
 import { useTranslation } from "@/app/i18n";
-import { AUTH } from "@/app/lib/auth-screen";
 import { Z } from "@/app/lib/elevation";
 import { formatRupiah } from "@/app/lib/format";
 import { KASIR } from "@/app/lib/kasir-ui";
@@ -23,6 +21,7 @@ import { isValidPin } from "@/app/lib/sign-in";
 import { SIZE } from "@/app/lib/spacing";
 import { cn } from "@/app/lib/utils";
 import type { CartItem } from "@/app/types/pos";
+import { ApproverFields } from "./ApproverFields";
 
 interface DiscountDialogProps {
   items: CartItem[];
@@ -47,8 +46,7 @@ const RETYPE_PIN: ReadonlySet<ApprovalError> = new Set(["rejected", "not_allowed
  * barang, total sebelum dan sesudahnya, lalu username dan PIN atasan.
  *
  * Dipasang halaman hanya selama terbuka, jadi username dan PIN hilang begitu
- * dialog ditutup. Isiannya bukan `<form>` dan PIN-nya bertanda kode sekali
- * pakai, supaya browser kasir tidak menawarkan menyimpan PIN atasan.
+ * dialog ditutup.
  */
 export function DiscountDialog({
   items,
@@ -104,14 +102,6 @@ export function DiscountDialog({
     setSubmitting(false);
     if (RETYPE_PIN.has(failed)) setPin("");
     setError({ kind: failed });
-  };
-
-  // Enter hanya bekerja di kolom atasan. Di kolom persen, Enter bisa datang dari scanner barcode.
-  const onApproverKey = (event: KeyboardEvent<HTMLElement>) => {
-    if (event.key !== "Enter") return;
-    event.preventDefault();
-    if (event.target === usernameRef.current) pinRef.current?.focus();
-    else void submit();
   };
 
   const orderText = t("kasir.discount.order_total", {
@@ -267,48 +257,18 @@ export function DiscountDialog({
             </div>
 
             {needsApproval && (
-              <div
-                role="group"
-                aria-labelledby={`${ids}-approver`}
-                className={KASIR.discount.approver}
-                onKeyDown={onApproverKey}
-              >
-                <h3 id={`${ids}-approver`} className={KASIR.discount.approverTitle}>
-                  <LockKeyhole className={SIZE.iconSm} aria-hidden="true" />
-                  {t("kasir.discount.approver")}
-                </h3>
-                <div>
-                  <label htmlFor={`${ids}-username`} className={AUTH.label}>
-                    {t("kasir.discount.username")}
-                  </label>
-                  <input
-                    ref={usernameRef}
-                    id={`${ids}-username`}
-                    type="text"
-                    autoComplete="off"
-                    autoCapitalize="none"
-                    autoCorrect="off"
-                    spellCheck={false}
-                    enterKeyHint="next"
-                    value={username}
-                    onChange={(event) => setUsername(event.target.value)}
-                    aria-invalid={error?.kind === "not_allowed" || undefined}
-                    aria-describedby={error ? errorId : undefined}
-                    className={AUTH.input}
-                  />
-                </div>
-                <PinField
-                  id={`${ids}-pin`}
-                  label={t("kasir.discount.pin")}
-                  value={pin}
-                  onChange={setPin}
-                  autoComplete="one-time-code"
-                  hint={t("kasir.discount.pin_hint")}
-                  describedBy={error ? errorId : undefined}
-                  invalid={error?.kind === "rejected"}
-                  inputRef={pinRef}
-                />
-              </div>
+              <ApproverFields
+                ids={ids}
+                username={username}
+                onUsername={setUsername}
+                pin={pin}
+                onPin={setPin}
+                invalid={error?.kind === "not_allowed" ? "username" : error?.kind === "rejected" ? "pin" : null}
+                errorId={error ? errorId : undefined}
+                onSubmit={() => void submit()}
+                usernameRef={usernameRef}
+                pinRef={pinRef}
+              />
             )}
           </div>
 

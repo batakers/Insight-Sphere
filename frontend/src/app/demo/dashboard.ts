@@ -127,6 +127,7 @@ const cashSessions: CashSessionResponse[] = Array.from({ length: 12 }, (_, index
     cash_sales: 1_000_000,
     petty_income: 0,
     petty_expense: 0,
+    cash_refunds: 0,
     qris_sales: 380_000,
     counted_at: "2026-12-18T06:05:00Z",
     count_attempts: 1,

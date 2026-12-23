@@ -178,6 +178,17 @@ def lock_active_stock(db: Session, product_id: UUID, store_nbr: int) -> Optional
     )
 
 
+def lock_stock(db: Session, product_id: UUID, store_nbr: int) -> Inventory:
+    """Baris stok yang dikunci sampai commit, juga untuk barang yang sudah dinonaktifkan (refund)."""
+    return (
+        db.query(Inventory)
+        .filter(Inventory.product_id == product_id, Inventory.store_nbr == store_nbr)
+        .populate_existing()
+        .with_for_update()
+        .one()
+    )
+
+
 def deduct_stock_atomic(db: Session, product_id: str, store_nbr: int, quantity: int, expected_version: int) -> bool:
     """
     Mengurangi stok menggunakan Optimistic Locking dalam satu UPDATE.
