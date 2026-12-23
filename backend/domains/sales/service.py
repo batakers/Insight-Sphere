@@ -323,7 +323,8 @@ def _create_authorized_transaction(db: Session, transaction_data: TransactionCre
 
         # Dibuat di sini supaya catatan stok bisa menunjuk ke transaksinya.
         transaction_id = uuid4()
-        for item in transaction_data.items:
+        # Urutan kunci stoknya sama dengan refund dan opname, supaya tidak saling menunggu.
+        for item in sorted(transaction_data.items, key=lambda item: str(item.product_id)):
             deduct_item_stock(
                 db, item, transaction_data.store_nbr, transaction_id=transaction_id, cashier_id=actor.user_id
             )

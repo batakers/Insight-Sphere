@@ -139,15 +139,9 @@ export function movementCounts(summary: readonly StockMovementSummary[]): GerakC
   };
 }
 
-/**
- * Opname gets its page in Tahap 3, so its tab only appears when such records
- * exist. The cashier side is sales with a rare refund, so it is not split.
- */
-export function visibleTabs(source: StockMovementSource, counts: GerakCounts | null, current: GerakTab): GerakTab[] {
-  if (source === "cashier") return [];
-  const tabs: GerakTab[] = ["all", "in", "out", "waste"];
-  if (current === "opname" || (counts?.opname ?? 0) > 0) tabs.push("opname");
-  return tabs;
+/** The cashier side is sales with a rare refund, so it is not split. */
+export function visibleTabs(source: StockMovementSource): readonly GerakTab[] {
+  return source === "cashier" ? [] : ["all", "in", "out", "waste", "opname"];
 }
 
 export interface GerakFacts {
@@ -219,7 +213,7 @@ export function gerakEmptyKind(filter: GerakFilter, counts: GerakCounts, total: 
  * "Catat pergerakan" form
  * -----------------------------------------------------------------------*/
 
-/** What staff can record now; a count belongs to Opname (Tahap 3). */
+/** What staff can record here; a count belongs to Opname (`opname-view.ts`). */
 export type RecordKind = "in" | "out" | "waste";
 export const RECORD_KINDS: readonly RecordKind[] = ["in", "out", "waste"];
 

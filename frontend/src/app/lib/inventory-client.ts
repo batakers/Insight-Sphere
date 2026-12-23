@@ -78,6 +78,8 @@ export interface StockMatrixCell {
   current_stock: number;
   min_stock: number;
   reorder_point: number;
+  /** Goes up with every stock change; a count sheet sends it back. */
+  version: number;
 }
 
 export interface StockMatrixProduct {
@@ -204,6 +206,32 @@ export interface StockMovementRequest {
   client_id: string;
 }
 
+/** `POST /inventory/stock/count`: the counted items of one branch. */
+export interface StockCountRequest {
+  /** Made once per attempt, so sending it again after a lost answer counts once. */
+  client_id: string;
+  store_nbr: number;
+  note: string;
+  items: {
+    product_id: string;
+    quantity: number;
+    /** `version` of the stock when the sheet opened. */
+    version: number;
+  }[];
+}
+
+/** Not saved: the stock changed since the sheet opened. */
+export interface StockCountChanged {
+  product_id: string;
+  current_stock: number;
+  version: number;
+}
+
+export interface StockCountResponse {
+  saved: number;
+  changed: StockCountChanged[];
+}
+
 export interface StockMovementQuery {
   /** WIB day; every day when absent. */
   day?: string;
@@ -263,6 +291,13 @@ export const softDeleteProduct = (id: string) =>
 /** Record stock in, used, broken, or counted. The answer carries the stock that remains. */
 export const recordStockMovement = (data: StockMovementRequest) =>
   api<StockMovementItem>("/inventory/stock/movement", {
+    method: "POST",
+    body: data,
+  });
+
+/** Save a count sheet. Items whose stock changed meanwhile come back in `changed`, unsaved. */
+export const recordStockCount = (data: StockCountRequest) =>
+  api<StockCountResponse>("/inventory/stock/count", {
     method: "POST",
     body: data,
   });
