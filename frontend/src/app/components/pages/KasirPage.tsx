@@ -25,6 +25,7 @@ import { useStoreSettings } from "@/app/hooks/useStoreSettings";
 import { useCurrentShift, useShiftActions } from "@/app/hooks/useShift";
 import { RitmaLogo } from "@/app/components/RitmaLogo";
 import { ProductCard } from "@/app/components/pos/ProductCard";
+import { QueueStrip } from "@/app/components/pos/QueueStrip";
 import type { PaymentDraft } from "@/app/components/pos/CartPanel";
 import { formatClock, wibMinutes } from "@/app/lib/beranda-view";
 import { tillBranch } from "@/app/lib/branch-scope";
@@ -590,6 +591,8 @@ export function KasirPage() {
             />
             <kbd className={KASIR.search.kbd}>F1</kbd>
           </label>
+
+          {storeNbr !== null && <QueueStrip storeNbr={storeNbr} />}
 
           <div role="group" aria-label={t("kasir.mode.label")} className={KASIR.search.modes}>
             {(["goods", "services"] as const).map((value) => (

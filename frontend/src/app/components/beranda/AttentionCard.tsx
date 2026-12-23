@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Check, Clock, TrendingDown, Wallet } from "lucide-react";
+import { Check, Clock, ListTodo, TrendingDown, Wallet } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useTranslation } from "@/app/i18n";
 import { BERANDA } from "@/app/lib/beranda-ui";
@@ -28,11 +28,13 @@ const MISSING_NOTE: Record<AttentionMissing, string> = {
   cash: "beranda.attention.missing_cash",
   cashPartial: "beranda.attention.missing_cash_partial",
   branches: "beranda.attention.missing_branches",
+  queue: "beranda.attention.missing_queue",
 };
 
 const ROW_ICON: Record<AttentionRow["kind"], { icon: LucideIcon; tile: string }> = {
   cash: { icon: Wallet, tile: "bg-danger-bg text-danger-text" },
   quiet: { icon: Clock, tile: "bg-danger-bg text-danger-text" },
+  late: { icon: ListTodo, tile: "bg-danger-bg text-danger-text" },
   low: { icon: TrendingDown, tile: "bg-warning-bg text-warning-text" },
 };
 
@@ -116,6 +118,15 @@ export function AttentionCard({ attention, lang }: AttentionCardProps) {
           aria: t(row.action.kind === "tel" ? "beranda.attention.quiet_call_aria" : "beranda.attention.quiet_view_aria", {
             branch: row.branch,
           }),
+        };
+      case "late":
+        return {
+          title: t("beranda.attention.late", { branch: row.branch }),
+          detail:
+            t("beranda.attention.late_sub", { code: row.code, customer: row.customer, duration: duration(row.minutes) }) +
+            (row.others > 0 ? ` · ${t("beranda.attention.late_others", { count: row.others })}` : ""),
+          label: t("beranda.attention.late_action"),
+          aria: t("beranda.attention.late_aria", { branch: row.branch }),
         };
       case "low":
         return {

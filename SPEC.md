@@ -71,11 +71,11 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 | Login, 2FA, lupa PIN | Jalan | Email sungguhan belum dicoba (T7-04) |
 | Batas percobaan login | Jalan | Aturannya di 4.12 |
 | Profil | Jalan | Foto, waktu ganti PIN, persetujuan hari ini (K-05) |
-| Beranda | Jalan | Baris antrian (T4-03), saran restok (T6-01) |
+| Beranda | Jalan | Saran restok (T6-01) |
 | Kasir: tunai, QRIS, diskon, struk | Jalan | |
 | Buka dan tutup shift | Jalan | |
 | Shift & kas | Jalan | |
-| Riwayat Transaksi | Jalan | Antrian (T4-03) |
+| Riwayat Transaksi | Jalan | |
 | Inventaris: daftar stok | Jalan | Saran restok di panel (T6-01) |
 | Tambah dan ubah barang | Jalan | Foto barang belum bisa diunggah |
 | Pergerakan Stok, termasuk transfer | Jalan | |

@@ -15,6 +15,7 @@ from domains.sales.models import Transaction, TransactionItem
 
 DEFAULT_WORK_MINUTES = 30  # layanan yang biasanya tidak ditunggu
 MAX_DAYS_AHEAD = 60
+PHONE_DAYS = 30
 
 
 @dataclass(frozen=True)
@@ -107,6 +108,13 @@ def move(
         db.rollback()
         raise
     return _response(repository.load(db, order_id))
+
+
+def forget_old_phones(db: Session) -> int:
+    """Hapus nomor HP pelanggan yang lebih dari 30 hari (SPEC 4.8). Nama dan pekerjaannya tetap."""
+    cleared = repository.clear_phones_before(db, clock.today_wib() - timedelta(days=PHONE_DAYS))
+    db.commit()
+    return cleared
 
 
 def cancel_if_refunded(db: Session, sale: Transaction, *, user_id: UUID) -> None:

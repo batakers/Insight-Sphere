@@ -5,9 +5,6 @@
  * for one WIB day or one shift (`?shift=`), filtered and counted by the server, and
  * `GET /transactions/{id}` for the panel. A cashier only gets their own sales,
  * and the sale of a colleague by its full receipt number to refund it (SPEC 4.4).
- *
- * Waiting for the backend, so not shown (SPEC 4.10):
- * - "Antrian" (mark, timeline, and customer): Tahap 4.
  */
 import { Suspense, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";

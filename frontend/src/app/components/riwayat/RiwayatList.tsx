@@ -37,8 +37,13 @@ export function RiwayatList({ rows, day, mine, selectedId, onSelect }: RiwayatRo
               <span className={RIWAYAT.listText}>
                 <span className={cn(RIWAYAT.code, "block")}>{row.code}</span>
                 <span className={RIWAYAT.listMeta}>{meta.join(" · ")}</span>
-                {discount || refund ? (
+                {discount || refund || row.queue ? (
                   <span className={cn(RIWAYAT.tags, "mt-1.5")}>
+                    {row.queue ? (
+                      <span className={cn(RIWAYAT.tag, selected && RIWAYAT.tagSelected)}>
+                        {t("riwayat.tag.queue", { code: row.queue })}
+                      </span>
+                    ) : null}
                     {discount ? <span className={cn(RIWAYAT.tag, selected && RIWAYAT.tagSelected)}>{discount}</span> : null}
                     {refund ? <span className={cn(RIWAYAT.tag, RIWAYAT.tagRefund)}>{refund}</span> : null}
                   </span>

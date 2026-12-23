@@ -53,6 +53,8 @@ export interface RiwayatRow {
   approver: string | null;
   /** Every refund of this sale, on whatever day. */
   refunded: number;
+  /** "A-033" when something in the sale had to be waited for. */
+  queue: string | null;
 }
 
 /** Same as `shortTransactionCode` (pos-completed-sale), copied to keep this module free of value imports. */
@@ -91,6 +93,7 @@ export function buildTransactionRows(items: readonly TransactionHistoryItem[]): 
       change: item.change_amount == null ? null : rupiah(item.change_amount),
       approver: item.discount_approved_by_name?.trim() || null,
       refunded: rupiah(item.refunded_amount),
+      queue: item.queue_code ?? null,
     };
   });
 }

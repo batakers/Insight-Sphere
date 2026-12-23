@@ -10,6 +10,7 @@ import { formatNumber, formatPhoneID, formatRupiah } from "@/app/lib/format";
 import { shortTransactionCode } from "@/app/lib/pos-completed-sale";
 import type { QueueOrder, QueueStatus } from "@/app/lib/queue-client";
 import { SIZE } from "@/app/lib/spacing";
+import { QueueTimeline } from "./QueueTimeline";
 import { useQueueText } from "./useQueueText";
 
 export interface QueueDetailProps {
@@ -30,7 +31,6 @@ export function QueueDetail({ order, now, move, onClose, inDialog, titleId }: Qu
   const late = lateMinutes(order, now);
   const next = nextStatus(order.status);
   const previous = previousStatus(order.status);
-  const open = order.status === "waiting" || order.status === "working";
 
   const handleMove = async (status: QueueStatus) => {
     setBusy(true);
@@ -69,35 +69,7 @@ export function QueueDetail({ order, now, move, onClose, inDialog, titleId }: Qu
         </span>
       </div>
 
-      <ol className={ANTRIAN.timeline} aria-label={t("antrian.timeline")}>
-        {order.events.map((event, index) => (
-          <li key={`${event.status}-${event.at}`} className={ANTRIAN.step}>
-            {open || index < order.events.length - 1 ? <span aria-hidden="true" className={ANTRIAN.stepLine} /> : null}
-            <span
-              aria-hidden="true"
-              className={open && index === order.events.length - 1 ? ANTRIAN.stepDotNow : ANTRIAN.stepDot}
-            />
-            <span className="min-w-0 flex-1">
-              <span className={ANTRIAN.stepHead}>
-                {t(`antrian.event.${event.status}`)}
-                <span className={ANTRIAN.stepTime}>{text.time(event.at)}</span>
-              </span>
-              {event.by ? <span className={ANTRIAN.stepDetail}>{event.by}</span> : null}
-            </span>
-          </li>
-        ))}
-        {open ? (
-          <li className={ANTRIAN.step}>
-            <span aria-hidden="true" className={`${ANTRIAN.stepDot} opacity-30`} />
-            <span className="min-w-0 flex-1">
-              <span className={ANTRIAN.stepHead}>
-                {t("antrian.promised")}
-                <span className={ANTRIAN.stepTime}>± {text.time(order.due_at)}</span>
-              </span>
-            </span>
-          </li>
-        ) : null}
-      </ol>
+      <QueueTimeline ticket={order} now={now} />
 
       <div>
         <p className={ANTRIAN.sectionLabel}>{t("antrian.jobs", { count: order.jobs.length })}</p>

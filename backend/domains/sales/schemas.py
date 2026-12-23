@@ -190,6 +190,7 @@ class TransactionHistoryItem(TransactionResponse):
     cashier_name: str | None = None
     branch_name: str | None = None
     refunded_amount: float = Field(0, description="Semua refund penjualan ini, di hari apa pun.")
+    queue_code: str | None = Field(None, description="Nomor antrian, kalau ada pekerjaan yang ditunggu.")
 
 
 class HistoryCounts(BaseModel):

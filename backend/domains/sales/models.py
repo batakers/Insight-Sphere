@@ -84,6 +84,11 @@ class Transaction(AbstractBase):
         return self.branch.name if self.branch else None
 
     @property
+    def queue_code(self) -> Optional[str]:
+        """Nomor antrian; `queue` ditambahkan `domains/queue/models.py`."""
+        return self.queue.code if self.queue else None
+
+    @property
     def refunded_amount(self) -> float:
         return sum(refund.total_amount for refund in self.refunds)
 

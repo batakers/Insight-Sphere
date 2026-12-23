@@ -23,6 +23,7 @@
 import type { BranchResponse } from "./branch-client";
 import type { BerandaBranchDay, DashboardBerandaResponse, StockSummaryResponse } from "./dashboard-client";
 import type { CashSessionResponse } from "./finance-client";
+import type { QueueOrder } from "./queue-client";
 
 /* -------------------------------------------------------------------------
  * Rules
@@ -77,6 +78,8 @@ export interface BerandaSources {
   cashTruncated?: boolean;
   /** `null` = not loaded or not allowed. */
   stock: StockSummaryResponse | null;
+  /** Queue orders; `null` = not loaded. */
+  queue?: readonly Pick<QueueOrder, "code" | "customer_name" | "store_nbr" | "status" | "due_at">[] | null;
   /**
    * Has the store ever had a transaction? From `GET /transactions/?limit=1`
    * (admin and owner), asked only when the 35-day window is empty.
@@ -226,6 +229,18 @@ export type AttentionRow =
       action: AttentionAction;
     }
   | {
+      /** The order that is latest past its promise, and how many more this branch has. */
+      kind: "late";
+      id: string;
+      storeNbr: number;
+      branch: string;
+      code: string;
+      customer: string;
+      minutes: number;
+      others: number;
+      action: AttentionAction;
+    }
+  | {
       kind: "low";
       id: string;
       storeNbr: number;
@@ -255,8 +270,8 @@ export type AttentionView =
   /** Nothing found, but a source is missing or cut off: do not claim all is well. */
   | { kind: "unknown"; missing: AttentionMissing[] };
 
-/** Sources behind an "unknown" list: cash not loaded, cash list cut off, branches not loaded. */
-export type AttentionMissing = "cash" | "cashPartial" | "branches";
+/** Sources behind an "unknown" list: cash not loaded, cash list cut off, branches or queue not loaded. */
+export type AttentionMissing = "cash" | "cashPartial" | "branches" | "queue";
 
 /**
  * recent: sales in the 35-day window. older: none in the window, older sales
@@ -724,7 +739,33 @@ function buildAttention(
     rows.push(...quiet);
   }
 
-  // (c) Omzet rendah: today below 85 % of usual. A quiet branch already has its row.
+  // (c) Lewat janji: work that is not done after the promised time (SPEC 4.8).
+  const late = new Map<number, Extract<AttentionRow, { kind: "late" }>>();
+  for (const order of sources.queue ?? []) {
+    if (order.status !== "waiting" && order.status !== "working") continue;
+    const minutes = Math.floor((instantMs(beranda.as_of) - instantMs(order.due_at)) / 60_000);
+    if (minutes <= 0) continue;
+    const known = late.get(order.store_nbr);
+    const others = known ? known.others + 1 : 0;
+    if (known && known.minutes >= minutes) {
+      known.others = others;
+      continue;
+    }
+    late.set(order.store_nbr, {
+      kind: "late",
+      id: `late-${order.store_nbr}`,
+      storeNbr: order.store_nbr,
+      branch: names.get(order.store_nbr) ?? String(order.store_nbr),
+      code: order.code,
+      customer: order.customer_name,
+      minutes,
+      others,
+      action: { kind: "link", href: "/antrian" },
+    });
+  }
+  rows.push(...[...late.values()].sort((a, b) => b.minutes - a.minutes || a.storeNbr - b.storeNbr));
+
+  // (d) Omzet rendah: today below 85 % of usual. A quiet branch already has its row.
   if (access.reports) {
     const low: Extract<AttentionRow, { kind: "low" }>[] = [];
     for (const row of branchRows) {
@@ -754,6 +795,7 @@ function buildAttention(
   if (access.cash && sources.cashSessions == null) missing.push("cash");
   else if (access.cash && sources.cashTruncated) missing.push("cashPartial");
   if (sources.branches == null) missing.push("branches");
+  if (sources.queue === null) missing.push("queue");
   return missing.length > 0 ? { kind: "unknown", missing } : { kind: "clear" };
 }
 

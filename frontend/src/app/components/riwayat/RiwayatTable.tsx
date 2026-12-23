@@ -61,8 +61,13 @@ export function RiwayatTable({ rows, day, mine, selectedId, onSelect, compact }:
             const discount = discountLabel(t, row, !compact);
             const refund = refundLabel(t, row);
             const tag =
-              discount || refund ? (
+              discount || refund || row.queue ? (
                 <span className={RIWAYAT.tags}>
+                  {row.queue ? (
+                    <span className={cn(RIWAYAT.tag, selected && RIWAYAT.tagSelected)}>
+                      {t("riwayat.tag.queue", { code: row.queue })}
+                    </span>
+                  ) : null}
                   {discount ? <span className={cn(RIWAYAT.tag, selected && RIWAYAT.tagSelected)}>{discount}</span> : null}
                   {refund ? <span className={cn(RIWAYAT.tag, RIWAYAT.tagRefund)}>{refund}</span> : null}
                 </span>

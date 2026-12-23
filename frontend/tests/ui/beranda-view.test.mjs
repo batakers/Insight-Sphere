@@ -263,6 +263,20 @@ test("R6 needs attention: actions follow the role's pages and the branch phone",
   assert.deepEqual(cashierView.attention.rows.map((row) => row.id), ["quiet-3"]); // telepon tetap boleh
 });
 
+test("T4-03 needs attention: one row per branch with late orders, the latest first", () => {
+  const order = (over) => ({ id: "q", code: "A-031", customer_name: "Bu Wati", store_nbr: 1, status: "working", due_at: "2026-12-18T14:05:00+07:00", ...over });
+  const queue = [
+    order({ id: "q1" }), order({ id: "q2", code: "A-030", due_at: "2026-12-18T13:30:00+07:00", customer_name: "Dodi" }),
+    order({ id: "q3", store_nbr: 2, due_at: "2026-12-18T15:00:00+07:00" }), order({ id: "q4", status: "ready", store_nbr: 2 }),
+  ];
+  const late = build({ queue }).attention.rows.filter((row) => row.kind === "late");
+  assert.deepEqual(late, [{
+    kind: "late", id: "late-1", storeNbr: 1, branch: "Cempaka Putih", code: "A-030", customer: "Dodi", minutes: 60, others: 1,
+    action: { kind: "link", href: "/antrian" },
+  }]);
+  assert.deepEqual(build({ queue: null }).attention.rows.filter((row) => row.kind === "late"), []);
+});
+
 test("R6 header facts: real WIB weekday, time, and open branches only when hours are known", () => {
   const built = build();
   assert.deepEqual(built.openBranches, { open: 10, total: 10 });

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useNow } from "@/app/hooks/useNow";
 import { Printer, Undo2, X } from "lucide-react";
 import { Dialog } from "radix-ui";
 import { useTranslation } from "@/app/i18n";
@@ -12,6 +13,7 @@ import { SIZE } from "@/app/lib/spacing";
 import { cn } from "@/app/lib/utils";
 import { branchLabel, cashierLabel, shortDate } from "../shift-kas/shift-text";
 import type { TransactionDetail } from "@/app/types/pos";
+import { QueueTimeline } from "../antrian/QueueTimeline";
 import { itemDiscountText, methodLabel, percentText } from "./riwayat-text";
 
 export interface RiwayatDetailData {
@@ -49,6 +51,7 @@ export function RiwayatDetail({
 }: RiwayatDetailProps) {
   const { t, lang } = useTranslation();
   const [printBlocked, setPrintBlocked] = useState(false);
+  const now = useNow();
   const cash = cashLine(row);
   const branch = branchLabel(t, { storeNbr: row.storeNbr, name: row.branch });
   const mark = discountTag(row);
@@ -97,6 +100,15 @@ export function RiwayatDetail({
           </span>
         ) : null}
       </div>
+
+      {detail?.queue ? (
+        <div>
+          <p className={`${RIWAYAT.boxLabel} mb-2`}>
+            {t("riwayat.tag.queue", { code: detail.queue.code })} · {detail.queue.customer_name}
+          </p>
+          <QueueTimeline ticket={detail.queue} now={now} />
+        </div>
+      ) : null}
 
       <SoldItems detail={detail} failed={detailFailed} retrying={retrying} onRetry={onRetry} />
 

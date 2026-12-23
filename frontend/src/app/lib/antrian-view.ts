@@ -168,6 +168,17 @@ export function queueColumns(
   return statuses.map((status) => ({ status, orders: shown.filter((order) => order.status === status) }));
 }
 
+const STRIP_SIZE = 8;
+
+/** What the cashier should see first: late, then ready, then the nearest promise. */
+export function stripOrders(orders: readonly QueueOrder[], now: number): QueueOrder[] {
+  const rank = (order: QueueOrder) => (lateMinutes(order, now) !== null ? 0 : order.status === "ready" ? 1 : 2);
+  return orders
+    .filter((order) => order.status !== "taken")
+    .sort((a, b) => rank(a) - rank(b) || Date.parse(a.due_at) - Date.parse(b.due_at))
+    .slice(0, STRIP_SIZE);
+}
+
 export type QueueFailure = "changed" | "not_found" | "forbidden" | "session" | "network" | "server";
 
 /** `status` 0: no answer from the server. */

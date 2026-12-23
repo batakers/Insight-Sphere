@@ -108,6 +108,25 @@ test("Papan: jawaban server yang gagal punya pesannya sendiri", () => {
     ["changed", "not_found", "session", "network", "server"]);
 });
 
+test("Kasir: antrian yang mendesak tampil dulu, paling banyak delapan", () => {
+  const rows = [
+    order({ id: "nanti", status: "waiting", due_at: at("18:00") }), order({ id: "siap", status: "ready" }),
+    order({ id: "lewat", status: "working", due_at: at("14:05") }), order({ id: "diambil", status: "taken" }),
+  ];
+  assert.deepEqual(view.stripOrders(rows, NOW).map((row) => row.id), ["lewat", "siap", "nanti"]);
+  assert.equal(view.stripOrders(Array.from({ length: 12 }, (_, i) => order({ id: String(i) })), NOW).length, 8);
+  assert.match(read("src/app/components/pages/KasirPage.tsx"), /<QueueStrip/);
+});
+
+test("Riwayat: nomor antrian di daftar, dan perjalanannya di panel", async () => {
+  const { buildTransactionRows } = await import("../../src/app/lib/riwayat-view.ts");
+  const sale = { id: "f1dc341a", time: "14:31:00", date: "2026-12-23", cashier_name: null, store_nbr: 1, branch_name: null, payment_method: "CASH",
+    subtotal_amount: 1, promo_amount: 0, discount_pct: 0, discount_amount: 0, total_amount: 1, refunded_amount: 0, queue_code: "A-033" };
+  assert.equal(buildTransactionRows([sale])[0].queue, "A-033");
+  assert.equal(buildTransactionRows([{ ...sale, queue_code: null }])[0].queue, null);
+  assert.match(read("src/app/components/riwayat/RiwayatDetail.tsx"), /<QueueTimeline/);
+});
+
 /* ---------- Layar ---------- */
 
 const files = [
