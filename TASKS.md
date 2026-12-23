@@ -11,7 +11,7 @@ Apa yang sedang dan akan dikerjakan. Aturan bisnis ada di [`SPEC.md`](SPEC.md), 
 
 ## Sekarang
 
-Tahap 2, tinggal T2-27: pemilik melihat semua layar di HP sungguhan. Setelah itu Tahap 3, yang rencananya perlu disetujui dulu. Rencana Tahap 2 disetujui pemilik pada 22 Desember 2026, termasuk semua tugas bertanda (izin).
+Tahap 3. Rencananya disetujui pemilik pada 23 Desember 2026, termasuk semua tugas bertanda (izin). Keputusan untuk Tahap 4 sampai 7 juga sudah dibahas dan tercatat di SPEC, tetapi rencana tiap tahapnya tetap disetujui saat tahap itu mulai.
 
 ## Tahap 2 — Halaman operasional tersambung
 
@@ -63,30 +63,36 @@ Sisa Tahap 1 (shift) ikut di bagian C, karena halaman Shift & kas baru benar set
 ### G. Penutup tahap
 
 - [x] **T2-26** Langkah 1, 2, 3, 4, 6, dan 8 di skenario SPEC bagian 1 dicoba berurutan, dan selisih kasnya Rp 0. ([PR 39](https://github.com/batakers/Insight-Sphere/pull/39))
-- [ ] **T2-27** Semua layar Tahap 1 dan 2 dilihat pemilik di HP sungguhan.
+- [x] **T2-27** Semua layar Tahap 1 dan 2 dilihat pemilik di HP sungguhan.
 - [x] **T2-28** Temuan T2-27: menu HP jadi sidebar geser, Pengaturan memakai gaya Ritma, dan tiga halaman AI disembunyikan dari menu. ([PR 41](https://github.com/batakers/Insight-Sphere/pull/41))
 
 **Selesai kalau:** langkah 1, 2, 3, 4, 6, dan 8 berjalan. Buka shift → jual dengan diskon → cetak struk → tutup shift menghasilkan selisih Rp 0.
 
 ## Tahap 3 — Refund dan stok lanjutan
 
-- [ ] **T3-01** **(izin)** Refund sesuai SPEC 4.4, termasuk hitungan kas shift.
-- [ ] **T3-02** Tab, tanda, dan panel refund di Riwayat Transaksi.
-- [ ] **T3-03** Stock opname di Inventaris dan Pergerakan Stok.
+- [ ] **T3-01** **(izin)** Refund sesuai SPEC 4.4, termasuk stok, hitungan kas shift, dan omzet di Beranda dan Laporan.
+- [ ] **T3-02** Tab, tanda, dan panel refund di Riwayat Transaksi, dan kasir memulai refund lewat nomor struk.
+- [ ] **T3-03** Stock opname dengan lembar hitung di Inventaris dan Pergerakan Stok.
 - [ ] **T3-04** Transfer antar cabang, dengan pratinjau stok kedua cabang sebelum disimpan.
 - [ ] **T3-05** Impor produk dari Excel. Baris yang gagal masuk `dead_letter_queue`.
 - [ ] **T3-06** Ekspor daftar barang dari Inventaris.
+- [ ] **T3-07** Harga modal tersimpan di setiap baris penjualan.
+- [ ] **T3-08** Kolom barcode di barang, form, impor, dan scan di Kasir.
+- [ ] **T3-09** **(izin)** Kasir tidak lagi menerima nilai stok (harga modal) dari `GET /inventory/stock/summary`.
 
 **Selesai kalau:** langkah 5 dan 7 berjalan, dan selisih kas tetap Rp 0 setelah refund tunai.
 
 ## Tahap 4 — Layanan, antrian, dan promo
 
-- [ ] **T4-01** Layanan sebagai produk tanpa stok dengan satuannya, mengikuti daftar harga situs Lisna. Termasuk tab Layanan di Kasir dan Inventaris.
+- [ ] **T4-07** Pengaturan toko dan struk, dikerjakan paling awal: tabel, API, dan tampilannya. Nama toko lalu tampil di struk dan layar masuk.
+- [ ] **T4-01** Layanan sebagai produk tanpa stok dengan satuan dan harga bertingkat, mengikuti daftar harga situs Lisna. Termasuk tab Layanan di Kasir dan Inventaris.
 - [ ] **T4-02** Antrian pekerjaan: dibayar di depan, lalu menunggu → dikerjakan → selesai → diambil.
 - [ ] **T4-03** Antrian di layar lain: chip di Kasir, "Lewat janji" di Beranda, tanda dan linimasa di Riwayat Transaksi.
-- [ ] **T4-04** WhatsApp otomatis lewat Fonnte saat pesanan dibuat dan saat selesai, dengan tombol kirim manual kalau gagal.
+- [ ] **T4-04** WhatsApp otomatis lewat Fonnte saat pesanan dibuat dan saat selesai, dengan tombol kirim manual. Tanpa token, pesan hanya dicatat.
 - [ ] **T4-05** Promo otomatis per produk, kategori, atau layanan, per cabang, dan berjadwal. Kasir menampilkan baris promo.
 - [ ] **T4-06** Porsi layanan dan barang di Laporan.
+- [ ] **T4-08** Struk digital: halaman publik dengan kode acak, QR di layar sukses, dan tombol Kirim WA.
+- [ ] **T4-09** Nomor HP pelanggan antrian terhapus setelah 30 hari.
 
 **Selesai kalau:** langkah 9 berjalan.
 
@@ -96,23 +102,23 @@ Sisa Tahap 1 (shift) ikut di bagian C, karena halaman Shift & kas baru benar set
 - [ ] **T5-02** Hapus skrip migrasi lama di `backend/scripts/`: `alter_db.py`, `migrate_*.py`, `init_db_*.py`.
 - [ ] **T5-03** **(izin)** Hapus kolom lama `transactions.branch_id` dan `cash_sessions.store_id`.
 - [ ] **T5-04** Bersihkan `docker-compose.yml` dari folder yang tidak ada (`mlops`, `SuperMarket Analysis.csv`).
-- [ ] **T5-05** **(izin)** Pindahkan file model AI (sekitar 27 MB) dari git ke Cloudflare R2.
 - [ ] **T5-06** Hapus komponen yang tidak dipakai: `PageHeader`, `KPICards`, `FilterBar`, `Breadcrumbs`, `LowStockAlert`, `UserProfilePage`, `ExportShareModal`, dan modal lama yang sudah diganti.
-- [ ] **T5-07** Data contoh dan akun demo dibuat dengan satu perintah.
-- [ ] **T5-08** Pengaturan toko dan struk (jadwalnya usulan, lihat SPEC bagian 9): tabel, API, dan tampilannya. Nama toko lalu tampil di struk dan layar masuk.
+- [ ] **T5-07** Data contoh dan akun demo dibuat dengan satu perintah, dan kembali ke awal setiap malam lewat GitHub Actions.
 - [ ] **T5-09** Staging online, mengikuti "Deploy staging" di README.
 - [ ] **T5-10** Pemilik memeriksa daftar admin di database staging. Celah pembuatan admin sudah ditutup 21 Des, tetapi akun lama tidak terhapus otomatis.
+- [ ] **T5-11** Tombol masuk demo per peran dan pesan saat server sedang bangun (SPEC 4.14).
+- [ ] **T5-12** Scan barcode lewat kamera HP di Kasir, dicoba di staging karena butuh https.
+- [ ] **T5-13** Hapus variabel backend dari Vercel (`DATABASE_URL`, `SECRET_KEY`, `SMTP_*`, dan lainnya); tampilan tidak memakainya.
 
 **Selesai kalau:** langkah 1–9 berjalan di staging.
 
 ## Tahap 6 — Saran restok dan AI
 
-- [ ] **T6-01** Saran restok sederhana dari penjualan toko sendiri, menggantikan halaman Prediksi Stok. Kartunya tampil di Beranda dan Inventaris.
-- [ ] **T6-02** Batch AI demo berjalan tiap malam di Cloudflare Containers, dan prediksi di staging terisi.
+- [ ] **T6-01** Saran restok sederhana dari penjualan toko sendiri (rumus di SPEC 4.7, dengan isian "isi per dus"), menggantikan halaman Prediksi Stok. Kartunya tampil di Beranda dan Inventaris.
+- [ ] **T6-02** Batch AI demo berjalan tiap malam di GitHub Actions, dan prediksi di staging terisi.
 - [ ] **T6-03** Tampilan prediksi menyebutkan bahwa model demo memakai data supermarket publik.
 - [ ] **T6-04** Penjelasan AI memakai data asli, dan nama faktor model ditulis sebagai kalimat biasa.
 - [ ] **T6-05** MLOps menampilkan status pelatihan yang sebenarnya. Backend menyimpan nama metrik huruf besar, halaman mencari huruf kecil.
-- [ ] **T6-06** Pengaturan AI tersimpan per cabang.
 - [ ] **T6-07** Pembanding akurasi (WAPE) di MLOps, misalnya model sebelumnya (usulan).
 - [ ] **T6-08** Saran restok, Penjelasan AI, dan MLOps kembali tampil di menu dan pencarian Ctrl K.
 
@@ -128,13 +134,14 @@ Sisa Tahap 1 (shift) ikut di bagian C, karena halaman Shift & kas baru benar set
 - [ ] **T7-06** Hosting untuk toko diputuskan dan disiapkan (SPEC bagian 9).
 - [ ] **T7-07** Nama dan logo Ritma dicek di PDKI, dan domainnya dicek.
 - [ ] **T7-08** Model dilatih ulang dari data toko setelah sekitar 6 bulan berjualan.
+- [ ] **T7-09** Satu cabang memakai aplikasi sekitar 2 minggu bersamaan dengan cara lama, lalu angkanya dicocokkan.
 
 ## Kecil, belum dijadwalkan
 
 Diambil kalau halamannya sedang dikerjakan.
 
 - [ ] **K-01** Email baru dikonfirmasi lewat tautan sebelum dipakai untuk Lupa PIN.
-- [ ] **K-02** Laba kotor di Laporan: butuh kolom harga modal di setiap baris penjualan, supaya laba bulan lalu tidak berubah saat harga modal diganti.
+- [ ] **K-02** Laba kotor di Laporan, dari harga modal yang tersimpan di baris penjualan (T3-07).
 - [ ] **K-03** Tab Laba rugi dan Barang rusak di Laporan: baru ada unduhannya, belum ada API untuk tampilan.
 - [ ] **K-04** Batas hari di unduhan Laba rugi dan Barang rusak dipastikan WIB.
 - [ ] **K-05** Profil: foto, waktu terakhir ganti PIN, dan "Persetujuan kamu hari ini". Ketiganya menunggu API.
@@ -145,7 +152,6 @@ Diambil kalau halamannya sedang dikerjakan.
 - [ ] **K-10** Langkah "Undang kasir" di Beranda untuk toko baru. Menunggu jumlah pegawai di API.
 - [ ] **K-11** Kasir yang belum membuka shift langsung diarahkan ke Buka shift setelah masuk (usulan).
 - [ ] **K-12** Laporan punya data contoh di mode demo.
-- [ ] **K-13** **(izin)** Kasir tidak lagi menerima nilai stok (harga modal) dari `GET /inventory/stock/summary`.
 - [ ] **K-14** Cabang yang shift kasnya masih buka tidak bisa dinonaktifkan.
 - [ ] **K-15** Sidebar kasir dan manajer stok menampilkan nama cabang, bukan "Cabang 1".
 - [ ] **K-16** Dua pesan galat backend masih memakai "Anda" (`finance/service.py`, `sales/service.py`).

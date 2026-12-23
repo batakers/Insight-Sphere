@@ -25,7 +25,7 @@ Skenario ini berjalan di staging, dan setiap langkahnya terbukti di database:
 1. Admin membuat cabang baru, lalu mengundang seorang kasir lewat tautan undangan.
 2. Manajer stok menambah produk ATK dan mengisi stok awalnya.
 3. Kasir membuka shift dengan saldo awal.
-4. Kasir menjual beberapa barang ATK, satu di antaranya dengan diskon yang disetujui atasan lewat PIN, lalu mencetak struk 58 mm.
+4. Kasir menjual beberapa barang ATK, satu di antaranya dengan diskon yang disetujui atasan lewat PIN, lalu memberi struk.
 5. Pelanggan mengembalikan satu barang, dan kasir memproses refund dengan persetujuan atasan.
 6. Kasir mencatat satu pengeluaran kas kecil, lalu menutup shift dengan hitung buta. Selisih kas Rp 0.
 7. Manajer stok melakukan stock opname dan mengirim stok ke cabang lain.
@@ -84,7 +84,7 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 | Cabang | Jalan | |
 | Laporan dan unduhan | Jalan | Laba kotor (K-02), tab Laba rugi dan Barang rusak (K-03) |
 | Notifikasi | Jalan | |
-| Pengaturan toko, struk, WhatsApp, AI | Belum ada | Belum ada tabel dan API (bagian 9) |
+| Pengaturan toko, struk, WhatsApp, AI | Belum ada | Toko dan struk di awal Tahap 4 (T4-07) |
 | Refund | Belum ada | Tahap 3 |
 | Layanan, antrian, promo | Belum ada | Tahap 4 |
 | Prediksi Stok | Jalan | Kosong sampai batch AI dijalankan (T6-02); tidak ada di menu sampai Tahap 6 |
@@ -124,6 +124,7 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 - Uang diterima paling banyak total + Rp 1.000.000, supaya barcode yang tidak sengaja di-scan ke kolom uang tidak menghasilkan kembalian yang salah.
 - Uang diterima dan kembalian disimpan untuk penjualan tunai. Kurang dari total berarti kurang bayar; kosong berarti tidak tercatat, dan tidak pernah ditebak.
 - Riwayat transaksi disaring, dihitung, dan dibagi per halaman di server. Admin dan pemilik melihat semua penjualan; yang lain hanya miliknya sendiri. Struk cetak ulang memakai angka yang tersimpan, bukan harga sekarang.
+- Setiap baris penjualan menyimpan harga modal barang saat terjual (T3-07). Nilai kosong berarti harga modalnya belum diisi saat itu.
 
 ### 4.3 Shift dan kas
 
@@ -142,12 +143,16 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 ### 4.4 Refund
 
 - Kasir memulai refund, lalu atasan menyetujui dengan PIN, sama seperti diskon. Admin dan pemilik bisa langsung memproses refund.
-- Refund merujuk ke transaksi asal, bisa sebagian atau semua barang, dan wajib memakai alasan.
+- Kasir memulai refund dengan mengetik nomor transaksi di struk, juga untuk penjualan kasir lain, tetapi hanya di cabangnya. Tanpa nomor itu kasir tidak bisa me-refund. Admin dan pemilik memulainya dari Riwayat Transaksi.
+- Yang boleh menyetujui sama dengan diskon: admin, pemilik, dan manajer stok di cabangnya.
+- Refund merujuk ke transaksi asal, bisa sebagian atau semua barang, dan boleh beberapa kali sampai jumlah yang dibeli habis. Alasannya wajib: rusak, salah barang, tidak jadi, atau lainnya dengan catatan.
 - Refund hanya bisa dilakukan paling lama 7 hari setelah transaksi asal.
 - Jumlah yang dikembalikan tidak boleh melebihi jumlah yang dibeli.
 - Nilainya memakai harga setelah diskon pada transaksi asal.
-- Uang dikembalikan dengan metode bayar asal. Refund tunai diambil dari laci shift yang sedang buka dan masuk hitungan kas shift itu. Refund QRIS hanya dicatat, dan uangnya dikembalikan manual di luar aplikasi.
+- Uang dikembalikan dengan metode bayar asal. Refund tunai diambil dari laci shift orang yang memprosesnya dan masuk hitungan kas shift itu; tanpa shift terbuka, refund tunai ditolak. Refund QRIS hanya dicatat, dan uangnya dikembalikan manual di luar aplikasi.
 - Barang kembali ke stok, kecuali ditandai rusak. Layanan seperti fotokopi tidak punya stok, jadi tidak ada yang dikembalikan ke stok.
+- Refund mengurangi omzet di hari refund dilakukan, bukan di hari penjualannya, jadi laporan yang sudah lewat tidak berubah.
+- Tukar barang dilakukan sebagai refund, lalu penjualan baru.
 
 ### 4.5 Cabang
 
@@ -166,6 +171,10 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 - Pengguna mengisi jumlah tanpa tanda, dan server yang menentukan tambah atau kurang dari jenisnya. Pemakaian dan rusak yang melebihi stok ditolak.
 - Jenisnya: `IN` menambah, `OUT` dan `WASTE` mengurangi, `ADJUSTMENT` menetapkan jumlah baru.
 - Stock opname dicatat sebagai `ADJUSTMENT`. Transfer dicatat sebagai `OUT` dan `IN` dalam satu penyimpanan.
+- Stock opname memakai lembar hitung per cabang dan kategori. Stok menurut sistem disembunyikan sampai jumlahnya diisi, selisihnya diperiksa sebelum disimpan, dan barang yang stoknya berubah selama dihitung harus dihitung ulang.
+- Transfer langsung memindahkan stok saat disimpan. Manajer stok hanya mengirim dari cabangnya sendiri, dan di cabang tujuan ia hanya melihat jumlah stok barang yang dikirim.
+- Impor Excel hanya menambah barang baru. SKU yang sudah ada dan baris yang salah dilaporkan tanpa mengubah apa pun, sedangkan baris yang benar tetap disimpan.
+- Barang boleh punya satu barcode kemasan. Barcode tidak boleh kembar, dan scan mencocokkan barcode lebih dulu, lalu SKU.
 - Status stok satu barang di satu cabang (R8) memakai satu aturan di semua layar dan di backend (`determine_stock_status`, ringkasan stok):
   - habis (`OUT_OF_STOCK`): stok ≤ 0;
   - kritis (`CRITICAL`): stok ≤ minimum (`min_stock`);
@@ -175,7 +184,7 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
   - Cabang tanpa baris stok untuk barang itu tidak punya status ("—").
 - "Stok kritis" di Beranda, angka menu Inventaris, dan Inventaris adalah jumlah baris stok yang habis atau kritis, hanya untuk barang aktif dan cabang aktif yang tidak dihapus. "Stok rendah" di Laporan adalah habis + kritis + pesan ulang dari baris yang sama.
 - Nilai stok = Σ stok × harga modal. Barang yang harga modalnya belum diisi (0) tidak dihitung, dan halaman menulis berapa barang yang dihitung.
-- Tabel stok semua cabang membawa harga modal dan supplier, jadi hanya untuk admin, pemilik, dan manajer stok (cabangnya sendiri). Daftar barang yang dibaca kasir tidak membawa keduanya.
+- Tabel stok semua cabang membawa harga modal dan supplier, jadi hanya untuk admin, pemilik, dan manajer stok (cabangnya sendiri). Daftar barang dan ringkasan stok yang dibaca kasir tidak membawa harga modal, supplier, atau nilai stok.
 - Admin, pemilik, dan manajer stok boleh menambah dan mengubah barang. Manajer stok hanya mengisi stok awal, minimum, dan batas pesan cabangnya sendiri. Menonaktifkan barang hanya untuk admin dan pemilik.
 - Stok awal diisi per cabang dan tersimpan bersama barangnya sebagai catatan `IN` "Stok awal". Cabang yang dikosongkan tidak menjual barang itu. Setelah ada, jumlahnya hanya berubah lewat pergerakan stok.
 - SKU tidak membedakan huruf besar dan kecil, tidak boleh kembar (termasuk dengan barang yang sudah dihapus), dan tidak bisa diubah.
@@ -189,24 +198,36 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
   - **Demo portofolio:** model yang dilatih dari data supermarket publik (Kaggle, Corporación Favorita). Tampilan prediksi harus menyebutkan bahwa datanya bukan data toko.
   - **Toko sungguhan:** saran restok sederhana dari penjualan toko sendiri, misalnya rata-rata 4 minggu terakhir. Model dilatih ulang dari data toko setelah sekitar 6 bulan berjualan.
 - Prediksi berjalan di proses latar belakang, tidak pernah saat kasir menunggu.
-- Batch AI berjalan di Cloudflare Containers, dinyalakan Worker terjadwal setiap malam (paket Workers Paid, sekitar $5 per bulan). File model disimpan di Cloudflare R2, bukan di git. Saran restok sederhana dihitung langsung dari database, tanpa batch.
+- Batch AI berjalan di GitHub Actions setiap malam, dan file modelnya tetap di repo. Saran restok sederhana dihitung langsung dari database, tanpa batch.
+- Saran beli = penjualan 2 minggu (dari rata-rata 4 minggu terakhir) + stok minimum − stok sekarang, dibulatkan ke atas per dus kalau isi per dus diisi.
 - Penjelasan ditulis sebagai kalimat yang bisa dibaca orang awam, bukan hanya angka.
 
 ### 4.8 Layanan dan antrian
 
 - Setiap varian layanan, misalnya "Fotokopi A4 hitam-putih", adalah produk tanpa stok dengan satuannya sendiri (lembar, buku, foto, atau set). Menjual layanan tidak mengurangi stok apa pun.
+- Harga layanan bisa bertingkat menurut jumlah. Tingkat tertinggi yang tercapai berlaku untuk semua jumlah di baris itu.
+- Harga barang dan layanan sama di semua cabang. Layanan bisa dimatikan per cabang.
 - Pemakaian kertas dan tinta dicatat manajer stok lewat pergerakan stok.
 - Pekerjaan yang perlu ditunggu (print, jilid, cetak foto) dibayar di depan, lalu masuk antrian cabang dengan status menunggu → dikerjakan → selesai → diambil.
-- Antrian mencatat nama pelanggan (wajib) dan nomor HP (opsional).
-- Kalau ada nomor HP, WhatsApp otomatis dikirim lewat Fonnte dua kali: saat pesanan dibuat (nomor antrian dan perkiraan selesai) dan saat selesai. Kalau Fonnte gagal, staf bisa mengirim manual lewat tombol. Fonnte memakai nomor WhatsApp biasa, jadi pesan dibatasi pada dua kejadian itu untuk mengurangi risiko nomor diblokir.
+- Setiap layanan punya setelan bawaan "perlu ditunggu", dan kasir bisa mengubahnya untuk satu transaksi.
+- Satu transaksi mendapat satu nomor antrian, walau isinya beberapa pekerjaan. Nomornya mulai lagi setiap hari di tiap cabang.
+- Perkiraan selesai dihitung dari lama kerja bawaan tiap layanan, dan kasir bisa mengubahnya. Pesanan yang tidak diambil lebih dari 7 hari diberi tanda.
+- Semua pegawai di cabang itu boleh mengubah status antrian, dan setiap perubahan mencatat orang dan jamnya. Pembatalan dilakukan lewat refund.
+- Antrian mencatat nama pelanggan (wajib) dan nomor HP (opsional). Nomor HP dihapus setelah 30 hari.
+- Kalau ada nomor HP, WhatsApp otomatis dikirim lewat Fonnte dua kali: saat pesanan dibuat (nomor antrian dan perkiraan selesai) dan saat selesai. Kalau Fonnte gagal, staf bisa mengirim manual lewat tombol. Fonnte memakai nomor WhatsApp biasa, jadi pesan dibatasi pada dua kejadian itu untuk mengurangi risiko nomor diblokir. Satu nomor dipakai untuk semua cabang, dan selama token Fonnte belum diisi, pesan hanya dicatat dan dikirim lewat tombol manual.
+- Promo tidak bertumpuk: hanya potongan terbesar yang dipakai. Kupon dan poin hanya ada di situs Lisna, tidak di kasir.
 
 ### 4.9 Situs Lisna dan perangkat toko
 
-- InsightSphere adalah sumber utama produk, harga, promo, dan stok. Situs `lisna-website` membaca data itu dari InsightSphere. Sambungannya dibuat di tahap akhir, sebelum dipakai toko.
-- Pesanan online (ambil di cabang, bayar lewat Midtrans, kupon, dan poin) tetap diurus di situs. Saat pesanan dibayar, situs mengirim barangnya ke InsightSphere supaya stok berkurang dan penjualannya masuk laporan sebagai saluran Online. Uangnya tidak masuk laci shift.
-- Struk dicetak lewat fitur print di browser ke printer thermal 58 mm.
+- InsightSphere adalah sumber utama produk, harga, promo, dan stok. Situs `lisna-website` membaca data itu dari InsightSphere lewat SKU, sedangkan foto, deskripsi, dan urutan tampil tetap di situs. Situs hanya menampilkan "tersedia" atau "habis", dan barang di bawah stok minimum dianggap habis. Sambungannya dibuat di tahap akhir, sebelum dipakai toko.
+- Pesanan online (ambil di cabang, bayar lewat Midtrans, kupon, dan poin) tetap diurus di situs. Saat pesanan dibayar, situs mengirim barangnya ke InsightSphere supaya stok berkurang dan penjualannya masuk laporan sebagai saluran Online. Uangnya tidak masuk laci shift. Kalau stok kurang, penjualannya tetap diterima dan ditandai seperti penjualan offline. Pembatalan di situs juga dikirim, dan dihitung di hari pembatalannya.
+- Struk utama berbentuk digital: setelah bayar, layar menampilkan kode QR dan tombol Kirim WA yang membuka WhatsApp dengan teks siap kirim. Tautannya memakai kode acak, berlaku 30 hari, dan tidak memuat nama atau nomor pembeli.
+- Tombol cetak struk 58 mm lewat browser tetap ada sebagai pilihan. Cetak langsung ke printer Bluetooth tidak dibuat.
+- Kasir di toko memakai tablet atau HP Android.
 - Undangan pegawai ditampilkan sebagai tautan yang bisa dikirim lewat WhatsApp. Kalau pegawai punya email, undangan juga dikirim lewat Resend. Email baru bisa dikirim setelah domain toko diverifikasi di Resend. Saat ini situs Lisna juga belum punya domain terverifikasi.
 - Kasir harus bisa tetap berjualan saat internet mati sebelum aplikasi dipakai toko. Untuk demo portofolio, fitur ini tidak wajib.
+- Saat offline, kasir hanya bisa menjual (Tunai dan QRIS) di shift yang sudah buka. Masuk, buka shift, tutup shift, diskon, dan refund menunggu internet.
+- Penjualan offline memakai harga saat dijual, dan diberi tanda kalau berbeda dari harga server. Shift baru bisa ditutup setelah semua penjualan di perangkat itu terkirim.
 
 ### 4.10 Kejujuran tampilan
 
@@ -248,7 +269,15 @@ Pindah ke [`DESIGN.md`](DESIGN.md).
 - **Selisih kas** di Beranda adalah jumlah selisih mutlak shift yang ditutup hari ini, jadi kurang dan lebih tidak saling menghapus.
 - **Omzet rendah:** hari ini di bawah 85% dari biasa, dan biasanya minimal Rp 50.000. **Sepi transaksi:** cabang sedang buka dan tidak ada transaksi selama 60 menit atau lebih (usulan).
 - "N hari" di unduhan berarti N tanggal termasuk hari ini, bukan periode kalender.
-- Laba kotor tidak ditampilkan sampai setiap baris penjualan menyimpan harga modalnya sendiri.
+- Laba kotor tidak ditampilkan sampai laporannya dibuat (K-02), dan hanya dihitung dari baris penjualan yang menyimpan harga modalnya sendiri.
+
+### 4.14 Demo
+
+- Demo di internet punya tombol masuk sebagai pemilik, kasir, dan manajer stok tanpa mengetik PIN. Peran admin tidak dibuka.
+- Tombol itu dan pengembalian data hanya jalan di lingkungan demo, yang databasenya terpisah dari toko.
+- Akun demo tidak bisa mengganti PIN, email, atau 2FA.
+- Data demo kembali ke contoh awal setiap malam, dengan tanggal yang mengikuti hari itu.
+- Kalau server sedang bangun dari tidur, halaman masuk mengatakannya.
 
 ## 5. Arsitektur
 
@@ -259,7 +288,7 @@ Pindah ke [`DESIGN.md`](DESIGN.md).
 | Database | PostgreSQL, migrasi dengan Alembic | `backend/alembic/versions/` |
 | Proses latar | Celery dan Redis | `backend/core/celery_app.py` |
 | Model AI | XGBoost, LightGBM, SHAP | `backend/domains/intelligence/` |
-| Batch AI | Cloudflare Containers (dijadwalkan Worker), file model di R2 | Belum dibuat |
+| Batch AI | GitHub Actions terjadwal, file model di repo | Belum dibuat |
 | WhatsApp antrian | Fonnte | Belum dibuat |
 
 Alur permintaan: browser → proxy Next.js (`/api/backend/...`, memasang token dari cookie) → FastAPI → PostgreSQL.
@@ -301,14 +330,14 @@ Daftar endpoint tidak ditulis di sini supaya tidak usang. Lihat `http://localhos
 | Layanan dijual tanpa stok; bahan dicatat lewat pergerakan stok (18 Des 2026) | Resep bahan per layanan rumit dan mudah meleset karena kertas rusak |
 | Pekerjaan antrian dibayar di depan (18 Des 2026) | Uang langsung masuk shift yang sedang buka |
 | Jualan offline wajib sebelum dipakai toko, tidak untuk demo (18 Des 2026) | Internet di 10 cabang pasti sesekali mati |
-| Struk untuk printer thermal 58 mm lewat browser (18 Des 2026) | Printer yang dipakai toko |
+| Struk digital lewat QR dan tombol Kirim WA; cetak 58 mm lewat browser hanya pilihan (23 Des 2026) | Menggantikan keputusan 18 Des. Kasir memakai Android, dan printer Bluetooth murah umumnya tidak bisa dicetak lewat perintah cetak browser. Mengirim struk otomatis lewat Fonnte berisiko membuat nomor diblokir |
 | Saran restok dua lapis: model Favorita untuk demo, data toko sendiri untuk toko (18 Des 2026) | Pola supermarket tidak mewakili toko fotokopi dan ATK |
 | Undangan pegawai lewat tautan dan email Resend (18 Des 2026) | Pegawai toko terbiasa memakai WhatsApp, dan email tetap tersedia |
 | Promo otomatis dengan model yang sama seperti situs Lisna (18 Des 2026) | InsightSphere jadi sumber utama promo, dan toko sudah memakai promo per cabang dan berjadwal |
 | Pesanan online tetap diurus di situs; situs mengirim barang yang terjual ke InsightSphere (18 Des 2026) | Alur pesanan online di situs sudah lengkap, jadi tidak perlu dibangun ulang |
 | Penjualan offline selalu diterima saat sinkron walau stok jadi minus, lalu ditandai (18 Des 2026) | Uangnya sudah diterima, jadi menolak penjualan justru membuat kas tidak cocok |
 | WhatsApp antrian otomatis lewat Fonnte, saat pesanan dibuat dan saat selesai (18 Des 2026) | Rencana pemilik project. Jumlah pesan dibatasi untuk mengurangi risiko nomor diblokir |
-| Batch AI di Cloudflare Containers (18 Des 2026) | Kode Python yang ada bisa dipakai tanpa ditulis ulang, sekitar $5 per bulan, dan tetap bisa dipakai saat toko berjalan |
+| Batch AI di GitHub Actions, dan file model tetap di repo (23 Des 2026) | Menggantikan Cloudflare Containers dan R2. Repo ini publik, jadi gratis, dan kode Python dipakai apa adanya. Jadwalnya berhenti kalau repo 60 hari tanpa aktivitas |
 | Repo acuan adalah `batakers/Insight-Sphere`; repo privat `batakers/InsightSphere` hanya referensi (18 Des 2026) | Repo privat itu versi lama dari Juni 2026 |
 | Redesign seluruh UI/UX sebelum melanjutkan sisa Tahap 1 (18 Des 2026) | Keputusan pemilik project |
 | Aplikasi memakai merek sendiri, bukan merek Lisna; palet lime, hitam arang, dan abu-abu muda (18 Des 2026) | Supaya aplikasinya bisa dijual ke toko lain dengan mereknya sendiri |
@@ -323,6 +352,11 @@ Daftar endpoint tidak ditulis di sini supaya tidak usang. Lihat `http://localhos
 | Dokumen dipisah: SPEC (tujuan dan aturan), TASKS (tugas kecil bernomor), DESIGN (tampilan); laporan kerja hanya di PR (22 Des 2026) | SPEC sudah 21.000 kata dan lebih dari setengahnya laporan kerja, jadi tugas berikutnya sulit dicari |
 | Izin sekali per tahap: setelah rencana satu tahap disetujui, commit, push, PR, dan merge setelah CI lulus berjalan tanpa bertanya lagi (22 Des 2026) | Menunggu izin per PR memperlambat pekerjaan. Tetap berhenti untuk penghapusan data, hak akses, uang, dan keputusan baru |
 | Satu halaman dikerjakan tuntas bersama backend-nya, menggantikan "semua frontend dulu" (22 Des 2026) | Halaman yang menunggu backend harus dibuka dan diuji dua kali |
+| Demo portofolio didahulukan, dan staging tetap di Tahap 5 (23 Des 2026) | Jualan offline, sambungan situs Lisna, dan data asli toko menyusul setelah demo jadi |
+| Refund mengurangi omzet di hari refund (23 Des 2026) | Laporan yang sudah lewat tidak berubah, dan angkanya cocok dengan uang yang keluar dari laci hari itu |
+| Kasir me-refund penjualan kasir lain di cabangnya lewat nomor struk; tanpa struk tidak bisa refund (23 Des 2026) | Pembeli bisa datang saat kasirnya sudah berganti, tanpa membuka semua transaksi cabang ke kasir |
+| Harga sama di semua cabang, dan harga layanan bertingkat menurut jumlah (23 Des 2026) | Sama dengan model di situs Lisna. Beda harga sementara bisa lewat promo per cabang |
+| Toko mulai dari satu cabang (23 Des 2026) | Angkanya dicocokkan sekitar 2 minggu dengan cara lama sebelum cabang lain ikut |
 
 ## 7. Urutan kerja
 
@@ -331,10 +365,10 @@ Daftar tugas ada di [`TASKS.md`](TASKS.md). Satu tahap dikerjakan setelah tahap 
 | Tahap | Isi | Selesai kalau (langkah di bagian 1) | Status |
 |---|---|---|---|
 | 0 | Fondasi | Repo siap dikerjakan | Selesai |
-| 1 | Kasir benar | Buka shift → jual dengan diskon → struk → tutup shift, selisih Rp 0 | Tersisa shift, dikerjakan di Tahap 2 |
+| 1 | Kasir benar | Buka shift → jual dengan diskon → struk → tutup shift, selisih Rp 0 | Selesai |
 | 1R | Redesign Ritma (R1–R9) | Tampilan baru terpasang di halaman yang sudah tersambung | Selesai |
-| 2 | Halaman operasional tersambung | Langkah 1, 2, 3, 4, 6, dan 8 | Berjalan |
-| 3 | Refund dan stok lanjutan | Langkah 5 dan 7, selisih kas tetap Rp 0 | |
+| 2 | Halaman operasional tersambung | Langkah 1, 2, 3, 4, 6, dan 8 | Selesai |
+| 3 | Refund dan stok lanjutan | Langkah 5 dan 7, selisih kas tetap Rp 0 | Berjalan |
 | 4 | Layanan, antrian, dan promo | Langkah 9 | |
 | 5 | Rapikan repo dan staging | Langkah 1–9 di staging | |
 | 6 | Saran restok dan AI | Langkah 10 | |
@@ -353,9 +387,8 @@ Test yang hanya memeriksa isi dokumen atau teks kode tidak cukup sebagai bukti.
 
 | Pertanyaan | Dibutuhkan sebelum | Usulan |
 |---|---|---|
-| Kapan Pengaturan (toko dan struk, WhatsApp, notifikasi) mendapat tabel dan API? | Setelah Tahap 2 | PR sendiri setelah Tahap 2, karena struk dan WhatsApp sudah dipakai sejak Tahap 1 dan 4 |
 | Apakah sudah ada data di database staging? | Tahap 5 | Dicek sendiri tanpa mengubah apa pun. Kalau ada, jalankan pengecekan di lampiran dulu |
-| Hosting apa yang dipakai saat toko memakai aplikasi? Paket gratis Render tertidur kalau tidak dipakai. | Tahap 7 | Diputuskan saat persiapan toko |
+| Hosting apa yang dipakai saat toko memakai aplikasi? Paket gratis Render tertidur kalau tidak dipakai. | Tahap 7 | Layanan yang sama dengan paket berbayar, terpisah dari demo, dan dicadangkan setiap hari |
 | Domain apa yang dipakai untuk email toko? | Tahap 7 | Sama dengan domain situs Lisna kalau nanti sudah ada |
 
 ## Lampiran — Cek data sebelum migrasi cabang
