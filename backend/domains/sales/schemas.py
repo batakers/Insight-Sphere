@@ -9,6 +9,8 @@ from datetime import date, datetime, time
 from datetime import date as DateValue, time as TimeValue
 from uuid import UUID
 
+from domains.queue.schemas import QueueRequest, QueueTicket
+
 
 def _at_most_two_decimals(value: float) -> float:
     if round(value, 2) != value:
@@ -53,6 +55,7 @@ class TransactionItemCreate(DiscountedItem):
         description="Harga yang dilihat kasir. Hanya informasi: server memakai harga dari tabel products.",
     )
     version_at_transaction: int = Field(..., description="Versi stok yang dilihat kasir; 0 untuk layanan.")
+    queued: bool = Field(False, description="Layanan yang ditunggu pelanggan; masuk antrian (SPEC 4.8).")
 
     model_config = ConfigDict(
         json_schema_extra={
@@ -112,7 +115,14 @@ class TransactionCreate(BaseModel):
         allow_inf_nan=False,
         description="Potongan promo yang dilihat kasir; beda dengan hitungan server berarti 409 `PROMO_BERUBAH`.",
     )
+    queue: Optional[QueueRequest] = Field(None, description="Wajib kalau ada `items[].queued`.")
     items: List[TransactionItemCreate] = Field(..., min_length=1)
+
+    @model_validator(mode="after")
+    def check_queue(self):
+        if (self.queue is not None) != any(item.queued for item in self.items):
+            raise ValueError("queue and queued items belong together")
+        return self
 
     model_config = ConfigDict(
         json_schema_extra={
@@ -173,6 +183,7 @@ class TransactionItemResponse(BaseModel):
 class CheckoutResponse(TransactionResponse):
     """Respons POST /transactions/: transaksi + barang yang tercatat (harga dari server)."""
     items: List[TransactionItemResponse]
+    queue: Optional[QueueTicket] = None
 
 
 class TransactionHistoryItem(TransactionResponse):
@@ -295,6 +306,7 @@ class TransactionDetailResponse(TransactionHistoryItem):
     refunds: List[RefundResponse]
     refund_state: Literal["open", "expired", "done"]
     refund_until: DateValue
+    queue: Optional[QueueTicket] = None
 
 
 class DiscountApprovalRequest(BaseModel):

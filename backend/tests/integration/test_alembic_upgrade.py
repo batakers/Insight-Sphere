@@ -34,7 +34,7 @@ TEST_DB_NAME = os.environ.get(
 # Discounts with supervisor approval, on top of R9 `d9e8f7a6b5c4` (session version,
 # TOTP step, lower(email)) and PR #23's login index revision `b8c9d0e1f2a3`.
 # Then T2-01: source and stock left on every stock movement.
-HEAD_REVISION = "b1c2d3e4f5a6"
+HEAD_REVISION = "c2d3e4f5a6b7"
 LOGIN_INDEX_REVISION = "b8c9d0e1f2a3"
 PRE_LOGIN_INDEX_REVISION = "a7b8c9d0e1f2"
 PRE_BRANCH_IDENTITY_REVISION = "e5f6a7b8c9d0"

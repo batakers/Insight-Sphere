@@ -1,0 +1,121 @@
+"""Antrian pekerjaan (SPEC 4.8). Dibuat bersama penjualannya, lalu maju satu langkah demi satu langkah."""
+from dataclasses import dataclass
+from datetime import datetime, time, timedelta, timezone
+from typing import Iterable, Optional
+from uuid import UUID
+
+from sqlalchemy.orm import Session
+
+from core import clock
+from domains.queue import repository
+from domains.queue.exceptions import QueueChangedError, QueueInvalidError, QueueNotFoundError, QueueStepError
+from domains.queue.models import CANCELLED, STEPS, TAKEN, QueueOrder
+from domains.queue.schemas import QueueBoardResponse, QueueMove, QueueOrderResponse, QueueRequest
+from domains.sales.models import Transaction, TransactionItem
+
+DEFAULT_WORK_MINUTES = 30  # layanan yang biasanya tidak ditunggu
+MAX_DAYS_AHEAD = 60
+
+
+@dataclass(frozen=True)
+class QueuePlan:
+    """Antrian yang akan dibuat bersama penjualan; `product_ids` baris yang dikerjakan."""
+
+    request: QueueRequest
+    product_ids: frozenset[UUID]
+    entered_at: datetime
+    due_at: datetime
+
+
+def _utc(value: datetime) -> datetime:
+    return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value.astimezone(timezone.utc)
+
+
+def plan(
+    request: Optional[QueueRequest], queued: dict[UUID, Optional[int]], service_ids: set[UUID], sold_at: datetime
+) -> Optional[QueuePlan]:
+    """`queued`: barang yang ditunggu dan lama kerjanya. None kalau tidak ada yang ditunggu."""
+    if request is None:
+        return None
+    if not set(queued) <= service_ids:
+        raise QueueInvalidError("Only services can wait in the queue.")
+    minutes = max(value or DEFAULT_WORK_MINUTES for value in queued.values())
+    due_at = request.due_at or sold_at + timedelta(minutes=minutes)
+    if not sold_at <= due_at <= sold_at + timedelta(days=MAX_DAYS_AHEAD):
+        raise QueueInvalidError("The promised time is not possible.")
+    return QueuePlan(request, frozenset(queued), entered_at=_utc(sold_at), due_at=_utc(due_at))
+
+
+def open_order(db: Session, sale: Transaction, items: Iterable[TransactionItem], queue: QueuePlan) -> None:
+    """Dipanggil di dalam penyimpanan penjualan; yang memanggil yang menyimpan."""
+    repository.add_order(
+        db,
+        [item for item in items if item.product_id in queue.product_ids],
+        at=queue.entered_at,
+        user_id=sale.cashier_id,
+        transaction_id=sale.id,
+        store_nbr=sale.store_nbr,
+        day=sale.date,
+        number=repository.next_number(db, sale.store_nbr, sale.date),
+        customer_name=queue.request.customer_name,
+        customer_phone=queue.request.customer_phone,
+        due_at=queue.due_at,
+    )
+
+
+def _response(order: QueueOrder) -> QueueOrderResponse:
+    return QueueOrderResponse(
+        **{name: getattr(order, name) for name in (
+            "id", "transaction_id", "code", "status", "customer_name", "customer_phone", "due_at", "events",
+            "store_nbr", "branch_name", "total_amount", "payment_method",
+        )},
+        day=order.day.isoformat(),
+        jobs=[job for job in order.jobs if job.quantity > 0],
+    )
+
+
+def get_board(db: Session, store_nbr: Optional[int]) -> QueueBoardResponse:
+    today = clock.today_wib()
+    start_of_day = _utc(datetime.combine(today, time.min, clock.WIB))
+    times = repository.list_day_times(db, store_nbr, today)
+    finished = [(_utc(end) - _utc(start)).total_seconds() / 60 for start, end in times if end is not None]
+    return QueueBoardResponse(
+        items=[_response(order) for order in repository.list_board(db, store_nbr, start_of_day)],
+        today_count=len(times),
+        average_minutes=round(sum(finished) / len(finished)) if finished else None,
+    )
+
+
+def move(
+    db: Session, order_id: UUID, request: QueueMove, *, user_id: UUID, store_nbr: Optional[int]
+) -> QueueOrderResponse:
+    """Maju atau mundur satu langkah. `store_nbr`: cabang pengguna; None untuk admin dan pemilik."""
+    try:
+        order = repository.find_for_update(db, order_id)
+        if order is None or (store_nbr is not None and order.store_nbr != store_nbr):
+            raise QueueNotFoundError("Queue order not found.")
+        if CANCELLED in (request.current, request.status) or abs(
+            STEPS.index(request.status) - STEPS.index(request.current)
+        ) != 1:
+            raise QueueStepError("The status moves one step at a time.")
+        if order.status != request.current:
+            raise QueueChangedError("Someone else already changed this order.", status=order.status)
+        order.status = request.status
+        repository.add_event(db, order, at=_utc(clock.now_wib()), user_id=user_id)
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    return _response(repository.load(db, order_id))
+
+
+def cancel_if_refunded(db: Session, sale: Transaction, *, user_id: UUID) -> None:
+    """Batalkan antriannya kalau semua pekerjaannya sudah di-refund. Yang memanggil yang menyimpan."""
+    order = repository.find_by_transaction_for_update(db, sale.id)
+    if order is None or order.status in (TAKEN, CANCELLED):
+        return
+    db.flush()
+    db.expire_all()
+    if all(job.quantity == 0 for job in order.jobs):
+        order.status = CANCELLED
+        repository.add_event(db, order, at=_utc(clock.now_wib()), user_id=user_id)

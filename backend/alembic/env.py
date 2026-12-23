@@ -28,6 +28,7 @@ from domains.branches import models as _branches  # noqa: F401
 from domains.settings import models as _settings  # noqa: F401
 from domains.services import models as _services  # noqa: F401
 from domains.promos import models as _promos  # noqa: F401
+from domains.queue import models as _queue  # noqa: F401
 
 # 4. Set target metadata
 target_metadata = Base.metadata

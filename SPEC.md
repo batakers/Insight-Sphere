@@ -48,8 +48,8 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 
 | Peran | Kode | Kebutuhan utama | Halaman |
 |---|---|---|---|
-| Kasir | `cashier` | Melayani cepat dan menutup shift dengan benar | Dashboard, Kasir, Riwayat Transaksi dan Shift & kas (miliknya sendiri), Pengaturan |
-| Manajer stok | `inventory_manager` | Stok akurat di cabangnya | Dashboard, Inventaris, Pergerakan Stok, Prediksi Stok, Laporan, Pengaturan |
+| Kasir | `cashier` | Melayani cepat dan menutup shift dengan benar | Dashboard, Kasir, Riwayat Transaksi dan Shift & kas (miliknya sendiri), Antrian, Pengaturan |
+| Manajer stok | `inventory_manager` | Stok akurat di cabangnya | Dashboard, Antrian, Inventaris, Pergerakan Stok, Prediksi Stok, Laporan, Pengaturan |
 | Pemilik | `owner` | Melihat performa semua cabang | Semua, kecuali MLOps dan Manajemen Pengguna |
 | Admin | `admin` | Mengelola pengguna, cabang, dan sistem | Semua |
 
@@ -75,7 +75,7 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 | Kasir: tunai, QRIS, diskon, struk | Jalan | |
 | Buka dan tutup shift | Jalan | |
 | Shift & kas | Jalan | |
-| Riwayat Transaksi | Jalan | Antrian (Tahap 4) |
+| Riwayat Transaksi | Jalan | Antrian (T4-03) |
 | Inventaris: daftar stok | Jalan | Saran restok di panel (T6-01) |
 | Tambah dan ubah barang | Jalan | Foto barang belum bisa diunggah |
 | Pergerakan Stok, termasuk transfer | Jalan | |
@@ -91,7 +91,7 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 | Refund | Jalan | |
 | Layanan | Jalan | |
 | Promo | Jalan | |
-| Antrian | Belum ada | Tahap 4 |
+| Antrian | Jalan | WhatsApp (T4-04) |
 | Prediksi Stok | Jalan | Kosong sampai batch AI dijalankan (T6-02); tidak ada di menu sampai Tahap 6 |
 | Penjelasan AI, MLOps | Mockup | Tahap 6; tidak ada di menu sampai saat itu |
 | Penjualan saat offline | Belum ada | API sinkronisasi ada, kasir belum memakainya (T7-01) |
@@ -223,6 +223,7 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 - Pemakaian kertas dan tinta dicatat manajer stok lewat pergerakan stok.
 - Pekerjaan yang perlu ditunggu (print, jilid, cetak foto) dibayar di depan, lalu masuk antrian cabang dengan status menunggu → dikerjakan → selesai → diambil.
 - Setiap layanan punya setelan bawaan "perlu ditunggu", dan kasir bisa mengubahnya untuk satu transaksi.
+- Status maju atau mundur satu langkah. Kalau orang lain sudah lebih dulu mengubahnya, perubahan ditolak dan layar menampilkan status terbaru.
 - Satu transaksi mendapat satu nomor antrian, walau isinya beberapa pekerjaan. Nomornya mulai lagi setiap hari di tiap cabang.
 - Perkiraan selesai dihitung dari lama kerja bawaan tiap layanan, memakai pekerjaan yang paling lama, dan kasir bisa mengubahnya. Pesanan yang tidak diambil lebih dari 7 hari diberi tanda.
 - Semua pegawai di cabang itu boleh mengubah status antrian, dan setiap perubahan mencatat orang dan jamnya. Pembatalan dilakukan lewat refund: antrian batal kalau semua pekerjaannya di-refund.
@@ -324,6 +325,7 @@ Alur permintaan: browser → proxy Next.js (`/api/backend/...`, memasang token d
 | `finance` | `cash_sessions`, `petty_cash_transactions` |
 | `services` | `service_price_tiers`, `service_off_branches`; layanannya sendiri baris `products` dengan `is_service` |
 | `promos` | `promos`, `promo_targets`, `promo_branches` |
+| `queue` | `queue_orders`, `queue_jobs`, `queue_events` |
 | `settings` | `store_settings` |
 | `reporting`, `notification` | `report_exports`, `notifications` |
 | `observability` | `audit_events`, `etl_job_logs`, `dead_letter_queue` |

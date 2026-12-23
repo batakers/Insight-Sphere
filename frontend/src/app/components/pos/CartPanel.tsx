@@ -22,7 +22,9 @@ import {
 import { SIZE } from "@/app/lib/spacing";
 import { cn } from "@/app/lib/utils";
 import type { CartItem, CartSummary, Product } from "@/app/types/pos";
+import type { QueueDraft, QueueErrors } from "@/app/lib/antrian-view";
 import { QuantityField } from "./QuantityField";
+import { QueueFields } from "./QueueFields";
 
 interface HeldCart {
   items: CartItem[];
@@ -35,6 +37,7 @@ interface CartController {
   addItem: (product: Product) => void;
   removeItem: (productId: string) => void;
   setQuantity: (productId: string, quantity: number) => void;
+  setWaiting: (productId: string, waiting: boolean) => void;
   deleteItem: (productId: string) => void;
   clearCart: () => void;
   summary: CartSummary;
@@ -82,6 +85,14 @@ interface CartPanelProps {
   focusCashSignal: number;
   /** Tampilkan "Kurang Rp …" walau kolom uang masih kosong. */
   showCashHint: boolean;
+  /** Isian antrian, kalau ada pekerjaan yang ditunggu di pesanan ini. */
+  queue: {
+    draft: QueueDraft;
+    onChange: (draft: QueueDraft) => void;
+    minutes: number;
+    errors: QueueErrors;
+    focusSignal: number;
+  } | null;
   /** "aside": kolom kanan desktop; "sheet": lembar bawah di HP dan tablet. */
   variant: "aside" | "sheet";
 }
@@ -117,6 +128,7 @@ export function CartPanel({
   historyHref,
   focusCashSignal,
   showCashHint,
+  queue,
   variant,
 }: CartPanelProps) {
   const { t, lang } = useTranslation();
@@ -252,6 +264,17 @@ export function CartPanel({
                       {t("kasir.order.capped", { held: item.held_quantity, now: item.quantity })}
                     </span>
                   )}
+                  {item.is_service && (
+                    <button
+                      type="button"
+                      aria-pressed={item.waiting === true}
+                      aria-label={t("kasir.queue.toggle", { name: item.name })}
+                      onClick={() => cart.setWaiting(item.product_id, !item.waiting)}
+                      className={cn(KASIR.order.waitChip, item.waiting && KASIR.order.waitChipOn)}
+                    >
+                      {t(item.waiting ? "kasir.queue.waiting" : "kasir.queue.direct")}
+                    </button>
+                  )}
                 </span>
                 <span className={KASIR.order.lineStepper}>
                   {item.is_service && (
@@ -297,6 +320,8 @@ export function CartPanel({
           })}
         </ul>
       )}
+
+      {queue && <QueueFields {...queue} />}
 
       <div className={KASIR.order.totals}>
         {discountState.status === "dropped" && discountState.reason !== "rejected" && (

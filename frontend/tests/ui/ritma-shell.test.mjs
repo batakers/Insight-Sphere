@@ -66,6 +66,8 @@ test("R2 reads the role rules of routes.tsx unchanged", () => {
       services: "inventoryAccess",
       // T4-05: hanya admin dan pemilik yang membuat promo.
       promo: "adminOwner",
+      // T4-02: semua pegawai di cabang itu mengubah status antrian (SPEC 4.8).
+      queue: "all",
       stock_count: "inventoryAccess",
       stock_movement: "inventoryAccess",
       user_management: "adminOnly",
@@ -88,7 +90,7 @@ test("R2 menu groups follow SPEC 4.11 and cover every route except the AI pages 
     navMenu.NAV_MENU_GROUPS.map((group) => [group.id, group.items.map((item) => item.routeId)]),
     [
       ["home", ["dashboard"]],
-      ["sales", ["kasir", "transactions", "cash_management", "promo"]],
+      ["sales", ["kasir", "transactions", "cash_management", "queue", "promo"]],
       ["stock", ["inventory", "stock_movement"]],
       ["reports", ["reports"]],
       ["settings", ["user_management", "branches", "settings"]],
@@ -109,7 +111,7 @@ test("R2 menu groups follow SPEC 4.11 and cover every route except the AI pages 
 test("R2 owner sees every menu page except Pengguna", () => {
   assert.deepEqual(ids(navMenu.buildNavMenu(routes, ROLE_CODES.owner)), [
     ["home", ["dashboard"]],
-    ["sales", ["kasir", "transactions", "cash_management", "promo"]],
+    ["sales", ["kasir", "transactions", "cash_management", "queue", "promo"]],
     ["stock", ["inventory", "stock_movement"]],
     ["reports", ["reports"]],
     ["settings", ["branches", "settings"]],
@@ -119,24 +121,25 @@ test("R2 owner sees every menu page except Pengguna", () => {
 test("R2 admin sees every menu page, including Pengguna", () => {
   assert.deepEqual(ids(navMenu.buildNavMenu(routes, ROLE_CODES.admin)), [
     ["home", ["dashboard"]],
-    ["sales", ["kasir", "transactions", "cash_management", "promo"]],
+    ["sales", ["kasir", "transactions", "cash_management", "queue", "promo"]],
     ["stock", ["inventory", "stock_movement"]],
     ["reports", ["reports"]],
     ["settings", ["user_management", "branches", "settings"]],
   ]);
 });
 
-test("R2 cashier sees Beranda, Kasir, Riwayat transaksi, and Pengaturan (SPEC 2)", () => {
+test("R2 cashier sees Beranda, Kasir, Riwayat transaksi, Antrian, and Pengaturan (SPEC 2)", () => {
   assert.deepEqual(ids(navMenu.buildNavMenu(routes, ROLE_CODES.cashier)), [
     ["home", ["dashboard"]],
-    ["sales", ["kasir", "transactions", "cash_management"]],
+    ["sales", ["kasir", "transactions", "cash_management", "queue"]],
     ["settings", ["settings"]],
   ]);
 });
 
-test("R2 inventory manager sees Beranda, Stok, Laporan, and Pengaturan (SPEC 2)", () => {
+test("R2 inventory manager sees Beranda, Antrian, Stok, Laporan, and Pengaturan (SPEC 2)", () => {
   assert.deepEqual(ids(navMenu.buildNavMenu(routes, ROLE_CODES.inventoryManager)), [
     ["home", ["dashboard"]],
+    ["sales", ["queue"]],
     ["stock", ["inventory", "stock_movement"]],
     ["reports", ["reports"]],
     ["settings", ["settings"]],
@@ -175,20 +178,6 @@ test("R2 menu links only to routes that exist in app/", () => {
     assert.ok(existsSync(join(root, pageFile(path))), `${path} has no ${pageFile(path)}`);
   }
   assert.equal(navMenu.NAV_PROFILE.path, "/profil");
-});
-
-test("R2 hides Antrian until the stage that builds it", () => {
-  const hidden = /antrian|queue/i;
-  for (const role of Object.values(ROLE_CODES)) {
-    for (const group of navMenu.buildNavMenu(routes, role)) {
-      for (const item of group.items) {
-        assert.doesNotMatch(`${item.id} ${item.path} ${item.labelKey}`, hidden);
-      }
-    }
-  }
-  for (const file of ["src/app/components/Sidebar.tsx", "src/app/components/MobileMenu.tsx", "src/app/lib/nav-menu.ts"]) {
-    assert.doesNotMatch(read(file), /href=["'{`]*\/antrian\b/, file);
-  }
 });
 
 test("the phone drawer and the desktop sidebar draw the same menu", () => {

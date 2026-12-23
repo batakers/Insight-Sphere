@@ -13,6 +13,7 @@ from domains.sales.pricing import PricedSale
 from domains.observability.models import AuditEvent
 from domains.branches.models import Branch
 from domains.identity.models import User
+from domains.queue import service as queue_service
 from domains.dataset.models import Store
 
 
@@ -369,12 +370,13 @@ def create_transaction(
     transaction_id: Optional[UUID] = None,
     discount_approved_by: Optional[UUID] = None,
     discount_approval_id: Optional[UUID] = None,
+    queue: Optional[queue_service.QueuePlan] = None,
 ):
     """
     Menyimpan transaksi + items + audit event secara atomic. Harga, diskon, dan total
     (`sale`) sudah ditetapkan service layer dari database. `discount_approval_id` adalah
     persetujuan yang sudah ditandai terpakai di sesi yang sama; di sini dihubungkan ke
-    transaksinya.
+    transaksinya. `queue` adalah antrian yang dibuka bersama penjualan ini.
     """
     try:
         db_transaction = Transaction(
@@ -414,6 +416,9 @@ def create_transaction(
             for line in sale.lines
         ]
         db.add_all(db_items)
+        if queue is not None:
+            db.flush()
+            queue_service.open_order(db, db_transaction, db_items, queue)
 
         if discount_approval_id is not None:
             db.query(DiscountApproval).filter(DiscountApproval.id == discount_approval_id).update(

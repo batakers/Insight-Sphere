@@ -1,0 +1,87 @@
+import re
+from datetime import datetime, timezone
+from typing import Annotated, Literal, Optional
+from uuid import UUID
+
+from pydantic import AfterValidator, AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints
+
+Status = Literal["waiting", "working", "ready", "taken", "cancelled"]
+
+
+def _with_zone(value: datetime) -> datetime:
+    """SQLite mengembalikan waktu tanpa zona; yang tersimpan selalu UTC."""
+    return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value
+
+
+UtcDatetime = Annotated[datetime, AfterValidator(_with_zone)]
+
+
+def normalize_phone(value: Optional[str]) -> Optional[str]:
+    """Nomor HP Indonesia menjadi "62812..."; teks kosong berarti tanpa nomor."""
+    if value is None or not value.strip():
+        return None
+    digits = re.sub(r"[\s().+-]", "", value)
+    if digits.startswith("0"):
+        digits = "62" + digits[1:]
+    if not re.fullmatch(r"628\d{7,11}", digits):
+        raise ValueError("phone must be an Indonesian mobile number")
+    return digits
+
+
+class QueueRequest(BaseModel):
+    """Untuk pesanan yang ditunggu. Tanpa `due_at`, janji selesainya dihitung dari lama kerja layanannya."""
+
+    customer_name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+    customer_phone: Annotated[Optional[str], AfterValidator(normalize_phone)] = Field(default=None, max_length=30)
+    due_at: Optional[AwareDatetime] = None
+
+
+class QueueEventResponse(BaseModel):
+    status: Status
+    at: UtcDatetime
+    by: Optional[str]
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class QueueTicket(BaseModel):
+    id: UUID
+    transaction_id: UUID
+    code: str = Field(description='Nomor yang disebut ke pelanggan, misalnya "A-001".')
+    status: Status
+    customer_name: str
+    customer_phone: Optional[str]
+    due_at: UtcDatetime
+    events: list[QueueEventResponse]
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class QueueJobResponse(BaseModel):
+    name: str
+    quantity: int = Field(description="Sudah dikurangi yang di-refund.")
+    unit: str
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class QueueOrderResponse(QueueTicket):
+    day: str
+    store_nbr: int
+    branch_name: str
+    jobs: list[QueueJobResponse]
+    total_amount: float
+    payment_method: str
+
+
+class QueueBoardResponse(BaseModel):
+    items: list[QueueOrderResponse] = Field(
+        description="Yang masih terbuka dari hari apa pun, dan yang diambil hari ini."
+    )
+    today_count: int = Field(description="Nomor yang keluar hari ini.")
+    average_minutes: Optional[int] = Field(description="Rata-rata dari masuk sampai selesai, untuk antrian hari ini.")
+
+
+class QueueMove(BaseModel):
+    current: Status = Field(description="Status yang dilihat di layar; kalau sudah berbeda dijawab 409.")
+    status: Status
