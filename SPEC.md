@@ -217,7 +217,7 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 - Data Kaggle dimuat sendiri oleh pemilik ke database demo dan tidak pernah masuk repo.
 - Hasil model harus tetap sama kalau versi XGBoost diganti. Angka acuannya dijaga test.
 - Model menebak berapa kali lipat penjualan nanti dibanding rata-rata 28 hari terakhir. Yang dibaca hanya pola penjualan itu dan kalender: libur nasional, gajian, dan hari.
-- Masa uji (12 Desember 2016 ke atas) tidak pernah dipakai untuk melatih atau memilih desain model. Desain dipilih dari masa sebelumnya.
+- Masa uji (12 Desember 2016 ke atas) tidak boleh dipakai untuk melatih atau memilih desain model. Desain dipilih dari masa sebelumnya.
 - Perkiraan AI hanya ada di halaman Penjelasan AI, untuk admin dan pemilik, dan selalu berlabel "Model demo · data Favorita". Perkiraan itu tidak pernah dipakai Saran restok atau laporan toko.
 - Alasan perkiraan = pengaruh setiap faktor dibanding perkiraan 28 hari sebelumnya, ditulis sebagai kalimat biasa. Jumlah semua pengaruh sama dengan selisihnya.
 - Setiap batch mencatat dirinya, juga kalau gagal: jam, pemicu, jumlah perkiraan, dan pesan galatnya. Kalau gagal, perkiraan sebelumnya tidak berubah. Riwayatnya tidak ikut dikosongkan saat data demo dikembalikan.
