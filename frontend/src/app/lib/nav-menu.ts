@@ -7,8 +7,6 @@
  * route allows the current role. Hiding a link is not security; the route
  * guard and the backend still enforce access.
  *
- * MLOps has a route but stays out of the menu until its page shows real data (T6-05).
- *
  * This file has no imports, so `node --test` can load it directly.
  *
  * Usage:
@@ -81,6 +79,7 @@ export const NAV_MENU_GROUPS: readonly NavMenuGroupConfig[] = [
     items: [
       { routeId: "reports", labelKey: "menu.reports" },
       { routeId: "xai", labelKey: "menu.ai" },
+      { routeId: "mlops", labelKey: "menu.mlops" },
     ],
   },
   {

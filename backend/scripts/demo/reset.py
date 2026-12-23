@@ -25,7 +25,7 @@ BATCH = 1_000
 # Data latih dan angka model AI. Tabel lain dikosongkan, termasuk tabel yang baru ditambahkan nanti.
 KEPT_TABLES = {
     "stores", "holiday_events", "oil_prices", "sales_transactions", "ml_feature_store", "ai_model_metrics",
-    "feature_flags",
+    "ai_batch_runs", "feature_flags",
 }
 
 # Semua tabel harus dikenal, supaya tidak ada yang terlewat saat dikosongkan.

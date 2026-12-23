@@ -1,14 +1,16 @@
 """
 Intelligence Repository — Data Access Layer.
-Query database untuk AI predictions dan model metrics.
+Query database untuk perkiraan AI dan catatan batchnya.
 """
+from datetime import date
 from typing import Optional
 
-from sqlalchemy import desc
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from domains.branches.models import Branch
-from domains.intelligence.models import AIModelMetric, AIPredictionLog
+from domains.intelligence.models import AIBatchRun, AIPredictionLog
+from domains.sales.models import Transaction
 
 
 def list_forecasts(db: Session, horizon_days: int, store_nbr: Optional[int] = None):
@@ -26,14 +28,15 @@ def list_forecasts(db: Session, horizon_days: int, store_nbr: Optional[int] = No
     return query.all()
 
 
-def get_metrics(db: Session, model_name: Optional[str] = None,
-                store_nbr: Optional[int] = None, limit: int = 50):
-    """Tarik metrik kesehatan model AI."""
-    query = db.query(AIModelMetric)
+def list_batches(db: Session, limit: int) -> list[AIBatchRun]:
+    return db.query(AIBatchRun).order_by(AIBatchRun.started_at.desc()).limit(limit).all()
 
-    if model_name:
-        query = query.filter(AIModelMetric.model_name == model_name)
-    if store_nbr is not None:
-        query = query.filter(AIModelMetric.store_nbr == store_nbr)
 
-    return query.order_by(desc(AIModelMetric.evaluated_at)).limit(limit).all()
+def latest_accuracy(db: Session) -> list[dict]:
+    """Akurasi dari batch terakhir yang berhasil."""
+    query = db.query(AIBatchRun.accuracy).filter(AIBatchRun.error.is_(None), AIBatchRun.accuracy.isnot(None))
+    return query.order_by(AIBatchRun.started_at.desc()).limit(1).scalar() or []
+
+
+def first_sale_day(db: Session) -> Optional[date]:
+    return db.query(func.min(Transaction.date)).scalar()

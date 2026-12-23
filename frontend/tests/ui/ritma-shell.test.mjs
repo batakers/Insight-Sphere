@@ -81,19 +81,17 @@ test("R2 reads the role rules of routes.tsx unchanged", () => {
   );
 });
 
-// Sudah ada route-nya, tetapi baru masuk menu lagi di Tahap 6 (keputusan pemilik, 23 Des 2026).
-const HIDDEN_UNTIL_STAGE_6 = ["mlops"];
 // Opened from their parent page.
 const SUB_PAGES = ["product_import", "services", "stock_count"];
 
-test("R2 menu groups follow SPEC 4.11 and cover every route except the AI pages and sub-pages", () => {
+test("R2 menu groups follow SPEC 4.11 and cover every route except the sub-pages", () => {
   assert.deepEqual(
     navMenu.NAV_MENU_GROUPS.map((group) => [group.id, group.items.map((item) => item.routeId)]),
     [
       ["home", ["dashboard"]],
       ["sales", ["kasir", "transactions", "cash_management", "queue", "promo"]],
       ["stock", ["inventory", "stock_movement", "restock"]],
-      ["reports", ["reports", "xai"]],
+      ["reports", ["reports", "xai", "mlops"]],
       ["settings", ["user_management", "branches", "settings"]],
     ],
   );
@@ -102,7 +100,7 @@ test("R2 menu groups follow SPEC 4.11 and cover every route except the AI pages 
   // Profil (R9) is not a menu group item: the profile row and the account menu
   // open it through NAV_PROFILE.
   assert.deepEqual(
-    [...menuRouteIds, navMenu.NAV_PROFILE.id, ...HIDDEN_UNTIL_STAGE_6, ...SUB_PAGES].sort(),
+    [...menuRouteIds, navMenu.NAV_PROFILE.id, ...SUB_PAGES].sort(),
     routes.map((route) => route.id).sort(),
   );
   const profile = routes.find((route) => route.id === navMenu.NAV_PROFILE.id);
@@ -124,7 +122,7 @@ test("R2 admin sees every menu page, including Pengguna", () => {
     ["home", ["dashboard"]],
     ["sales", ["kasir", "transactions", "cash_management", "queue", "promo"]],
     ["stock", ["inventory", "stock_movement", "restock"]],
-    ["reports", ["reports", "xai"]],
+    ["reports", ["reports", "xai", "mlops"]],
     ["settings", ["user_management", "branches", "settings"]],
   ]);
 });
@@ -158,14 +156,11 @@ test("R2 every visible menu item is allowed by its route", () => {
   }
 });
 
-test("the AI pages stay out of the menu and Ctrl K until Tahap 6", () => {
+test("Penjelasan AI is for admin and owner, MLOps for admin only", () => {
   for (const role of Object.values(ROLE_CODES)) {
     const menu = navMenu.buildNavMenu(routes, role).flatMap((group) => group.items.map((item) => item.id));
-    const actions = navMenu.buildQuickActions(routes, role).map((action) => action.routeId);
-    for (const id of HIDDEN_UNTIL_STAGE_6) {
-      assert.ok(!menu.includes(id), `${role} menu shows ${id}`);
-      assert.ok(!actions.includes(id), `${role} Ctrl K shows ${id}`);
-    }
+    assert.equal(menu.includes("xai"), [ROLE_CODES.admin, ROLE_CODES.owner].includes(role), role);
+    assert.equal(menu.includes("mlops"), role === ROLE_CODES.admin, role);
   }
 });
 

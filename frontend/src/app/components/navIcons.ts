@@ -15,6 +15,7 @@ import {
   type LucideIcon,
   PackagePlus,
   Lightbulb,
+  FlaskConical,
 } from "lucide-react";
 
 /**
@@ -33,6 +34,7 @@ export const NAV_ICONS: Record<string, LucideIcon> = {
   stock_movement: ArrowLeftRight,
   reports: ChartColumn,
   xai: Lightbulb,
+  mlops: FlaskConical,
   branches: Store,
   user_management: Users,
   settings: SlidersHorizontal,

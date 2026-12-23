@@ -55,10 +55,7 @@ test("Phase 4 code-splits Pengaturan tab panels into dynamic chunks", () => {
 });
 
 test("Phase 4 adds page skeleton loading states to audited pages", () => {
-  const mlops = read("src/app/components/pages/MLOpsDashboardPage.tsx");
-  const skeletons = read("src/app/components/Skeletons.tsx");
-
-  assert.match(mlops, /isDataLoading/);
-  assert.match(mlops, /MLOpsDashboardSkeleton/);
-  assert.match(skeletons, /export function MLOpsDashboardSkeleton/);
+  for (const page of ["MlopsPage", "PenjelasanAiPage", "SaranRestokPage"]) {
+    assert.match(read(`src/app/components/pages/${page}.tsx`), /skeletonBlock/, page);
+  }
 });

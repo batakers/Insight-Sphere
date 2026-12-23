@@ -194,5 +194,5 @@ def test_every_table_is_either_kept_or_emptied():
     # Tabel baru ikut dikosongkan dengan sendirinya; yang disimpan hanya data latih AI.
     assert reset.KEPT_TABLES == {
         "stores", "holiday_events", "oil_prices", "sales_transactions", "ml_feature_store", "ai_model_metrics",
-        "feature_flags",
+        "ai_batch_runs", "feature_flags",
     }

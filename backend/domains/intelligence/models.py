@@ -88,6 +88,26 @@ class AIPredictionLog(AbstractBase):
     prediction_level = Column(String, nullable=True)                # "family" atau "product"
 
 
+class AIBatchRun(AbstractBase):
+    """Satu kali batch malam jalan (SPEC 4.7), berhasil atau gagal."""
+
+    __tablename__ = "ai_batch_runs"
+
+    started_at = Column(DateTime(timezone=True), nullable=False, index=True)
+    finished_at = Column(DateTime(timezone=True), nullable=False)
+    # "schedule" (GitHub Actions tiap malam) atau "manual".
+    trigger = Column(String, nullable=False)
+    # Kosong kalau berhasil.
+    error = Column(String, nullable=True)
+    log_url = Column(String, nullable=True)
+    model_version = Column(String, nullable=True)
+    replayed_day = Column(Date, nullable=True)
+    forecasts = Column(Integer, nullable=False, default=0, server_default="0")
+    branches = Column(Integer, nullable=False, default=0, server_default="0")
+    # Hasil `accuracy.measure`.
+    accuracy = Column(JSON(none_as_null=True), nullable=True)
+
+
 class FeatureFlag(AbstractBase):
     __tablename__ = "feature_flags"
     

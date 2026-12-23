@@ -7,7 +7,8 @@ import pytest
 from domains.dataset.models import HolidayEvent, OilPrice, SalesTransaction, Store
 from domains.intelligence import model_files, model_runner
 from domains.intelligence.feature_engineering import FEATURES, build_features
-from domains.intelligence.models import AIPredictionLog
+from domains.intelligence.accuracy import measure
+from domains.intelligence.models import AIBatchRun, AIPredictionLog
 from domains.settings import repository as settings_repo
 from scripts import ai_batch, load_favorita
 from tests.factories import add_branch, committing_session
@@ -95,8 +96,9 @@ def test_replayed_days_were_not_used_for_training_and_keep_the_weekday():
 def test_batch_saves_one_forecast_per_branch_family_and_horizon(db_session):
     _fill(db_session)
 
-    assert model_runner.run_batch(db_session, TODAY) == 3 * 4
-    assert model_runner.run_batch(db_session, TODAY) == 3 * 4  # dijalankan ulang: diganti, bukan ditambah
+    for _ in range(2):  # dijalankan ulang: diganti, bukan ditambah
+        run = model_runner.run_batch(db_session, TODAY)
+        assert (run.forecasts, run.branches, run.replayed_day) == (3 * 4, 2, date(2016, 12, 21))
 
     rows = db_session.query(AIPredictionLog).all()
     assert {(row.store_nbr, row.family) for row in rows} == {(1, "BEVERAGES"), (1, "BOOKS"), (2, "BEVERAGES")}
@@ -151,11 +153,47 @@ def test_batch_on_a_day_without_sales_uses_the_day_before(db_session):
     _fill(db_session)
     christmas = date(2026, 12, 27)
     assert model_runner.replay_day(christmas) == date(2016, 12, 25)
-    assert model_runner.run_batch(db_session, christmas) == 3 * 4
+    assert model_runner.run_batch(db_session, christmas).forecasts == 3 * 4
 
 
 def test_batch_without_favorita_data_changes_nothing(db_session):
-    assert model_runner.run_batch(db_session, TODAY) == 0
+    assert model_runner.record_batch(db_session, "manual") is None
+    assert db_session.query(AIBatchRun).count() == 0
+
+
+def test_a_failed_batch_is_recorded_and_keeps_the_old_forecasts(monkeypatch):
+    def broken(*_args):
+        raise ValueError("model rusak\nbaris kedua")
+
+    with committing_session() as db:
+        _fill(db)
+        good = model_runner.record_batch(db, "schedule", "https://github.com/x/y/actions/runs/1")
+        assert good.error is None and good.finished_at >= good.started_at
+        monkeypatch.setattr(model_runner, "predict_day", broken)
+
+        failed = model_runner.record_batch(db, "manual")
+
+        assert (failed.error, failed.forecasts) == ("ValueError: model rusak", 0)
+        assert db.query(AIPredictionLog).count() == good.forecasts
+        assert db.query(AIBatchRun).count() == 2
+
+
+def test_accuracy_compares_the_model_with_the_average_of_four_weeks(db_session):
+    # Terjual 100 per hari, lalu 200 mulai 1 Januari 2017: rata-rata 4 minggu terlambat mengikuti.
+    _fill(db_session)
+    db_session.query(SalesTransaction).filter(SalesTransaction.family == "BOOKS").delete()
+    db_session.query(SalesTransaction).filter(SalesTransaction.store_nbr == 2).delete()
+    db_session.query(SalesTransaction).filter(SalesTransaction.date >= date(2017, 1, 1)).update({"sales": 200.0})
+    features = model_runner.favorita_features(db_session)
+
+    results = measure(features, pd.Timestamp("2017-01-01"), 7)
+
+    # Hanya jangka 7 hari yang sudah diketahui hasilnya: perkiraan 1 sampai 3 Januari, data sampai 10 Januari.
+    assert [(row["horizon_days"], row["forecasts"]) for row in results] == [(7, 3)]
+    usual = [(27 * 100, 28), ((26 * 100 + 200), 28), ((25 * 100 + 400), 28)]  # hari Natal dihitung 0
+    expected = sum(200 - total / days for total, days in usual) / 600
+    assert results[0]["usual_wape"] == pytest.approx(expected, abs=1e-3)
+    assert measure(features.iloc[:0], pd.Timestamp("2017-01-01"), 7) == []
 
 
 # ---------- Skrip ----------

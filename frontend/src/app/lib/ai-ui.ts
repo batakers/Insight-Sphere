@@ -31,5 +31,18 @@ export const AI = {
   barForecast: "w-full rounded-t-md bg-brand-lime",
   drivers: "m-0 flex list-none flex-col p-0",
   driver: "flex min-h-11 items-center justify-between gap-3 border-b border-border-divider py-2 text-body last:border-b-0",
+  /* ---------- MLOps ---------- */
+  cards: "m-0 grid list-none grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-3 p-0",
+  accuracyCard: "min-w-0 rounded-3xl border border-border-panel bg-bg-panel p-4.5",
+  accuracyValue: "m-0 mt-1 text-number-kpi font-medium tabular-nums",
+  verdict: {
+    better: `${CHANGE} bg-brand-lime text-on-lime`,
+    worse: `${CHANGE} bg-warning-bg text-warning-text`,
+    same: `${CHANGE} bg-bg-muted text-text-strong`,
+  },
+  runStatus: {
+    ok: `${CHANGE} bg-bg-muted text-text-strong`,
+    failed: `${CHANGE} bg-danger-bg text-danger-text`,
+  },
   effect: "shrink-0 font-medium tabular-nums",
 } as const;

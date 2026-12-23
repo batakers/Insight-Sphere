@@ -1,15 +1,18 @@
-"""Perkiraan AI demo dan metrik model lewat API (SPEC 4.7)."""
+"""Perkiraan AI demo dan catatan batchnya lewat API (SPEC 4.7)."""
 import io
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 import pytest
 from openpyxl import load_workbook
 
-from domains.intelligence.models import AIModelMetric, AIPredictionLog
+from core import clock
+from domains.intelligence import repository as intel_repo
+from domains.intelligence.models import AIBatchRun, AIPredictionLog
+from domains.settings import repository as settings_repo
 from tests.factories import add_branch
 
 FORECASTS = "/api/analytics/forecasts"
-METRICS = "/api/analytics/metrics"
+BATCHES = "/api/analytics/batches"
 BRANCH_ROLES = ["cashier", "inventory_manager"]
 
 
@@ -55,7 +58,9 @@ def test_forecasts_filter_by_horizon_and_branch(admin_client, forecasts):
 
 
 def test_forecasts_before_the_first_batch_are_empty(admin_client):
-    assert admin_client.get(FORECASTS).json() == {"horizon_days": 7, "date_from": None, "date_to": None, "items": []}
+    assert admin_client.get(FORECASTS).json() == {
+        "horizon_days": 7, "date_from": None, "date_to": None, "accuracy": None, "items": [],
+    }
 
 
 def test_forecast_file_says_where_the_numbers_come_from(admin_client, forecasts):
@@ -75,25 +80,58 @@ def test_forecasts_are_for_admin_and_owner(client, login_as, path):
         assert login_as(role, store_nbr=1).get(path).status_code == 403
 
 
-# ---------- Metrik model ----------
-
-
-@pytest.fixture
-def two_stores_with_metrics(db_session):
-    for store_nbr in (1, 2):
-        db_session.add(AIModelMetric(
-            store_nbr=store_nbr, model_name="demand_forecast", metric_name="wape", metric_value=0.1 * store_nbr,
-        ))
+def test_forecasts_carry_the_accuracy_of_the_last_good_batch(admin_client, forecasts, db_session):
+    old, last = [_accuracy(7, 0.2)], [_accuracy(7, 0.14)]
+    db_session.add_all([_run(1, accuracy=old), _run(2, accuracy=last), _run(3, error="X")])
     db_session.commit()
 
+    assert admin_client.get(FORECASTS).json()["accuracy"]["wape"] == 0.14
+    assert admin_client.get(FORECASTS, params={"horizon_days": 14}).json()["accuracy"] is None
 
-def test_metrics_require_login(client):
-    assert client.get(METRICS).status_code == 401
+
+# ---------- MLOps ----------
 
 
-def test_metrics_follow_the_store_scope(admin_client, login_as, two_stores_with_metrics):
-    assert sorted(row["store_nbr"] for row in admin_client.get(METRICS).json()) == [1, 2]
+def _accuracy(horizon, wape):
+    return {
+        "horizon_days": horizon, "wape": wape, "usual_wape": 0.18, "mae": 3.1, "bias": -0.02, "r2": 0.9,
+        "forecasts": 21000,
+    }
+
+
+def _run(day, **over):
+    started = datetime(2026, 12, day, 20, 5, tzinfo=timezone.utc)
+    return AIBatchRun(**{
+        "started_at": started, "finished_at": started + timedelta(seconds=40), "trigger": "schedule",
+        "forecasts": 396, "branches": 3, **over,
+    })
+
+
+def test_batches_are_listed_newest_first_with_the_last_good_accuracy(admin_client, db_session):
+    db_session.add_all([_run(1, accuracy=[_accuracy(7, 0.14)]), _run(2, error="ValueError: rusak", forecasts=0)])
+    db_session.commit()
+
+    body = admin_client.get(BATCHES).json()
+
+    assert [(run["error"], run["forecasts"]) for run in body["runs"]] == [("ValueError: rusak", 0), (None, 396)]
+    assert body["accuracy"] == [_accuracy(7, 0.14)]
+
+
+def test_shop_months_count_from_the_first_sale_and_are_unknown_in_a_demo(admin_client, db_session, monkeypatch):
+    monkeypatch.setattr(clock, "now_wib", lambda: datetime(2026, 12, 23, 9, 0, tzinfo=clock.WIB))
+    assert admin_client.get(BATCHES).json()["shop_months"] == 0
+
+    add_branch(db_session, 1)
+    monkeypatch.setattr(intel_repo, "first_sale_day", lambda db: date(2026, 9, 20))
+    assert admin_client.get(BATCHES).json()["shop_months"] == 3
+
+    (settings_repo.find(db_session) or settings_repo.add(db_session)).is_demo = True
+    db_session.flush()
+    assert admin_client.get(BATCHES).json()["shop_months"] is None
+
+
+def test_batches_are_for_admin_only(client, login_as):
+    assert client.get(BATCHES).status_code == 401
+    assert login_as("owner").get(BATCHES).status_code == 403
     for role in BRANCH_ROLES:
-        client = login_as(role, store_nbr=1)
-        assert [row["store_nbr"] for row in client.get(METRICS).json()] == [1]
-        assert client.get(METRICS, params={"store_nbr": 2}).status_code == 403
+        assert login_as(role, store_nbr=1).get(BATCHES).status_code == 403

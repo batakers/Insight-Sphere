@@ -1,15 +1,20 @@
 """
 Intelligence Service — Business Logic Layer.
-Perkiraan AI demo (SPEC 4.7) dan metrik model.
+Perkiraan AI demo dan catatan batchnya (SPEC 4.7).
 """
 from datetime import timedelta
 from typing import Optional
 
 from sqlalchemy.orm import Session
 
+from core import clock
 from domains.intelligence import repository as intel_repo
-from domains.intelligence.schemas import Forecast, ForecastList
+from domains.intelligence.schemas import BatchList, Forecast, ForecastList
 from domains.inventory.product_import import book_bytes, new_book, write_text
+from domains.settings import repository as settings_repo
+
+# Sekitar tiga bulan batch malam.
+BATCH_LIMIT = 100
 
 _FILE_HEADERS = [
     "Kelompok barang (data Favorita)", "Cabang", "Toko Favorita", "Terjual sebelumnya", "Perkiraan", "Perubahan %",
@@ -34,8 +39,9 @@ def list_forecasts(db: Session, horizon_days: int, store_nbr: Optional[int] = No
     items = [_forecast(row, horizon_days) for row in rows]
     items.sort(key=lambda item: (item.change is None, -abs(item.change or 0), item.family, item.store_nbr))
     last = max((row.predicted_for_date for row in rows), default=None)
+    accuracy = next((row for row in intel_repo.latest_accuracy(db) if row["horizon_days"] == horizon_days), None)
     return ForecastList(
-        horizon_days=horizon_days, items=items, date_to=last,
+        horizon_days=horizon_days, items=items, date_to=last, accuracy=accuracy,
         date_from=last - timedelta(days=horizon_days - 1) if last else None,
     )
 
@@ -57,7 +63,11 @@ def forecast_file(db: Session, horizon_days: int, store_nbr: Optional[int] = Non
     return book_bytes(book)
 
 
-def get_model_metrics(db: Session, model_name: Optional[str] = None,
-                      store_nbr: Optional[int] = None, limit: int = 50):
-    """Ambil metrik kesehatan model (WAPE, MAE, R², dll)."""
-    return intel_repo.get_metrics(db, model_name, store_nbr, limit)
+def list_batches(db: Session) -> BatchList:
+    """Riwayat batch malam, akurasi terakhir, dan berapa lama penjualan toko sudah tercatat."""
+    first = None if settings_repo.is_demo(db) else intel_repo.first_sale_day(db)
+    months = (clock.today_wib() - first).days // 30 if first else 0
+    return BatchList(
+        runs=intel_repo.list_batches(db, BATCH_LIMIT), accuracy=intel_repo.latest_accuracy(db),
+        shop_months=None if settings_repo.is_demo(db) else months,
+    )

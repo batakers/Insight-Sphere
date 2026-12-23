@@ -185,12 +185,10 @@ Hasil audit dengan skill dashboard-design, disetujui 20 Des 2026.
 - Warna dipakai lewat kelas token (`bg-bg-panel`, `text-text-secondary`, `text-danger-text`), yang berganti sendiri di mode gelap tanpa `dark:`. Untuk grafik pakai `COLOR_TOKENS`. Test `ritma-tokens` menjaga keduanya sama.
 - Ukuran huruf memakai kelas `text-display-lg`, `text-body`, `text-caption`, dan seterusnya. Judul halaman memakai `T.pageTitle`.
 - Kode baru memakai `C.ink`, `C.lime`, `C.danger`, dan `RITMA`. Bayangan hanya `shadow-e1`, `shadow-e2`, dan `shadow-e3`.
-- Token lama hanya untuk halaman yang belum didesain ulang; jangan dipakai di komponen Ritma: `buttons.ts`, `forms.ts`, `data.ts` (`TABLE`, `BADGE`), `containers.ts`, `feedback.ts`, `TABS` di `nav.ts`, tooltip di `charts.ts`, dan cincin fokus di `a11y.ts`.
-- Halaman yang masih memakai desain lama: MLOps. Halaman itu tidak ada di menu sampai Tahap 6 selesai.
+- Semua halaman sudah memakai desain Ritma. Token lama jangan dipakai di komponen baru: `data.ts` (`TABLE`, `BADGE`), `containers.ts`, `feedback.ts`, `TABS` di `nav.ts`, dan cincin fokus di `a11y.ts`.
 
 ## 14. Layar yang sudah didesain tetapi belum dibangun
 
 Papannya sudah disetujui. Bagian yang datanya belum ada tetap disembunyikan (SPEC 4.10).
 
-- **MLOps (admin):** akurasi per jangka (WAPE, R², MAE, bias), daftar batch malam dengan status dan pemicu, dan panel langkah batch, versi model, serta progres data toko. Tanpa tombol promote dan rollback.
 - **Pengaturan:** tab Notifikasi, AI, dan Hak akses.
