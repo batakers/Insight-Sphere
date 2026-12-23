@@ -77,7 +77,6 @@ export interface CartItem {
  * Payload untuk membuat transaksi baru (POST /sales/transactions).
  */
 export interface TransactionCreate {
-  branch_id: string;
   date?: string; // Format: YYYY-MM-DD. Opsional: server menetapkan (WIB) untuk checkout biasa.
   time?: string; // Format: HH:mm:ss. Opsional: server menetapkan (WIB) untuk checkout biasa.
   payment_method: "CASH" | "QRIS";
@@ -91,7 +90,7 @@ export interface TransactionCreate {
   items: TransactionItemCreate[];
 }
 
-export interface StoreTransactionCreate extends Omit<TransactionCreate, "branch_id"> {
+export interface StoreTransactionCreate extends TransactionCreate {
   store_nbr: number;
   cashier_id: string;
   client_txn_id: string;
@@ -141,7 +140,6 @@ export interface TransactionItemResponse {
 
 export interface TransactionResponse {
   id: string;
-  branch_id?: string | null;
   date?: string | null;        // "YYYY-MM-DD"
   time?: string | null;        // "HH:mm:ss"
   subtotal_amount?: number; // Sebelum promo dan diskon

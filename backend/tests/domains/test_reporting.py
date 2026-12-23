@@ -55,7 +55,6 @@ def test_export_unauthorized(client):
 
 import csv  # noqa: E402
 import io  # noqa: E402
-import uuid  # noqa: E402
 from datetime import datetime, time, timezone  # noqa: E402
 
 import pytest  # noqa: E402
@@ -100,7 +99,6 @@ def two_stores_with_sales_and_expenses(db_session):
         db_session.add(cashier)
         db_session.flush()
         transaction = Transaction(
-            branch_id=store.id,
             store_nbr=store.store_nbr,
             date=now.date(),
             time=time(9, 0),
@@ -109,7 +107,6 @@ def two_stores_with_sales_and_expenses(db_session):
         )
         cash_session = CashSession(
             cashier_id=cashier.id,
-            store_id=uuid.uuid4(),
             store_nbr=store.store_nbr,
             start_time=now,
             opening_balance=0.0,

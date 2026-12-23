@@ -157,7 +157,7 @@ def test_sync_offline_transactions(admin_client, db_session):
 
 def test_create_transaction_validation_errors(admin_client):
     payload = {
-        "branch_id": "invalid-uuid",
+        "store_nbr": "bukan-angka",
         "date": "invalid-date",
         "time": "99:99:99",
         "payment_method": "",
@@ -184,7 +184,6 @@ def two_stores_with_sales(db_session):
         db_session.flush()
         db_session.add(
             Transaction(
-                branch_id=store.id,
                 store_nbr=store.store_nbr,
                 date=today,
                 time=time(9, 0),

@@ -140,7 +140,6 @@ function session(id, storeNbr, endTime, difference, status = "closed") {
     id,
     cashier_id: `kasir-${id}`,
     store_nbr: storeNbr,
-    store_id: null,
     start_time: "2026-12-18T01:00:00Z",
     end_time: endTime,
     opening_balance: 500_000,

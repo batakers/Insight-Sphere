@@ -390,7 +390,6 @@ def create_transaction(
     try:
         db_transaction = Transaction(
             id=transaction_id or uuid4(),
-            branch_id=transaction_data.branch_id,
             store_nbr=transaction_data.store_nbr,
             date=transaction_data.date,
             time=transaction_data.time,
@@ -437,7 +436,6 @@ def create_transaction(
 
         add_audit_event(db, transaction_data.store_nbr, "TRANSACTION_CREATED", {
             "store_nbr": transaction_data.store_nbr,
-            "branch_id": str(transaction_data.branch_id) if transaction_data.branch_id else None,
             "total_amount": sale.total_amount,
             "promo_amount": sale.promo_amount,
             "discount_amount": sale.discount_amount,

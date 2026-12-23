@@ -37,13 +37,12 @@ def add_branch(db_session, store_nbr: int, **overrides) -> Branch:
 
 
 def add_sale_today(db_session, store_nbr: int, amount: float, product=None, quantity: int = 1):
-    """Transaksi hari ini (WIB) di cabang `store_nbr`, tanpa `branch_id` (cabang tanpa baris stores)."""
+    """Transaksi hari ini (WIB) di cabang `store_nbr`."""
     from core import clock
     from domains.sales.models import Transaction, TransactionItem
 
     now = clock.now_wib()
     transaction = Transaction(
-        branch_id=None,
         store_nbr=store_nbr,
         date=now.date(),
         time=now.time(),

@@ -35,20 +35,19 @@ def login():
 
 def get_test_data():
     """Ambil branch & product pertama untuk test.
-    Catatan: `transactions.branch_id` FK ke `branches.id` (bukan stores).
     Karena tidak ada endpoint /branches publik, kita ambil dari existing transaction."""
     token = login()
     headers = {"Authorization": f"Bearer {token}"}
 
-    # Ambil branch_id valid dari existing transaction
+    # Ambil store_nbr valid dari existing transaction
     txns = requests.get(f"{BASE_URL}/transactions/?limit=1", headers=headers).json()
-    branch_id = txns[0]["branch_id"] if txns else None
+    store_nbr = txns[0]["store_nbr"] if txns else None
 
     products = requests.get(f"{BASE_URL}/inventory/products?limit=1", headers=headers).json()
 
     return {
         "token": token,
-        "branch_id": branch_id,
+        "store_nbr": store_nbr,
         "product": products[0] if products else None,
     }
 
@@ -58,12 +57,12 @@ def test_idempotency_single():
     header("TEST 1: Idempotency pada POST /transactions/ (single)")
 
     data = get_test_data()
-    token, branch_id, product = data["token"], data["branch_id"], data["product"]
+    token, store_nbr, product = data["token"], data["store_nbr"], data["product"]
     headers = {"Authorization": f"Bearer {token}"}
 
     client_txn_id = f"test-{uuid.uuid4()}"
     payload = {
-        "branch_id": branch_id,
+        "store_nbr": store_nbr,
         "date": datetime.now().date().isoformat(),
         "time": datetime.now().time().strftime("%H:%M:%S"),
         "payment_method": "CASH",
@@ -101,11 +100,11 @@ def test_idempotency_batch():
     header("TEST 2: Idempotency pada POST /transactions/batch")
 
     data = get_test_data()
-    token, branch_id, product = data["token"], data["branch_id"], data["product"]
+    token, store_nbr, product = data["token"], data["store_nbr"], data["product"]
     headers = {"Authorization": f"Bearer {token}"}
 
     # Buat 3 transaksi unik dengan WAKTU BERBEDA
-    # Catatan: DB punya unique constraint (branch_id, date, time) untuk mencegah
+    # Catatan: DB punya unique constraint (store_nbr, date, time) untuk mencegah
     # double-entry di detik yang sama. Offset 1 detik per transaksi.
     cids = [f"batch-{uuid.uuid4()}" for _ in range(3)]
     base_time = datetime.now()
@@ -113,7 +112,7 @@ def test_idempotency_batch():
     def make_tx(cid, idx):
         tx_time = base_time.replace(second=(base_time.second + idx) % 60)
         return {
-            "branch_id": branch_id,
+            "store_nbr": store_nbr,
             "date": tx_time.date().isoformat(),
             "time": tx_time.time().strftime("%H:%M:%S"),
             "payment_method": "CASH",

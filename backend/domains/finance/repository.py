@@ -2,7 +2,6 @@
 Finance Repository — Data Access Layer.
 Hanya query database. Tidak ada hitungan bisnis di sini.
 """
-import re
 from datetime import datetime
 from typing import Iterable, Optional
 from uuid import UUID
@@ -11,13 +10,10 @@ from sqlalchemy import func, or_
 from sqlalchemy.orm import Session, joinedload
 
 from domains.branches.models import Branch
-from domains.dataset.models import Store
 from domains.finance.models import CashSession, PettyCashTransaction
 from domains.identity.models import User
 from domains.sales.models import Refund, Transaction
 from domains.observability.models import AuditEvent
-
-PSEUDO_STORE_ID_PATTERN = r"00000000-0000-0000-0000-[0-9]{12}"
 
 
 def lock_user(db: Session, user_id: UUID) -> None:
@@ -56,26 +52,15 @@ def _with_names(db: Session):
     )
 
 
-def get_store_nbr_by_legacy_store_id(db: Session, store_id) -> int | None:
-    """`store_nbr` dari `store_id` lama: UUID palsu frontend (`00000000-…-0000000000NN`) atau `stores.id`."""
-    if store_id is None:
-        return None
-    text_id = str(store_id)
-    if re.fullmatch(PSEUDO_STORE_ID_PATTERN, text_id):
-        return int(text_id[-12:]) or None
-    return db.query(Store.store_nbr).filter(Store.id == store_id).scalar()
-
-
 def get_branch(db: Session, store_nbr: int) -> Branch | None:
     return db.query(Branch).filter(Branch.store_nbr == store_nbr).first()
 
 
-def create_session(db: Session, cashier_id, store_nbr, store_id, opening_balance) -> CashSession:
+def create_session(db: Session, cashier_id, store_nbr, opening_balance) -> CashSession:
     """Buat sesi kasir baru di cabang `store_nbr`."""
     db_session = CashSession(
         cashier_id=cashier_id,
         store_nbr=store_nbr,
-        store_id=store_id,
         opening_balance=opening_balance
     )
     db.add(db_session)

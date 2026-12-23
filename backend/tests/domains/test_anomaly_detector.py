@@ -13,7 +13,6 @@ def test_anomaly_detector_groups_transactions_by_store_nbr(db_session):
         for store_nbr, amount in ((150, 10_000.0), (151, 20_000.0)):
             db_session.add(
                 Transaction(
-                    branch_id=None,
                     store_nbr=store_nbr,
                     date=start + timedelta(days=day),
                     time=time(10, 0),
@@ -26,4 +25,3 @@ def test_anomaly_detector_groups_transactions_by_store_nbr(db_session):
     results = AnomalyDetector(db_session).detect_anomalies()
 
     assert {row["store_nbr"] for row in results} == {150, 151}
-    assert all(row.get("branch_id") is None for row in results)

@@ -227,15 +227,11 @@ def list_petty_cash(
 
 def resolve_session_store_nbr(db: Session, session_data: CashSessionCreate, cashier: User, payload: dict) -> int:
     """
-    Cabang sesi kas: `store_nbr` kiriman, lalu `store_id` lama, lalu toko kasir yang login.
+    Cabang sesi kas: `store_nbr` kiriman, lalu toko kasir yang login.
     Role cabang hanya boleh tokonya sendiri (403, lihat `require_store_access`); cabang
     harus ada dan aktif (400).
     """
-    store_nbr = (
-        session_data.store_nbr
-        or finance_repo.get_store_nbr_by_legacy_store_id(db, session_data.store_id)
-        or cashier.store_nbr
-    )
+    store_nbr = session_data.store_nbr or cashier.store_nbr
     require_store_access(store_nbr, payload)
     if store_nbr is None:
         raise ShiftBranchError("store_nbr is required to open a cash session.")
@@ -254,9 +250,7 @@ def open_shift(db: Session, session_data: CashSessionCreate, cashier: User, payl
         db.rollback()
         raise ShiftAlreadyOpenError("This user already has an open shift.")
     try:
-        session = finance_repo.create_session(
-            db, cashier.id, store_nbr, session_data.store_id, session_data.opening_balance
-        )
+        session = finance_repo.create_session(db, cashier.id, store_nbr, session_data.opening_balance)
         finance_repo.create_audit_event(db, store_nbr=store_nbr, event_type="CASH_SESSION_OPENED", event_data={
             "cashier_id": str(cashier.id),
             "opening_balance": session_data.opening_balance,

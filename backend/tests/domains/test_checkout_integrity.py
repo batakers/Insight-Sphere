@@ -131,11 +131,6 @@ def _user_id(session_factory, username):
         return db.query(User.id).filter(User.username == username).scalar()
 
 
-def _store_id(session_factory, store_nbr):
-    with session_factory() as db:
-        return db.query(Store.id).filter(Store.store_nbr == store_nbr).scalar()
-
-
 def _add_product(session_factory, *, sku, base_price, default_price=None, stock=10, version=1, store_nbr=STORE_NBR):
     with session_factory() as db:
         product = Product(
@@ -288,7 +283,7 @@ def test_cashier_checkout_without_store_nbr_uses_own_store(checkout_client, sess
     response = checkout_client.post("/transactions/", json=_transaction([_item(product_id, 1)], store_nbr=None))
 
     assert response.status_code == 201, response.text
-    assert response.json()["branch_id"] == str(_store_id(session_factory, STORE_NBR))
+    assert response.json()["store_nbr"] == STORE_NBR
     assert _stock(session_factory, product_id) == (9, 2)
 
 
@@ -302,7 +297,7 @@ def test_admin_can_checkout_for_any_store(admin_checkout_client, session_factory
     )
 
     assert response.status_code == 201, response.text
-    assert response.json()["branch_id"] == str(_store_id(session_factory, OTHER_STORE_NBR))
+    assert response.json()["store_nbr"] == OTHER_STORE_NBR
     assert response.json()["cashier_id"] == str(_user_id(session_factory, ADMIN_USERNAME))
     assert _stock(session_factory, product_id, OTHER_STORE_NBR) == (9, 2)
 
@@ -332,11 +327,6 @@ def _add_branch_without_store(session_factory, store_nbr=NEW_BRANCH_STORE_NBR):
         return branch.id
 
 
-def _branch_id(session_factory, store_nbr):
-    with session_factory() as db:
-        return db.query(Branch.id).filter(Branch.store_nbr == store_nbr).scalar()
-
-
 def test_checkout_works_at_branch_without_stores_row(admin_checkout_client, session_factory):
     _add_branch_without_store(session_factory)
     _move_shift(session_factory, ADMIN_USERNAME, NEW_BRANCH_STORE_NBR)
@@ -349,49 +339,8 @@ def test_checkout_works_at_branch_without_stores_row(admin_checkout_client, sess
 
     assert response.status_code == 201, response.text
     assert response.json()["store_nbr"] == NEW_BRANCH_STORE_NBR
-    assert response.json()["branch_id"] is None
+    assert "branch_id" not in response.json()
     assert _stock(session_factory, product_id, NEW_BRANCH_STORE_NBR) == (1, 2)
-
-
-def test_checkout_accepts_branches_id_of_its_branch(checkout_client, session_factory):
-    product_id = _add_product(session_factory, sku="BID-1", base_price=5_000.0, stock=3)
-
-    response = checkout_client.post(
-        "/transactions/",
-        json=_transaction([_item(product_id, 1)], branch_id=str(_branch_id(session_factory, STORE_NBR))),
-    )
-
-    assert response.status_code == 201, response.text
-    assert response.json()["store_nbr"] == STORE_NBR
-
-
-def test_admin_checkout_with_only_branch_id_uses_that_branch(admin_checkout_client, session_factory):
-    _move_shift(session_factory, ADMIN_USERNAME, OTHER_STORE_NBR)
-    product_id = _add_product(session_factory, sku="BID-2", base_price=5_000.0, stock=3, store_nbr=OTHER_STORE_NBR)
-    body = _transaction([_item(product_id, 1)], branch_id=str(_branch_id(session_factory, OTHER_STORE_NBR)))
-    body.pop("store_nbr")
-
-    response = admin_checkout_client.post("/transactions/", json=body)
-
-    assert response.status_code == 201, response.text
-    assert response.json()["store_nbr"] == OTHER_STORE_NBR
-    assert _stock(session_factory, product_id, OTHER_STORE_NBR) == (2, 2)
-
-@pytest.mark.parametrize("client_fixture", ["checkout_client", "admin_checkout_client"])
-def test_checkout_rejects_branch_id_of_another_store(request, session_factory, client_fixture):
-    client = request.getfixturevalue(client_fixture)
-    product_id = _add_product(session_factory, sku="BRN-1", base_price=5_000.0, stock=10)
-    other_branch_id = str(_store_id(session_factory, OTHER_STORE_NBR))
-
-    response = client.post(
-        "/transactions/",
-        json=_transaction([_item(product_id, 1)], branch_id=other_branch_id),
-    )
-
-    assert response.status_code == 400, response.text
-    assert response.json()["detail"]["code"] == "CABANG_TIDAK_SESUAI"
-    assert _stock(session_factory, product_id) == (10, 1)
-    assert _transaction_count(session_factory) == 0
 
 
 def test_batch_sync_fails_only_transactions_for_another_store(checkout_client, session_factory):
