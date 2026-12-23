@@ -182,6 +182,8 @@ export interface TransactionHistoryItem {
   cashier_name: string | null;
   cash_session_id: string | null;
   client_txn_id: string | null;
+  /** Nomor antrian, kalau ada pekerjaan yang ditunggu. */
+  queue_code?: string | null;
   refunded_amount: number; // Semua refund penjualan ini, di hari apa pun
 }
 

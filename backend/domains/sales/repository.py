@@ -14,6 +14,7 @@ from domains.observability.models import AuditEvent
 from domains.branches.models import Branch
 from domains.identity.models import User
 from domains.queue import service as queue_service
+from domains.queue.models import QueueEvent, QueueOrder
 from domains.dataset.models import Store
 
 
@@ -142,6 +143,7 @@ def list_history(
             joinedload(Transaction.cashier),
             joinedload(Transaction.branch),
             joinedload(Transaction.discount_approver),
+            joinedload(Transaction.queue),
             selectinload(Transaction.refunds),
         )
         .order_by(
@@ -198,6 +200,7 @@ def _details(db: Session):
         joinedload(Transaction.cashier),
         joinedload(Transaction.branch),
         joinedload(Transaction.discount_approver),
+        joinedload(Transaction.queue).selectinload(QueueOrder.events).joinedload(QueueEvent.user),
         refunds.joinedload(Refund.processor),
         refunds.joinedload(Refund.approver),
         refunds.selectinload(Refund.items),

@@ -25,7 +25,6 @@ const files = [
   { name: "useRiwayatData.ts", source: hook },
 ];
 const allSources = files.map((file) => file.source).join("\n");
-const pageHead = page.slice(0, page.indexOf("export function TransactionHistoryPage"));
 const component = (name) => components.find((file) => file.name === name)?.source ?? "";
 
 const RAW_PALETTE =
@@ -36,14 +35,6 @@ test("Riwayat: mockup lama diganti, nama ekspor untuk route tetap", () => {
   assert.doesNotMatch(allSources, /["`]txn\.|setTimeout|toast\.|window\.print|exportToCSV/);
   assert.doesNotMatch(allSources, /from "@\/app\/lib\/(?:buttons|forms|data|feedback)"/, "token lama");
   assert.doesNotMatch(read("src/app/i18n.tsx"), /"txn\./, "teks mockup lama ikut dihapus");
-});
-
-test("Riwayat: bagian tanpa API disembunyikan dan dicatat di atas halaman", () => {
-  // Barang, kembalian, dan cetak ulang struk sudah punya API sejak T2-16 dan T2-17.
-  for (const missing of ["Antrian"]) {
-    assert.ok(pageHead.includes(missing), `the page note must mention "${missing}"`);
-  }
-  assert.doesNotMatch(components.map((file) => file.source).join("\n"), /riwayat\.[a-z_.]*queue/);
 });
 
 test("Riwayat: rincian barang dan cetak ulang struk memakai jawaban server", () => {

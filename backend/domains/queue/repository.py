@@ -87,6 +87,15 @@ def find_by_transaction_for_update(db: Session, transaction_id: UUID) -> Optiona
     return db.query(QueueOrder).filter(QueueOrder.transaction_id == transaction_id).with_for_update().first()
 
 
+def clear_phones_before(db: Session, day: date) -> int:
+    """Kosongkan nomor HP antrian yang masuk sebelum `day`; berapa yang dihapus."""
+    return (
+        db.query(QueueOrder)
+        .filter(QueueOrder.day < day, QueueOrder.customer_phone.is_not(None))
+        .update({"customer_phone": None}, synchronize_session=False)
+    )
+
+
 def load(db: Session, order_id: UUID) -> QueueOrder:
     return _with_details(db.query(QueueOrder).filter(QueueOrder.id == order_id)).populate_existing().one()
 

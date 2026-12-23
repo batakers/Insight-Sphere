@@ -5,6 +5,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/app/context/AuthContext";
 import { useActiveBranchesQuery } from "@/app/hooks/useBranchName";
 import { useBranchScope } from "@/app/hooks/useBranchScope";
+import { QUEUE_KEY } from "@/app/hooks/useQueue";
+import { fetchQueue } from "@/app/lib/queue-client";
 import { hasWindowData, type BerandaAccess, type BerandaSources, type SourceStatus } from "@/app/lib/beranda-view";
 import { fetchDashboardBeranda, fetchHasAnyTransaction, fetchStockSummary } from "@/app/lib/dashboard-client";
 import { fetchCashSessionsSince } from "@/app/lib/finance-client";
@@ -68,6 +70,13 @@ export function useBerandaSources(access: BerandaAccess, enabled: boolean): Bera
     enabled: live && access.cash,
     refetchInterval: REFRESH_MS,
   });
+  // Same key as the Antrian page, so both show one answer.
+  const queue = useQuery({
+    queryKey: [...QUEUE_KEY, storeNbr ?? null],
+    queryFn: () => fetchQueue(storeNbr ?? null),
+    enabled: live,
+    refetchInterval: REFRESH_MS,
+  });
   // Only when the 35-day window is empty, and only for roles that may list
   // transactions: tells a new store (setup steps) from one with older sales.
   const askHistory = live && access.transactions && beranda.data != null && !hasWindowData(beranda.data);
@@ -81,6 +90,7 @@ export function useBerandaSources(access: BerandaAccess, enabled: boolean): Bera
   const active = [
     beranda,
     branches,
+    queue,
     ...(access.stock ? [stock] : []),
     ...(access.cash ? [cash] : []),
     ...(askHistory ? [history] : []),
@@ -93,7 +103,7 @@ export function useBerandaSources(access: BerandaAccess, enabled: boolean): Bera
     stock: statusOf(stock, live && access.stock),
     cash: statusOf(cash, live && access.cash),
     other: {
-      failed: live && (branches.isError || (askHistory && history.isError)),
+      failed: live && (branches.isError || queue.isError || (askHistory && history.isError)),
       updatedAt: null,
     },
   };
@@ -103,16 +113,18 @@ export function useBerandaSources(access: BerandaAccess, enabled: boolean): Bera
   const { refetch: refetchStock } = stock;
   const { refetch: refetchCash } = cash;
   const { refetch: refetchHistory } = history;
+  const { refetch: refetchQueue } = queue;
   const retry = useCallback(() => {
     setIsRetrying(true);
     void Promise.allSettled([
       refetchBeranda(),
       refetchBranches(),
+      refetchQueue(),
       access.stock ? refetchStock() : Promise.resolve(),
       access.cash ? refetchCash() : Promise.resolve(),
       askHistory ? refetchHistory() : Promise.resolve(),
     ]).finally(() => setIsRetrying(false));
-  }, [access.cash, access.stock, askHistory, refetchBeranda, refetchBranches, refetchCash, refetchHistory, refetchStock]);
+  }, [access.cash, access.stock, askHistory, refetchBeranda, refetchBranches, refetchCash, refetchHistory, refetchQueue, refetchStock]);
 
   const sources = useMemo<BerandaSources | null>(
     () =>
@@ -123,10 +135,11 @@ export function useBerandaSources(access: BerandaAccess, enabled: boolean): Bera
             cashSessions: access.cash ? (cash.data?.items ?? null) : null,
             cashTruncated: access.cash ? (cash.data?.truncated ?? false) : false,
             stock: access.stock ? (stock.data ?? null) : null,
+            queue: queue.data?.items ?? null,
             everSold: askHistory ? (history.data ?? null) : null,
           }
         : null,
-    [access.cash, access.stock, askHistory, beranda.data, branches.data, cash.data, history.data, stock.data],
+    [access.cash, access.stock, askHistory, beranda.data, branches.data, cash.data, history.data, queue.data, stock.data],
   );
 
   return { sources, isLoading, isError, status, isRetrying, retry };

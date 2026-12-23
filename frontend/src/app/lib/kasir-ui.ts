@@ -173,6 +173,14 @@ const queue = {
     "h-11 w-full min-w-0 rounded-xl border border-border-input bg-bg-field px-3 text-base text-text-primary outline-none " +
     "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring aria-invalid:border-danger-text",
   error: "mt-1 text-caption text-danger-text",
+  /** Satu baris yang digeser, di atas katalog. */
+  strip: "-mx-4 my-0 flex shrink-0 list-none gap-2 overflow-x-auto px-4 no-scrollbar md:mx-0 md:px-0",
+  stripItem:
+    "pressable flex min-h-11 items-center gap-2 rounded-full bg-bg-panel px-3.5 text-small ring-1 ring-inset " +
+    "ring-border-panel outline-none focus-visible:outline-2 focus-visible:outline-focus-ring",
+  stripLate: "bg-danger-bg text-danger-text ring-danger-text",
+  stripJob: "max-w-40 truncate",
+  stripState: "text-caption opacity-80",
 } as const;
 
 const order = {

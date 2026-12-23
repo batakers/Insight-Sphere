@@ -6,6 +6,7 @@ from celery import Task
 from sqlalchemy import text
 from fastapi import FastAPI, Depends, BackgroundTasks, Request, Response
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 
 from core.client_ip import report_proxy_secret_status
@@ -131,6 +132,18 @@ async def lifespan(app: FastAPI):
         id='db_healthcheck',
     )
     logger.info("[Job Scheduler] DB healthcheck terjadwal tiap 60 detik.")
+
+    # Nomor HP pelanggan antrian dihapus setelah 30 hari (SPEC 4.8). Jalan juga saat menyala,
+    # karena server yang tertidur bisa melewatkan jadwalnya.
+    from domains.queue.tasks import forget_old_phones_tick
+    scheduler.add_job(
+        forget_old_phones_tick,
+        'interval',
+        hours=6,
+        next_run_time=datetime.now(timezone.utc),
+        misfire_grace_time=3600,
+        id='queue_forget_phones',
+    )
 
     scheduler.start()
     yield

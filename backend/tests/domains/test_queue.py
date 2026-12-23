@@ -14,6 +14,7 @@ from core.security import get_current_user_payload
 from domains.identity.models import User
 from domains.inventory.models import Inventory, Product
 from domains.queue.models import QueueOrder
+from domains.queue.service import forget_old_phones
 from domains.sales.models import Transaction
 from main import app
 from tests.factories import add_branch, add_open_shift
@@ -284,6 +285,30 @@ def test_refunding_every_job_cancels_the_order(shop):
     shop.db.refresh(order)
     assert order.status == "cancelled"
     assert _code(shop.move(ticket["id"], "cancelled", "waiting")) == "LANGKAH_ANTRIAN_SALAH"
+
+
+def test_the_history_shows_the_number(shop):
+    shop.order()
+    shop.client.post("/transactions/", json={**shop.body((("PEN", 1),), queued=()), "queue": None})
+    rows = shop.client.get("/transactions/history", params={"date": "2026-12-23"}).json()["items"]
+    assert sorted(row["queue_code"] or "-" for row in rows) == ["-", "A-001"]
+
+
+# --- Nomor HP (T4-09) ---
+
+
+def test_phone_numbers_are_deleted_after_30_days(shop):
+    for days, name in ((31, "Lama"), (30, "Batas"), (0, "Baru")):
+        shop.now = NOW - timedelta(days=days)
+        shop.order(queue={"customer_name": name, "customer_phone": "081234567890"})
+    shop.now = NOW
+
+    assert forget_old_phones(shop.db) == 1
+    assert forget_old_phones(shop.db) == 0
+
+    shop.db.expire_all()
+    phones = {order.customer_name: order.customer_phone for order in shop.db.query(QueueOrder)}
+    assert phones == {"Lama": None, "Batas": "6281234567890", "Baru": "6281234567890"}
 
 
 def test_the_sale_detail_carries_the_queue(shop):
