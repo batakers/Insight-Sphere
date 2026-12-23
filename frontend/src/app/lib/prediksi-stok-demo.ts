@@ -4,7 +4,7 @@
  * Shown only when `isDemoDataEnabled()` (NEXT_PUBLIC_ENABLE_DEMO_DATA=true).
  * Moved out of PrediksiStokPage (cek sisa desain lama, 21 Des 2026): the page
  * used to fall back to these supermarket rows whenever the API had no
- * predictions, even with demo data off (SPEC 4.10, AGENTS.md section 4).
+ * predictions, even with demo data off (SPEC 4.10, CLAUDE.md section 4).
  */
 
 import type { CategoryTotal, ForecastRow, WeeklyDemandPoint } from "@/app/lib/prediksi-stok-view";

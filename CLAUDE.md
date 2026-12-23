@@ -1,4 +1,4 @@
-# AGENTS.md — Pedoman untuk AI coding agent
+# CLAUDE.md — Pedoman untuk AI coding agent
 
 Berlaku untuk seluruh repo. Urutan prioritas kalau ada konflik:
 
@@ -31,7 +31,7 @@ Setiap hal punya satu tempat:
 | `SPEC.md` | Tujuan, aturan bisnis, keputusan, status fitur satu baris | Laporan kerja, daftar tugas |
 | `DESIGN.md` | Merek, warna, huruf, pola halaman, keadaan layar | Riwayat perubahan desain |
 | `TASKS.md` | Tugas bernomor, paling panjang dua baris | Hasil uji, catatan sesi |
-| `AGENTS.md` | Cara bekerja di repo | |
+| `CLAUDE.md` | Cara bekerja di repo | |
 | Deskripsi PR | Apa yang dibangun, hasil uji, yang ditunda | |
 
 - Jangan membuat file `.md` lain. Catatan kerja sementara tidak di-commit.
@@ -81,3 +81,28 @@ Setiap hal punya satu tempat:
 ## 5. Jangan di-commit
 
 `.env`, log (`*.log`), `pgdata/`, `node_modules/`, `.next/`, dan dataset latih.
+
+## 6. Cara menulis kode
+
+### Pikir dulu
+
+- Sebutkan asumsi sebelum menulis kode.
+- Kalau permintaan bisa ditafsirkan lebih dari satu cara dan `SPEC.md` tidak menjawabnya, tanya. Jangan memilih diam-diam.
+- Kalau ada cara yang lebih sederhana, katakan, walaupun berbeda dari yang diminta.
+
+### Sesederhana mungkin
+
+- Tulis kode paling sedikit yang menyelesaikan tugas. Jangan menambah fitur atau opsi yang tidak diminta.
+- Jangan membuat abstraksi untuk kode yang hanya dipakai sekali.
+- Jangan menangani error yang tidak mungkin terjadi.
+
+### Ubah seperlunya
+
+- Setiap baris yang berubah harus bisa dijelaskan oleh tugasnya.
+- Jangan merapikan kode, komentar, atau format di sekitarnya. Ikuti gaya yang sudah ada.
+- Hapus import, variabel, dan fungsi yang jadi tidak terpakai karena perubahanmu. Kode mati yang sudah ada sebelumnya cukup dilaporkan.
+
+### Ada ukuran selesai
+
+- Sebelum mulai, ubah tugas menjadi hasil yang bisa dicek. Contoh: "perbaiki bug" menjadi "test yang meniru bug ini gagal, lalu lulus".
+- Untuk tugas beberapa langkah, tulis rencana singkat: langkah, lalu cara mengeceknya.

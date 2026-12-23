@@ -1,6 +1,6 @@
 # TASKS — Daftar tugas Ritma (InsightSphere)
 
-Apa yang sedang dan akan dikerjakan. Aturan bisnis ada di [`SPEC.md`](SPEC.md), aturan tampilan di [`DESIGN.md`](DESIGN.md), dan cara bekerja di [`AGENTS.md`](AGENTS.md).
+Apa yang sedang dan akan dikerjakan. Aturan bisnis ada di [`SPEC.md`](SPEC.md), aturan tampilan di [`DESIGN.md`](DESIGN.md), dan cara bekerja di [`CLAUDE.md`](CLAUDE.md).
 
 **Cara memakai:**
 
