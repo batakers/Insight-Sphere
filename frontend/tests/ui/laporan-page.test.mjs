@@ -117,7 +117,7 @@ test("money in KPI cards uses the Beranda KPI formatter and is never cut off", (
 
 test("payment segments use charcoal and greys with at least 3:1 against the card in both modes", async () => {
   const { COLOR_TOKENS } = await import("../../src/app/lib/colors.ts");
-  const card = sources[`${componentDir}/PaymentMixCard.tsx`];
+  const card = sources[`${componentDir}/MixCard.tsx`];
   assert.doesNotMatch(card, /bg-brand-lime/, "lime is only a fill behind dark text (SPEC 4.11)");
 
   const luminance = (hex) => {

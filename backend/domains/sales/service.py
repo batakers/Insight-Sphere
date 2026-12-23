@@ -16,7 +16,7 @@ from domains.sales.models import Transaction
 from domains.sales import discounts
 from domains.sales import repository as sales_repo
 from domains.sales.ledger import revenue
-from domains.sales.pricing import PricedItem, price_sale
+from domains.sales.pricing import PricedItem, price_sale, tier_price
 from domains.identity.constants import ADMIN_OWNER_ROLES
 from domains.identity.models import User
 from domains.sales.exceptions import (
@@ -53,6 +53,7 @@ from domains.branches import repository as branch_repo
 from domains.finance import repository as finance_repo
 from domains.finance.service import note_money_moved
 from domains.inventory import repository as inv_repo
+from domains.services import repository as services_repo
 from domains.dataset.models import Store
 
 
@@ -156,17 +157,21 @@ def resolve_branch(db: Session, transaction_data: TransactionCreate) -> Transact
     return transaction_data.model_copy(update={"store_nbr": store_nbr, "branch_id": legacy_store_id})
 
 
-def price_items(db: Session, items: Iterable[DiscountedItem]) -> list[PricedItem]:
+def price_items(db: Session, items: Iterable[DiscountedItem], store_nbr: int) -> list[PricedItem]:
     """
     Tetapkan harga tiap item dari database. `unit_price_at_time` kiriman client
-    diabaikan, jadi harga tidak bisa dimanipulasi dari kasir.
+    diabaikan, jadi harga tidak bisa dimanipulasi dari kasir. Harga layanan ikut
+    jumlahnya, dan layanan yang mati di cabang ini tidak bisa dijual (SPEC 4.8).
     """
     items = list(items)
     products = inv_repo.get_active_products_by_ids(db, [item.product_id for item in items])
+    service_ids = [product_id for product_id, product in products.items() if product.is_service]
+    tiers = services_repo.list_tiers(db, service_ids) if service_ids else {}
+    off_branches = services_repo.list_off_branches(db, service_ids) if service_ids else {}
     priced = []
     for item in items:
         product = products.get(item.product_id)
-        if product is None:
+        if product is None or store_nbr in off_branches.get(item.product_id, ()):
             raise ProductUnavailableError(
                 f"Product {item.product_id} is not available for sale.",
                 product_id=str(item.product_id),
@@ -175,9 +180,14 @@ def price_items(db: Session, items: Iterable[DiscountedItem]) -> list[PricedItem
             PricedItem(
                 product_id=item.product_id,
                 quantity=item.quantity,
-                unit_price=product.pos_price,
+                unit_price=tier_price(
+                    product.pos_price,
+                    ((tier.min_quantity, tier.price) for tier in tiers.get(item.product_id, ())),
+                    item.quantity,
+                ),
                 discount_pct=item.discount_pct,
                 unit_cost=product.cost_price or None,
+                is_service=product.is_service,
             )
         )
     return priced
@@ -317,14 +327,17 @@ def _create_authorized_transaction(db: Session, transaction_data: TransactionCre
         transaction_data = transaction_data.model_copy(update={"cash_session_id": shift.id})
         note_money_moved(shift)
 
-        sale = price_sale(price_items(db, transaction_data.items), transaction_data.discount_pct)
+        priced = price_items(db, transaction_data.items, transaction_data.store_nbr)
+        sale = price_sale(priced, transaction_data.discount_pct)
         check_cash_received(transaction_data.cash_received, sale.total_amount)
         grant = discounts.authorize_discount(db, transaction_data, sale, actor.user)
 
         # Dibuat di sini supaya catatan stok bisa menunjuk ke transaksinya.
         transaction_id = uuid4()
+        service_ids = {item.product_id for item in priced if item.is_service}
+        goods = [item for item in transaction_data.items if item.product_id not in service_ids]
         # Urutan kunci stoknya sama dengan refund dan opname, supaya tidak saling menunggu.
-        for item in sorted(transaction_data.items, key=lambda item: str(item.product_id)):
+        for item in sorted(goods, key=lambda item: str(item.product_id)):
             deduct_item_stock(
                 db, item, transaction_data.store_nbr, transaction_id=transaction_id, cashier_id=actor.user_id
             )
@@ -370,7 +383,7 @@ def request_discount_approval(
     if store_nbr is None:
         raise ValueError("store_nbr is required.")
     require_open_branch(db, store_nbr)
-    sale = price_sale(price_items(db, request.items), request.discount_pct)
+    sale = price_sale(price_items(db, request.items, store_nbr), request.discount_pct)
 
     approver = discounts.verify_approver(
         db,

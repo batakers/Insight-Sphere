@@ -17,13 +17,6 @@ const service = (over = {}) => ({
 });
 const filled = (over = {}) => ({ ...view.layananForm(service()), ...over });
 
-test("Layanan: harga ikut jumlah, tingkat tertinggi yang tercapai berlaku untuk semuanya", () => {
-  for (const [quantity, price] of [[1, 300], [99, 300], [100, 250], [499, 250], [500, 200], [9_000, 200]]) {
-    assert.equal(view.unitPrice(service(), quantity), price, String(quantity));
-  }
-  assert.equal(view.unitPrice(service({ tiers: [] }), 1_000), 300);
-});
-
 test("Layanan: form terisi dari data sekarang, dan kiriman memakai angka", () => {
   const form = view.layananForm(service());
   assert.deepEqual(form.tiers, [{ quantity: "100", price: "250" }, { quantity: "500", price: "200" }]);

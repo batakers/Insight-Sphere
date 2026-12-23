@@ -24,9 +24,16 @@ export interface Product {
   min_stock?: number;
   version: number; // Optimistic Locking
   is_service?: boolean;   // Flag untuk service item (layanan fotokopi, print, dll)
+  /** Harga layanan menurut jumlah, dari yang terkecil; baris pertama harga biasa (SPEC 4.8). */
+  tiers?: PriceTier[];
   min_qty?: number;       // Minimum order qty (e.g. 5 untuk Cetak Foto)
   custom_price?: boolean; // Kasir menentukan harga saat transaksi (Print HQ, Jasa Edit)
   price_hint?: string;    // Panduan harga untuk custom_price (e.g. "Rp 3.000 – 5.000")
+}
+
+export interface PriceTier {
+  min_quantity: number;
+  price: number;
 }
 
 /**
@@ -42,6 +49,7 @@ export interface CartItem {
   image_url?: string;
   version_at_add: number;
   is_service?: boolean;   // Flag service item
+  tiers?: PriceTier[];    // Dari Product; `price` mengikuti jumlahnya
   min_qty?: number;       // Carried from Product — enforced in cart
   custom_price?: boolean; // Kasir bisa edit harga langsung di cart
   /** Jumlah saat ditahan, kalau dipotong ke stok saat dipulihkan (catatan di baris). */
@@ -169,6 +177,7 @@ export interface TransactionDetailItem extends Required<TransactionItemResponse>
   id: string;
   product_name: string;
   sku: string;
+  is_service: boolean;
   refunded_quantity: number;
 }
 

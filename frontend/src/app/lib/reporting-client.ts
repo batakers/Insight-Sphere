@@ -86,6 +86,8 @@ export interface SalesOverviewResponse {
   };
   /** Urut nomor cabang. */
   branches: SalesBranchRow[];
+  /** The part of `totals.current.revenue` that came from services; the rest is goods. */
+  services_revenue: number;
   /** 5 barang dengan omzet terbesar di periode berjalan. */
   top_products: SalesTopProduct[];
   /** "day" for week, month, quarter; "month" for year. */

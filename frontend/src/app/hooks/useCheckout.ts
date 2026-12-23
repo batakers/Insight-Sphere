@@ -113,7 +113,11 @@ export function useCheckout(storeNbr: number | null) {
   };
 
   // Stok dan versi berubah setelah checkout; muat ulang supaya keranjang berikutnya memakai versi terbaru.
-  const refreshPosProducts = () => queryClient.invalidateQueries({ queryKey: ["pos", "products"] });
+  const refreshPosProducts = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["pos", "products"] }),
+      queryClient.invalidateQueries({ queryKey: ["services"] }),
+    ]);
 
   /**
    * Eksekusi proses bayar.

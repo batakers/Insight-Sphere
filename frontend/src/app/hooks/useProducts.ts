@@ -21,33 +21,9 @@ export function useProducts(store_nbr?: number, enabled = true) {
     refetchOnWindowFocus: true,
   });
 
-  /**
-   * Helper untuk mencari produk dari cache secara sinkron.
-   * Dipakai di UI search bar untuk hasil instan tanpa loading state.
-   */
-  const searchInCache = (searchQuery: string, category: string = "all"): Product[] => {
-    if (!query.data) return [];
-    
-    const q = searchQuery.toLowerCase();
-    return query.data.filter(p => {
-      // Barcode hanya utuh: potongannya bisa sama dengan angka di nama barang lain.
-      const matchSearch =
-        p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q) || p.barcode?.toLowerCase() === q.trim();
-      const matchCategory = category === "all" || p.category === category;
-      return matchSearch && matchCategory;
-    });
-  };
-
-  /**
-   * Mengambil daftar kategori unik untuk filter tab sidebar.
-   */
-  const categories = Array.from(new Set(query.data?.map(p => p.category) || []));
-
   return {
     ...query,
     products: query.data || [],
-    searchInCache,
-    categories,
     // Shortcut flags
     isInitialLoading: query.isPending,
   };

@@ -22,6 +22,7 @@ import {
 import { SIZE } from "@/app/lib/spacing";
 import { cn } from "@/app/lib/utils";
 import type { CartItem, CartSummary, Product } from "@/app/types/pos";
+import { QuantityField } from "./QuantityField";
 
 interface HeldCart {
   items: CartItem[];
@@ -33,6 +34,8 @@ interface CartController {
   items: CartItem[];
   addItem: (product: Product) => void;
   removeItem: (productId: string) => void;
+  setQuantity: (productId: string, quantity: number) => void;
+  deleteItem: (productId: string) => void;
   clearCart: () => void;
   summary: CartSummary;
   isEmpty: boolean;
@@ -247,6 +250,16 @@ export function CartPanel({
                   )}
                 </span>
                 <span className={KASIR.order.lineStepper}>
+                  {item.is_service && (
+                    <button
+                      type="button"
+                      onClick={() => cart.deleteItem(item.product_id)}
+                      aria-label={t("kasir.order.delete_line", { name: item.name })}
+                      className={KASIR.order.lineDelete}
+                    >
+                      <Trash2 className={SIZE.iconSm} aria-hidden="true" />
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => cart.removeItem(item.product_id)}
@@ -256,7 +269,15 @@ export function CartPanel({
                   >
                     <Minus className={SIZE.iconSm} aria-hidden="true" />
                   </button>
-                  <span className={KASIR.order.lineQty}>{item.quantity}</span>
+                  {item.is_service ? (
+                    <QuantityField
+                      name={item.name}
+                      quantity={item.quantity}
+                      onChange={(quantity) => cart.setQuantity(item.product_id, quantity)}
+                    />
+                  ) : (
+                    <span className={KASIR.order.lineQty}>{item.quantity}</span>
+                  )}
                   <button
                     type="button"
                     onClick={() => product && cart.addItem(product)}

@@ -564,7 +564,7 @@ def test_price_items_loads_all_products_in_one_query(session_factory):
                 TransactionItemCreate(product_id=pid, quantity=1, unit_price_at_time=1.0, version_at_transaction=1)
                 for pid in product_ids
             ]
-            priced = sales_service.price_items(db, items)
+            priced = sales_service.price_items(db, items, 1)
     finally:
         event.remove(engine, "before_cursor_execute", record)
 

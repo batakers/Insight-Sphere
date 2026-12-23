@@ -52,7 +52,7 @@ class TransactionItemCreate(DiscountedItem):
         ...,
         description="Harga yang dilihat kasir. Hanya informasi: server memakai harga dari tabel products.",
     )
-    version_at_transaction: int
+    version_at_transaction: int = Field(..., description="Versi stok yang dilihat kasir; 0 untuk layanan.")
 
     model_config = ConfigDict(
         json_schema_extra={
@@ -220,6 +220,7 @@ class TransactionDetailItem(TransactionItemResponse):
     id: UUID
     product_name: str
     sku: str
+    is_service: bool
     refunded_quantity: int
 
 

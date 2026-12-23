@@ -89,7 +89,7 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 | Pengaturan toko dan struk | Jalan | |
 | Pengaturan WhatsApp dan AI | Belum ada | WhatsApp di T4-04, AI di Tahap 6 |
 | Refund | Jalan | |
-| Layanan | Sebagian | Daftar, harga, dan cabang sudah jalan; kasir belum menjualnya (T4-01) |
+| Layanan | Jalan | |
 | Antrian, promo | Belum ada | Tahap 4 |
 | Prediksi Stok | Jalan | Kosong sampai batch AI dijalankan (T6-02); tidak ada di menu sampai Tahap 6 |
 | Penjelasan AI, MLOps | Mockup | Tahap 6; tidak ada di menu sampai saat itu |

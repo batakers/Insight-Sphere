@@ -175,7 +175,8 @@ def test_sales_overview_returns_expected_shape(admin_client, report_data):
     data = _get(admin_client)
 
     assert set(data) == {
-        "as_of", "period", "windows", "totals", "branches", "top_products", "series_unit", "series", "payment_methods",
+        "as_of", "period", "windows", "totals", "branches", "services_revenue", "top_products",
+        "series_unit", "series", "payment_methods",
     }
     assert data["as_of"] == "2026-12-18T14:30:00+07:00"
     assert data["period"] == "month"  # bawaan
@@ -555,8 +556,8 @@ def test_query_count_does_not_grow_with_branches(db_session, report_data):
 
     assert one_branch == all_branches
     # Cabang aktif, periode berjalan per cabang/tanggal/metode bayar, pembanding dan periode
-    # sebelumnya per cabang, terlaris. Seri dan metode bayar tidak menambah query.
-    assert all_branches <= 4
+    # sebelumnya per cabang, terlaris, omzet layanan. Seri dan metode bayar tidak menambah query.
+    assert all_branches <= 5
 
 
 # ---------------------------------------------------------------------------
