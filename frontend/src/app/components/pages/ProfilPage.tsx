@@ -109,11 +109,19 @@ export function ProfilPage() {
         />
       ) : null}
 
+      {me?.is_demo ? <p className={PROFIL.help}>{t("profil.demo.locked")}</p> : null}
+
       {me ? (
         <div className={PROFIL.cards}>
-          <DataDiriCard user={me} twoFactorEnabled={me.two_factor_enabled} onSave={actions.saveProfile} />
+          <DataDiriCard
+            user={me}
+            twoFactorEnabled={me.two_factor_enabled}
+            locked={me.is_demo}
+            onSave={actions.saveProfile}
+          />
           <SecurityCard
             twoFactorEnabled={me.two_factor_enabled}
+            locked={me.is_demo}
             notice={notice}
             onChangePin={() => openSheet("pin")}
             onEnableTwoFactor={() => openSheet("twofa_on")}

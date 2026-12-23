@@ -10,6 +10,7 @@
  */
 
 import { ApiError } from "./api";
+import type { DemoRole } from "./demo-account";
 import { errorDetailMessage } from "./error-detail";
 import type { UserRole as BackendRole } from "@/app/domain/constants";
 export type { UserRole as BackendRole } from "@/app/domain/constants";
@@ -30,6 +31,8 @@ export interface BackendUser {
   avatar_url: string | null;
   is_active: boolean;
   two_factor_enabled: boolean;
+  /** Only in `GET /auth/me`: a demo account, which can't change its own details (SPEC 4.14). */
+  is_demo?: boolean;
 }
 
 export interface LoginRequest {
@@ -133,6 +136,11 @@ async function deleteJson<T>(path: string): Promise<T> {
  */
 export function login(credentials: LoginRequest): Promise<LoginResponse> {
   return postJson<LoginResponse>("/api/auth/login", credentials);
+}
+
+/** Sign in as a demo account, without a PIN (SPEC 4.14). */
+export function loginDemo(role: DemoRole): Promise<LoginSuccess> {
+  return postJson<LoginSuccess>("/api/auth/demo-login", { role });
 }
 
 /**

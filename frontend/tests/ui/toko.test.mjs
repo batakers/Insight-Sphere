@@ -46,7 +46,7 @@ test("Toko: struk sukses bayar dan cetak ulang memakai pengaturan yang sama", ()
 
 test("Toko: tabnya hanya untuk admin dan pemilik, dan layar masuk tidak menunggu nama toko", () => {
   assert.match(read("src/app/components/pages/PengaturanPage.tsx"), /hasRole\(ROLE_SETS\.adminOwner, role\)/);
-  assert.match(read("app/login/page.tsx"), /usePublicStoreName\(\)/);
+  assert.match(read("app/login/page.tsx"), /usePublicStore\(\)/);
 });
 
 test("Toko: semua teks ada dalam bahasa Indonesia dan Inggris, dan semuanya dipakai", () => {

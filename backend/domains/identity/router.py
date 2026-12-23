@@ -17,6 +17,7 @@ from domains.identity.constants import (
     LOGIN_LOCKED_REASON,
     ROLE_ADMIN,
 )
+from domains.identity.demo import DEMO_ACCOUNTS, forbid_demo_account, is_demo_account
 from domains.identity.models import LoginStatus, User
 from core.security import ACCESS_TOKEN_TYPE, get_current_user, require_owner_or_admin
 
@@ -223,12 +224,29 @@ def login_verify_2fa(
     return _issue_access_token(user)
 
 
-@router.get("/me", response_model=schemas.UserResponse)
-def read_users_me(current_user: schemas.UserResponse = Depends(get_current_user)):
-    return current_user
+@router.post("/demo-login", response_model=schemas.Token)
+@limiter.limit("20/minute")
+def demo_login(payload: schemas.DemoLogin, request: Request, db: Session = Depends(get_db)):
+    """Masuk tanpa PIN sebagai salah satu akun demo (SPEC 4.14). Di database toko jawabannya 404."""
+    username = DEMO_ACCOUNTS[payload.role]
+    user = service.get_user_by_username(db, username=username) if is_demo_account(db, username) else None
+    if user is None or not service.is_user_active(user):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not Found")
+    ip_address, user_agent = _extract_client_meta(request)
+    service.record_login_activity(
+        db, username_attempted=user.username, status=LoginStatus.SUCCESS,
+        user_id=user.id, ip_address=ip_address, user_agent=user_agent,
+    )
+    return _issue_access_token(user)
 
 
-@router.patch("/me", response_model=schemas.UserResponse)
+@router.get("/me", response_model=schemas.MeResponse)
+def read_users_me(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    me = schemas.MeResponse.model_validate(current_user)
+    return me.model_copy(update={"is_demo": is_demo_account(db, current_user.username)})
+
+
+@router.patch("/me", response_model=schemas.UserResponse, dependencies=[Depends(forbid_demo_account)])
 @limiter.limit("5/minute")
 def update_users_me(
     payload: schemas.SelfProfileUpdate,
@@ -360,6 +378,7 @@ def register_admin(user: schemas.UserCreate, db: Session = Depends(get_db)):
 
 @router.post(
     "/invite-user",
+    dependencies=[Depends(forbid_demo_account)],
     response_model=schemas.InviteRead,
     status_code=status.HTTP_201_CREATED,
     summary="Buat undangan; jawabannya berisi tautannya, dan email dikirim kalau ada (admin/owner only)",
@@ -407,6 +426,7 @@ def list_invitations(
 
 @router.delete(
     "/invitations/{invite_id}",
+    dependencies=[Depends(forbid_demo_account)],
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Cabut undangan yang belum di-accept (admin/owner only)",
 )
@@ -492,6 +512,7 @@ def reset_password(
 
 @router.post(
     "/change-password",
+    dependencies=[Depends(forbid_demo_account)],
     response_model=schemas.SessionRenewed,
     summary="Ubah PIN sendiri (authenticated)",
 )
@@ -529,6 +550,7 @@ def change_password(
 
 @router.post(
     "/2fa/setup/init",
+    dependencies=[Depends(forbid_demo_account)],
     response_model=schemas.TwoFactorSetupInitResponse,
     summary="Step 1: generate TOTP secret + QR code (belum aktif sampai diverifikasi)",
 )
@@ -540,6 +562,7 @@ def two_factor_setup_init(
 
 @router.post(
     "/2fa/setup/verify",
+    dependencies=[Depends(forbid_demo_account)],
     response_model=schemas.TwoFactorEnableResponse,
     summary="Step 2: verify TOTP code & enable 2FA. Return backup codes (1x display).",
 )
@@ -578,6 +601,7 @@ def two_factor_setup_verify(
 
 @router.post(
     "/2fa/disable",
+    dependencies=[Depends(forbid_demo_account)],
     response_model=schemas.SessionRenewed,
     summary="Disable 2FA (wajib verify PIN + valid TOTP/backup code)",
 )
@@ -661,6 +685,7 @@ def list_users_endpoint(
 
 @router.patch(
     "/users/{user_id}",
+    dependencies=[Depends(forbid_demo_account)],
     response_model=schemas.UserResponse,
     summary="Update field user (admin/owner only). PIN tidak bisa diubah di sini.",
 )
@@ -684,6 +709,7 @@ def update_user_endpoint(
 
 @router.delete(
     "/users/{user_id}",
+    dependencies=[Depends(forbid_demo_account)],
     response_model=schemas.UserResponse,
     summary="Soft-delete user (set is_active=False). Idempotent.",
 )
@@ -707,6 +733,7 @@ def soft_delete_user_endpoint(
 
 @router.post(
     "/users/{user_id}/unlock-login",
+    dependencies=[Depends(forbid_demo_account)],
     response_model=schemas.GenericMessage,
     summary="Buka kunci percobaan masuk seorang pengguna (admin/owner only). Diaudit.",
 )
@@ -728,6 +755,7 @@ def unlock_login_endpoint(
 
 @router.post(
     "/users/{user_id}/reset-pin-link",
+    dependencies=[Depends(forbid_demo_account)],
     response_model=schemas.PinResetLink,
     status_code=status.HTTP_201_CREATED,
     summary="Tautan reset PIN untuk pegawai tanpa email (admin/owner only). Diaudit.",

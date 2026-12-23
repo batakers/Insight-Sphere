@@ -71,9 +71,9 @@ def test_texts_that_do_not_fit_are_refused(login_as, values):
     assert login_as("owner").put(URL, json=_body(**values)).status_code == 422
 
 
-def test_visitors_only_get_the_name_of_the_store(login_as, client):
+def test_visitors_only_get_the_name_and_whether_it_is_a_demo(login_as, client):
     login_as("owner").put(URL, json=_body())
     app.dependency_overrides.pop(get_current_user_payload, None)
 
-    assert client.get(f"{URL}/public").json() == {"store_name": "Lisna Fotocopy Digital"}
+    assert client.get(f"{URL}/public").json() == {"store_name": "Lisna Fotocopy Digital", "is_demo": False}
     assert client.get(URL).status_code == 401

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { backendFetch, getBackendUrl } from "@/app/lib/auth-cookie";
 
-/** Nama toko untuk layar masuk: satu-satunya pengaturan yang boleh dibaca tanpa login (SPEC 4.15). */
+/** Nama toko dan tanda demo untuk layar masuk: yang boleh dibaca tanpa login (SPEC 4.15). */
 export async function GET() {
   try {
     const response = await backendFetch(`${getBackendUrl()}/settings/public`, {

@@ -9,6 +9,8 @@ export type SecurityNotice = "pin_changed" | "twofa_on" | "twofa_off";
 
 interface SecurityCardProps {
   twoFactorEnabled: boolean;
+  /** Akun demo: PIN dan 2FA tidak bisa diubah (SPEC 4.14). */
+  locked?: boolean;
   notice: SecurityNotice | null;
   onChangePin: () => void;
   onEnableTwoFactor: () => void;
@@ -22,6 +24,7 @@ interface SecurityCardProps {
  */
 export function SecurityCard({
   twoFactorEnabled,
+  locked = false,
   notice,
   onChangePin,
   onEnableTwoFactor,
@@ -40,7 +43,7 @@ export function SecurityCard({
             {t("profil.security.pin")}
             <span className={PROFIL.rowSub}>{t("profil.security.pin_help")}</span>
           </span>
-          <button type="button" onClick={onChangePin} className={PROFIL.outlineButton}>
+          <button type="button" onClick={onChangePin} disabled={locked} className={PROFIL.outlineButton}>
             {t("profil.security.change_pin")}
           </button>
         </div>
@@ -55,11 +58,11 @@ export function SecurityCard({
               {twoFactorEnabled ? t("profil.security.twofa_on") : t("profil.security.twofa_off")}
             </span>
             {twoFactorEnabled ? (
-              <button type="button" onClick={onDisableTwoFactor} className={PROFIL.outlineButton}>
+              <button type="button" onClick={onDisableTwoFactor} disabled={locked} className={PROFIL.outlineButton}>
                 {t("profil.security.twofa_disable")}
               </button>
             ) : (
-              <button type="button" onClick={onEnableTwoFactor} className={PROFIL.outlineButton}>
+              <button type="button" onClick={onEnableTwoFactor} disabled={locked} className={PROFIL.outlineButton}>
                 {t("profil.security.twofa_enable")}
               </button>
             )}

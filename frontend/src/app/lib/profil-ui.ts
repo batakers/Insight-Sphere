@@ -73,7 +73,7 @@ export const PROFIL = {
   /** 44 px text input (16 px on touch screens, globals.css). */
   input:
     "block h-11 w-full rounded-xl border border-border-input bg-bg-field px-3.5 text-body text-text-primary " +
-    "placeholder:text-text-secondary aria-invalid:border-danger-text " +
+    "placeholder:text-text-secondary aria-invalid:border-danger-text disabled:border-transparent disabled:bg-bg-readonly disabled:text-text-strong " +
     FOCUS,
   /** Locked field (username): grey fill and a lock, not an input box. */
   readonly: "flex h-11 items-center gap-2 rounded-xl bg-bg-readonly px-3.5 text-body text-text-strong",
