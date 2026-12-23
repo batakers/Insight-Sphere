@@ -400,7 +400,7 @@ Daftar tugas ada di [`TASKS.md`](TASKS.md). Satu tahap dikerjakan setelah tahap 
 | 1R | Redesign Ritma (R1–R9) | Tampilan baru terpasang di halaman yang sudah tersambung | Selesai |
 | 2 | Halaman operasional tersambung | Langkah 1, 2, 3, 4, 6, dan 8 | Selesai |
 | 3 | Refund dan stok lanjutan | Langkah 5 dan 7, selisih kas tetap Rp 0 | Selesai |
-| 4 | Layanan, antrian, dan promo | Langkah 9 | Berjalan |
+| 4 | Layanan, antrian, dan promo | Langkah 9 | Selesai |
 | 5 | Rapikan repo dan staging | Langkah 1–9 di staging | |
 | 6 | Saran restok dan AI | Langkah 10 | |
 | 7 | Siap dipakai toko | Diputuskan saat persiapan toko | |

@@ -11,7 +11,7 @@ Apa yang sedang dan akan dikerjakan. Aturan bisnis ada di [`SPEC.md`](SPEC.md), 
 
 ## Sekarang
 
-Tahap 4. Rencananya disetujui pemilik pada 23 Desember 2026, termasuk hitungan promo dan harga bertingkat, penghapusan nomor HP setelah 30 hari, dan halaman struk yang bisa dibuka tanpa login. Urutannya: T4-07, T4-01, T4-06, T4-05, T4-02, T4-03, T4-09, T4-08, lalu T4-04. Pemilik memeriksa semua layar baru sekaligus di akhir.
+Tahap 4 selesai pada 23 Desember 2026, dan langkah 9 sudah dicoba di laptop dengan selisih kas Rp 0. Berikutnya pemilik memeriksa semua layar baru sekaligus, lalu rencana Tahap 5 disusun dan disetujui.
 
 ## Tahap 2 — Halaman operasional tersambung
 
@@ -102,7 +102,7 @@ Sisa Tahap 1 (shift) ikut di bagian C, karena halaman Shift & kas baru benar set
 - [ ] **T5-02** Hapus skrip migrasi lama di `backend/scripts/`: `alter_db.py`, `migrate_*.py`, `init_db_*.py`.
 - [ ] **T5-03** **(izin)** Hapus kolom lama `transactions.branch_id` dan `cash_sessions.store_id`.
 - [ ] **T5-04** Bersihkan `docker-compose.yml` dari folder yang tidak ada (`mlops`, `SuperMarket Analysis.csv`).
-- [ ] **T5-06** Hapus komponen yang tidak dipakai: `PageHeader`, `KPICards`, `FilterBar`, `Breadcrumbs`, `LowStockAlert`, `UserProfilePage`, `ExportShareModal`, dan modal lama yang sudah diganti.
+- [ ] **T5-06** Hapus komponen yang tidak dipakai: `PageHeader`, `KPICards`, `FilterBar`, `Breadcrumbs`, `LowStockAlert`, `UserProfilePage`, `ExportShareModal`, `ServicePanel`, `JobQueuePanel`, dan modal lama yang sudah diganti.
 - [ ] **T5-07** Data contoh dan akun demo dibuat dengan satu perintah, dan kembali ke awal setiap malam lewat GitHub Actions.
 - [ ] **T5-09** Staging online, mengikuti "Deploy staging" di README.
 - [ ] **T5-10** Pemilik memeriksa daftar admin di database staging. Celah pembuatan admin sudah ditutup 21 Des, tetapi akun lama tidak terhapus otomatis.
