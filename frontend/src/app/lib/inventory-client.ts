@@ -218,6 +218,35 @@ export interface StockMovementRequest {
   client_id: string;
 }
 
+export type ImportRowStatus = "new" | "exists" | "error";
+
+export interface ImportedRow {
+  /** Row number in Excel. */
+  row: number;
+  sku: string | null;
+  name: string | null;
+  /** Only for a new item. */
+  price: number | null;
+  /** Start stock of every branch together; only for a new item. */
+  stock: number | null;
+  status: ImportRowStatus;
+  problems: {
+    column: string;
+    code: "required" | "invalid" | "below_min" | "repeated" | "taken";
+    /** The other row, or the item that has the barcode. */
+    detail: string | null;
+  }[];
+}
+
+export interface ProductImportReport {
+  /** Set once saved; the failed rows are downloaded with it. */
+  job_id: string | null;
+  saved: number;
+  /** Titles the server does not know: their contents are not used. */
+  unknown_columns: string[];
+  rows: ImportedRow[];
+}
+
 /** `POST /inventory/stock/transfer`: both branches change at once. */
 export interface StockTransferRequest {
   product_id: string;
@@ -311,6 +340,26 @@ export const updateProduct = (id: string, data: ProductUpdateRequest) =>
     method: "PUT",
     body: data,
   });
+
+/** Check a workbook, or save its new items when `save` is true. */
+export const importProducts = (file: File, save: boolean) => {
+  const body = new FormData();
+  body.append("file", file);
+  return api<ProductImportReport>("/inventory/products/import", {
+    method: "POST",
+    query: { save },
+    body,
+    // Thousands of rows on a remote database.
+    timeout: 120_000,
+  });
+};
+
+export const downloadImportTemplate = () =>
+  api<Blob, "blob">("/inventory/products/import/template", { responseType: "blob" });
+
+/** The rows that failed, with the reason in the last column. */
+export const downloadFailedImportRows = (jobId: string) =>
+  api<Blob, "blob">(`/inventory/products/import/${jobId}/failed`, { responseType: "blob" });
 
 export const softDeleteProduct = (id: string) =>
   api<{ message: string }>(`/inventory/products/${id}`, {

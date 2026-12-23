@@ -1,7 +1,8 @@
 "use client";
 
 import { useId, useState, type RefObject } from "react";
-import { Plus } from "lucide-react";
+import Link from "next/link";
+import { Plus, Upload } from "lucide-react";
 import { useTranslation } from "@/app/i18n";
 import { formatNumber, formatRupiahJuta } from "@/app/lib/format";
 import { INVENTARIS } from "@/app/lib/inventaris-ui";
@@ -27,8 +28,7 @@ interface InventarisHeaderProps {
  * Title and one facts line (SPEC 4.11): products, categories, and the stock
  * value at cost. The value shows only when cost prices are filled in; when
  * only some products have one, the line says how many (rule in SPEC R8).
- * Impor Excel and the Layanan count are not shown until their stage
- * (SPEC 4.10).
+ * The Layanan count is not shown until its stage (SPEC 4.10).
  */
 export function InventarisHeader({
   counts,
@@ -120,6 +120,12 @@ export function InventarisHeader({
             </span>
           ) : null}
           {showDemoChip ? <span className={INVENTARIS.chip}>{t("inventaris.demo_chip")}</span> : null}
+          {canAdd ? (
+            <Link href="/inventaris/impor" className={INVENTARIS.outlineButton}>
+              <Upload className="size-4" aria-hidden="true" />
+              {t("impor.open")}
+            </Link>
+          ) : null}
           {canAdd ? (
             <button
               ref={addButtonRef}

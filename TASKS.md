@@ -74,10 +74,10 @@ Sisa Tahap 1 (shift) ikut di bagian C, karena halaman Shift & kas baru benar set
 - [x] **T3-02** Tab, tanda, dan panel refund di Riwayat Transaksi, dan kasir memulai refund lewat nomor struk. ([PR 43](https://github.com/batakers/Insight-Sphere/pull/43))
 - [x] **T3-03** Stock opname dengan lembar hitung di Inventaris dan Pergerakan Stok.
 - [x] **T3-04** Transfer antar cabang, dengan pratinjau stok kedua cabang sebelum disimpan.
-- [ ] **T3-05** Impor produk dari Excel. Baris yang gagal masuk `dead_letter_queue`.
+- [x] **T3-05** Impor produk dari Excel. Baris yang gagal masuk `dead_letter_queue`.
 - [ ] **T3-06** Ekspor daftar barang dari Inventaris.
 - [x] **T3-07** Harga modal tersimpan di setiap baris penjualan. ([PR 43](https://github.com/batakers/Insight-Sphere/pull/43))
-- [ ] **T3-08** Kolom barcode di barang, form, impor, dan scan di Kasir.
+- [x] **T3-08** Kolom barcode di barang, form, impor, dan scan di Kasir.
 - [ ] **T3-09** **(izin)** Kasir tidak lagi menerima nilai stok (harga modal) dari `GET /inventory/stock/summary`.
 
 **Selesai kalau:** langkah 5 dan 7 berjalan, dan selisih kas tetap Rp 0 setelah refund tunai.

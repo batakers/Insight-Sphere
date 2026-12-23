@@ -64,6 +64,13 @@ test("T3-03 /pergerakan-stok/opname is a signed-in page inside the app shell, un
   assert.equal(routePolicy.matchesRoutePrefix("/pergerakan-stok/opname", "/pergerakan-stok"), true);
 });
 
+test("T3-05 /inventaris/impor is a signed-in page inside the app shell, under Inventaris", () => {
+  assert.equal(routePolicy.isPublicPath("/inventaris/impor"), false);
+  assert.equal(routePolicy.getShellMode("/inventaris/impor"), "app");
+  assert.equal(routePolicy.shouldHydrateAuth("/inventaris/impor"), true);
+  assert.equal(routePolicy.matchesRoutePrefix("/inventaris/impor", "/inventaris"), true);
+});
+
 test("R3 one sign-in page: /login", () => {
   assert.equal(routePolicy.LOGIN_PATH, "/login");
 });

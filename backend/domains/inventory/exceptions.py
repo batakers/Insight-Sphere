@@ -58,6 +58,26 @@ class StockExistsError(ProductError):
     code = "STOK_SUDAH_ADA"
 
 
+class ImportFileError(InventoryError):
+    """Berkas impor tidak bisa dipakai sama sekali, jadi tidak ada baris yang diperiksa."""
+
+    def __init__(self, code: str, message: str, **extra: Any) -> None:
+        super().__init__(message, **extra)
+        self.code = code
+
+
+class ImportChangedError(InventoryError):
+    """Data barang berubah di antara pemeriksaan dan penyimpanan; tidak ada yang tersimpan."""
+
+    status_code = 409
+    code = "BARANG_BERUBAH"
+
+
+class ImportJobNotFoundError(InventoryError):
+    status_code = 404
+    code = "IMPOR_TIDAK_DITEMUKAN"
+
+
 class StockNotFoundError(StockMovementError):
     """Barang tidak punya baris stok di cabang itu, atau barang/cabangnya tidak aktif."""
 

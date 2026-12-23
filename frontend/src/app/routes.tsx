@@ -10,6 +10,7 @@ import {
   Wallet,
   ArrowLeftRight,
   ClipboardCheck,
+  FileSpreadsheet,
   Users,
   User,
   FlaskConical,
@@ -108,6 +109,15 @@ export const routes = [
     path: "/pergerakan-stok",
     labelKey: "nav.stock_movement",
     icon: ArrowLeftRight,
+    allowedRoles: ROLE_SETS.inventoryAccess,
+  },
+  // Opened from the header of Inventaris, not from the menu.
+  {
+    id: "product_import",
+    group: "operations",
+    path: "/inventaris/impor",
+    labelKey: "nav.product_import",
+    icon: FileSpreadsheet,
     allowedRoles: ROLE_SETS.inventoryAccess,
   },
   // Opened from Pergerakan stok and from an item in Inventaris, not from the menu.

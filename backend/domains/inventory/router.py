@@ -2,7 +2,7 @@
 Inventory Router — HTTP Endpoint Layer.
 8 Endpoint: CRUD Products + Stock per Cabang + Movement.
 """
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, UploadFile
 from sqlalchemy.orm import Session
 from typing import List, Optional
 from datetime import date, datetime
@@ -21,11 +21,12 @@ from domains.identity.constants import ADMIN_OWNER_ROLES, ROLE_INVENTORY_MANAGER
 from domains.identity.models import User
 from domains.inventory.models import Product
 from domains.inventory.schemas import (
-    ProductCreate, ProductUpdate, ProductResponse,
+    ProductCreate, ProductUpdate, ProductResponse, ProductImportResponse,
     InventoryResponse, StockSummaryResponse, StockMatrixResponse,
     ListedMovementType, MovementSource, StockCountCreate, StockCountResponse,
     StockMovementCreate, StockMovementListResponse, StockMovementResponse, StockTransferCreate, TransferDestination,
 )
+from domains.inventory import product_import
 from domains.inventory import service as inv_service
 from domains.inventory.exceptions import InventoryError
 
@@ -113,6 +114,50 @@ def create_product(
         return inv_service.create_product(db, product, performed_by=user.id)
     except InventoryError as e:
         raise HTTPException(status_code=e.status_code, detail=e.to_detail())
+
+
+def _workbook(content: bytes, filename: str) -> Response:
+    return Response(
+        content,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@router.get("/products/import/template", response_class=Response)
+def download_import_template(db: Session = Depends(get_db), payload: dict = Depends(require_roles(STOCK_ROLES))):
+    """Template Excel dengan kolom stok untuk cabang akun ini."""
+    return _workbook(product_import.template(db, resolve_store_scope(None, payload)), "template-barang.xlsx")
+
+
+@router.get("/products/import/{job_id}/failed", response_class=Response)
+def download_failed_import_rows(
+    job_id: UUID, db: Session = Depends(get_db), payload: dict = Depends(require_roles(STOCK_ROLES))
+):
+    """Baris yang gagal dari satu impor, dengan kolom Masalah."""
+    try:
+        return _workbook(product_import.failed_rows(db, job_id), "barang-gagal.xlsx")
+    except InventoryError as e:
+        raise HTTPException(status_code=e.status_code, detail=e.to_detail())
+
+
+@router.post("/products/import", response_model=ProductImportResponse)
+def import_products(
+    file: UploadFile,
+    save: bool = Query(False, description="false hanya memeriksa; true menyimpan baris yang benar"),
+    db: Session = Depends(get_db),
+    payload: dict = Depends(require_roles(STOCK_ROLES)),
+    user: User = Depends(get_current_user),
+):
+    """Tambah barang baru dari Excel. Manajer stok hanya mengisi stok cabangnya."""
+    try:
+        sheet = product_import.read_products(
+            db, file.file.read(product_import.MAX_BYTES + 1), resolve_store_scope(None, payload)
+        )
+        job_id = product_import.save_products(db, sheet, performed_by=user.id) if save else None
+    except InventoryError as e:
+        raise HTTPException(status_code=e.status_code, detail=e.to_detail())
+    return product_import.report(sheet, job_id)
 
 
 @router.put("/products/{product_id}", response_model=ProductResponse)
