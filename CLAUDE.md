@@ -52,7 +52,6 @@ Setiap hal punya satu tempat:
 ### Perubahan schema
 
 - Selalu lewat revisi Alembic baru, lengkap dengan `downgrade()`. Buat idempotent kalau memungkinkan.
-- Skrip lama `alter_db.py`, `migrate_*.py`, dan `init_db_*.py` di `backend/scripts/` sudah digantikan Alembic. Jangan dijalankan.
 
 ### Skrip
 

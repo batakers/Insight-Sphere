@@ -98,10 +98,10 @@ Sisa Tahap 1 (shift) ikut di bagian C, karena halaman Shift & kas baru benar set
 
 ## Tahap 5 — Rapikan repo dan staging
 
-- [ ] **T5-01** **(izin)** Hapus file sisa: `backend/test_data.json` (berisi token login lama), `frontend/app/page_old.tsx`, `insightsphere_kasir_v2.html`, `backend/domains/intelligence/artifacts_backup_20260418_214004/`.
-- [ ] **T5-02** Hapus skrip migrasi lama di `backend/scripts/`: `alter_db.py`, `migrate_*.py`, `init_db_*.py`.
+- [x] **T5-01** **(izin)** Hapus file sisa: `backend/test_data.json` (berisi token login lama), `frontend/app/page_old.tsx`, `insightsphere_kasir_v2.html`, `backend/domains/intelligence/artifacts_backup_20260418_214004/`.
+- [x] **T5-02** Hapus skrip migrasi lama di `backend/scripts/`: `alter_db.py`, `migrate_*.py`, `init_db_*.py`.
 - [ ] **T5-03** **(izin)** Hapus kolom lama `transactions.branch_id` dan `cash_sessions.store_id`.
-- [ ] **T5-04** Bersihkan `docker-compose.yml` dari folder yang tidak ada (`mlops`, `SuperMarket Analysis.csv`).
+- [x] **T5-04** Bersihkan `docker-compose.yml` dari folder yang tidak ada (`mlops`, `SuperMarket Analysis.csv`).
 - [ ] **T5-06** Hapus komponen yang tidak dipakai: `PageHeader`, `KPICards`, `FilterBar`, `Breadcrumbs`, `LowStockAlert`, `UserProfilePage`, `ExportShareModal`, `ServicePanel`, `JobQueuePanel`, dan modal lama yang sudah diganti.
 - [ ] **T5-07** Data contoh dan akun demo dibuat dengan satu perintah, dan kembali ke awal setiap malam lewat GitHub Actions.
 - [ ] **T5-09** Staging online, mengikuti "Deploy staging" di README.
