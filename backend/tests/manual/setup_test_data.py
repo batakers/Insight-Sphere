@@ -14,7 +14,6 @@ ADMIN_PASS = "1234"
 class TestDataSetup:
     def __init__(self):
         self.token = None
-        self.branch_id = None
         self.store_nbr = None
         self.product_id = None
         self.inventory_id = None
@@ -44,7 +43,6 @@ class TestDataSetup:
         if response.status_code == 200 and response.json():
             stores = response.json()
             self.store_nbr = stores[0]["store_nbr"]
-            self.branch_id = stores[0].get("id", str(uuid.uuid4()))
             print(f"✓ Using existing store_nbr: {self.store_nbr}")
             return True
         
@@ -64,13 +62,11 @@ class TestDataSetup:
         )
         if response.status_code in [200, 201]:
             self.store_nbr = response.json().get("store_nbr", 1)
-            self.branch_id = response.json().get("id")
             print(f"✓ Created store_nbr: {self.store_nbr}")
             return True
         
         # Default fallback
         self.store_nbr = 1
-        self.branch_id = str(uuid.uuid4())
         print(f"⚠ Using default store_nbr: {self.store_nbr}")
         return True
     
@@ -170,7 +166,6 @@ class TestDataSetup:
         import json
         test_data = {
             "token": self.token,
-            "branch_id": self.branch_id,
             "store_nbr": self.store_nbr,
             "product_id": self.product_id,
             "inventory_id": self.inventory_id,

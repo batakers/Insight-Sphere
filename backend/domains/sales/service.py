@@ -21,7 +21,6 @@ from domains.identity.constants import ADMIN_OWNER_ROLES
 from domains.identity.models import User
 from domains.sales.exceptions import (
     BranchInactiveError,
-    BranchMismatchError,
     CashReceivedTooHighError,
     CheckoutError,
     ClientTxnIdReusedError,
@@ -57,7 +56,6 @@ from domains.inventory import repository as inv_repo
 from domains.promos import service as promos_service
 from domains.queue import service as queue_service
 from domains.services import repository as services_repo
-from domains.dataset.models import Store
 
 
 @dataclass(frozen=True)
@@ -123,41 +121,16 @@ def check_cash_received(cash_received: Optional[float], total_amount: float) -> 
         )
 
 
-def require_open_branch(db: Session, store_nbr: int):
+def require_open_branch(db: Session, store_nbr: Optional[int]):
     """Cabang `store_nbr` yang ada dan aktif, dari tabel `branches`."""
+    if store_nbr is None:
+        raise ValueError("store_nbr is required.")
     branch = branch_repo.get_branch_by_store_nbr(db, store_nbr)
     if branch is None:
         raise ValueError(f"Store number {store_nbr} not found.")
     if not branch.is_active:
         raise BranchInactiveError(f"Branch {store_nbr} is inactive.", store_nbr=store_nbr)
     return branch
-
-
-def resolve_branch(db: Session, transaction_data: TransactionCreate) -> TransactionCreate:
-    """
-    Tetapkan cabang transaksi dari tabel `branches` (salinan, bukan mutasi).
-
-    - `store_nbr` adalah kunci cabang. Kalau kosong (admin), diambil dari `branch_id`,
-      yang boleh berupa `branches.id` atau `stores.id` lama.
-    - `branch_id` kiriman client harus milik cabang itu, supaya omzet tidak bisa
-      dibukukan ke cabang lain.
-    - Kolom lama `transactions.branch_id` diisi `stores.id` kalau baris `stores`-nya
-      ada (kompatibilitas sampai PR 2d), selain itu NULL.
-    """
-    store_nbr = transaction_data.store_nbr
-    branch_id = transaction_data.branch_id
-    if store_nbr is None:
-        if branch_id is None:
-            raise ValueError("store_nbr is required.")
-        store_nbr = sales_repo.get_store_nbr_by_branch_id(db, branch_id)
-        if store_nbr is None:
-            raise ValueError(f"Branch {branch_id} not found.")
-
-    branch = require_open_branch(db, store_nbr)
-    legacy_store_id = db.query(Store.id).filter(Store.store_nbr == store_nbr).scalar()
-    if branch_id is not None and branch_id not in {branch.id, legacy_store_id}:
-        raise BranchMismatchError(f"branch_id {branch_id} is not the branch of store {store_nbr}.")
-    return transaction_data.model_copy(update={"store_nbr": store_nbr, "branch_id": legacy_store_id})
 
 
 def price_items(
@@ -317,8 +290,8 @@ def create_single_transaction(db: Session, transaction_data: TransactionCreate, 
 
 def _create_authorized_transaction(db: Session, transaction_data: TransactionCreate, actor: CheckoutActor):
     """Buat transaksi yang sudah melewati `authorize_checkout` dan `settle_payment`."""
-    # 1. Cabang transaksi dari tabel branches; tolak branch_id milik toko lain
-    transaction_data = resolve_branch(db, transaction_data)
+    # 1. Cabang transaksi harus ada dan aktif
+    require_open_branch(db, transaction_data.store_nbr)
 
     # 2. Idempotency check: kiriman ulang penjualan yang sama mengembalikan
     #    transaksi lama; id yang sama untuk penjualan lain ditolak (409).
@@ -456,9 +429,9 @@ def sync_offline_transactions(db: Session, batch: TransactionBatchCreate, actor:
             # Penjualan offline memakai jam perangkat; server mengisi hanya kalau kosong.
             if tx.date is None or tx.time is None:
                 tx = stamp_time(tx, now_wib())
-            # Cek idempotency dulu sebelum create. Cabang dipastikan dulu supaya
-            # perbandingan dengan penjualan tersimpan memakai store_nbr yang sama.
-            existing = find_recorded_sale(db, resolve_branch(db, tx)) if tx.client_txn_id else None
+            # Cek idempotency dulu sebelum create.
+            require_open_branch(db, tx.store_nbr)
+            existing = find_recorded_sale(db, tx)
             if existing:
                 results["duplicate"] += 1
                 results["details"].append({

@@ -32,7 +32,6 @@ def test_dashboard_overview_aggregates_today_branch_comparison(admin_client, db_
     now = clock.now_wib()
     db_session.add(
         Transaction(
-            branch_id=store.id,
             store_nbr=store.store_nbr,
             date=now.date(),
             time=now.time(),
@@ -77,7 +76,6 @@ def two_stores_with_sales(db_session):
         add_branch(db_session, store.store_nbr)
         db_session.flush()
         transaction = Transaction(
-            branch_id=store.id,
             store_nbr=store.store_nbr,
             date=today,
             time=time(9, 0),

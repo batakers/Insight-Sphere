@@ -113,7 +113,7 @@ TEMPLATES = [
         "label": "Laporan Penjualan",
         "description": "Detail transaksi POS per item dalam rentang waktu tertentu, termasuk refund.",
         "columns": [
-            "type", "transaction_id", "date", "time", "store_nbr", "branch_id", "payment_method",
+            "type", "transaction_id", "date", "time", "store_nbr", "payment_method",
             "product_sku", "product_name", "quantity", "unit_price", "promo", "discount", "subtotal",
         ],
     },
@@ -273,7 +273,6 @@ class ReportingService:
                 Transaction.date.label("date"),
                 Transaction.time.label("time"),
                 Transaction.store_nbr.label("store_nbr"),
-                Transaction.branch_id.label("branch_id"),
                 Transaction.payment_method.label("payment_method"),
                 Product.sku.label("product_sku"),
                 Product.name.label("product_name"),
@@ -298,7 +297,6 @@ class ReportingService:
                 Refund.date,
                 Refund.time,
                 Refund.store_nbr,
-                Transaction.branch_id,
                 Refund.payment_method,
                 Product.sku,
                 Product.name,
@@ -318,7 +316,7 @@ class ReportingService:
             sold = sold.filter(Transaction.store_nbr == store_nbr)
             returned = returned.filter(Refund.store_nbr == store_nbr)
         return pd.DataFrame([*sold.all(), *returned.all()], columns=[
-            "type", "transaction_id", "date", "time", "store_nbr", "branch_id", "payment_method",
+            "type", "transaction_id", "date", "time", "store_nbr", "payment_method",
             "product_sku", "product_name", "quantity", "unit_price", "promo", "discount", "subtotal",
         ])
 

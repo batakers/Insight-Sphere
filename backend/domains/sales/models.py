@@ -25,7 +25,6 @@ def _name(user: Optional[User]) -> Optional[str]:
 class Transaction(AbstractBase):
     __tablename__ = "transactions"
     
-    branch_id = Column(UUID(as_uuid=True), nullable=True, index=True)  # stores.id (lama), dihapus di PR 2d
     store_nbr = Column(
         Integer,
         ForeignKey("branches.store_nbr", name="fk_transactions_store_nbr_branches"),

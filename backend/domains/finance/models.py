@@ -15,7 +15,6 @@ class CashSession(AbstractBase):
     __tablename__ = "cash_sessions"
     
     cashier_id = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False, index=True)
-    store_id = Column(UUID(as_uuid=True), nullable=True, index=True)  # UUID palsu dari frontend, dihapus di PR 2d
     store_nbr = Column(
         Integer,
         ForeignKey("branches.store_nbr", name="fk_cash_sessions_store_nbr_branches"),

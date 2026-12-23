@@ -109,7 +109,6 @@ def main():
         sys.exit(1)
     
     token = test_data.get("token")
-    branch_id = test_data.get("branch_id")
     store_nbr = test_data.get("store_nbr", 1)
     product_id = test_data.get("product_id")
     inventory_id = test_data.get("inventory_id")
@@ -118,7 +117,6 @@ def main():
     print(f"Loaded test data:")
     print(f"  - store_nbr: {store_nbr}")
     print(f"  - product_id: {product_id}")
-    print(f"  - branch_id: {branch_id}")
     print("")
     
     # ============================================================
@@ -249,9 +247,9 @@ def main():
     print_header("STEP 4: SALES DOMAIN (Transactions - 4 endpoints)")
     
     # 21. Create Transaction dengan data valid
-    if product_id and branch_id:
+    if product_id:
         transaction_body = {
-            "branch_id": branch_id,
+            "store_nbr": store_nbr,
             "items": [
                 {
                     "product_id": product_id,
@@ -264,7 +262,7 @@ def main():
         }
         api_test("POST", "/transactions/", "201 400 422", body=transaction_body)
     else:
-        print("  [POST] /transactions/ ... [SKIPPED] Requires valid product_id and branch_id")
+        print("  [POST] /transactions/ ... [SKIPPED] Requires valid product_id")
         stats["skipped"] += 1
     
     # 22. Batch Sync
@@ -282,12 +280,9 @@ def main():
     print_header("STEP 5: FINANCE DOMAIN (Cash Sessions - 3 endpoints)")
     
     # 25. Open Cash Session dengan data valid
-    # Note: Finance butuh store_id UUID, bukan store_nbr
     if user_id:
-        # Gunakan branch_id sebagai store_id (keduanya UUID)
-        store_uuid = branch_id if branch_id else str(uuid.uuid4())
         session_body = {
-            "store_id": store_uuid,
+            "store_nbr": store_nbr,
             "cashier_id": user_id,
             "opening_balance": 100000.0
         }

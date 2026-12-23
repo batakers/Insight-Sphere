@@ -21,9 +21,6 @@ class CashSessionCreate(BaseModel):
         None,
         description="Cabang shift. Kasir/inventory manager: tokonya sendiri (boleh kosong); admin/owner wajib.",
     )
-    store_id: UUID | None = Field(
-        None, description="Lama (UUID palsu dari frontend). Dipakai hanya kalau store_nbr kosong; dihapus di PR 2d."
-    )
     opening_balance: Rupiah
 
 

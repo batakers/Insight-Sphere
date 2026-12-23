@@ -11,14 +11,10 @@ STORE_SCOPED_ROLE_CASES = ["cashier", "inventory_manager"]
 # Kasir hanya melihat shift miliknya (T2-15, lihat test_shift.py), jadi "semua shift di
 # cabangnya" tinggal berlaku untuk manajer stok.
 BRANCH_WIDE_ROLE_CASES = ["inventory_manager"]
-# `store_id` belum dikaitkan ke toko (frontend mengirim UUID palsu dari `storeIdFromNbr`).
-# Sengaja memuat huruf: kolom UUID di SQLite ber-afinitas NUMERIC, jadi UUID yang
-# hanya berisi angka tersimpan sebagai integer dan gagal dibaca kembali.
-STORE_ID = "a0000000-0000-0000-0000-000000000001"
 SESSION_ID = "00000000-0000-0000-0000-0000000000aa"
 
 WRITE_ENDPOINTS = [
-    ("post", "/finance/cash-sessions/open", {"store_id": STORE_ID, "opening_balance": 50000.0}),
+    ("post", "/finance/cash-sessions/open", {"opening_balance": 50000.0}),
     (
         "post",
         "/finance/cash-sessions/petty-cash",
@@ -33,7 +29,7 @@ WRITE_ENDPOINTS = [
 def _open_session(client, opening_balance=500000.0, **extra):
     return client.post(
         "/finance/cash-sessions/open",
-        json={"store_id": STORE_ID, "opening_balance": opening_balance, **extra},
+        json={"opening_balance": opening_balance, **extra},
     )
 
 
@@ -57,11 +53,7 @@ def _close(client, session_id, actual=450000.0):
 
 
 def _seed_session(db_session, store_nbr):
-    """Sesi kas milik kasir baru di cabang `store_nbr` (`cash_sessions.store_nbr`).
-
-    Semua sesi memakai `STORE_ID` palsu yang sama: toko sesi ditentukan oleh
-    `store_nbr`, bukan oleh `store_id` lama.
-    """
+    """Sesi kas milik kasir baru di cabang `store_nbr`."""
     add_branch(db_session, store_nbr)
     username = f"seed_cashier_{uuid.uuid4().hex[:8]}"
     cashier = User(
@@ -75,7 +67,7 @@ def _seed_session(db_session, store_nbr):
     db_session.add(cashier)
     db_session.flush()
     cash_session = CashSession(
-        cashier_id=cashier.id, store_id=uuid.UUID(STORE_ID), store_nbr=store_nbr, opening_balance=100000.0
+        cashier_id=cashier.id, store_nbr=store_nbr, opening_balance=100000.0
     )
     db_session.add(cash_session)
     db_session.commit()
@@ -315,15 +307,3 @@ def test_petty_cash_and_close_audit_the_session_branch(login_as, db_session):
 
     stores = {row.store_nbr for row in db_session.query(AuditEvent.store_nbr).all()}
     assert stores == {2}
-
-
-
-def test_cashier_cannot_open_session_with_fake_store_id_of_other_store(login_as, db_session):
-    add_branch(db_session, 2)
-
-    response = login_as("cashier", store_nbr=1).post(
-        "/finance/cash-sessions/open",
-        json={"store_id": "00000000-0000-0000-0000-000000000002", "opening_balance": 1000.0},
-    )
-
-    assert response.status_code == 403, response.text

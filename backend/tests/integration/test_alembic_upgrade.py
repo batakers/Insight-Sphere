@@ -34,7 +34,8 @@ TEST_DB_NAME = os.environ.get(
 # Discounts with supervisor approval, on top of R9 `d9e8f7a6b5c4` (session version,
 # TOTP step, lower(email)) and PR #23's login index revision `b8c9d0e1f2a3`.
 # Then T2-01: source and stock left on every stock movement.
-HEAD_REVISION = "e4f5a6b7c8d9"
+HEAD_REVISION = "f5a6b7c8d9e0"
+PRE_DROP_OLD_COLUMNS_REVISION = "e4f5a6b7c8d9"
 LOGIN_INDEX_REVISION = "b8c9d0e1f2a3"
 PRE_LOGIN_INDEX_REVISION = "a7b8c9d0e1f2"
 PRE_BRANCH_IDENTITY_REVISION = "e5f6a7b8c9d0"
@@ -346,15 +347,12 @@ def test_branch_foreign_keys_migration_backfills_and_constrains(fresh_alembic_da
                         "SELECT table_name || '.' || column_name, is_nullable FROM information_schema.columns "
                         "WHERE (table_name, column_name) IN "
                         "(('cash_sessions', 'store_nbr'), ('cash_sessions', 'store_id'), "
-                        "('transactions', 'branch_id'))"
+                        "('transactions', 'store_nbr'), ('transactions', 'branch_id'))"
                     )
                 ).all()
             )
-            assert nullability == {
-                "cash_sessions.store_nbr": "NO",
-                "cash_sessions.store_id": "YES",
-                "transactions.branch_id": "YES",
-            }
+            # Kolom lama sudah dihapus di revisi terakhir (T5-03).
+            assert nullability == {"cash_sessions.store_nbr": "NO", "transactions.store_nbr": "NO"}
 
             for table in ("users", "user_invites", "report_exports", "audit_events"):
                 assert _foreign_key_targets(conn, table, "store_nbr") == {"branches"}, table
@@ -392,7 +390,7 @@ def test_branch_foreign_keys_downgrade_stops_when_sales_have_no_stores_row(fresh
         with engine.begin() as conn:
             _insert(conn, "branches", store_nbr=101, branch_code="NEW-101", name="Cabang Baru",
                     address="Jl. Baru", is_active=True)
-            _insert(conn, "transactions", branch_id=None, store_nbr=101, date="2026-12-01", time="10:00:00",
+            _insert(conn, "transactions", store_nbr=101, date="2026-12-01", time="10:00:00",
                     total_amount=1000.0, payment_method="CASH", tax_rate=0, tax_amount=0)
 
         result = _alembic(fresh_alembic_database, "downgrade", BRANCH_IDENTITY_REVISION)
@@ -466,5 +464,40 @@ def test_login_activity_username_index_upgrades_and_downgrades(fresh_alembic_dat
                 )
             ).scalar_one()
         assert valid is True
+    finally:
+        engine.dispose()
+
+
+def _old_branch_columns(engine: Engine) -> dict[str, bool]:
+    with engine.connect() as conn:
+        return {
+            f"{table}.{column}": column in {col["name"] for col in inspect(conn).get_columns(table)}
+            for table, column in (("transactions", "branch_id"), ("cash_sessions", "store_id"))
+        }
+
+
+def test_old_branch_columns_are_dropped_and_come_back_on_downgrade(fresh_alembic_database: str) -> None:
+    _assert_ok(_alembic(fresh_alembic_database, "upgrade", "head"))
+    engine = create_engine(fresh_alembic_database, pool_pre_ping=True)
+    gone = {"transactions.branch_id": False, "cash_sessions.store_id": False}
+    try:
+        assert _old_branch_columns(engine) == gone
+        with engine.begin() as conn:
+            store_id = _store(conn, 1)
+            _insert(conn, "branches", store_nbr=1, branch_code="MDN-1", name="Medan", address="-", is_active=True)
+            sale = _insert(conn, "transactions", store_nbr=1, date="2026-12-01", time="10:00:00",
+                           total_amount=1000.0, payment_method="CASH", tax_rate=0, tax_amount=0)
+
+        _assert_ok(_alembic(fresh_alembic_database, "downgrade", PRE_DROP_OLD_COLUMNS_REVISION))
+        assert _old_branch_columns(engine) == {"transactions.branch_id": True, "cash_sessions.store_id": True}
+        with engine.connect() as conn:
+            row = conn.execute(text("SELECT store_nbr, branch_id FROM transactions WHERE id = :id"), {"id": sale}).one()
+        assert tuple(row) == (1, store_id)
+
+        _assert_ok(_alembic(fresh_alembic_database, "upgrade", "head"))
+        assert _old_branch_columns(engine) == gone
+        with engine.connect() as conn:
+            stores = conn.execute(text("SELECT id, store_nbr FROM transactions")).all()
+        assert stores == [(sale, 1)]
     finally:
         engine.dispose()

@@ -94,12 +94,6 @@ class ShiftBranchMismatchError(CheckoutError):
     code = "SHIFT_CABANG_LAIN"
 
 
-class BranchMismatchError(CheckoutError):
-    """`branch_id` kiriman client bukan cabang milik `store_nbr` transaksi."""
-
-    code = "CABANG_TIDAK_SESUAI"
-
-
 class ClientTxnIdReusedError(CheckoutError):
     """
     `client_txn_id` sudah tercatat untuk penjualan lain (barang, jumlah, diskon,

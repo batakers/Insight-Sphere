@@ -76,8 +76,7 @@ class TransactionItemCreate(DiscountedItem):
 
 
 class TransactionCreate(BaseModel):
-    branch_id: Optional[UUID] = None
-    store_nbr: Optional[int] = Field(None, description="Nomor toko (alternatif untuk branch_id)")
+    store_nbr: Optional[int] = Field(None, description="Cabang penjualan. Role cabang boleh kosong (tokonya sendiri).")
     date: Optional[DateValue] = Field(
         default=None,
         description="Diisi server (WIB) untuk checkout biasa; dipakai apa adanya hanya di /transactions/batch.",
@@ -127,7 +126,7 @@ class TransactionCreate(BaseModel):
     model_config = ConfigDict(
         json_schema_extra={
             "example": {
-                "branch_id": "3a25ed1a-7203-4581-9f28-410f918d579f",
+                "store_nbr": 1,
                 "date": "2026-04-16",
                 "time": "14:30:00",
                 "payment_method": "CASH",
@@ -147,7 +146,6 @@ class TransactionCreate(BaseModel):
 class TransactionResponse(BaseModel):
     id: UUID
     store_nbr: int
-    branch_id: Optional[UUID] = None  # stores.id lama; NULL untuk cabang tanpa baris stores (dihapus di PR 2d)
     date: date
     time: time
     subtotal_amount: float = Field(description="Sebelum promo dan diskon.")

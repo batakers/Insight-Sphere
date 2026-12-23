@@ -47,6 +47,10 @@ def _bootstrap_empty_database_if_needed() -> bool:
     import domains.branches.models  # noqa: F401
 
     Base.metadata.create_all(bind=bind)
+    # Kolom lama ini sudah tidak ada di model, tetapi masih dibaca revisi f6a7b8c9d0e1 dan
+    # a7b8c9d0e1f2. Revisi f5a6b7c8d9e0 menghapusnya.
+    op.execute("ALTER TABLE transactions ADD COLUMN branch_id uuid")
+    op.execute("ALTER TABLE cash_sessions ADD COLUMN store_id uuid")
     return True
 
 

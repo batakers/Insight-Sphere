@@ -401,7 +401,7 @@ Daftar tugas ada di [`TASKS.md`](TASKS.md). Satu tahap dikerjakan setelah tahap 
 | 2 | Halaman operasional tersambung | Langkah 1, 2, 3, 4, 6, dan 8 | Selesai |
 | 3 | Refund dan stok lanjutan | Langkah 5 dan 7, selisih kas tetap Rp 0 | Selesai |
 | 4 | Layanan, antrian, dan promo | Langkah 9 | Selesai |
-| 5 | Rapikan repo dan staging | Langkah 1–9 di staging | |
+| 5 | Rapikan repo dan staging | Langkah 1–9 di staging | Berjalan |
 | 6 | Saran restok dan AI | Langkah 10 | |
 | 7 | Siap dipakai toko | Diputuskan saat persiapan toko | |
 
