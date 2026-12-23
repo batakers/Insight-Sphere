@@ -113,4 +113,7 @@ export function formatEffect(effect: number): string {
   return text === "0" ? text : signed(effect, text);
 }
 
+/** 0.143 → "14,3%". */
+export const formatShare = (share: number) => `${number(share * 100, 1)}%`;
+
 export const formatChange = (change: number) => `${signed(change, number(Math.abs(change) * 100, 1))}%`;

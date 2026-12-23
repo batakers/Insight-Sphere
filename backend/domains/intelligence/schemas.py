@@ -42,20 +42,49 @@ class Forecast(ForecastDetails):
     change: float | None
 
 
+class HorizonAccuracy(BaseModel):
+    """Hasil uji satu jangka waktu, dari `accuracy.measure`."""
+
+    horizon_days: int
+    # Rata-rata meleset dibanding jumlah terjual (WAPE); 0.14 = 14%.
+    wape: float
+    # WAPE kalau hanya memakai rata-rata 28 hari terakhir.
+    usual_wape: float
+    mae: float
+    # Di atas nol berarti perkiraannya kebanyakan.
+    bias: float
+    r2: float
+    forecasts: int
+
+
 class ForecastList(BaseModel):
     horizon_days: int
     # None selama batch belum pernah jalan.
     date_from: date | None
     date_to: date | None
+    accuracy: HorizonAccuracy | None
     items: list[Forecast]
 
 
-class AIModelMetricResponse(BaseModel):
+class BatchRun(BaseModel):
     id: UUID
-    store_nbr: int | None
-    model_name: str
-    metric_name: str
-    metric_value: float
-    evaluated_at: datetime
+    started_at: datetime
+    finished_at: datetime
+    trigger: Literal["schedule", "manual"]
+    error: str | None
+    log_url: str | None
+    model_version: str | None
+    replayed_day: date | None
+    forecasts: int
+    branches: int
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class BatchList(BaseModel):
+    # Terbaru di atas.
+    runs: list[BatchRun]
+    # Dari batch terakhir yang berhasil.
+    accuracy: list[HorizonAccuracy]
+    # Masa penjualan toko yang sudah terkumpul, dalam bulan. None di database demo.
+    shop_months: int | None

@@ -93,7 +93,7 @@ export const routes = [
     id: "mlops",
     group: "analytics",
     path: "/mlops",
-    labelKey: "nav.mlops",
+    labelKey: "menu.mlops",
     icon: FlaskConical,
     allowedRoles: ROLE_SETS.adminOnly,
   },

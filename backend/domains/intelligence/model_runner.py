@@ -5,18 +5,22 @@ per kelompok barang. Hasilnya contoh, bukan perkiraan untuk toko yang memakai ap
 Data Favorita berhenti di Agustus 2017. Karena itu setiap hari batch memutar satu hari berikutnya dari
 masa yang tidak ikut melatih model, lalu tanggal hasilnya digeser ke hari ini.
 """
+import logging
 from datetime import date, timedelta
+from typing import Optional
 
 import numpy as np
 import pandas as pd
 from sqlalchemy.orm import Session
 
+from core import clock
 from domains.dataset.models import HolidayEvent, OilPrice, SalesTransaction, Store
 from domains.intelligence import model_files
+from domains.intelligence.accuracy import USUAL_DAYS, measure
 from domains.intelligence.branch_mapping import map_predictions_to_branches
 from domains.intelligence.explanations import OTHER, SHOWN, explain
 from domains.intelligence.feature_engineering import FEATURES, SERIES, build_features
-from domains.intelligence.models import AIPredictionLog
+from domains.intelligence.models import AIBatchRun, AIPredictionLog
 from domains.intelligence.schemas import HORIZONS
 
 # Dua-duanya hari Senin, supaya hari dalam seminggu tetap cocok.
@@ -24,9 +28,10 @@ REPLAY_FROM = date(2016, 12, 12)
 REPLAY_STARTED = date(2026, 12, 14)
 # 31 minggu, lalu berulang. Setelah hari terakhirnya masih ada 28 hari data untuk menilai perkiraan.
 REPLAY_DAYS = 217
-# Pembanding untuk alasan perkiraan, dan jumlah batang di grafiknya.
-USUAL_DAYS = 28
+# Jumlah batang di grafik riwayat.
 HISTORY_WINDOWS = 4
+
+logger = logging.getLogger(__name__)
 
 
 def replay_day(today: date) -> date:
@@ -128,17 +133,37 @@ def predict_day(features: pd.DataFrame, today: date) -> list[dict]:
     return predictions
 
 
-def run_batch(db: Session, today: date) -> int:
-    """Ganti semua perkiraan dengan yang baru. Jawabannya jumlah baris; 0 kalau data Favorita belum dimuat."""
+def run_batch(db: Session, today: date) -> Optional[AIBatchRun]:
+    """
+    Ganti semua perkiraan dengan yang baru dan ukur akurasinya. Jawabannya catatan batch yang belum
+    disimpan, tanpa jam dan pemicu; None kalau data Favorita belum dimuat.
+    """
     features = favorita_features(db)
     if features.empty:
-        return 0
+        return None
     rows = map_predictions_to_branches(db, predict_day(features, today))
+    db.query(AIPredictionLog).delete()
+    db.add_all(AIPredictionLog(**row) for row in rows)
+    db.flush()
+    return AIBatchRun(
+        model_version=model_files.version(), replayed_day=replay_day(today), forecasts=len(rows),
+        branches=len({row["store_nbr"] for row in rows}),
+        accuracy=measure(features, pd.Timestamp(REPLAY_FROM), REPLAY_DAYS),
+    )
+
+
+def record_batch(db: Session, trigger: str, log_url: Optional[str] = None) -> Optional[AIBatchRun]:
+    """Jalankan batch dan catat hasilnya, juga kalau gagal. None kalau tidak ada yang dihitung."""
+    started = clock.now_wib()
     try:
-        db.query(AIPredictionLog).delete()
-        db.add_all(AIPredictionLog(**row) for row in rows)
-        db.commit()
-    except Exception:
+        run = run_batch(db, started.date())
+        if run is None:
+            return None
+    except Exception as error:
         db.rollback()
-        raise
-    return len(rows)
+        logger.exception("Batch AI gagal")
+        run = AIBatchRun(error=f"{type(error).__name__}: {error}".splitlines()[0][:300])
+    run.started_at, run.finished_at, run.trigger, run.log_url = started, clock.now_wib(), trigger, log_url
+    db.add(run)
+    db.commit()
+    return run

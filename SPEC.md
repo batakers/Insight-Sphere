@@ -95,7 +95,7 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 | Antrian | Jalan | WhatsApp otomatis menunggu token Fonnte dari pemilik |
 | Saran restok | Jalan | |
 | Penjelasan AI | Jalan | Data Favorita asli di database demo (T6-02) |
-| MLOps | Mockup | T6-05; tidak ada di menu sampai saat itu |
+| MLOps | Jalan | Akurasi dari data Favorita asli (T6-02) |
 | Penjualan saat offline | Belum ada | API sinkronisasi ada, kasir belum memakainya (T7-01) |
 
 **Aturan status:** status hanya boleh berubah jadi "Jalan" di PR yang sama dengan kodenya, setelah fiturnya dicoba di aplikasi dan barisnya dicek di database.
@@ -218,6 +218,8 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 - Hasil model harus tetap sama kalau versi XGBoost diganti. Angka acuannya dijaga test.
 - Perkiraan AI hanya ada di halaman Penjelasan AI, untuk admin dan pemilik, dan selalu berlabel "Model demo · data Favorita". Perkiraan itu tidak pernah dipakai Saran restok atau laporan toko.
 - Alasan perkiraan = pengaruh setiap faktor dibanding perkiraan 28 hari sebelumnya, ditulis sebagai kalimat biasa. Jumlah semua pengaruh sama dengan selisihnya.
+- Setiap batch mencatat dirinya, juga kalau gagal: jam, pemicu, jumlah perkiraan, dan pesan galatnya. Kalau gagal, perkiraan sebelumnya tidak berubah. Riwayatnya tidak ikut dikosongkan saat data demo dikembalikan.
+- Akurasi diukur ulang tiap batch di seluruh masa yang diputar, dan selalu ditampilkan bersama akurasi rata-rata 4 minggu, juga kalau modelnya kalah.
 - Naik atau turun berarti berubah paling sedikit 5%. Kelompok yang terjual kurang dari satu per hari tidak diberi persen.
 - Saran beli = penjualan 2 minggu (dari rata-rata 4 minggu terakhir) + stok minimum − stok sekarang, dibulatkan ke atas per dus kalau isi per dus diisi.
   - Penjualannya setelah refund, sampai kemarin, dan per cabang. Penjualan 2 minggu dibulatkan ke atas.

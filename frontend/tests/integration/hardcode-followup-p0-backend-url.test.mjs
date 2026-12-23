@@ -18,7 +18,8 @@ test("P0 backend dev URL literal lives only in the auth-cookie helper", () => {
     "src/app/lib/inventory-client.ts",
     "src/app/lib/finance-client.ts",
     "src/app/lib/dashboard-client.ts",
-    "src/app/lib/intelligence-client.ts",
+    "src/app/lib/ai-client.ts",
+    "src/app/lib/mlops-client.ts",
     "src/app/lib/notification-client.ts",
   ];
 

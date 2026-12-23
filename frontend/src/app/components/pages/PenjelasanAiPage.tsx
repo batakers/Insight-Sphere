@@ -13,7 +13,7 @@ import { useForecasts } from "@/app/hooks/useForecasts";
 import { useTranslation } from "@/app/i18n";
 import { HORIZONS, downloadForecasts, type Horizon } from "@/app/lib/ai-client";
 import { AI } from "@/app/lib/ai-ui";
-import { TRENDS, familyKey, filterForecasts, forecastKey, trendCounts, type TrendTab } from "@/app/lib/ai-view";
+import { TRENDS, familyKey, filterForecasts, forecastKey, formatShare, trendCounts, type TrendTab } from "@/app/lib/ai-view";
 import { formatNumber } from "@/app/lib/format";
 import { paginate } from "@/app/lib/inventaris-view";
 import { formatDateRange } from "@/app/lib/laporan-view";
@@ -93,6 +93,13 @@ export function PenjelasanAiPage() {
           </div>
           <p className={AI.about}>
             {t("ai.about")}{" "}
+            {forecasts?.accuracy
+              ? `${t("ai.accuracy", {
+                  count: shown,
+                  wape: formatShare(forecasts.accuracy.wape),
+                  usual: formatShare(forecasts.accuracy.usual_wape),
+                })} `
+              : null}
             <Link href="/saran-restok" className={AI.aboutLink}>
               {t("ai.about.link")}
             </Link>

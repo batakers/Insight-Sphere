@@ -1,18 +1,18 @@
 """
 Intelligence Router — HTTP Endpoint Layer.
-Endpoint untuk perkiraan AI demo dan metrik model.
+Endpoint untuk perkiraan AI demo dan catatan batchnya.
 """
 from enum import IntEnum
-from typing import List, Optional
+from typing import Optional
 
 from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.orm import Session
 
 from core.database import get_db
-from core.security import get_current_user_payload, require_roles, resolve_store_scope
-from domains.identity.constants import ADMIN_OWNER_ROLES
+from core.security import require_roles
+from domains.identity.constants import ADMIN_OWNER_ROLES, ROLE_ADMIN
 from domains.intelligence import service as intel_service
-from domains.intelligence.schemas import HORIZONS, AIModelMetricResponse, ForecastList
+from domains.intelligence.schemas import HORIZONS, BatchList, ForecastList
 
 router = APIRouter()
 Horizon = IntEnum("Horizon", {f"DAYS_{days}": days for days in HORIZONS})
@@ -44,17 +44,7 @@ def download_forecasts(
     )
 
 
-@router.get("/metrics", response_model=List[AIModelMetricResponse])
-def get_model_metrics(
-    model_name: Optional[str] = Query(None, description="Nama model spesifik"),
-    store_nbr: Optional[int] = Query(None, description="Filter cabang"),
-    limit: int = Query(50, ge=1, le=200, description="Batas pengembalian"),
-    db: Session = Depends(get_db),
-    payload: dict = Depends(get_current_user_payload),
-):
-    """
-    Tarik Metrik Kesehatan Akurasi AI (R-Squared, RMSE, Bias).
-    Wajib login. Role cabang hanya tokonya sendiri (lihat `resolve_store_scope`).
-    """
-    store_nbr = resolve_store_scope(store_nbr, payload)
-    return intel_service.get_model_metrics(db, model_name, store_nbr, limit)
+@router.get("/batches", response_model=BatchList)
+def list_batches(db: Session = Depends(get_db), _payload: dict = Depends(require_roles([ROLE_ADMIN]))):
+    """Riwayat batch malam dan akurasi model demo. Admin saja."""
+    return intel_service.list_batches(db)

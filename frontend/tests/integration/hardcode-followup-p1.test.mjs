@@ -48,7 +48,6 @@ test("P1 audited runtime pages load demo fixtures only through the demo gate", (
     "src/app/components/pages/StockMovementPage.tsx",
     // Riwayat transaksi reads its sample sales in the hook (Tahap 2).
     "src/app/hooks/useRiwayatData.ts",
-    "src/app/components/pages/MLOpsDashboardPage.tsx",
   ];
 
   for (const file of auditedFiles) {
@@ -120,7 +119,9 @@ test("P1 remaining runtime targets do not keep obvious demo business rows inline
 });
 
 test("P1 MLOps runtime page does not keep demo metrics inline", () => {
-  const source = read("src/app/components/pages/MLOpsDashboardPage.tsx");
+  const source = ["pages/MlopsPage", "ai/AccuracyCards", "ai/BatchRows", "ai/BatchDetail"]
+    .map((name) => read(`src/app/components/${name}.tsx`))
+    .join("\n");
 
   assert.doesNotMatch(source, /94\.8%/);
   assert.doesNotMatch(source, /124\.5K/);
@@ -133,7 +134,6 @@ test("P1 demo fixtures are isolated outside runtime pages and service modules", 
   const posFixtures = read("src/app/demo/pos-products.ts");
   const stockFixtures = read("src/app/demo/stock-movements.ts");
   const transactionFixtures = read("src/app/demo/transactions.ts");
-  const mlopsFixtures = read("src/app/demo/mlops-dashboard.ts");
   const dashboardFixtures = read("src/app/demo/dashboard.ts");
   const usersFixtures = read("src/app/demo/users.ts");
   const cashFixtures = read("src/app/demo/cash-management.ts");
@@ -144,7 +144,6 @@ test("P1 demo fixtures are isolated outside runtime pages and service modules", 
   assert.match(stockFixtures, /DEMO_STOCK_MOVEMENTS/);
   // Riwayat (Tahap 2): sample sales answer in the server's shape.
   assert.match(transactionFixtures, /export function demoHistory/);
-  assert.match(mlopsFixtures, /DEMO_MLOPS_DASHBOARD/);
   assert.match(dashboardFixtures, /DEMO_DASHBOARD/);
   assert.match(usersFixtures, /DEMO_USERS/);
   // Shift & kas (Tahap 2): the made-up cash book became sample shifts.

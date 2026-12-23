@@ -118,9 +118,9 @@ Sisa Tahap 1 (shift) ikut di bagian C, karena halaman Shift & kas baru benar set
 - [ ] **T6-02** Batch AI demo berjalan tiap malam di GitHub Actions, dan prediksi di staging terisi.
 - [x] **T6-03** Tampilan prediksi menyebutkan bahwa model demo memakai data supermarket publik.
 - [x] **T6-04** Penjelasan AI memakai data asli, dan nama faktor model ditulis sebagai kalimat biasa.
-- [ ] **T6-05** MLOps menampilkan status pelatihan yang sebenarnya. Backend menyimpan nama metrik huruf besar, halaman mencari huruf kecil.
-- [ ] **T6-07** Pembanding akurasi (WAPE) di MLOps, misalnya model sebelumnya (usulan).
-- [ ] **T6-08** Saran restok, Penjelasan AI, dan MLOps kembali tampil di menu dan pencarian Ctrl K.
+- [x] **T6-05** MLOps menampilkan status pelatihan yang sebenarnya. Backend menyimpan nama metrik huruf besar, halaman mencari huruf kecil.
+- [x] **T6-07** Pembanding akurasi (WAPE) di MLOps, misalnya model sebelumnya (usulan).
+- [x] **T6-08** Saran restok, Penjelasan AI, dan MLOps kembali tampil di menu dan pencarian Ctrl K.
 
 **Selesai kalau:** langkah 10 berjalan.
 

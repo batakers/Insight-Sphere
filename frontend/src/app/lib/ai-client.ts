@@ -30,11 +30,27 @@ export interface Forecast {
   drivers: ForecastDriver[];
 }
 
+export interface HorizonAccuracy {
+  horizon_days: Horizon;
+  /** Total difference divided by total sold (WAPE); 0.14 = 14%. */
+  wape: number;
+  /** The same for a plain average of the last 28 days. */
+  usual_wape: number;
+  /** Units per day. */
+  mae: number;
+  /** Above zero: forecasts too high. */
+  bias: number;
+  r2: number;
+  forecasts: number;
+}
+
 export interface ForecastList {
   horizon_days: Horizon;
   /** Null until the nightly batch has run once. */
   date_from: string | null;
   date_to: string | null;
+  /** Of this horizon, from the last batch that went well. */
+  accuracy: HorizonAccuracy | null;
   items: Forecast[];
 }
 
