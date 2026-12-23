@@ -10,7 +10,7 @@ import { Search } from "lucide-react";
 import { useAuth } from "@/app/context/AuthContext";
 import { useBranchScope } from "@/app/hooks/useBranchScope";
 import { useNow } from "@/app/hooks/useNow";
-import { useQueueBoard, useQueueMove } from "@/app/hooks/useQueue";
+import { useManualMessage, useQueueBoard, useQueueMove } from "@/app/hooks/useQueue";
 import { useTranslation } from "@/app/i18n";
 import { ANTRIAN } from "@/app/lib/antrian-ui";
 import { QUEUE_TABS, queueColumns, queueCounts, type QueueTab } from "@/app/lib/antrian-view";
@@ -29,6 +29,7 @@ export function AntrianPage() {
   const { storeNbr } = useBranchScope();
   const { board, isError, isRetrying, retry } = useQueueBoard(storeNbr, Boolean(user));
   const move = useQueueMove();
+  const noteManualMessage = useManualMessage();
   const now = useNow();
   const text = useQueueText(now);
 
@@ -134,6 +135,7 @@ export function AntrianPage() {
                 order={selected}
                 now={now}
                 move={move}
+                onManualMessage={(id, kind) => void noteManualMessage(id, kind)}
                 onClose={() => setSelectedId(null)}
                 {...frame}
               />

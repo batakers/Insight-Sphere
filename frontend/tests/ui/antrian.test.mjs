@@ -127,6 +127,30 @@ test("Riwayat: nomor antrian di daftar, dan perjalanannya di panel", async () =>
   assert.match(read("src/app/components/riwayat/RiwayatDetail.tsx"), /<QueueTimeline/);
 });
 
+test("WhatsApp: tanda di kartu mengikuti langkahnya sekarang", () => {
+  const phone = { customer_phone: "6281234567890" };
+  const messages = [{ kind: "created", status: "sent", at: at("13:05") }];
+  const state = (over) => view.messageState(order({ messages: [], ...over }));
+  assert.equal(state({}), "none");
+  assert.equal(state({ ...phone, messages }), "sent");
+  assert.equal(state({ ...phone, messages, status: "ready" }), "noted", "pesan selesai belum tercatat");
+  assert.equal(state({ ...phone, messages: [...messages, { kind: "ready", status: "failed", at: at("14:00") }], status: "ready" }), "failed");
+  assert.equal(state({ ...phone, messages, status: "taken" }), null);
+});
+
+test("WhatsApp: tombol Kabari hanya kalau Fonnte tidak mengirimnya", () => {
+  const needs = (status) => view.needsManualMessage(order({ customer_phone: "6281", messages: [{ kind: "created", status, at: at("13:05") }] }));
+  assert.deepEqual(["pending", "sent", "failed", "noted", "manual"].map(needs), [false, false, true, true, true]);
+  assert.equal(view.needsManualMessage(order({ messages: [] })), false, "tanpa nomor");
+  assert.equal(view.whatsappUrl("6281", "Halo Kak & kawan"), "https://wa.me/6281?text=Halo%20Kak%20%26%20kawan");
+  assert.match(read("src/app/components/antrian/QueueDetail.tsx"), /order\.manual_message/, "teksnya dari server");
+});
+
+test("Pengaturan: tab WhatsApp untuk admin dan pemilik, tanpa isian token", () => {
+  assert.match(read("src/app/components/pages/PengaturanPage.tsx"), /\{ id: "whatsapp" as const/);
+  assert.doesNotMatch(read("src/app/components/settings/WhatsappPanel.tsx"), /<input|type="password"/);
+});
+
 /* ---------- Layar ---------- */
 
 const files = [
@@ -153,6 +177,7 @@ test("Antrian: token Ritma dan semua teks ada dalam dua bahasa", () => {
   }
   for (const code of ["changed", "not_found", "forbidden", "session", "network", "server"]) used.add(`antrian.error.${code}`);
   for (const code of ["open", "late", "taken", "all"]) used.add(`antrian.tab.${code}`);
+  for (const code of ["none", "pending", "sent", "failed", "noted", "manual"]) used.add(`antrian.wa.${code}`);
   for (const code of ["waiting", "working", "ready", "taken", "cancelled"]) used.add(`antrian.status.${code}`);
   for (const code of ["waiting", "working", "ready", "taken", "cancelled"]) used.add(`antrian.event.${code}`);
   for (const code of ["working", "ready", "taken"]) used.add(`antrian.next.${code}`);

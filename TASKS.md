@@ -11,7 +11,7 @@ Apa yang sedang dan akan dikerjakan. Aturan bisnis ada di [`SPEC.md`](SPEC.md), 
 
 ## Sekarang
 
-Tahap 4. Rencananya disetujui pemilik pada 23 Desember 2026, termasuk hitungan promo dan harga bertingkat, penghapusan nomor HP setelah 30 hari, dan halaman struk yang bisa dibuka tanpa login. Urutannya: T4-07, T4-01, T4-06, T4-05, T4-02, T4-03, T4-09, T4-08, lalu T4-04. Pemilik memeriksa semua layar baru sekaligus di akhir.
+Tahap 4 selesai pada 23 Desember 2026, dan langkah 9 sudah dicoba di laptop dengan selisih kas Rp 0. Berikutnya pemilik memeriksa semua layar baru sekaligus, lalu rencana Tahap 5 disusun dan disetujui.
 
 ## Tahap 2 — Halaman operasional tersambung
 
@@ -88,7 +88,7 @@ Sisa Tahap 1 (shift) ikut di bagian C, karena halaman Shift & kas baru benar set
 - [x] **T4-01** Layanan sebagai produk tanpa stok dengan satuan dan harga bertingkat, mengikuti daftar harga situs Lisna. Termasuk tab Layanan di Kasir dan Inventaris. ([PR 51](https://github.com/batakers/Insight-Sphere/pull/51), [PR 52](https://github.com/batakers/Insight-Sphere/pull/52))
 - [x] **T4-02** Antrian pekerjaan: dibayar di depan, lalu menunggu → dikerjakan → selesai → diambil. ([PR 54](https://github.com/batakers/Insight-Sphere/pull/54))
 - [x] **T4-03** Antrian di layar lain: chip di Kasir, "Lewat janji" di Beranda, tanda dan linimasa di Riwayat Transaksi. ([PR 55](https://github.com/batakers/Insight-Sphere/pull/55))
-- [ ] **T4-04** WhatsApp otomatis lewat Fonnte saat pesanan dibuat dan saat selesai, dengan tombol kirim manual. Tanpa token, pesan hanya dicatat.
+- [x] **T4-04** WhatsApp otomatis lewat Fonnte saat pesanan dibuat dan saat selesai, dengan tombol kirim manual. Tanpa token, pesan hanya dicatat. ([PR 57](https://github.com/batakers/Insight-Sphere/pull/57))
 - [x] **T4-05** Promo otomatis per produk, kategori, atau layanan, per cabang, dan berjadwal. Kasir menampilkan baris promo. ([PR 53](https://github.com/batakers/Insight-Sphere/pull/53))
 - [x] **T4-06** Porsi layanan dan barang di Laporan. ([PR 52](https://github.com/batakers/Insight-Sphere/pull/52))
 - [x] **T4-08** Struk digital: halaman publik dengan kode acak, QR di layar sukses, dan tombol Kirim WA. ([PR 56](https://github.com/batakers/Insight-Sphere/pull/56))
@@ -102,7 +102,7 @@ Sisa Tahap 1 (shift) ikut di bagian C, karena halaman Shift & kas baru benar set
 - [ ] **T5-02** Hapus skrip migrasi lama di `backend/scripts/`: `alter_db.py`, `migrate_*.py`, `init_db_*.py`.
 - [ ] **T5-03** **(izin)** Hapus kolom lama `transactions.branch_id` dan `cash_sessions.store_id`.
 - [ ] **T5-04** Bersihkan `docker-compose.yml` dari folder yang tidak ada (`mlops`, `SuperMarket Analysis.csv`).
-- [ ] **T5-06** Hapus komponen yang tidak dipakai: `PageHeader`, `KPICards`, `FilterBar`, `Breadcrumbs`, `LowStockAlert`, `UserProfilePage`, `ExportShareModal`, dan modal lama yang sudah diganti.
+- [ ] **T5-06** Hapus komponen yang tidak dipakai: `PageHeader`, `KPICards`, `FilterBar`, `Breadcrumbs`, `LowStockAlert`, `UserProfilePage`, `ExportShareModal`, `ServicePanel`, `JobQueuePanel`, dan modal lama yang sudah diganti.
 - [ ] **T5-07** Data contoh dan akun demo dibuat dengan satu perintah, dan kembali ke awal setiap malam lewat GitHub Actions.
 - [ ] **T5-09** Staging online, mengikuti "Deploy staging" di README.
 - [ ] **T5-10** Pemilik memeriksa daftar admin di database staging. Celah pembuatan admin sudah ditutup 21 Des, tetapi akun lama tidak terhapus otomatis.

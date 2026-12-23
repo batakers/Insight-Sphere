@@ -2,7 +2,14 @@
 
 import { useTranslation } from "@/app/i18n";
 import { ANTRIAN } from "@/app/lib/antrian-ui";
-import { isForgotten, lateMinutes, readyMinutes, statusSince, type QueueColumn } from "@/app/lib/antrian-view";
+import {
+  isForgotten,
+  lateMinutes,
+  messageState,
+  readyMinutes,
+  statusSince,
+  type QueueColumn,
+} from "@/app/lib/antrian-view";
 import { formatNumber } from "@/app/lib/format";
 import type { QueueOrder } from "@/app/lib/queue-client";
 import { cn } from "@/app/lib/utils";
@@ -64,6 +71,7 @@ function QueueCard({ order, now, selected, onSelect, showBranch }: QueueCardProp
   const text = useQueueText(now);
   const late = lateMinutes(order, now);
   const waited = readyMinutes(order, now);
+  const message = messageState(order);
   return (
     <button
       type="button"
@@ -90,6 +98,11 @@ function QueueCard({ order, now, selected, onSelect, showBranch }: QueueCardProp
             ? t("antrian.card_taken", { time: text.time(statusSince(order)) })
             : t("antrian.card_open", { start: text.time(order.events[0].at), due: text.time(order.due_at) })}
       </span>
+      {message === null ? null : (
+        <span className={message === "failed" ? ANTRIAN.messageFailed : ANTRIAN.message}>
+          {t(`antrian.wa.${message}`)}
+        </span>
+      )}
     </button>
   );
 }

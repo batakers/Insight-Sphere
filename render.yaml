@@ -22,5 +22,8 @@ services:
       # pengguna sampai kedua server memakai nilai yang sama; log mencatat CRITICAL saat start.
       - key: PROXY_SHARED_SECRET
         sync: false
+      # Token Fonnte untuk WhatsApp antrian. Boleh kosong: pesan lalu dikirim pegawai lewat tombol.
+      - key: FONNTE_TOKEN
+        sync: false
       - key: ANALYTICS_INTERVAL_SECONDS
         value: ""

@@ -7,11 +7,12 @@ from uuid import UUID
 from sqlalchemy.orm import Session
 
 from core import clock
-from domains.queue import repository
+from domains.queue import messages, repository
 from domains.queue.exceptions import QueueChangedError, QueueInvalidError, QueueNotFoundError, QueueStepError
-from domains.queue.models import CANCELLED, STEPS, TAKEN, QueueOrder
+from domains.queue.models import CANCELLED, CREATED, READY, STEPS, TAKEN, QueueOrder
 from domains.queue.schemas import QueueBoardResponse, QueueMove, QueueOrderResponse, QueueRequest
 from domains.sales.models import Transaction, TransactionItem
+from domains.settings import service as settings_service
 
 DEFAULT_WORK_MINUTES = 30  # layanan yang biasanya tidak ditunggu
 MAX_DAYS_AHEAD = 60
@@ -49,7 +50,7 @@ def plan(
 
 def open_order(db: Session, sale: Transaction, items: Iterable[TransactionItem], queue: QueuePlan) -> None:
     """Dipanggil di dalam penyimpanan penjualan; yang memanggil yang menyimpan."""
-    repository.add_order(
+    order = repository.add_order(
         db,
         [item for item in items if item.product_id in queue.product_ids],
         at=queue.entered_at,
@@ -62,16 +63,18 @@ def open_order(db: Session, sale: Transaction, items: Iterable[TransactionItem],
         customer_phone=queue.request.customer_phone,
         due_at=queue.due_at,
     )
+    messages.note(db, order, CREATED)
 
 
-def _response(order: QueueOrder) -> QueueOrderResponse:
+def _response(order: QueueOrder, store_name: str) -> QueueOrderResponse:
     return QueueOrderResponse(
         **{name: getattr(order, name) for name in (
             "id", "transaction_id", "code", "status", "customer_name", "customer_phone", "due_at", "events",
-            "store_nbr", "branch_name", "total_amount", "payment_method",
+            "messages", "store_nbr", "branch_name", "total_amount", "payment_method",
         )},
         day=order.day.isoformat(),
         jobs=[job for job in order.jobs if job.quantity > 0],
+        manual_message=messages.manual_message(order, store_name),
     )
 
 
@@ -80,8 +83,9 @@ def get_board(db: Session, store_nbr: Optional[int]) -> QueueBoardResponse:
     start_of_day = _utc(datetime.combine(today, time.min, clock.WIB))
     times = repository.list_day_times(db, store_nbr, today)
     finished = [(_utc(end) - _utc(start)).total_seconds() / 60 for start, end in times if end is not None]
+    store_name = settings_service.get_store_name(db)
     return QueueBoardResponse(
-        items=[_response(order) for order in repository.list_board(db, store_nbr, start_of_day)],
+        items=[_response(order, store_name) for order in repository.list_board(db, store_nbr, start_of_day)],
         today_count=len(times),
         average_minutes=round(sum(finished) / len(finished)) if finished else None,
     )
@@ -103,11 +107,19 @@ def move(
             raise QueueChangedError("Someone else already changed this order.", status=order.status)
         order.status = request.status
         repository.add_event(db, order, at=_utc(clock.now_wib()), user_id=user_id)
+        if request.status == READY and request.current != TAKEN:
+            messages.note(db, order, READY)
+        elif request.current == READY and request.status != TAKEN:
+            messages.forget_pending(db, order, READY)
         db.commit()
     except Exception:
         db.rollback()
         raise
-    return _response(repository.load(db, order_id))
+    return get_order(db, order_id)
+
+
+def get_order(db: Session, order_id: UUID) -> QueueOrderResponse:
+    return _response(repository.load(db, order_id), settings_service.get_store_name(db))
 
 
 def forget_old_phones(db: Session) -> int:
@@ -126,4 +138,5 @@ def cancel_if_refunded(db: Session, sale: Transaction, *, user_id: UUID) -> None
     db.expire_all()
     if all(job.quantity == 0 for job in order.jobs):
         order.status = CANCELLED
+        messages.forget_pending(db, order)
         repository.add_event(db, order, at=_utc(clock.now_wib()), user_id=user_id)

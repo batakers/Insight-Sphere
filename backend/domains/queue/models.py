@@ -12,6 +12,10 @@ WAITING, WORKING, READY, TAKEN, CANCELLED = "waiting", "working", "ready", "take
 STEPS = (WAITING, WORKING, READY, TAKEN)
 OPEN = (WAITING, WORKING, READY)
 
+# Pesan WhatsApp: saat pesanan dibuat dan saat selesai (jenis `READY`).
+CREATED = "created"
+PENDING, SENT, FAILED, NOTED, MANUAL = "pending", "sent", "failed", "noted", "manual"
+
 
 class QueueOrder(AbstractBase):
     __tablename__ = "queue_orders"
@@ -30,6 +34,7 @@ class QueueOrder(AbstractBase):
     branch = relationship(Branch)
     jobs = relationship("QueueJob", back_populates="order")
     events = relationship("QueueEvent", order_by="QueueEvent.at", back_populates="order")
+    messages = relationship("QueueMessage", order_by="QueueMessage.created_at", back_populates="order")
 
     @property
     def code(self) -> str:
@@ -86,3 +91,19 @@ class QueueEvent(AbstractBase):
     @property
     def by(self) -> str | None:
         return None if self.user is None else self.user.full_name or self.user.username
+
+
+class QueueMessage(AbstractBase):
+    """Satu pesan WhatsApp per jenis. Nomor HP dan isinya tidak disimpan di sini (SPEC 4.8)."""
+
+    __tablename__ = "queue_messages"
+    __table_args__ = (UniqueConstraint("order_id", "kind", name="uq_queue_messages_kind"),)
+
+    order_id = Column(UUID(as_uuid=True), ForeignKey("queue_orders.id"), nullable=False)
+    kind = Column(String(10), nullable=False)  # CREATED atau READY
+    status = Column(String(10), nullable=False, index=True)
+    reason = Column(String(200), nullable=True)  # alasan gagal dari Fonnte
+    at = Column(DateTime(timezone=True), nullable=False)  # dicatat, lalu waktu status terakhirnya
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=True)  # yang mengirim manual
+
+    order = relationship(QueueOrder, back_populates="messages")

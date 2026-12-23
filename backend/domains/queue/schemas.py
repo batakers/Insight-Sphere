@@ -44,6 +44,29 @@ class QueueEventResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class QueueMessageResponse(BaseModel):
+    kind: Literal["created", "ready"]
+    status: Literal["pending", "sent", "failed", "noted", "manual"] = Field(
+        description="`noted`: token Fonnte belum diisi, jadi belum dikirim."
+    )
+    at: UtcDatetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class ManualMessage(BaseModel):
+    kind: Literal["created", "ready"]
+    text: str
+
+
+class WhatsappState(BaseModel):
+    enabled: bool = Field(description="Token Fonnte sudah diisi di server. Tokennya sendiri tidak pernah dikirim.")
+    sent: int = Field(description="Pesan otomatis yang terkirim dalam 7 hari terakhir.")
+    failed: int
+    last_failure: Optional[str]
+    examples: list[str]
+
+
 class QueueTicket(BaseModel):
     id: UUID
     transaction_id: UUID
@@ -53,6 +76,7 @@ class QueueTicket(BaseModel):
     customer_phone: Optional[str]
     due_at: UtcDatetime
     events: list[QueueEventResponse]
+    messages: list[QueueMessageResponse]
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -72,6 +96,7 @@ class QueueOrderResponse(QueueTicket):
     jobs: list[QueueJobResponse]
     total_amount: float
     payment_method: str
+    manual_message: Optional[ManualMessage] = Field(description="Teks untuk tombol Kabari; kosong tanpa nomor HP.")
 
 
 class QueueBoardResponse(BaseModel):

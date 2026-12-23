@@ -3,13 +3,9 @@ import uuid
 from datetime import datetime, timedelta
 
 import pytest
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
 
 from core import clock
 from core.clock import WIB
-from core.database import Base
 from core.security import get_current_user_payload
 from domains.identity.models import User
 from domains.inventory.models import Inventory, Product
@@ -17,7 +13,7 @@ from domains.queue.models import QueueOrder
 from domains.queue.service import forget_old_phones
 from domains.sales.models import Transaction
 from main import app
-from tests.factories import add_branch, add_open_shift
+from tests.factories import add_branch, add_open_shift, committing_session
 
 NOW = datetime(2026, 12, 23, 14, 30, tzinfo=WIB)
 PEOPLE = {
@@ -27,12 +23,8 @@ PEOPLE = {
 
 @pytest.fixture
 def db_session():
-    """Commit dan rollback sungguhan (menggantikan fixture conftest yang dibungkus satu transaksi luar)."""
-    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
-    Base.metadata.create_all(bind=engine)
-    with sessionmaker(autocommit=False, autoflush=False, bind=engine)() as session:
+    with committing_session() as session:
         yield session
-    engine.dispose()
 
 
 @pytest.fixture

@@ -67,6 +67,10 @@ class Settings(BaseSettings):
     SMTP_FROM_NAME: Optional[str] = None      # Default ke APP_NAME
     SMTP_USE_TLS: bool = True
 
+    # ---- WhatsApp antrian (Fonnte) ----
+    # Kosong: pesan hanya dicatat, dan staf mengirimnya lewat tombol di Antrian (SPEC 4.8).
+    FONNTE_TOKEN: str = ""
+
     # ---- Token expiry ----
     INVITE_TOKEN_EXPIRE_HOURS: int = DEFAULT_INVITE_TOKEN_EXPIRE_HOURS
     RESET_TOKEN_EXPIRE_HOURS: int = DEFAULT_RESET_TOKEN_EXPIRE_HOURS

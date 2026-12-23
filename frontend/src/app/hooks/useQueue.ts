@@ -4,7 +4,15 @@ import { useCallback, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "@/app/lib/api";
 import { classifyQueueError, type QueueFailure } from "@/app/lib/antrian-view";
-import { fetchQueue, moveQueueOrder, type QueueOrder, type QueueStatus } from "@/app/lib/queue-client";
+import {
+  fetchQueue,
+  fetchWhatsappState,
+  markMessageManual,
+  moveQueueOrder,
+  type QueueMessageKind,
+  type QueueOrder,
+  type QueueStatus,
+} from "@/app/lib/queue-client";
 
 /** Every queue query starts with this key; a new sale reloads it too. */
 export const QUEUE_KEY = ["queue"] as const;
@@ -44,4 +52,21 @@ export function useQueueMove() {
     },
     [queryClient],
   );
+}
+
+/** Notes a message that the employee sends from their own WhatsApp, then reloads the board. */
+export function useManualMessage() {
+  const queryClient = useQueryClient();
+  return useCallback(
+    async (id: string, kind: QueueMessageKind): Promise<void> => {
+      // WhatsApp is open already; when the note fails, the button simply stays.
+      await markMessageManual(id, kind).catch(() => undefined);
+      await queryClient.invalidateQueries({ queryKey: QUEUE_KEY });
+    },
+    [queryClient],
+  );
+}
+
+export function useWhatsappState() {
+  return useQuery({ queryKey: ["queue-whatsapp"], queryFn: fetchWhatsappState, staleTime: 60_000 });
 }

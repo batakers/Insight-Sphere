@@ -1,4 +1,11 @@
 """Pembuat data test bersama."""
+from contextlib import contextmanager
+
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+
+from core.database import Base
 from domains.branches.models import Branch
 from domains.dataset.models import Store
 
@@ -75,3 +82,19 @@ def add_open_shift(db_session, username: str, store_nbr: int, opening_balance: f
     shift.store_nbr = store_nbr
     db_session.commit()
     return shift
+
+
+@contextmanager
+def committing_session():
+    """
+    Database SQLite sendiri dengan commit dan rollback sungguhan, untuk alur yang memanggil
+    rollback. Fixture `db_session` di conftest dibungkus satu transaksi luar, jadi rollback
+    di sana ikut menghapus data awal test.
+    """
+    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    Base.metadata.create_all(bind=engine)
+    try:
+        with sessionmaker(autocommit=False, autoflush=False, bind=engine)() as session:
+            yield session
+    finally:
+        engine.dispose()

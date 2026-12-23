@@ -202,6 +202,7 @@ def _details(db: Session):
         joinedload(Transaction.branch),
         joinedload(Transaction.discount_approver),
         joinedload(Transaction.queue).selectinload(QueueOrder.events).joinedload(QueueEvent.user),
+        joinedload(Transaction.queue).selectinload(QueueOrder.messages),
         refunds.joinedload(Refund.processor),
         refunds.joinedload(Refund.approver),
         refunds.selectinload(Refund.items),

@@ -16,7 +16,7 @@ test("Pengaturan has no save button that only waits and reports success", () => 
 
 test("Pengaturan shows only tabs that work", () => {
   const ids = [...page().matchAll(/\{ id: "([a-z]+)"(?: as const)?, label:/g)].map((match) => match[1]);
-  assert.deepEqual(ids, ["store", "profile", "security", "logout"]);
+  assert.deepEqual(ids, ["store", "whatsapp", "profile", "security", "logout"]);
   for (const panel of ["NotificationsSettingsPanel", "AISettingsPanel", "AccessSettingsPanel"]) {
     assert.equal(existsSync(join(root, SETTINGS_DIR, `${panel}.tsx`)), false, `${panel} is a mockup`);
   }

@@ -153,6 +153,7 @@ diisi di dashboard masing-masing layanan, jangan di-commit.
 | `REDIS_URL` | URL Upstash |
 | `FRONTEND_URL` | URL Vercel |
 | `PROXY_SHARED_SECRET` | Nilai acak, minimal 32 karakter; sama persis dengan di Vercel. Backend tetap menyala tanpa itu, tetapi batas login per IP dibagi semua pengguna dan log mencatat CRITICAL saat start (sudah dideklarasikan di `render.yaml`, nilainya diisi di dashboard) |
+| `FONNTE_TOKEN` | Token perangkat Fonnte untuk WhatsApp antrian. Boleh kosong: pesan hanya dicatat dan dikirim pegawai lewat tombol Kabari |
 
 **2. Migrasi database.** Arahkan `DATABASE_URL` ke Neon, lalu jalankan:
 

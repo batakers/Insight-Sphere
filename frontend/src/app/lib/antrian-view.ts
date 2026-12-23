@@ -6,7 +6,7 @@
  * decides in the end. Tested in `tests/ui/antrian.test.mjs`.
  */
 import type { CartItem } from "../types/pos";
-import type { QueueOrder, QueueRequest, QueueStatus } from "./queue-client";
+import type { QueueMessageStatus, QueueOrder, QueueRequest, QueueStatus } from "./queue-client";
 
 const MINUTE_MS = 60_000;
 const DAY_MINUTES = 24 * 60;
@@ -166,6 +166,26 @@ export function queueColumns(
   const statuses: readonly QueueStatus[] =
     filter.tab === "taken" ? ["taken"] : filter.tab === "all" ? STEPS : STEPS.slice(0, 3);
   return statuses.map((status) => ({ status, orders: shown.filter((order) => order.status === status) }));
+}
+
+/** Did the customer hear about the present step? null when nothing has to be sent any more. */
+export function messageState(
+  order: Pick<QueueOrder, "status" | "customer_phone" | "messages">,
+): QueueMessageStatus | "none" | null {
+  if (order.status === "taken" || order.status === "cancelled") return null;
+  if (order.customer_phone === null) return "none";
+  const kind = order.status === "ready" ? "ready" : "created";
+  return order.messages.find((message) => message.kind === kind)?.status ?? "noted";
+}
+
+/** The Kabari button: not while Fonnte still sends the message, and not after it did. */
+export function needsManualMessage(order: Pick<QueueOrder, "status" | "customer_phone" | "messages">): boolean {
+  const state = messageState(order);
+  return state === "failed" || state === "noted" || state === "manual";
+}
+
+export function whatsappUrl(phone: string, text: string): string {
+  return `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
 }
 
 const STRIP_SIZE = 8;

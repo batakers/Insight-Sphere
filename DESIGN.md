@@ -190,8 +190,7 @@ Hasil audit dengan skill dashboard-design, disetujui 20 Des 2026.
 Papannya sudah disetujui. Bagian yang datanya belum ada tetap disembunyikan (SPEC 4.10).
 
 - **Panel barang di Inventaris:** ditambah saran restok.
-- **Antrian:** tanda WhatsApp di kartu dan tombol "Kabari lewat WA" di panel.
 - **Saran restok:** urut perkiraan kapan barang habis, dari penjualan 4 minggu terakhir. Rumus saran beli (usulan): 2 minggu penjualan + minimum − stok sekarang, dibulatkan per dus. Panel berisi grafik per minggu, hitungannya ("18 × 2 minggu + min 10 − sisa 2 = 44 → 45 rim · dus isi 5"), jumlah yang bisa diubah, dan pilihan transfer dari cabang yang stoknya cukup. Usulan: "Unduh daftar belanja" dan pilihan "Model AI · data contoh".
 - **Penjelasan AI:** perkiraan 7 hari per kelompok barang dan cabang. Panel berisi faktor pendorong dengan nama yang mudah dibaca, pembagian ke barang, dan perbandingan dengan saran restok toko. Label "Model demo · data Favorita" selalu tampil. Tanpa What-If, tab Bandingkan, dan Global.
 - **MLOps (admin):** akurasi per jangka (WAPE, R², MAE, bias), daftar batch malam dengan status dan pemicu, dan panel langkah batch, versi model, serta progres data toko. Tanpa tombol promote dan rollback.
-- **Pengaturan:** tab WhatsApp, Notifikasi, AI, dan Hak akses.
+- **Pengaturan:** tab Notifikasi, AI, dan Hak akses.

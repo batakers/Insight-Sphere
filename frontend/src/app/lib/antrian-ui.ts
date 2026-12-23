@@ -44,6 +44,8 @@ export const ANTRIAN = {
   jobs: "text-body break-words",
   customer: "text-body text-text-strong break-words",
   times: "text-caption text-text-secondary tabular-nums",
+  message: "text-caption text-text-secondary",
+  messageFailed: "text-caption font-medium text-danger-text",
   tagLate: `${TAG} bg-danger-bg text-danger-text`,
   tagForgotten: `${TAG} bg-warning-bg text-warning-text`,
   tagPlain: `${TAG} bg-bg-muted text-text-strong`,
