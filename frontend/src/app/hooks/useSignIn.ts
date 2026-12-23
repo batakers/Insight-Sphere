@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useReducer, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/app/context/AuthContext";
+import type { DemoRole } from "@/app/lib/demo-account";
 import {
   INITIAL_SIGN_IN_STATE,
   classifyCredentialsError,
@@ -21,7 +22,7 @@ import {
  * - Sukses hanya setelah server memasang cookie sesi, lalu pindah ke Beranda.
  */
 export function useSignIn() {
-  const { login, verifyTwoFactor } = useAuth();
+  const { login, loginDemo, verifyTwoFactor } = useAuth();
   const router = useRouter();
   const [state, dispatch] = useReducer(signInReducer, INITIAL_SIGN_IN_STATE);
   const [now, setNow] = useState(() => Date.now());
@@ -60,6 +61,16 @@ export function useSignIn() {
     [finish, login],
   );
 
+  const submitDemo = useCallback(
+    async (role: DemoRole) => {
+      dispatch({ type: "credentialsSubmitted" });
+      const result = await loginDemo(role);
+      if (result.kind === "failed") dispatch({ type: "credentialsRejected", error: classifyCredentialsError(result.status) });
+      else finish();
+    },
+    [finish, loginDemo],
+  );
+
   const submitCode = useCallback(
     async (code: string) => {
       if (state.step !== "code" || state.submitting) return;
@@ -85,6 +96,7 @@ export function useSignIn() {
     state,
     secondsLeft: deadline === null ? 0 : secondsLeft(deadline, now),
     submitCredentials,
+    submitDemo,
     submitCode,
     toggleCodeMode,
     switchAccount,

@@ -2,9 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import { AuthScreen } from "@/app/components/auth/AuthScreen";
+import { DemoSignIn } from "@/app/components/auth/DemoSignIn";
+import { ServerNotice } from "@/app/components/auth/ServerNotice";
 import { CredentialsForm, TwoFactorForm } from "@/app/components/auth/SignInForms";
 import { useSignIn } from "@/app/hooks/useSignIn";
-import { usePublicStoreName } from "@/app/hooks/useStoreSettings";
+import { usePublicStore } from "@/app/hooks/usePublicStore";
 import { useTranslation } from "@/app/i18n";
 import {
   formatCountdown,
@@ -23,8 +25,8 @@ type LocalError = "username_required" | "pin_length" | "code_incomplete" | "back
  */
 export default function LoginPage() {
   const { t, lang } = useTranslation();
-  const storeName = usePublicStoreName();
-  const { state, secondsLeft, submitCredentials, submitCode, toggleCodeMode, switchAccount } = useSignIn();
+  const store = usePublicStore();
+  const { state, secondsLeft, submitCredentials, submitDemo, submitCode, toggleCodeMode, switchAccount } = useSignIn();
 
   const [username, setUsername] = useState("");
   const [pin, setPin] = useState("");
@@ -123,10 +125,26 @@ export default function LoginPage() {
           ? "both"
           : null;
 
+  const submitting = state.step === "signedIn" || state.submitting;
+
   return (
     <AuthScreen tagline={t("auth.signin.tagline")}>
       <CredentialsForm
-        storeName={storeName}
+        storeName={store.storeName}
+        aboveForm={
+          <>
+            <ServerNotice state={store.server} />
+            {store.isDemo && (
+              <DemoSignIn
+                submitting={submitting}
+                onPick={(role) => {
+                  setLocalError(null);
+                  void submitDemo(role);
+                }}
+              />
+            )}
+          </>
+        }
         username={username}
         onUsernameChange={(value) => {
           setUsername(value);
@@ -137,7 +155,7 @@ export default function LoginPage() {
           setPin(value);
           setLocalError(null);
         }}
-        submitting={state.step === "signedIn" || state.submitting}
+        submitting={submitting}
         error={errorText}
         errorField={errorField}
         onSubmit={handleCredentials}

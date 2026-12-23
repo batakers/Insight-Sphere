@@ -1,10 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "@/app/lib/api";
 import {
-  fetchPublicStoreName,
   fetchStoreSettings,
   saveStoreSettings,
   type StoreSettings,
@@ -45,19 +44,4 @@ export function useSaveStoreSettings() {
     },
     [queryClient],
   );
-}
-
-/** The store name on the sign-in page. It appears when the server answers and never holds the form back. */
-export function usePublicStoreName(): string | null {
-  const [name, setName] = useState<string | null>(null);
-  useEffect(() => {
-    let cancelled = false;
-    void fetchPublicStoreName().then((next) => {
-      if (!cancelled) setName(next);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-  return name;
 }

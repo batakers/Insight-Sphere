@@ -1,7 +1,7 @@
 import re
 
 from pydantic import BaseModel, EmailStr, Field, ConfigDict, field_validator, model_validator
-from typing import Optional
+from typing import Literal, Optional
 from datetime import datetime
 from enum import Enum
 from uuid import UUID
@@ -146,6 +146,14 @@ class UserResponse(UserBase):
     id: UUID
     is_active: bool
     two_factor_enabled: bool = False
+
+
+class MeResponse(UserResponse):
+    is_demo: bool = Field(False, description="Akun demo untuk pengunjung: tidak bisa mengubah akun (SPEC 4.14)")
+
+
+class DemoLogin(BaseModel):
+    role: Literal["owner", "cashier", "inventory_manager"]
 
 
 class UserListItem(UserResponse):

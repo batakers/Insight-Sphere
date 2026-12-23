@@ -23,12 +23,22 @@ export const fetchStoreSettings = () => api<StoreSettings>("/settings");
 export const saveStoreSettings = (values: StoreSettingsValues) =>
   api<StoreSettings>("/settings", { method: "PUT", body: values });
 
-/** For the sign-in page, without a session; null when it is not set or the server does not answer. */
-export async function fetchPublicStoreName(): Promise<string | null> {
+export interface PublicStore {
+  /** null when it is not set. */
+  storeName: string | null;
+  isDemo: boolean;
+}
+
+/** For the sign-in page, without a session; null when the server does not answer. */
+export async function fetchPublicStore(): Promise<PublicStore | null> {
   try {
-    const response = await fetch("/api/store");
-    const data = (await response.json()) as { store_name?: unknown };
-    return typeof data.store_name === "string" && data.store_name ? data.store_name : null;
+    const response = await fetch("/api/store", { cache: "no-store" });
+    if (!response.ok) return null;
+    const data = (await response.json()) as { store_name?: unknown; is_demo?: unknown };
+    return {
+      storeName: typeof data.store_name === "string" && data.store_name ? data.store_name : null,
+      isDemo: data.is_demo === true,
+    };
   } catch {
     return null;
   }

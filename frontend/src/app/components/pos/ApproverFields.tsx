@@ -3,8 +3,10 @@
 import type { KeyboardEvent, RefObject } from "react";
 import { LockKeyhole } from "lucide-react";
 import { PinField } from "@/app/components/auth/PinField";
+import { useAuth } from "@/app/context/AuthContext";
 import { useTranslation } from "@/app/i18n";
 import { AUTH } from "@/app/lib/auth-screen";
+import { DEMO_APPROVER, DEMO_PIN } from "@/app/lib/demo-account";
 import { KASIR } from "@/app/lib/kasir-ui";
 import { SIZE } from "@/app/lib/spacing";
 
@@ -42,6 +44,7 @@ export function ApproverFields({
   pinRef,
 }: ApproverFieldsProps) {
   const { t } = useTranslation();
+  const { user } = useAuth();
 
   // Enter hanya bekerja di sini. Di kolom lain, Enter bisa datang dari scanner barcode.
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
@@ -88,6 +91,7 @@ export function ApproverFields({
         invalid={invalid === "pin"}
         inputRef={pinRef}
       />
+      {user?.isDemo && <p className={AUTH.hint}>{t("kasir.demo.approver", { username: DEMO_APPROVER, pin: DEMO_PIN })}</p>}
     </div>
   );
 }

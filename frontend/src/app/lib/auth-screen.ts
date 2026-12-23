@@ -141,6 +141,12 @@ export const AUTH = {
   noticeIcon: "flex size-8 shrink-0 items-center justify-center rounded-full bg-brand-lime text-on-lime",
   noticeTitle: "block font-medium",
 
+  /** Tombol masuk demo (SPEC 4.14), di atas formulir. */
+  demo: "flex flex-col gap-3 rounded-2xl border border-border-panel bg-bg-panel p-4",
+  demoTitle: "m-0 text-body-lg font-medium text-text-primary",
+  demoHelp: "mt-0.5 mb-0 text-small text-text-secondary",
+  demoButtons: "flex flex-col gap-2",
+
   /** New PIN checklist. */
   checks: "-mt-1.5 mb-0 flex list-none flex-col gap-2 p-0",
   check: "flex items-center gap-2 text-small",

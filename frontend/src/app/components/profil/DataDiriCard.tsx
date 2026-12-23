@@ -28,6 +28,8 @@ interface DataDiriCardProps {
   user: BackendUser;
   /** Whether a 2FA code is needed to confirm an email change. */
   twoFactorEnabled: boolean;
+  /** Akun demo: data dirinya hanya bisa dilihat (SPEC 4.14). */
+  locked?: boolean;
   onSave: (changes: ProfileSaveRequest) => Promise<ActionResult<BackendUser>>;
 }
 
@@ -43,7 +45,7 @@ function sameForm(a: ProfileForm, b: ProfileForm): boolean {
  * server memintanya (review keamanan R9). Foto belum bisa diganti karena
  * belum ada API unggah foto, jadi yang tampil huruf depan nama.
  */
-export function DataDiriCard({ user, twoFactorEnabled, onSave }: DataDiriCardProps) {
+export function DataDiriCard({ user, twoFactorEnabled, locked = false, onSave }: DataDiriCardProps) {
   const { t } = useTranslation();
   const serverForm = profileFormFrom(user);
   const [base, setBase] = useState<ProfileForm>(serverForm);
@@ -138,7 +140,7 @@ export function DataDiriCard({ user, twoFactorEnabled, onSave }: DataDiriCardPro
               onChange={(event) => edit("fullName", event.target.value)}
               aria-invalid={nameError ? true : undefined}
               aria-describedby={nameError ? "profil-name-error" : undefined}
-              disabled={submitting}
+              disabled={submitting || locked}
               className={PROFIL.input}
             />
             {nameError ? (
@@ -184,7 +186,7 @@ export function DataDiriCard({ user, twoFactorEnabled, onSave }: DataDiriCardPro
               onChange={(event) => edit("email", event.target.value)}
               aria-invalid={emailError ? true : undefined}
               aria-describedby={emailError ? "profil-email-help profil-email-error" : "profil-email-help"}
-              disabled={submitting}
+              disabled={submitting || locked}
               className={PROFIL.input}
             />
             <p id="profil-email-help" className={PROFIL.help}>
@@ -211,7 +213,7 @@ export function DataDiriCard({ user, twoFactorEnabled, onSave }: DataDiriCardPro
               onChange={(event) => edit("phone", event.target.value)}
               aria-invalid={phoneError ? true : undefined}
               aria-describedby={phoneError ? "profil-phone-error" : undefined}
-              disabled={submitting}
+              disabled={submitting || locked}
               className={PROFIL.input}
             />
             {phoneError ? (

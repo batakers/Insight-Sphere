@@ -12,6 +12,7 @@ from uuid import UUID
 from sqlalchemy.orm import Session
 
 from core import clock, fonnte
+from domains.identity.demo import is_demo_account
 from domains.queue import repository
 from domains.queue.exceptions import QueueNotFoundError
 from domains.queue.models import (
@@ -69,7 +70,9 @@ def note(db: Session, order: QueueOrder, kind: str) -> None:
     """Catat pesan yang perlu dikirim, paling banyak satu per jenis. Yang memanggil yang menyimpan."""
     if order.customer_phone is None or repository.find_message(db, order.id, kind) is not None:
         return
-    db.add(QueueMessage(order_id=order.id, kind=kind, status=PENDING if fonnte.is_enabled() else NOTED, at=_now()))
+    # Pesanan dari pengunjung demo tidak pernah dikirim dari nomor pemilik (SPEC 4.14).
+    sends = fonnte.is_enabled() and not is_demo_account(db, order.transaction.cashier.username)
+    db.add(QueueMessage(order_id=order.id, kind=kind, status=PENDING if sends else NOTED, at=_now()))
 
 
 def forget_pending(db: Session, order: QueueOrder, kind: Optional[str] = None) -> None:

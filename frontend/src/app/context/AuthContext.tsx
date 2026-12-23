@@ -24,6 +24,7 @@ import React, {
 import { usePathname, useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import type { DemoRole } from "@/app/lib/demo-account";
 import * as authClient from "@/app/lib/auth-client";
 import type { BackendUser, BackendRole } from "@/app/lib/auth-client";
 import { ApiError, API_EVENTS } from "@/app/lib/api";
@@ -55,6 +56,7 @@ export interface User {
   position: string | null;
   avatar?: string;
   twoFactorEnabled: boolean;
+  isDemo: boolean;
 }
 
 /**
@@ -77,6 +79,8 @@ interface AuthContextType {
   actualRole: UserRole | null;
   mirrorSession: authClient.MirrorSession | null;
   login: (username: string, pin: string) => Promise<LoginResult>;
+  /** Demo account, without a PIN (SPEC 4.14). */
+  loginDemo: (role: DemoRole) => Promise<LoginResult>;
   /** Login step 2 for 2FA accounts (R3). */
   verifyTwoFactor: (challengeToken: string, code: string) => Promise<TwoFactorResult>;
   logout: () => Promise<void>;
@@ -106,6 +110,7 @@ function mapBackendUserToFE(u: BackendUser): User {
     position: u.position,
     avatar: u.avatar_url || undefined,
     twoFactorEnabled: u.two_factor_enabled,
+    isDemo: u.is_demo ?? false,
   };
 }
 
@@ -233,6 +238,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [storeSignedInUser, t]
   );
 
+  const loginDemo = useCallback(
+    async (role: DemoRole): Promise<LoginResult> => {
+      try {
+        storeSignedInUser((await authClient.loginDemo(role)).user);
+        return { kind: "success" };
+      } catch (err) {
+        const { status, detail } = authClient.describeAuthError(err);
+        return { kind: "failed", error: err instanceof ApiError ? err.message : t("auth.error.server"), status, detail };
+      }
+    },
+    [storeSignedInUser, t]
+  );
+
   const verifyTwoFactor = useCallback(
     async (challengeToken: string, code: string): Promise<TwoFactorResult> => {
       try {
@@ -304,6 +322,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     actualRole: user?.role ?? null,
     mirrorSession: mirrorSession ?? null,
     login,
+    loginDemo,
     verifyTwoFactor,
     logout,
     switchView,

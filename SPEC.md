@@ -294,7 +294,8 @@ Pindah ke [`DESIGN.md`](DESIGN.md).
 
 - Demo di internet punya tombol masuk sebagai pemilik, kasir, dan manajer stok tanpa mengetik PIN. Peran admin tidak dibuka.
 - Tombol itu dan pengembalian data hanya jalan di lingkungan demo, yang databasenya terpisah dari toko.
-- Akun demo tidak bisa mengganti PIN, email, atau 2FA.
+- Akun demo tidak bisa mengubah akun siapa pun: data diri, PIN, email, 2FA, undangan, dan pengguna lain.
+- Pesanan yang dibuat akun demo tidak mengirim WhatsApp otomatis, walau token Fonnte terpasang. Tombol Kabari tetap jalan.
 - Data demo kembali ke contoh awal setiap malam, dengan tanggal yang mengikuti hari itu. Semua isinya dihapus, kecuali akun admin dan data latih AI.
 - Database demo ditandai sekali, saat masih kosong. Tanpa tanda itu, tombol masuk dan pengembalian data menolak jalan.
 - Isinya toko fiktif dengan 3 cabang dan riwayat 60 hari, tanpa nomor HP. PIN akun demo ditampilkan, karena dipakai untuk mencoba persetujuan atasan.
@@ -304,7 +305,7 @@ Pindah ke [`DESIGN.md`](DESIGN.md).
 
 - Satu pengaturan berlaku untuk semua cabang. Semua peran membacanya untuk struk, tetapi hanya admin dan pemilik yang mengubahnya. Setiap perubahan masuk log audit.
 - Kepala struk memakai nama di struk (paling panjang 24 huruf), lalu nama toko, lalu judul "Struk penjualan". Baris "dibuat dengan ritma" selalu tampil.
-- Tanpa login, yang bisa dibaca hanya nama toko, untuk layar masuk.
+- Tanpa login, yang bisa dibaca hanya nama toko dan apakah ini demo, untuk layar masuk.
 
 ## 5. Arsitektur
 

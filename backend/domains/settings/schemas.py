@@ -32,3 +32,4 @@ class PublicSettingsResponse(BaseModel):
     """Yang boleh dilihat sebelum masuk."""
 
     store_name: str
+    is_demo: bool = False
