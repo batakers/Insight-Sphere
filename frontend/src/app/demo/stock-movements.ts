@@ -74,6 +74,8 @@ function demoItem(movement: DemoMovement, index: number, source: StockMovementIt
       branch_name: branch.name,
       performed_by: null,
       performed_by_name: person,
+      other_branch_name: null,
+      other_stock_after: null,
     },
   ];
 }

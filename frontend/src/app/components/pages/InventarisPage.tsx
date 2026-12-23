@@ -71,7 +71,7 @@ function OpenFromAddress({ onOpen }: { onOpen: () => void }) {
  * Inventaris (R8, SPEC 7 Tahap 1R). The page fetches; the components only
  * receive data. Real data only: `GET /inventory/stock/matrix`. Sample data
  * appears only when `isDemoDataEnabled()`. Buttons for work that is not built
- * yet (Impor Excel, ekspor, Transfer, Layanan, Saran restok) are not
+ * yet (Impor Excel, ekspor, Layanan, Saran restok) are not
  * shown (SPEC 4.10).
  */
 export function InventarisPage() {

@@ -43,6 +43,8 @@ const item = (over = {}) => ({
   branch_name: "Rawamangun",
   performed_by: "u1",
   performed_by_name: "Hadi Gunawan",
+  other_branch_name: null,
+  other_stock_after: null,
   ...over,
 });
 
@@ -101,6 +103,20 @@ test("catatan lama: sisa, satuan, dan pencatat yang tidak ada tetap null", () =>
   assert.equal(row.initial, "?");
 });
 
+test("transfer: satu baris dengan dua cabang; per cabang hanya bagiannya sendiri", () => {
+  const sent = { movement_type: "TRANSFER", quantity: -24, stock_after: 56, branch_name: "Matraman", other_branch_name: "Rawamangun" };
+  const [both] = buildMovementRows([item({ ...sent, other_stock_after: 66 })]);
+  assert.deepEqual([both.kind, both.branch, both.quantity, both.stockAfter, both.otherStock], [
+    "transfer", "Matraman → Rawamangun", -24, 56, 66,
+  ]);
+  const [own] = buildMovementRows([item(sent)]);
+  assert.deepEqual([own.branch, own.quantity, own.otherStock], ["Matraman → Rawamangun", -24, null]);
+  const [received] = buildMovementRows([
+    item({ ...sent, quantity: 24, stock_after: 66, branch_name: "Rawamangun", other_branch_name: "Matraman" }),
+  ]);
+  assert.deepEqual([received.branch, received.quantity], ["Matraman → Rawamangun", 24]);
+});
+
 const SUMMARY = [
   { movement_type: "IN", count: 3, value: 2_460_000, without_cost: 0 },
   { movement_type: "OUT", count: 6, value: 568_000, without_cost: 1 },
@@ -108,12 +124,12 @@ const SUMMARY = [
 ];
 
 test("hitungan tab dari ringkasan server, bukan dari baris di layar", () => {
-  assert.deepEqual(movementCounts(SUMMARY), { all: 11, in: 3, out: 6, waste: 2, opname: 0 });
-  assert.deepEqual(movementCounts([]), { all: 0, in: 0, out: 0, waste: 0, opname: 0 });
+  assert.deepEqual(movementCounts(SUMMARY), { all: 11, in: 3, transfer: 0, out: 6, waste: 2, opname: 0 });
+  assert.deepEqual(movementCounts([]), { all: 0, in: 0, transfer: 0, out: 0, waste: 0, opname: 0 });
 });
 
 test("tab per jenis untuk catatan staf; catatan kasir tidak punya tab", () => {
-  assert.deepEqual(visibleTabs("staff"), ["all", "in", "out", "waste", "opname"]);
+  assert.deepEqual(visibleTabs("staff"), ["all", "in", "transfer", "out", "waste", "opname"]);
   assert.deepEqual(visibleTabs("cashier"), []);
 });
 
@@ -207,8 +223,9 @@ test("cari barang: nama atau SKU, huruf besar kecil sama, barang tanpa stok tida
 });
 
 test("memilih barang: cabang yang sudah dipilih tetap, satu-satunya cabang langsung terisi", () => {
-  const form = { ...emptyMovementForm(), storeNbr: 2 };
+  const form = { ...emptyMovementForm(), storeNbr: 2, toStore: 1 };
   assert.equal(pickProduct(form, MATRIX, "p1").storeNbr, 2);
+  assert.equal(pickProduct(form, MATRIX, "p1").toStore, null, "tujuan dipilih lagi untuk barang lain");
   assert.equal(pickProduct(form, MATRIX, "p2").storeNbr, 3);
   assert.equal(pickProduct(emptyMovementForm(), MATRIX, "p1").storeNbr, null);
 });
@@ -227,6 +244,7 @@ test("setelah disimpan: masuk menambah, pemakaian dan rusak mengurangi, kurang s
   assert.deepEqual(stockAfterSave("in", 66, 30), { value: 96, enough: true });
   assert.deepEqual(stockAfterSave("out", 66, 30), { value: 36, enough: true });
   assert.deepEqual(stockAfterSave("waste", 4, 5), { value: null, enough: false });
+  assert.deepEqual(stockAfterSave("transfer", 66, 30), { value: 36, enough: true });
   assert.equal(stockAfterSave("in", null, 30), null);
   assert.equal(stockAfterSave("in", 66, null), null);
 });
@@ -254,6 +272,18 @@ test("kiriman: jumlah selalu positif, tanpa pencatat, dengan id sekali kirim", (
     client_id: "client-1",
   });
   assert.equal(movementPayload(emptyMovementForm(), "client-1"), null);
+});
+
+test("transfer: butuh cabang tujuan yang berbeda, dan dikirim sebagai transfer", () => {
+  const form = { kind: "transfer", productId: "p1", storeNbr: 2, toStore: null, quantity: "30", note: "Stok kritis" };
+  assert.deepEqual(movementFormErrors(form), { toStore: "required" });
+  assert.deepEqual(movementFormErrors({ ...form, toStore: 2 }), { toStore: "required" });
+  assert.equal(movementPayload(form, "client-1"), null);
+  assert.deepEqual(movementPayload({ ...form, toStore: 1 }, "client-1"), {
+    product_id: "p1", from_store: 2, to_store: 1, quantity: 30, reason: "Stok kritis", client_id: "client-1",
+  });
+  // Jenis lain tidak memakai tujuan yang tertinggal di form.
+  assert.deepEqual(movementFormErrors({ ...form, kind: "out" }), {});
 });
 
 test("pesan gagal dari kode server", () => {

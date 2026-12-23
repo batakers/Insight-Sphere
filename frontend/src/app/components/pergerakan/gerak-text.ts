@@ -7,8 +7,9 @@ export function amountLabel(amount: number, unit: string | null): string {
   return unit ? `${formatNumber(amount)} ${unit}` : formatNumber(amount);
 }
 
-/** "+40 rim" or "−4 rim", with a real minus sign. */
-export function quantityLabel(row: Pick<GerakRow, "quantity" | "unit">): string {
+/** "+40 rim" or "−4 rim", with a real minus sign. A whole transfer adds nothing and takes nothing: "24 pcs". */
+export function quantityLabel(row: Pick<GerakRow, "quantity" | "unit"> & { otherStock?: number | null }): string {
+  if (row.otherStock != null) return amountLabel(Math.abs(row.quantity), row.unit);
   const sign = row.quantity > 0 ? "+" : row.quantity < 0 ? "−" : "";
   return `${sign}${amountLabel(Math.abs(row.quantity), row.unit)}`;
 }
@@ -18,8 +19,11 @@ export function noteLabel(t: Translate, row: Pick<GerakRow, "note" | "saleCode">
   return row.saleCode ? t("gerak.note.sale", { code: row.saleCode }) : row.note;
 }
 
-export function stockLabel(row: Pick<GerakRow, "stockAfter" | "unit">): string {
-  return row.stockAfter == null ? "—" : amountLabel(row.stockAfter, row.unit);
+/** What remains; for a whole transfer at both branches: "56 · 66 pcs". */
+export function stockLabel(row: Pick<GerakRow, "stockAfter" | "otherStock" | "unit">): string {
+  if (row.stockAfter == null) return "—";
+  if (row.otherStock == null) return amountLabel(row.stockAfter, row.unit);
+  return `${amountLabel(row.stockAfter, null)} · ${amountLabel(row.otherStock, row.unit)}`;
 }
 
 export function personLabel(t: Translate, row: Pick<GerakRow, "person">): string {

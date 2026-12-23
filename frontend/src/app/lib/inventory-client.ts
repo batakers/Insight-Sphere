@@ -108,7 +108,7 @@ export interface StockMatrixResponse {
 /** One stock movement, newest first in the list. */
 export interface StockMovementItem {
   id: string;
-  movement_type: StockMovementType;
+  movement_type: ListedMovementType;
   source: StockMovementSource;
   /** Signed: positive adds, negative takes away. */
   quantity: number;
@@ -126,10 +126,14 @@ export interface StockMovementItem {
   branch_name: string;
   performed_by: string | null;
   performed_by_name: string | null;
+  /** The other branch of a transfer: where it goes when `quantity` is negative. */
+  other_branch_name: string | null;
+  /** Its stock after the transfer; in a list only while every branch is shown. */
+  other_stock_after: number | null;
 }
 
 export interface StockMovementSummary {
-  movement_type: StockMovementType;
+  movement_type: ListedMovementType;
   count: number;
   /** Quantity × today's cost price, without a minus sign. */
   value: number;
@@ -191,6 +195,8 @@ export interface ProductUpdateRequest {
 }
 
 export type StockMovementType = "IN" | "OUT" | "ADJUSTMENT" | "WASTE";
+/** A transfer is one row in the list, with its own type. */
+export type ListedMovementType = StockMovementType | "TRANSFER";
 /** "staff": recorded by a person. "cashier": written by a sale. */
 export type StockMovementSource = "staff" | "cashier";
 
@@ -204,6 +210,23 @@ export interface StockMovementRequest {
   reason: string;
   /** Made once per record, so sending it again after a lost answer counts once. */
   client_id: string;
+}
+
+/** `POST /inventory/stock/transfer`: both branches change at once. */
+export interface StockTransferRequest {
+  product_id: string;
+  from_store: number;
+  to_store: number;
+  quantity: number;
+  reason: string;
+  client_id: string;
+}
+
+/** Another branch that sells the item, with the stock of that item only. */
+export interface TransferDestination {
+  store_nbr: number;
+  name: string;
+  current_stock: number;
 }
 
 /** `POST /inventory/stock/count`: the counted items of one branch. */
@@ -236,7 +259,7 @@ export interface StockMovementQuery {
   /** WIB day; every day when absent. */
   day?: string;
   store_nbr?: number;
-  movement_type?: StockMovementType;
+  movement_type?: ListedMovementType;
   source?: StockMovementSource;
   product_id?: string;
   search?: string;
@@ -293,6 +316,19 @@ export const recordStockMovement = (data: StockMovementRequest) =>
   api<StockMovementItem>("/inventory/stock/movement", {
     method: "POST",
     body: data,
+  });
+
+/** Send stock to another branch. The answer carries the stock that remains at both. */
+export const recordStockTransfer = (data: StockTransferRequest) =>
+  api<StockMovementItem>("/inventory/stock/transfer", {
+    method: "POST",
+    body: data,
+  });
+
+/** Where this item can go from `from_store`. */
+export const fetchTransferDestinations = (product_id: string, from_store: number) =>
+  api<TransferDestination[]>("/inventory/stock/transfer/destinations", {
+    query: toQuery({ product_id, from_store }),
   });
 
 /** Save a count sheet. Items whose stock changed meanwhile come back in `changed`, unsaved. */

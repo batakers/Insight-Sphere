@@ -23,8 +23,8 @@ from domains.inventory.models import Product
 from domains.inventory.schemas import (
     ProductCreate, ProductUpdate, ProductResponse,
     InventoryResponse, StockSummaryResponse, StockMatrixResponse,
-    MovementSource, MovementType, StockCountCreate, StockCountResponse,
-    StockMovementCreate, StockMovementListResponse, StockMovementResponse,
+    ListedMovementType, MovementSource, StockCountCreate, StockCountResponse,
+    StockMovementCreate, StockMovementListResponse, StockMovementResponse, StockTransferCreate, TransferDestination,
 )
 from domains.inventory import service as inv_service
 from domains.inventory.exceptions import InventoryError
@@ -212,6 +212,36 @@ def record_stock_movement(
         raise HTTPException(status_code=e.status_code, detail=e.to_detail())
 
 
+@router.post("/stock/transfer", response_model=StockMovementResponse, status_code=201)
+def record_stock_transfer(
+    transfer: StockTransferCreate,
+    db: Session = Depends(get_db),
+    payload: dict = Depends(require_roles(STOCK_ROLES)),
+    user: User = Depends(get_current_user),
+):
+    """Kirim stok ke cabang lain. Manajer stok hanya mengirim dari cabangnya sendiri."""
+    require_store_access(transfer.from_store, payload)
+    try:
+        return inv_service.record_stock_transfer(db, transfer, performed_by=user.id)
+    except InventoryError as e:
+        raise HTTPException(status_code=e.status_code, detail=e.to_detail())
+
+
+@router.get("/stock/transfer/destinations", response_model=List[TransferDestination])
+def list_transfer_destinations(
+    product_id: UUID,
+    from_store: int,
+    db: Session = Depends(get_db),
+    payload: dict = Depends(require_roles(STOCK_ROLES)),
+):
+    """Cabang tujuan untuk satu barang, dengan stok barang itu saja."""
+    require_store_access(from_store, payload)
+    try:
+        return inv_service.list_transfer_destinations(db, product_id, from_store)
+    except InventoryError as e:
+        raise HTTPException(status_code=e.status_code, detail=e.to_detail())
+
+
 @router.post("/stock/count", response_model=StockCountResponse, status_code=201)
 def record_stock_count(
     sheet: StockCountCreate,
@@ -231,7 +261,7 @@ def record_stock_count(
 def list_stock_movements(
     day: Optional[date] = Query(None, ge=FIRST_DAY, le=LAST_DAY, description="Tanggal WIB; kosong = semua tanggal"),
     store_nbr: Optional[int] = Query(None, description="Satu cabang (admin/owner); manajer stok selalu cabangnya"),
-    movement_type: Optional[MovementType] = Query(None),
+    movement_type: Optional[ListedMovementType] = Query(None),
     source: Optional[MovementSource] = Query(None, description="staff = dicatat orang, cashier = penjualan"),
     product_id: Optional[UUID] = Query(None),
     search: Optional[str] = Query(None, max_length=100, description="Bagian dari nama barang atau SKU"),

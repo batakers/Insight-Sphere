@@ -16,8 +16,8 @@ from domains.inventory.exceptions import (
 )
 from domains.inventory.models import Inventory, Product, StockMovement
 from domains.inventory.schemas import (
-    ProductCreate, ProductUpdate, StockCountCreate, StockMovementCreate, StockStart, InventoryResponse,
-    StockSummaryResponse,
+    ProductCreate, ProductUpdate, StockCountCreate, StockMovementCreate, StockStart, StockTransferCreate,
+    InventoryResponse, StockSummaryResponse,
 )
 
 
@@ -398,6 +398,93 @@ def record_stock_movement(db: Session, data: StockMovementCreate, performed_by: 
     return inv_repo.get_movement_row(db, movement_id)
 
 
+def _transfer_part(transfer_id: UUID, movement_type: str) -> UUID:
+    """Id catatan OUT atau IN sebuah transfer, jadi pasangannya ditemukan lewat id transfernya."""
+    return uuid5(transfer_id, movement_type)
+
+
+def _with_other_branch(db: Session, rows: list, *, show_stock: bool) -> list:
+    """Baris daftar; transfer ditambah nama cabang lawannya, dan sisa stoknya kalau `show_stock`."""
+    parts = {
+        row.id: _transfer_part(row.reference_id, "IN" if row.quantity < 0 else "OUT")
+        for row in rows
+        if row.movement_type == "TRANSFER"
+    }
+    others = inv_repo.get_movement_rows(db, list(parts.values())) if parts else {}
+    return [
+        {
+            **row._mapping,
+            "other_branch_name": others[parts[row.id]].branch_name,
+            "other_stock_after": others[parts[row.id]].stock_after if show_stock else None,
+        }
+        if row.id in parts
+        else row
+        for row in rows
+    ]
+
+
+def record_stock_transfer(db: Session, data: StockTransferCreate, performed_by: UUID):
+    """Pindahkan stok satu barang antar cabang: OUT dan IN dalam satu penyimpanan (SPEC 4.6)."""
+    # Dikunci urut nomor cabang, supaya dua kiriman yang berlawanan arah tidak saling menunggu.
+    stocks = {
+        store_nbr: inv_repo.lock_active_stock(db, data.product_id, store_nbr)
+        for store_nbr in sorted((data.from_store, data.to_store))
+    }
+    for store_nbr, inventory in stocks.items():
+        if inventory is None:
+            raise StockNotFoundError(f"Product {data.product_id} has no active stock at branch {store_nbr}.")
+    sender, receiver = stocks[data.from_store], stocks[data.to_store]
+
+    # Setelah kunci didapat, supaya dua kiriman yang sama tidak sama-sama lolos.
+    transfer_id = data.client_id or uuid4()
+    out_id, in_id = _transfer_part(transfer_id, "OUT"), _transfer_part(transfer_id, "IN")
+    recorded = inv_repo.find_movements(db, [out_id, in_id])
+    if recorded:
+        sent = (recorded[out_id].inventory_id, recorded[in_id].inventory_id, recorded[in_id].quantity)
+        if sent != (sender.id, receiver.id, data.quantity) or recorded[out_id].reason != data.reason:
+            raise MovementIdReusedError("client_id is already used by a different transfer.")
+        return _with_other_branch(db, [inv_repo.get_movement_row(db, out_id)], show_stock=True)[0]
+
+    if data.quantity > sender.current_stock:
+        raise NotEnoughStockError(
+            f"Insufficient stock: available {sender.current_stock}, requested {data.quantity}.",
+            available=sender.current_stock,
+        )
+
+    try:
+        for movement_id, inventory, movement_type, change in (
+            (out_id, sender, "OUT", -data.quantity),
+            (in_id, receiver, "IN", data.quantity),
+        ):
+            inventory.current_stock += change
+            inventory.version += 1
+            inv_repo.create_movement(
+                db,
+                id=movement_id,
+                inventory_id=inventory.id,
+                movement_type=movement_type,
+                quantity=change,
+                stock_after=inventory.current_stock,
+                reason=data.reason,
+                source="transfer",
+                reference_id=transfer_id,
+                performed_by=performed_by,
+            )
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    return _with_other_branch(db, [inv_repo.get_movement_row(db, out_id)], show_stock=True)[0]
+
+
+def list_transfer_destinations(db: Session, product_id: UUID, from_store: int) -> list:
+    """Cabang lain yang menjual barang ini, dengan stok barang itu saja."""
+    stocks = inv_repo.list_branch_stock(db, product_id)
+    if from_store not in {row.store_nbr for row in stocks}:
+        raise StockNotFoundError(f"Product {product_id} has no active stock at branch {from_store}.")
+    return [row for row in stocks if row.store_nbr != from_store]
+
+
 def record_stock_count(db: Session, data: StockCountCreate, performed_by: UUID) -> dict:
     """Simpan lembar hitung opname (SPEC 4.6).
 
@@ -459,16 +546,29 @@ def record_stock_count(db: Session, data: StockCountCreate, performed_by: UUID) 
     return {"saved": saved, "changed": changed}
 
 
-def list_stock_movements(db: Session, *, day: Optional[date] = None, movement_type: Optional[str] = None, **filters):
-    """Satu halaman pergerakan stok, terbaru di atas. `day` adalah tanggal WIB; tanpa `day` semua tanggal."""
+def list_stock_movements(
+    db: Session,
+    *,
+    day: Optional[date] = None,
+    movement_type: Optional[str] = None,
+    store_nbr: Optional[int] = None,
+    **filters,
+):
+    """Satu halaman pergerakan stok, terbaru di atas. `day` adalah tanggal WIB; tanpa `day` semua tanggal.
+
+    Sisa stok cabang lawan di transfer hanya ikut kalau semua cabang ditampilkan, jadi manajer
+    stok tidak pernah menerimanya.
+    """
     start = end = None
     if day is not None:
         # UTC, sama seperti yang tersimpan.
         start = datetime.combine(day, time.min, clock.WIB).astimezone(timezone.utc)
         end = start + timedelta(days=1)
-    rows, summary = inv_repo.list_movements(db, start=start, end=end, movement_type=movement_type, **filters)
+    rows, summary = inv_repo.list_movements(
+        db, start=start, end=end, movement_type=movement_type, store_nbr=store_nbr, **filters
+    )
     return {
-        "items": rows,
+        "items": _with_other_branch(db, rows, show_stock=store_nbr is None),
         "total": sum(row.count for row in summary if movement_type in (None, row.movement_type)),
         "summary": [
             {

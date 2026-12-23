@@ -5,11 +5,15 @@ import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-quer
 import { ApiError } from "@/app/lib/api";
 import {
   fetchStockMovements,
+  fetchTransferDestinations,
   recordStockMovement,
+  recordStockTransfer,
   type StockMovementItem,
   type StockMovementList,
   type StockMovementQuery,
   type StockMovementRequest,
+  type StockTransferRequest,
+  type TransferDestination,
 } from "@/app/lib/inventory-client";
 import { classifyMovementError, GERAK_RULES, type MovementFailure } from "@/app/lib/pergerakan-view";
 
@@ -97,8 +101,34 @@ export function useRecentMovements(
   return { items: result.data?.items ?? null, isError: wanted && result.isError };
 }
 
+export interface TransferDestinationsState {
+  /** null until the server answered. */
+  branches: TransferDestination[] | null;
+  isError: boolean;
+  retry: () => void;
+}
+
+/** Branches this item can go to. A stock manager has no other branch in the matrix, so the server is asked. */
+export function useTransferDestinations(
+  productId: string | null,
+  fromStore: number | null,
+  enabled: boolean,
+): TransferDestinationsState {
+  const wanted = enabled && productId != null && fromStore != null;
+  const result = useQuery({
+    queryKey: ["inventory", "transfer-destinations", productId, fromStore],
+    queryFn: () => fetchTransferDestinations(productId ?? "", fromStore ?? 0),
+    enabled: wanted,
+  });
+  return {
+    branches: wanted ? (result.data ?? null) : null,
+    isError: wanted && result.isError,
+    retry: () => void result.refetch(),
+  };
+}
+
 export type RecordResult = { ok: true; data: StockMovementItem } | { ok: false; failure: MovementFailure };
-export type RecordMovement = (payload: StockMovementRequest) => Promise<RecordResult>;
+export type RecordMovement = (payload: StockMovementRequest | StockTransferRequest) => Promise<RecordResult>;
 
 /**
  * Sends one record. A result comes back only after the server answered, so the
@@ -111,7 +141,8 @@ export function useRecordMovement(): RecordMovement {
     async (payload) => {
       let result: RecordResult;
       try {
-        result = { ok: true, data: await recordStockMovement(payload) };
+        const data = await ("to_store" in payload ? recordStockTransfer(payload) : recordStockMovement(payload));
+        result = { ok: true, data };
       } catch (error) {
         const failure =
           error instanceof ApiError ? classifyMovementError(error.status, error.raw) : classifyMovementError(0, null);

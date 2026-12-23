@@ -208,6 +208,8 @@ class StockMatrixResponse(BaseModel):
 # ========================
 
 MovementType = Literal["IN", "OUT", "ADJUSTMENT", "WASTE"]
+# Jenis di daftar: transfer tersimpan sebagai OUT dan IN, tetapi tampil sebagai satu jenis sendiri.
+ListedMovementType = Literal["IN", "OUT", "ADJUSTMENT", "WASTE", "TRANSFER"]
 MovementSource = Literal["staff", "cashier"]
 
 
@@ -245,6 +247,33 @@ class StockMovementCreate(BaseModel):
             }
         }
     )
+
+
+class StockTransferCreate(BaseModel):
+    """Kirim stok satu barang ke cabang lain; stok kedua cabang berubah saat disimpan (SPEC 4.6)."""
+
+    product_id: UUID
+    from_store: int
+    to_store: int
+    quantity: int = Field(ge=1, le=1_000_000)
+    reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+    client_id: Optional[UUID] = Field(
+        None, description="Dibuat client per kiriman; kiriman ulang dengan id yang sama hanya dihitung sekali"
+    )
+
+    @model_validator(mode="after")
+    def check_branches(self):
+        if self.from_store == self.to_store:
+            raise ValueError("a transfer needs two different branches")
+        return self
+
+
+class TransferDestination(BaseModel):
+    store_nbr: int
+    name: str
+    current_stock: int = Field(description="Stok barang yang dikirim di cabang ini")
+
+    model_config = ConfigDict(from_attributes=True)
 
 
 class StockCountItem(BaseModel):
@@ -300,6 +329,10 @@ class StockMovementResponse(BaseModel):
     branch_name: str
     performed_by: Optional[UUID]
     performed_by_name: Optional[str]
+    other_branch_name: Optional[str] = Field(None, description="Cabang lawan pada transfer: tujuan kalau minus")
+    other_stock_after: Optional[int] = Field(
+        None, description="Sisa stok cabang lawan; di daftar hanya kalau semua cabang ditampilkan"
+    )
 
     model_config = ConfigDict(from_attributes=True)
 
