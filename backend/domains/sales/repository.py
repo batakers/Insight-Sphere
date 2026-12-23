@@ -2,6 +2,7 @@
 Sales Repository — Data Access Layer.
 Hanya bertugas ngobrol dengan database. Tidak ada logika bisnis di sini.
 """
+import secrets
 from typing import Iterable, Optional
 from datetime import date, datetime
 from uuid import UUID, uuid4
@@ -219,6 +220,10 @@ def find_transaction_by_number(db: Session, number: str) -> Optional[Transaction
     )
 
 
+def find_transaction_by_receipt_code(db: Session, code: str) -> Optional[Transaction]:
+    return _details(db).filter(Transaction.receipt_code == code).first()
+
+
 # --- Refund ---
 
 
@@ -397,7 +402,8 @@ def create_transaction(
             cash_received=transaction_data.cash_received,
             cashier_id=getattr(transaction_data, "cashier_id", None),
             cash_session_id=getattr(transaction_data, "cash_session_id", None),
-            client_txn_id=getattr(transaction_data, "client_txn_id", None)
+            client_txn_id=getattr(transaction_data, "client_txn_id", None),
+            receipt_code=secrets.token_urlsafe(16),
         )
         db.add(db_transaction)
         db.flush()

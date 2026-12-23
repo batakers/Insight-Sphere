@@ -21,6 +21,7 @@ import { isDemoDataEnabled } from "@/app/lib/demo-mode";
 import { formatNumber } from "@/app/lib/format";
 import { completedSaleFromDetail } from "@/app/lib/pos-completed-sale";
 import { printReceipt, receiptHtml, refundReceiptHtml } from "@/app/lib/print-receipt";
+import { receiptLink, whatsappReceiptUrl } from "@/app/lib/receipt-share";
 import { receiptStore } from "@/app/lib/toko-view";
 import { useBreakpoint } from "@/app/lib/responsive";
 import { RIWAYAT } from "@/app/lib/riwayat-ui";
@@ -176,6 +177,12 @@ function RiwayatView({ shiftId }: { shiftId: string | null }) {
               onRetry: sold.retry,
               onClose: () => setPanelOpen(false),
               onPrint: reprint,
+              shareUrl: (detail) =>
+                whatsappReceiptUrl({
+                  store: receiptStore(settings, { branchName: null, cashierName: null }).storeName ?? "",
+                  link: receiptLink(window.location.origin, detail.receipt_code ?? ""),
+                  phone: detail.queue?.customer_phone ?? null,
+                }),
               onRefund: mine || demo ? null : (sale) => setRefund({ sale }),
             }
           : null

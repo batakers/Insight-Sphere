@@ -178,7 +178,7 @@ def health_check(db = Depends(get_db)):
         return {"api": "healthy", "database": "disconnected", "error": str(e)}
 
 # 4. Registrasi Router dari setiap Domain
-from domains.sales.router import router as sales_router
+from domains.sales.router import receipts_router, router as sales_router
 from domains.finance.router import router as finance_router
 from domains.intelligence.router import router as intelligence_router
 from domains.inventory.router import router as inventory_router
@@ -207,6 +207,7 @@ app.include_router(settings_router)
 app.include_router(services_router)
 app.include_router(promos_router)
 app.include_router(queue_router)
+app.include_router(receipts_router)
 
 app.state.limiter = limiter
 

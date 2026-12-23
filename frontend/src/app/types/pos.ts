@@ -159,6 +159,7 @@ export interface TransactionResponse {
   items?: TransactionItemResponse[]; // Barang yang tercatat (harga server)
   _mock?: boolean;
   queue?: QueueTicket | null; // Nomor antrian, kalau ada yang ditunggu
+  receipt_code?: string | null; // Kode tautan struk digital
 }
 
 /** Satu baris `GET /transactions/history`. */
@@ -214,6 +215,7 @@ export interface TransactionDetail extends TransactionHistoryItem {
   refunds: RefundResponse[];
   refund_state: "open" | "expired" | "done";
   queue?: QueueTicket | null;
+  receipt_code?: string | null;
   refund_until: string; // "YYYY-MM-DD" (WIB)
 }
 

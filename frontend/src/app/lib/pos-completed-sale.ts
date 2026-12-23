@@ -45,7 +45,9 @@ export interface CompletedSale {
   /** Semua potongan promo yang dicatat server; kosong berarti tanpa promo. */
   promo?: number;
   /** Nomor antrian dan janji selesainya, kalau ada pekerjaan yang ditunggu. */
-  queue?: { code: string; customerName: string; dueAt: string } | null;
+  queue?: { code: string; customerName: string; customerPhone: string | null; dueAt: string } | null;
+  /** Kode struk digital; kosong untuk penjualan lama dan mode demo. */
+  receiptCode?: string | null;
   /** null kalau penjualan ini tanpa diskon. */
   discount: CompletedSaleDiscount | null;
   /** Tunai diterima dan kembalian terhadap total tercatat; null untuk non-tunai. */
@@ -120,6 +122,7 @@ type RecordedTransaction = Pick<
   | "discount_amount"
   | "discount_approved_by_name"
   | "queue"
+  | "receipt_code"
 >;
 
 function recordedDiscount(transaction: RecordedTransaction): CompletedSaleDiscount | null {
@@ -134,7 +137,12 @@ function recordedDiscount(transaction: RecordedTransaction): CompletedSaleDiscou
 }
 
 function recordedQueue({ queue }: Pick<TransactionResponse, "queue">): CompletedSale["queue"] {
-  return queue ? { code: queue.code, customerName: queue.customer_name, dueAt: queue.due_at } : null;
+  return queue ? {
+        code: queue.code,
+        customerName: queue.customer_name,
+        customerPhone: queue.customer_phone,
+        dueAt: queue.due_at,
+      } : null;
 }
 
 export function buildCompletedSale(
@@ -152,6 +160,7 @@ export function buildCompletedSale(
     lines: recorded && recorded.length > 0 ? linesFromServer(sale.items, recorded) : linesFromCart(sale.items),
     promo: transaction.promo_amount ?? 0,
     queue: recordedQueue(transaction),
+    receiptCode: transaction.receipt_code ?? null,
     discount: recordedDiscount(transaction),
     cash: sale.method === "CASH" ? { received, change: received - total } : null,
     recordedAt: transaction.date && transaction.time ? { date: transaction.date, time: transaction.time } : null,

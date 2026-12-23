@@ -1,10 +1,10 @@
 export type ShellMode = "public" | "fullscreen" | "app";
 
 /**
- * Public pages (no session needed): sign-in, forgot PIN, invite, and the
- * reset-PIN link from the email (R3).
+ * Public pages (no session needed): sign-in, forgot PIN, invite, the
+ * reset-PIN link from the email (R3), and the digital receipt (SPEC 4.9).
  */
-export const PUBLIC_ROUTE_PREFIXES = ["/login", "/accept-invite", "/reset-password"] as const;
+export const PUBLIC_ROUTE_PREFIXES = ["/login", "/accept-invite", "/reset-password", "/struk"] as const;
 export const FULLSCREEN_ROUTE_PREFIXES = ["/kasir"] as const;
 
 /** The one sign-in page for every role (R3, SPEC 7 Tahap 1R). */
