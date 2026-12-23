@@ -11,7 +11,7 @@ Apa yang sedang dan akan dikerjakan. Aturan bisnis ada di [`SPEC.md`](SPEC.md), 
 
 ## Sekarang
 
-Tahap 3 selesai pada 23 Desember 2026. Berikutnya Tahap 4. Keputusannya sudah tercatat di SPEC, tetapi rencananya disetujui pemilik dulu sebelum mulai.
+Tahap 4. Rencananya disetujui pemilik pada 23 Desember 2026, termasuk hitungan promo dan harga bertingkat, penghapusan nomor HP setelah 30 hari, dan halaman struk yang bisa dibuka tanpa login. Urutannya: T4-07, T4-01, T4-06, T4-05, T4-02, T4-03, T4-09, T4-08, lalu T4-04. Pemilik memeriksa semua layar baru sekaligus di akhir.
 
 ## Tahap 2 — Halaman operasional tersambung
 
@@ -84,7 +84,7 @@ Sisa Tahap 1 (shift) ikut di bagian C, karena halaman Shift & kas baru benar set
 
 ## Tahap 4 — Layanan, antrian, dan promo
 
-- [ ] **T4-07** Pengaturan toko dan struk, dikerjakan paling awal: tabel, API, dan tampilannya. Nama toko lalu tampil di struk dan layar masuk.
+- [x] **T4-07** Pengaturan toko dan struk, dikerjakan paling awal: tabel, API, dan tampilannya. Nama toko lalu tampil di struk dan layar masuk. ([PR 50](https://github.com/batakers/Insight-Sphere/pull/50))
 - [ ] **T4-01** Layanan sebagai produk tanpa stok dengan satuan dan harga bertingkat, mengikuti daftar harga situs Lisna. Termasuk tab Layanan di Kasir dan Inventaris.
 - [ ] **T4-02** Antrian pekerjaan: dibayar di depan, lalu menunggu → dikerjakan → selesai → diambil.
 - [ ] **T4-03** Antrian di layar lain: chip di Kasir, "Lewat janji" di Beranda, tanda dan linimasa di Riwayat Transaksi.
@@ -135,6 +135,7 @@ Sisa Tahap 1 (shift) ikut di bagian C, karena halaman Shift & kas baru benar set
 - [ ] **T7-07** Nama dan logo Ritma dicek di PDKI, dan domainnya dicek.
 - [ ] **T7-08** Model dilatih ulang dari data toko setelah sekitar 6 bulan berjualan.
 - [ ] **T7-09** Satu cabang memakai aplikasi sekitar 2 minggu bersamaan dengan cara lama, lalu angkanya dicocokkan.
+- [ ] **T7-10** Layar antrian untuk pelanggan di toko: nomor dan statusnya saja, tanpa nama.
 
 ## Kecil, belum dijadwalkan
 

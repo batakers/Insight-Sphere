@@ -16,9 +16,6 @@ interface AuthScreenProps {
  * Kerangka layar publik Ritma (R3): panel merek arang di kiri dengan logo,
  * simbol "ri" besar, dan satu kalimat; formulir di kanan. Di bawah 1024 px
  * panel mengecil dan pindah ke atas formulir, tanpa simbol besar.
- *
- * Nama toko dan jumlah cabang dari papan belum tampil: belum ada API publik
- * untuk pengaturan toko (SPEC 7, Grup Pengaturan).
  */
 export function AuthScreen({ tagline, children }: AuthScreenProps) {
   return (

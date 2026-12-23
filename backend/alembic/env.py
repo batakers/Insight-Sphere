@@ -25,6 +25,7 @@ from domains.inventory import models as _inventory  # noqa: F401
 from domains.notification import models as _notification  # noqa: F401
 from domains.reporting import models as _reporting  # noqa: F401
 from domains.branches import models as _branches  # noqa: F401
+from domains.settings import models as _settings  # noqa: F401
 
 # 4. Set target metadata
 target_metadata = Base.metadata

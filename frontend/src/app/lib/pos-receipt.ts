@@ -32,10 +32,12 @@ export interface ReceiptLabels {
 
 /** Kepala struk. Semua opsional: yang kosong tidak dicetak. */
 export interface ReceiptStore {
-  /** Nama toko dari pengaturan; null sampai ada tabel pengaturan (SPEC 9). */
+  /** Nama toko dari pengaturan (SPEC 4.15); null memakai judul bawaan. */
   storeName?: string | null;
   branchName?: string | null;
   cashierName?: string | null;
+  /** Kalimat penutup dari pengaturan; kosong memakai yang bawaan. */
+  thanks?: string | null;
 }
 
 /** Sama bentuknya dengan `formatRupiah`; `noPrefix` membuang awalan "Rp ". */
@@ -210,6 +212,6 @@ ${centerLine(store.branchName)}
 ${orderDiscountRows(sale, labels, locale, formatMoney)}
 ${summaryRow(labels.total, formatMoney(sale.total), " total")}
 ${paymentRows(sale, labels, formatMoney)}
-<div class="footer"><div class="divider"></div><p>${escapeHtml(labels.thanks)}</p>${madeWithRitma(labels)}</div>
+<div class="footer"><div class="divider"></div><p>${escapeHtml(store.thanks || labels.thanks)}</p>${madeWithRitma(labels)}</div>
 </body></html>`;
 }

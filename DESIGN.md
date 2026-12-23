@@ -191,11 +191,9 @@ Papannya sudah disetujui. Bagian yang datanya belum ada tetap disembunyikan (SPE
 
 - **Panel barang di Inventaris:** ditambah saran restok. Layanan dibuka lewat tombol Layanan.
 - **Riwayat transaksi:** linimasa bayar → antrian → siap diambil di panel.
-- **Undangan pengguna:** status, tautan yang bisa disalin atau dikirim lewat WhatsApp, email, dan halaman yang bisa dibuka pegawai itu.
-- **Cabang:** tabel nomor, nama dan alamat, kode, jam buka, jumlah pegawai, acuan AI, dan status. Panel untuk mengubah: nomor terkunci, acuan AI bisa dipilih, riwayat perubahan, dan tombol nonaktifkan yang mati selama masih ada pegawai aktif.
 - **Antrian:** papan per cabang dengan kolom Menunggu, Dikerjakan, dan Siap diambil. Tab Aktif, Lewat janji, Diambil, dan Semua. Yang lewat janji bertanda merah. Panel berisi linimasa, pekerjaan, total, orang, "Kabari lewat WA", dan "Tandai selesai".
 - **Promo:** daftar berjalan, terjadwal, dan selesai, dengan jumlah pemakaian dan total potongan. Formulir: persen atau nominal; barang, kategori, atau layanan; semua atau sebagian cabang; mulai dan selesai dalam WIB; dan pratinjau harga di kasir.
 - **Saran restok:** urut perkiraan kapan barang habis, dari penjualan 4 minggu terakhir. Rumus saran beli (usulan): 2 minggu penjualan + minimum − stok sekarang, dibulatkan per dus. Panel berisi grafik per minggu, hitungannya ("18 × 2 minggu + min 10 − sisa 2 = 44 → 45 rim · dus isi 5"), jumlah yang bisa diubah, dan pilihan transfer dari cabang yang stoknya cukup. Usulan: "Unduh daftar belanja" dan pilihan "Model AI · data contoh".
 - **Penjelasan AI:** perkiraan 7 hari per kelompok barang dan cabang. Panel berisi faktor pendorong dengan nama yang mudah dibaca, pembagian ke barang, dan perbandingan dengan saran restok toko. Label "Model demo · data Favorita" selalu tampil. Tanpa What-If, tab Bandingkan, dan Global.
 - **MLOps (admin):** akurasi per jangka (WAPE, R², MAE, bias), daftar batch malam dengan status dan pemicu, dan panel langkah batch, versi model, serta progres data toko. Tanpa tombol promote dan rollback.
-- **Pengaturan:** tab Toko & struk, WhatsApp, Notifikasi, AI, dan Hak akses. Toko & struk berisi nama toko, nama di struk, kalimat penutup, pilihan isi struk, dan pratinjau struk 58 mm. Aturan tetap (WIB, pembulatan rupiah, Tunai dan QRIS) tampil tanpa bisa diubah.
+- **Pengaturan:** tab WhatsApp, Notifikasi, AI, dan Hak akses.

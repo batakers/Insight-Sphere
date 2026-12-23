@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState, type RefObject, type SyntheticEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type RefObject, type SyntheticEvent } from "react";
 import { Dialog } from "radix-ui";
 import { Check, Printer } from "lucide-react";
 import { useTranslation } from "@/app/i18n";
@@ -16,8 +16,10 @@ import { cn } from "@/app/lib/utils";
 interface PaymentModalProps {
   /** Penjualan yang sudah dicatat server (total, barang, tanggal, dan jam dari server). */
   sale: CompletedSale;
-  /** Kepala struk: nama toko (belum ada pengaturan), cabang, dan kasir. */
+  /** Kepala dan penutup struk dari pengaturan toko. */
   store: ReceiptStore;
+  /** Pengaturan "Buka jendela cetak setelah bayar". */
+  autoPrint: boolean;
   /** "Transaksi baru": tutup layar sukses dan mulai pesanan berikutnya. Tanpa pintasan, karena tombol muat ulang browser tidak diambil alih. */
   onClose: () => void;
   /** Fokus kembali ke sini setelah layar ditutup (kolom cari, siap scan). */
@@ -35,7 +37,7 @@ const PREVIEW_MIN_HEIGHT = 360;
  * menampilkan totalnya. Di sampingnya ada pratinjau struk 58 mm, yaitu HTML
  * yang sama dengan yang dicetak, jadi pratinjau dan cetakan tidak bisa beda.
  */
-export function PaymentModal({ sale, store, onClose, returnFocusRef }: PaymentModalProps) {
+export function PaymentModal({ sale, store, autoPrint, onClose, returnFocusRef }: PaymentModalProps) {
   const { t, lang } = useTranslation();
   const printRef = useRef<HTMLButtonElement>(null);
   const [printedAt] = useState(() => new Date());
@@ -47,6 +49,14 @@ export function PaymentModal({ sale, store, onClose, returnFocusRef }: PaymentMo
     : null;
 
   const html = useMemo(() => receiptHtml(t, lang, sale, store, printedAt), [t, lang, sale, store, printedAt]);
+
+  // Sekali per penjualan. Kalau browser memblokir jendelanya, tombol Cetak struk tetap ada.
+  const printed = useRef(false);
+  useEffect(() => {
+    if (!autoPrint || printed.current) return;
+    printed.current = true;
+    printReceipt(html);
+  }, [autoPrint, html]);
 
   const fitPreview = (event: SyntheticEvent<HTMLIFrameElement>) => {
     const height = event.currentTarget.contentDocument?.documentElement.scrollHeight;
