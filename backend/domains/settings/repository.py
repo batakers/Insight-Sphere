@@ -13,6 +13,10 @@ def find(db: Session) -> Optional[StoreSettings]:
     return db.get(StoreSettings, SETTINGS_ID)
 
 
+def is_demo(db: Session) -> bool:
+    return bool(db.query(StoreSettings.is_demo).filter_by(id=SETTINGS_ID).scalar())
+
+
 def find_for_update(db: Session) -> Optional[StoreSettings]:
     return db.query(StoreSettings).filter_by(id=SETTINGS_ID).populate_existing().with_for_update().first()
 

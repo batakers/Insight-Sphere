@@ -164,6 +164,11 @@ cd backend && alembic upgrade head
 Admin pertama (database baru): `cd backend && python -m scripts.create_admin <username>`. PIN ditanya
 dua kali dan tidak ditampilkan; `--promote` hanya dipakai untuk menjadikan user yang sudah ada admin.
 
+Data demo: `cd backend && python -m scripts.demo_data --mark-demo` menandai database yang masih kosong
+sebagai demo, lalu mengisinya. Setelah itu workflow "Data demo" mengembalikannya ke awal setiap pukul
+03.00 WIB, asalkan secret `DEMO_DATABASE_URL` diisi di GitHub (Settings, Secrets and variables,
+Actions). Perintahnya menolak jalan di database toko.
+
 **3. Frontend (Vercel).** Root directory `frontend`, install `npm ci`, build `npm run build`.
 Isi `BACKEND_INTERNAL_URL` dan `NEXT_PUBLIC_API_URL` dengan URL Render,
 `NEXT_PUBLIC_ENABLE_QUERY_DEVTOOLS` dengan `false`, dan `PROXY_SHARED_SECRET` (server-only, tanpa
