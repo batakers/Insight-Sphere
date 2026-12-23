@@ -17,7 +17,7 @@ from core.security import (
     require_store_access,
     resolve_store_scope,
 )
-from domains.identity.constants import ADMIN_OWNER_ROLES, ROLE_INVENTORY_MANAGER, STORE_SCOPED_ROLES
+from domains.identity.constants import STOCK_ROLES, STORE_SCOPED_ROLES
 from domains.identity.models import User
 from domains.inventory.models import Product
 from domains.inventory.schemas import (
@@ -26,12 +26,9 @@ from domains.inventory.schemas import (
     ListedMovementType, MovementSource, StockCountCreate, StockCountResponse,
     StockMovementCreate, StockMovementListResponse, StockMovementResponse, StockTransferCreate, TransferDestination,
 )
-from domains.inventory import product_import
+from domains.inventory import product_export, product_import
 from domains.inventory import service as inv_service
 from domains.inventory.exceptions import InventoryError
-
-# Peran yang boleh membuka Inventaris, mengubah barang, dan mencatat stok (frontend ROLE_SETS.inventoryAccess).
-STOCK_ROLES = [*ADMIN_OWNER_ROLES, ROLE_INVENTORY_MANAGER]
 
 # Batas tanggal daftar pergerakan: di luar ini pasti salah ketik.
 FIRST_DAY, LAST_DAY = date(2000, 1, 1), date(2100, 1, 1)
@@ -89,6 +86,25 @@ def get_filter_options(db: Session = Depends(get_db)):
     return inv_service.get_filter_options(db)
 
 
+def _workbook(content: bytes, filename: str) -> Response:
+    return Response(
+        content,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@router.get("/products/export", response_class=Response)
+def export_products(
+    store_nbr: Optional[int] = Query(None, description="Satu cabang (admin/owner); manajer stok selalu cabangnya"),
+    db: Session = Depends(get_db),
+    payload: dict = Depends(require_roles(STOCK_ROLES)),
+):
+    """Daftar barang aktif dan stoknya sebagai Excel."""
+    store_nbr = resolve_store_scope(store_nbr, payload)
+    return _workbook(product_export.export_products(db, store_nbr), "daftar-barang.xlsx")
+
+
 @router.get("/products/{product_id}", response_model=ProductResponse)
 def get_product(
     product_id: str, db: Session = Depends(get_db), payload: dict = Depends(get_current_user_payload)
@@ -114,14 +130,6 @@ def create_product(
         return inv_service.create_product(db, product, performed_by=user.id)
     except InventoryError as e:
         raise HTTPException(status_code=e.status_code, detail=e.to_detail())
-
-
-def _workbook(content: bytes, filename: str) -> Response:
-    return Response(
-        content,
-        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
-    )
 
 
 @router.get("/products/import/template", response_class=Response)
@@ -218,13 +226,16 @@ def get_stock_summary(
     db: Session = Depends(get_db),
     payload: dict = Depends(get_current_user_payload)
 ):
-    """Ringkasan stok: total produk, aman, menipis, kritis, nilai inventaris."""
+    """Ringkasan stok: total produk, aman, menipis, kritis, dan nilai stok (tidak dikirim ke kasir)."""
     if payload.get("role") in STORE_SCOPED_ROLES and store_nbr is None:
         store_nbr = payload.get("store_nbr")
 
     require_store_access(store_nbr, payload)
         
-    return inv_service.get_stock_summary(db, store_nbr)
+    summary = inv_service.get_stock_summary(db, store_nbr)
+    if payload.get("role") not in STOCK_ROLES:
+        summary.total_inventory_value = None
+    return summary
 
 
 @router.get("/stock/matrix", response_model=StockMatrixResponse)

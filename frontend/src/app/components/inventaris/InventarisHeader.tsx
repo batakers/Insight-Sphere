@@ -2,7 +2,7 @@
 
 import { useId, useState, type RefObject } from "react";
 import Link from "next/link";
-import { Plus, Upload } from "lucide-react";
+import { Download, Plus, Upload } from "lucide-react";
 import { useTranslation } from "@/app/i18n";
 import { formatNumber, formatRupiahJuta } from "@/app/lib/format";
 import { INVENTARIS } from "@/app/lib/inventaris-ui";
@@ -22,6 +22,8 @@ interface InventarisHeaderProps {
   adding: boolean;
   onAdd: () => void;
   addButtonRef: RefObject<HTMLButtonElement | null>;
+  exporting: boolean;
+  onExport: () => void;
 }
 
 /**
@@ -40,6 +42,8 @@ export function InventarisHeader({
   adding,
   onAdd,
   addButtonRef,
+  exporting,
+  onExport,
 }: InventarisHeaderProps) {
   const { t } = useTranslation();
   const tipId = useId();
@@ -121,22 +125,26 @@ export function InventarisHeader({
           ) : null}
           {showDemoChip ? <span className={INVENTARIS.chip}>{t("inventaris.demo_chip")}</span> : null}
           {canAdd ? (
-            <Link href="/inventaris/impor" className={INVENTARIS.outlineButton}>
-              <Upload className="size-4" aria-hidden="true" />
-              {t("impor.open")}
-            </Link>
-          ) : null}
-          {canAdd ? (
-            <button
-              ref={addButtonRef}
-              type="button"
-              onClick={onAdd}
-              aria-expanded={adding}
-              className={INVENTARIS.outlineButton}
-            >
-              <Plus className="size-4" aria-hidden="true" />
-              {t("inventaris.new")}
-            </button>
+            <>
+              <button type="button" disabled={exporting} onClick={onExport} className={INVENTARIS.outlineButton}>
+                <Download className="size-4" aria-hidden="true" />
+                {t(exporting ? "inventaris.exporting" : "inventaris.export")}
+              </button>
+              <Link href="/inventaris/impor" className={INVENTARIS.outlineButton}>
+                <Upload className="size-4" aria-hidden="true" />
+                {t("impor.open")}
+              </Link>
+              <button
+                ref={addButtonRef}
+                type="button"
+                onClick={onAdd}
+                aria-expanded={adding}
+                className={INVENTARIS.outlineButton}
+              >
+                <Plus className="size-4" aria-hidden="true" />
+                {t("inventaris.new")}
+              </button>
+            </>
           ) : null}
         </div>
       ) : null}

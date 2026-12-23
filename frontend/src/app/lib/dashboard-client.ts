@@ -17,7 +17,8 @@ export interface StockSummaryResponse {
   critical: number;
   overstock: number;
   out_of_stock: number;
-  total_inventory_value: number;
+  /** null for a cashier (SPEC 4.6). */
+  total_inventory_value: number | null;
 }
 
 export interface TodaySummaryResponse {

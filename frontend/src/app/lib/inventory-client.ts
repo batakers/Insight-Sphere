@@ -64,7 +64,8 @@ export interface BackendStockSummary {
   critical: number;
   overstock: number;
   out_of_stock: number;
-  total_inventory_value: number;
+  /** null for a cashier (SPEC 4.6). */
+  total_inventory_value: number | null;
 }
 
 /** `GET /inventory/stock/matrix` (R8): active branches in scope, ordered by `store_nbr`. */
@@ -353,6 +354,14 @@ export const importProducts = (file: File, save: boolean) => {
     timeout: 120_000,
   });
 };
+
+/** Active items with their stock per branch, in the columns of the import template. */
+export const downloadProductList = (store_nbr?: number) =>
+  api<Blob, "blob">("/inventory/products/export", {
+    query: toQuery({ store_nbr }),
+    responseType: "blob",
+    timeout: 60_000,
+  });
 
 export const downloadImportTemplate = () =>
   api<Blob, "blob">("/inventory/products/import/template", { responseType: "blob" });

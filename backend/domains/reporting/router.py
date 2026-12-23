@@ -21,7 +21,7 @@ from sqlalchemy.orm import Session
 from core.database import get_db
 from core.security import get_current_user, get_current_user_payload, resolve_store_scope
 from domains.branches import repository as branch_repo
-from domains.identity.constants import ADMIN_OWNER_ROLES
+from domains.identity.constants import ADMIN_OWNER_ROLES, STOCK_ROLES
 from domains.identity.models import User
 from domains.reporting.models import ExportPeriod
 from domains.reporting.schemas import (
@@ -63,7 +63,11 @@ def dashboard_stats(
 ):
     """Role cabang hanya melihat tokonya sendiri (lihat `resolve_store_scope`)."""
     store_nbr = resolve_store_scope(store_nbr, user_payload)
-    return service.get_dashboard_stats(period=period, store_nbr=store_nbr)
+    stats = service.get_dashboard_stats(period=period, store_nbr=store_nbr)
+    if user_payload.get("role") not in STOCK_ROLES:
+        # Margin dihitung dari harga modal, jadi ikut disembunyikan.
+        stats.inventory_value = stats.gross_margin = None
+    return stats
 
 
 @router.get(

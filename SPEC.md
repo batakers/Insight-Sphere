@@ -81,7 +81,7 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 | Pergerakan Stok, termasuk transfer | Jalan | |
 | Stock opname | Jalan | |
 | Impor barang dari Excel | Jalan | |
-| Ekspor barang | Belum ada | Tahap 3 |
+| Ekspor daftar barang | Jalan | |
 | Pengguna | Jalan | Email undangan sungguhan (T7-04) |
 | Cabang | Jalan | |
 | Laporan dan unduhan | Jalan | Laba kotor (K-02), tab Laba rugi dan Barang rusak (K-03) |
@@ -180,6 +180,7 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 - Barang hanya bisa ditransfer ke cabang yang sudah menjualnya. Di daftar, satu transfer tampil sebagai satu baris; di tampilan satu cabang hanya bagian cabang itu.
 - Impor Excel hanya menambah barang baru. SKU yang sudah ada dan baris yang salah dilaporkan tanpa mengubah apa pun, sedangkan baris yang benar tetap disimpan.
 - Berkas impor diperiksa dulu, lalu disimpan setelah pengguna melihat hasilnya. Aturan tiap baris sama dengan form Barang baru, paling banyak 5.000 baris. Baris yang gagal masuk `dead_letter_queue` dan bisa diunduh untuk diperbaiki.
+- Ekspor berisi semua barang aktif dan stoknya sekarang, dengan kolom yang sama seperti template impor.
 - Barang boleh punya satu barcode kemasan. Barcode tidak boleh kembar, dan scan mencocokkan barcode lebih dulu, lalu SKU. Barang yang dihapus melepas barcode-nya.
 - Kasir memuat semua barang aktif di cabangnya, berapa pun jumlahnya. Barang yang dihapus tidak pernah tampil di daftar stok.
 - Status stok satu barang di satu cabang (R8) memakai satu aturan di semua layar dan di backend (`determine_stock_status`, ringkasan stok):
@@ -376,7 +377,7 @@ Daftar tugas ada di [`TASKS.md`](TASKS.md). Satu tahap dikerjakan setelah tahap 
 | 1 | Kasir benar | Buka shift → jual dengan diskon → struk → tutup shift, selisih Rp 0 | Selesai |
 | 1R | Redesign Ritma (R1–R9) | Tampilan baru terpasang di halaman yang sudah tersambung | Selesai |
 | 2 | Halaman operasional tersambung | Langkah 1, 2, 3, 4, 6, dan 8 | Selesai |
-| 3 | Refund dan stok lanjutan | Langkah 5 dan 7, selisih kas tetap Rp 0 | Berjalan |
+| 3 | Refund dan stok lanjutan | Langkah 5 dan 7, selisih kas tetap Rp 0 | Selesai |
 | 4 | Layanan, antrian, dan promo | Langkah 9 | |
 | 5 | Rapikan repo dan staging | Langkah 1–9 di staging | |
 | 6 | Saran restok dan AI | Langkah 10 | |

@@ -19,7 +19,7 @@ class DashboardInventory(BaseModel):
     critical: int = 0
     overstock: int = 0
     out_of_stock: int = 0
-    total_inventory_value: float = 0
+    total_inventory_value: float | None = 0  # null untuk kasir (SPEC 4.6)
 
 
 class DashboardModel(BaseModel):
