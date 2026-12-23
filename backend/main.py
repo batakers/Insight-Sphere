@@ -196,6 +196,7 @@ from domains.settings.router import router as settings_router
 from domains.services.router import router as services_router
 from domains.promos.router import router as promos_router
 from domains.queue.router import router as queue_router
+from domains.restock.router import router as restock_router
 
 app.include_router(sales_router)
 app.include_router(finance_router)
@@ -211,6 +212,7 @@ app.include_router(settings_router)
 app.include_router(services_router)
 app.include_router(promos_router)
 app.include_router(queue_router)
+app.include_router(restock_router)
 app.include_router(receipts_router)
 
 app.state.limiter = limiter

@@ -20,8 +20,6 @@ test("P3 Sidebar uses LAYOUT_CLASS.sidebar* tokens instead of arbitrary widths",
 test("P3 chart-height arbitrary classes are replaced by CHART_HEIGHT-driven sizing", () => {
   const auditedFiles = [
     "src/app/components/Skeletons.tsx",
-    "src/app/components/ForecastChart.tsx",
-    "src/app/components/pages/PrediksiStokPage.tsx",
     "src/app/components/pages/LaporanPage.tsx",
     // R7: the Laporan chart and its skeleton moved to components/laporan/.
     "src/app/components/laporan/OmzetBarChart.tsx",
@@ -61,8 +59,6 @@ test("P3 Laporan chart wrapper takes its height from a CHART_HEIGHT tier", () =>
 test("P3 chart wrappers import CHART_HEIGHT and apply it via style", () => {
   const auditedFiles = [
     "src/app/components/Skeletons.tsx",
-    "src/app/components/ForecastChart.tsx",
-    "src/app/components/pages/PrediksiStokPage.tsx",
     // R7: LaporanPage only composes; its chart wrappers live here.
     "src/app/components/laporan/OmzetBarChart.tsx",
     "src/app/components/laporan/LaporanSkeleton.tsx",

@@ -25,6 +25,7 @@ class Product(AbstractBase):
     default_price = Column(Float, nullable=True)              # Harga default untuk POS
     cost_price = Column(Float, nullable=False, default=0.0)   # Harga beli (HPP)
     supplier = Column(String, nullable=True)
+    pack_size = Column(Integer, nullable=True)                # Isi per dus saat membeli; NULL = dibeli satuan
     is_active = Column(Boolean, default=True, nullable=False)
     image_url = Column(String, nullable=True)
     # Layanan (SPEC 4.8): dijual tanpa stok, tingkat harganya di `service_price_tiers`.

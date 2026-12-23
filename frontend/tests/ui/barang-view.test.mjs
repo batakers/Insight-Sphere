@@ -70,6 +70,8 @@ test("barang baru: isian wajib ditunjuk satu per satu", () => {
   assert.deepEqual(errors({ price: "0" }), { price: "invalid" });
   assert.deepEqual(errors({ cost: "4,5" }), { cost: "invalid" });
   assert.deepEqual(errors({ min: "" }), { min: "invalid" });
+  for (const pack of ["", "1", "10.000"]) assert.deepEqual(errors({ pack }), {}, pack);
+  for (const pack of ["0", "2,5", "dus", "10.001"]) assert.deepEqual(errors({ pack }), { pack: "invalid" }, pack);
   assert.deepEqual(errors({ min: "10", reorder: "5" }), { reorder: "below_min" });
   assert.deepEqual(errors({ stock: { 1: "dua" } }), { "stock-1": "invalid" });
 });
@@ -85,9 +87,10 @@ test("barang baru: kosong berarti tidak dijual di cabang itu, 0 berarti dijual t
     base_price: 48_000,
     cost_price: 0,
     supplier: null,
+    pack_size: null,
     initial_stocks: [{ store_nbr: 1, quantity: 12, min_stock: 5, reorder_point: 8 }],
   });
-  assert.deepEqual(barang.createPayload(filled({ cost: "41.500", supplier: " PT Sinar ", stock: { 2: "0" } })), {
+  assert.deepEqual(barang.createPayload(filled({ cost: "41.500", supplier: " PT Sinar ", pack: "24", stock: { 2: "0" } })), {
     sku: "KRT-A4-70",
     barcode: null,
     name: "Kertas HVS A4 70 gsm",
@@ -96,6 +99,7 @@ test("barang baru: kosong berarti tidak dijual di cabang itu, 0 berarti dijual t
     base_price: 48_000,
     cost_price: 41_500,
     supplier: "PT Sinar",
+    pack_size: 24,
     initial_stocks: [{ store_nbr: 2, quantity: 0, min_stock: 10, reorder_point: 20 }],
   });
 });
@@ -111,6 +115,7 @@ test("ubah barang: terisi dari data sekarang, dan hanya yang berubah yang dikiri
     price: "48.000",
     cost: "41.500",
     supplier: "PT Sinar Kertas",
+    pack: "",
     min: "10",
     reorder: "20",
     stock: {},
@@ -129,6 +134,14 @@ test("ubah barang: terisi dari data sekarang, dan hanya yang berubah yang dikiri
     { min_stock: 10, reorder_point: 25 },
     "minimum dan batas pesan selalu berdua",
   );
+});
+
+test("ubah barang: isi per dus bisa diisi dan dikosongkan", () => {
+  const empty = barang.editDraft(rowOf());
+  assert.deepEqual(barang.updatePayload(empty, { ...empty.initial, pack: "5" }), { pack_size: 5 });
+  const boxed = barang.editDraft(rowOf({ pack_size: 5 }));
+  assert.equal(boxed.initial.pack, "5");
+  assert.deepEqual(barang.updatePayload(boxed, { ...boxed.initial, pack: " " }), { pack_size: null });
 });
 
 test("ubah barang: cabang yang belum punya barang ini bisa diberi stok awal", () => {

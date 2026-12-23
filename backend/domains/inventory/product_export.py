@@ -36,6 +36,7 @@ def export_products(db: Session, store_nbr: Optional[int]) -> bytes:
             "base_price": _whole(product["price"]),
             "cost_price": _whole(product["cost_price"]) or None,
             "supplier": product["supplier"],
+            "pack_size": product["pack_size"],
             "min_stock": _one_or_range([stock["min_stock"] for stock in stocks.values()]),
             "reorder_point": _one_or_range([stock["reorder_point"] for stock in stocks.values()]),
         }

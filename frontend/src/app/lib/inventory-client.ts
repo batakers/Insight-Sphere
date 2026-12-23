@@ -97,6 +97,8 @@ export interface StockMatrixProduct {
   /** Cost price; 0 means not filled in. */
   cost_price: number;
   supplier: string | null;
+  /** Pieces per box when buying; null: bought per piece. */
+  pack_size: number | null;
   image_url: string | null;
   /** Rows at branches in scope, ordered by `store_nbr`. A branch without a row is absent. */
   stocks: StockMatrixCell[];
@@ -180,6 +182,7 @@ export interface ProductCreateRequest {
   /** 0 means not filled in. */
   cost_price: number;
   supplier: string | null;
+  pack_size: number | null;
   /** Branches that are absent do not sell the product. */
   initial_stocks: StockStartRequest[];
 }
@@ -194,6 +197,8 @@ export interface ProductUpdateRequest {
   base_price?: number;
   cost_price?: number;
   supplier?: string | null;
+  /** null clears it. */
+  pack_size?: number | null;
   /** Together with `reorder_point`, for every branch in scope. */
   min_stock?: number;
   reorder_point?: number;

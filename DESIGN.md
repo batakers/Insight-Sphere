@@ -183,7 +183,7 @@ Hasil audit dengan skill dashboard-design, disetujui 20 Des 2026.
 - Ukuran huruf memakai kelas `text-display-lg`, `text-body`, `text-caption`, dan seterusnya. Judul halaman memakai `T.pageTitle`.
 - Kode baru memakai `C.ink`, `C.lime`, `C.danger`, dan `RITMA`. Bayangan hanya `shadow-e1`, `shadow-e2`, dan `shadow-e3`.
 - Token lama hanya untuk halaman yang belum didesain ulang; jangan dipakai di komponen Ritma: `buttons.ts`, `forms.ts`, `data.ts` (`TABLE`, `BADGE`), `containers.ts`, `feedback.ts`, `TABS` di `nav.ts`, tooltip di `charts.ts`, dan cincin fokus di `a11y.ts`.
-- Halaman yang masih memakai desain lama: Prediksi Stok, Penjelasan AI, dan MLOps. Ketiganya tidak ada di menu sampai Tahap 6.
+- Halaman yang masih memakai desain lama: Penjelasan AI dan MLOps. Keduanya tidak ada di menu sampai Tahap 6.
 
 ## 14. Layar yang sudah didesain tetapi belum dibangun
 

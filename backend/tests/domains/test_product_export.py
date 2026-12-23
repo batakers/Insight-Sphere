@@ -26,7 +26,8 @@ def shop(db_session):
                 product_id=row.id, store_nbr=store_nbr, current_stock=stock, min_stock=minimum, reorder_point=reorder
             ))
 
-    product("Folio", stocks=[(1, 5, 10, 20)], barcode="0899", cost_price=41_500.0, supplier="PT Sinar")
+    product("Folio", stocks=[(1, 5, 10, 20)], barcode="0899", cost_price=41_500.0, supplier="PT Sinar",
+            pack_size=5)
     product("=1+1", stocks=[(1, 3, 10, 20), (2, 0, 4, 9)])
     product("Terhapus", stocks=[], is_active=False)
     db_session.commit()
@@ -43,10 +44,10 @@ def test_every_active_item_with_its_stock_per_branch(login_as, shop):
 
     assert list(sheet.values) == [
         ("SKU", "Barcode", "Nama barang", "Kategori", "Satuan", "Harga jual", "Harga modal", "Supplier",
-         "Minimum", "Batas pesan", "Stok Rawamangun", "Stok Pulogadung"),
+         "Isi per dus", "Minimum", "Batas pesan", "Stok Rawamangun", "Stok Pulogadung"),
         # Minimum berbeda per cabang ditulis sebagai rentang; harga modal kosong berarti belum diisi.
-        ("SKU-=1+1", None, "=1+1", "Kertas", "rim", 48_000, None, None, "4–10", "9–20", 3, 0),
-        ("SKU-Folio", "0899", "Folio", "Kertas", "rim", 48_000, 41_500, "PT Sinar", 10, 20, 5, None),
+        ("SKU-=1+1", None, "=1+1", "Kertas", "rim", 48_000, None, None, None, "4–10", "9–20", 3, 0),
+        ("SKU-Folio", "0899", "Folio", "Kertas", "rim", 48_000, 41_500, "PT Sinar", 5, 10, 20, 5, None),
     ]
     assert sheet["C2"].data_type == "s", "nama barang tidak boleh menjadi rumus"
 

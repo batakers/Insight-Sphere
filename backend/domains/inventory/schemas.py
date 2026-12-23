@@ -43,6 +43,9 @@ StockStarts = Annotated[list[StockStart], Field(max_length=500), AfterValidator(
 Barcode = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50, pattern=r"^\S+$")]
 
 
+PackSize = Annotated[int, Field(ge=1, le=10_000)]
+
+
 class ProductCreate(BaseModel):
     sku: Annotated[str, _text(50)]
     barcode: Optional[Barcode] = Field(default=None, description="Barcode kemasan; tidak boleh kembar")
@@ -56,6 +59,7 @@ class ProductCreate(BaseModel):
     default_price: Optional[float] = Field(default=None, gt=0, description="Harga default untuk POS")
     cost_price: float = Field(default=0.0, ge=0, description="Harga modal; 0 berarti belum diisi")
     supplier: Optional[Annotated[str, _text(200)]] = None
+    pack_size: Optional[PackSize] = Field(default=None, description="Isi per dus saat membeli; kosong = satuan")
     image_url: Optional[str] = None
     initial_stocks: StockStarts = Field(default_factory=list, description="Cabang yang tidak disebut tidak punya stok")
 
@@ -86,6 +90,7 @@ class ProductUpdate(BaseModel):
     base_price: Optional[float] = Field(default=None, gt=0)
     cost_price: Optional[float] = Field(default=None, ge=0)
     supplier: Optional[Annotated[str, _text(200)]] = Field(default=None, description="null mengosongkan supplier")
+    pack_size: Optional[PackSize] = Field(default=None, description="null mengosongkan isi per dus")
     is_active: Optional[bool] = Field(default=None, description="Hanya admin dan pemilik")
     image_url: Optional[str] = None
     min_stock: Optional[int] = Field(default=None, ge=0, le=1_000_000, description="Untuk semua cabang dalam cakupan")
@@ -112,6 +117,7 @@ class ProductResponse(BaseModel):
     base_price: float
     cost_price: Optional[float] = None
     supplier: Optional[str] = None
+    pack_size: Optional[int] = None
     is_active: bool
     image_url: Optional[str] = None
     created_at: datetime
@@ -224,6 +230,7 @@ class StockMatrixProduct(BaseModel):
     price: float = Field(description="Harga jual di kasir: default_price kalau diisi, selain itu base_price")
     cost_price: float = Field(description="Harga modal; 0 berarti belum diisi")
     supplier: Optional[str] = None
+    pack_size: Optional[int] = None
     image_url: Optional[str] = None
     stocks: list[StockMatrixCell] = Field(
         description="Baris stok di cabang dalam cakupan, urut store_nbr. Cabang tanpa baris tidak ikut."

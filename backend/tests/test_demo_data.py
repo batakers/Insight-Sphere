@@ -17,6 +17,7 @@ from domains.inventory import repository as inv_repo
 from domains.inventory.models import Inventory, Product, StockMovement
 from domains.promos import service as promo_service
 from domains.queue.models import OPEN, QueueOrder
+from domains.restock import service as restock_service
 from domains.sales.models import Refund, Transaction
 from domains.settings import repository as settings_repo
 from scripts.demo import reset
@@ -142,6 +143,14 @@ def test_dates_follow_the_day_it_runs(demo):
 
     promos = promo_service.list_promos(demo)
     assert {promo.status for promo in promos.items} == {"running", "scheduled", "finished"}
+
+
+def test_restock_advice_has_something_to_say_in_every_branch(demo):
+    advice = restock_service.list_advice(demo, None)["items"]
+    urgent = [row for row in advice if row["days_left"] is not None and row["days_left"] <= 7]
+    assert {row["store_nbr"] for row in urgent} == {1, 2, 3}
+    assert 10 < len(advice) < 100
+    assert any(row["pack_size"] and row["quantity"] > row["needed"] for row in advice)
 
 
 def test_running_it_again_starts_over(monkeypatch):

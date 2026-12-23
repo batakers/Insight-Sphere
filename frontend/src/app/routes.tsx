@@ -1,6 +1,6 @@
 import {
   LayoutDashboard, 
-  BrainCircuit, 
+  PackagePlus,
   Lightbulb, 
   Package, 
   BarChart3, 
@@ -49,11 +49,11 @@ export const routes = [
     allowedRoles: ROLE_SETS.operational,
   },
   {
-    id: "predictions",
+    id: "restock",
     group: "analytics",
-    path: "/prediksi-stok",
-    labelKey: "nav.predictions",
-    icon: BrainCircuit,
+    path: "/saran-restok",
+    labelKey: "menu.restock",
+    icon: PackagePlus,
     allowedRoles: ROLE_SETS.inventoryAccess,
   },
   {

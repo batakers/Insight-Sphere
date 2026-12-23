@@ -11,7 +11,7 @@ Apa yang sedang dan akan dikerjakan. Aturan bisnis ada di [`SPEC.md`](SPEC.md), 
 
 ## Sekarang
 
-Tahap 4 selesai pada 23 Desember 2026, dan langkah 9 sudah dicoba di laptop dengan selisih kas Rp 0. Tahap 5 sedang berjalan; rencananya disetujui pemilik pada 23 Desember 2026. Pemilik memeriksa semua layar baru sekaligus di akhir tahap.
+Tahap 4 selesai pada 23 Desember 2026, dan langkah 9 sudah dicoba di laptop dengan selisih kas Rp 0. Kode Tahap 5 selesai; sisanya menunggu pemilik memasang hosting. Tahap 6 sedang berjalan, dan rencananya disetujui pemilik pada 23 Desember 2026.
 
 ## Tahap 2 — Halaman operasional tersambung
 

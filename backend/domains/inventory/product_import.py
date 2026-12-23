@@ -30,6 +30,7 @@ MAX_ROWS = 5_000
 MAX_COLUMNS = 200
 MAX_MONEY = 1_000_000_000
 MAX_STOCK = 1_000_000
+MAX_PACK = 10_000
 
 JOB_NAME = "product_import"
 PROBLEM_COLUMN = "Masalah"
@@ -45,6 +46,7 @@ COLUMNS = [
     ("base_price", "Harga jual", "Wajib. Rupiah tanpa koma. Contoh: 48000."),
     ("cost_price", "Harga modal", "Boleh kosong kalau belum tahu."),
     ("supplier", "Supplier", "Boleh kosong."),
+    ("pack_size", "Isi per dus", "Boleh kosong kalau dibeli satuan. Dipakai saran restok."),
     ("min_stock", "Minimum", "Boleh kosong, menjadi 10."),
     ("reorder_point", "Batas pesan", "Boleh kosong, menjadi 20. Tidak boleh di bawah minimum."),
 ]
@@ -178,6 +180,7 @@ def _fill_product(row: ImportRow, values: dict[str, Any], stock_labels: dict[str
 
     price = number(LABELS["base_price"], MAX_MONEY, least=1)
     cost = number(LABELS["cost_price"], MAX_MONEY, empty=0)
+    pack_size = number(LABELS["pack_size"], MAX_PACK, least=1)
     minimum = number(LABELS["min_stock"], MAX_STOCK, empty=10)
     reorder = number(LABELS["reorder_point"], MAX_STOCK, empty=20)
     if minimum is not None and reorder is not None and reorder < minimum:
@@ -193,6 +196,7 @@ def _fill_product(row: ImportRow, values: dict[str, Any], stock_labels: dict[str
             **{**texts, "unit": texts["unit"] or "pcs"},
             base_price=price,
             cost_price=cost,
+            pack_size=pack_size,
             initial_stocks=[
                 {"store_nbr": store_nbr, "quantity": quantity, "min_stock": minimum, "reorder_point": reorder}
                 for store_nbr, quantity in stocks.items()

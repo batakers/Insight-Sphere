@@ -172,6 +172,17 @@ def test_supplier_can_be_emptied_but_a_name_cannot(login_as, branches):
     assert client.put(f"{URL}/{product_id}", json={"name": None}).json()["name"] == "Kertas HVS A4 70 gsm"
 
 
+def test_pack_size_can_be_set_and_emptied(login_as, branches):
+    client = login_as("owner")
+    product_id = _created(client, pack_size=5)
+
+    assert client.get(f"{URL}/{product_id}").json()["pack_size"] == 5
+    assert client.put(f"{URL}/{product_id}", json={"pack_size": 10}).json()["pack_size"] == 10
+    assert client.put(f"{URL}/{product_id}", json={"name": "Lain"}).json()["pack_size"] == 10
+    assert client.put(f"{URL}/{product_id}", json={"pack_size": None}).json()["pack_size"] is None
+    assert client.put(f"{URL}/{product_id}", json={"pack_size": 0}).status_code == 422
+
+
 def test_product_can_be_added_to_another_branch_later(login_as, db_session, branches):
     client = login_as("owner")
     product_id = _created(client, initial_stocks=[_start(1, 12)])

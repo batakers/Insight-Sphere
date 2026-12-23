@@ -129,7 +129,7 @@ class DemoHistory:
                 "id": stable_id(item.sku), "sku": item.sku, "barcode": None if service else _barcode(index),
                 "name": item.name, "family": SERVICE_FAMILY if service else item.family, "category": item.category,
                 "unit": item.unit, "base_price": float(item.price), "cost_price": float(item.cost),
-                "is_active": True, "is_service": service,
+                "is_active": True, "is_service": service, "pack_size": None if service else item.pack_size,
                 "needs_waiting": service and item.work_minutes is not None,
                 "work_minutes": item.work_minutes if service else None, "created_at": opened,
             })
@@ -428,6 +428,7 @@ class DemoHistory:
             )
 
     def _add_inventory(self) -> None:
+        opened = self._at(self.today - timedelta(days=DAYS), _clock(6))
         for (store_nbr, sku), left in self.stock.items():
             target = self.catalog[sku].target
             minimum, reorder = max(2, target // 7), max(4, target * 3 // 10)
@@ -437,7 +438,7 @@ class DemoHistory:
                 "id": stable_id(f"{sku}:{store_nbr}"), "product_id": stable_id(sku), "store_nbr": store_nbr,
                 "current_stock": left, "min_stock": minimum, "reorder_point": reorder, "max_stock": target * 2,
                 "last_restock_date": self.restocked.get((store_nbr, sku), self.today - timedelta(days=DAYS)),
-                "version": self.moves[store_nbr, sku],
+                "version": self.moves[store_nbr, sku], "created_at": opened,
             })
 
     def build(self) -> dict[str, list[dict]]:

@@ -369,6 +369,15 @@ export function BarangForm({
               <option key={supplier} value={supplier} />
             ))}
           </datalist>
+          <Field
+            id={fieldId("pack")}
+            label={t("inventaris.form.pack")}
+            value={form.pack}
+            onChange={setText("pack")}
+            error={errors.pack ? t("inventaris.form.pack_invalid") : null}
+            help={t("inventaris.form.pack_help")}
+            inputMode="numeric"
+          />
 
           <div>
             <div className={INVENTARIS.formPair}>

@@ -16,7 +16,7 @@ from tests.factories import add_branch
 URL = "/inventory/products/import"
 HEADERS = [
     "SKU", "Barcode", "Nama barang", "Kategori", "Satuan", "Harga jual", "Harga modal", "Supplier",
-    "Minimum", "Batas pesan", "Stok Rawamangun", "Stok Pulogadung",
+    "Isi per dus", "Minimum", "Batas pesan", "Stok Rawamangun", "Stok Pulogadung",
 ]
 
 
@@ -79,11 +79,25 @@ def test_the_first_upload_only_checks(login_as, db_session, shop):
     assert db_session.query(ETLJobLog).count() == db_session.query(DeadLetterQueue).count() == 0
 
 
+def test_the_pack_size_is_a_whole_number_and_older_files_still_work(login_as, shop):
+    client = login_as("owner")
+    rows = _file(_row("A", **{"Isi per dus": 24}), _row("B", **{"Isi per dus": 0}), _row("C", **{"Isi per dus": "dus"}))
+    assert _problems(_send(client, rows)) == {
+        2: ("new", []), 3: ("error", [("Isi per dus", "invalid")]), 4: ("error", [("Isi per dus", "invalid")]),
+    }
+
+    # Berkas dari template sebelum kolom ini ada.
+    older = [header for header in HEADERS if header != "Isi per dus"]
+    line = [value for header, value in zip(HEADERS, _row("D")) if header != "Isi per dus"]
+    assert _problems(_send(client, _file(line, headers=older))) == {2: ("new", [])}
+
+
 def test_saving_adds_the_good_rows_and_changes_nothing_else(login_as, db_session, shop):
     client = login_as("owner")
     good = _row(
         Barcode=8991234567890, Satuan="rim", Supplier="PT Sinar",
-        **{"Harga modal": 41_500, "Minimum": 5, "Batas pesan": 8, "Stok Rawamangun": 12, "Stok Pulogadung": 0},
+        **{"Harga modal": 41_500, "Isi per dus": 5, "Minimum": 5, "Batas pesan": 8, "Stok Rawamangun": 12,
+           "Stok Pulogadung": 0},
     )
 
     response = _send(client, _file(good, _row("LAMA-1", **{"Harga jual": 9}), _row(None)), save=True)
@@ -92,7 +106,7 @@ def test_saving_adds_the_good_rows_and_changes_nothing_else(login_as, db_session
     assert response.json()["saved"] == 1
     product = db_session.query(Product).filter_by(sku="BARU-1").one()
     assert (product.barcode, product.unit, product.supplier) == ("8991234567890", "rim", "PT Sinar")
-    assert (product.base_price, product.cost_price) == (48_000, 41_500)
+    assert (product.base_price, product.cost_price, product.pack_size) == (48_000, 41_500, 5)
     assert product.family == "SCHOOL AND OFFICE SUPPLIES", "family AI ikut kategori yang sudah ada"
     stocks = db_session.query(Inventory).filter_by(product_id=product.id).order_by(Inventory.store_nbr).all()
     assert [(row.store_nbr, row.current_stock, row.min_stock, row.reorder_point) for row in stocks] == [
@@ -225,7 +239,7 @@ def test_the_template_has_every_column_of_the_account(login_as, shop, role):
 
     book = load_workbook(io.BytesIO(response.content))
     headers = [cell.value for cell in book.worksheets[0][1]]
-    assert headers == (HEADERS if role == "owner" else [*HEADERS[:10], "Stok Pulogadung"])
+    assert headers == (HEADERS if role == "owner" else [*HEADERS[:-2], "Stok Pulogadung"])
     # Angka 0 di depan barcode tidak boleh hilang saat diketik di Excel.
     assert book.worksheets[0].column_dimensions["B"].number_format == "@"
 

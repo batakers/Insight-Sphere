@@ -40,6 +40,11 @@ class Goods:
     target: int  # stok setelah diisi ulang
     family: str = "SCHOOL AND OFFICE SUPPLIES"
 
+    @property
+    def pack_size(self) -> int | None:
+        """Isi per dus saat membeli; barang yang tidak disebut dibeli satuan."""
+        return PACK_SIZES.get(self.sku)
+
 
 @dataclass(frozen=True)
 class Service:
@@ -54,6 +59,12 @@ class Service:
     tiers: tuple[tuple[int, int], ...] = ()
     work_minutes: Optional[int] = None  # diisi = biasanya ditunggu, jadi masuk antrian
 
+
+PACK_SIZES = {
+    "KRT-A4-70": 5, "KRT-A4-80": 5, "KRT-F4-70": 5, "TLS-PLP-H": 12, "TLS-PLP-B": 12, "TLS-PSL-2B": 12,
+    "TLS-HAPUS": 20, "TLS-SPIDOL": 12, "BUK-TULIS": 10, "MAP-PLASTIK": 12, "MAP-KERTAS": 50, "MAP-AMPLOP": 100,
+    "RKT-LAKBAN": 6, "RKT-LEM": 12, "RKT-STAPLES": 20, "MNM-AIR": 24, "MNM-TEH": 24,
+}
 
 GOODS = (
     Goods("KRT-A4-70", "Kertas HVS A4 70 gram", "Kertas", "rim", 52_000, 44_000, 9, 60),

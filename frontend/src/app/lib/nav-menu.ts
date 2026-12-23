@@ -7,9 +7,8 @@
  * route allows the current role. Hiding a link is not security; the route
  * guard and the backend still enforce access.
  *
- * Pages without a route yet (Antrian, Promo) are not listed. They join the
- * menu in the stage that builds them (SPEC 7). Prediksi stok, Penjelasan AI,
- * and MLOps have a route but stay out of the menu until Tahap 6 (T6-08).
+ * Penjelasan AI and MLOps have a route but stay out of the menu until their
+ * pages show real data (T6-04, T6-05).
  *
  * This file has no imports, so `node --test` can load it directly.
  *
@@ -73,6 +72,7 @@ export const NAV_MENU_GROUPS: readonly NavMenuGroupConfig[] = [
     items: [
       { routeId: "inventory", labelKey: "menu.inventory", badge: "stockAlerts" },
       { routeId: "stock_movement", labelKey: "menu.stock_movement" },
+      { routeId: "restock", labelKey: "menu.restock" },
     ],
   },
   {
