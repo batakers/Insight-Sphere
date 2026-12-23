@@ -60,7 +60,7 @@ export const routes = [
     id: "xai",
     group: "analytics",
     path: "/penjelasan-ai",
-    labelKey: "nav.xai",
+    labelKey: "menu.ai",
     icon: Lightbulb,
     allowedRoles: ROLE_SETS.adminOwner,
   },

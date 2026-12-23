@@ -20,19 +20,7 @@ test("P2 centralizes frontend domain constants for roles, inventory, auth, and s
     "INVENTORY_UNITS",
     "AUTH_SESSION_DAYS",
     "AUTH_COOKIE_MAX_AGE_SECONDS",
-    "WHAT_IF_SIMULATOR_RULES",
   ].forEach((name) => assert.match(constants, new RegExp(`\\b${name}\\b`), `missing ${name}`));
-});
-
-test("P2 routes simulator business numbers through domain constants", () => {
-  const simulator = read("src/app/components/WhatIfSimulator.tsx");
-
-  assert.match(simulator, /WHAT_IF_SIMULATOR_RULES/);
-  assert.doesNotMatch(simulator, /useState\(10\)/);
-  assert.doesNotMatch(simulator, /\*\s*1\.5\b/);
-  assert.doesNotMatch(simulator, /\*\s*0\.85\b/);
-  assert.doesNotMatch(simulator, /\*\s*0\.80\b/);
-  assert.doesNotMatch(simulator, /\bmin=\{5\}|\bmax=\{50\}|\bstep=\{5\}/);
 });
 
 test("P2 routes inventory filter domains through shared constants", () => {

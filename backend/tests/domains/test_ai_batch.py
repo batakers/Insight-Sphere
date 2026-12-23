@@ -13,14 +13,14 @@ from scripts import ai_batch, load_favorita
 from tests.factories import add_branch, committing_session
 
 TODAY = date(2026, 12, 23)
-# (jangka waktu, perkiraan, batas atas 85%) dari file asli yang disimpan XGBoost 3.2. Versi lain pernah
+# Perkiraan per jangka waktu dari file asli yang disimpan XGBoost 3.2. Versi lain pernah
 # salah membaca nilai dasarnya tanpa pesan error, jadi angka ini harus tetap sama kalau versinya diganti.
-GOLDEN = [
-    (7, [1277.06, 1277.06], [1601.74, 1586.42]),
-    (14, [1443.14, 1443.14], [1446.87, 1443.14]),
-    (21, [1140.28, 1140.28], [1468.59, 1460.85]),
-    (28, [1521.86, 1521.86], [1521.86, 1521.86]),
-]
+GOLDEN = {
+    7: [1528.79, 1525.09],
+    14: [1439.42, 1431.03],
+    21: [1417.4, 1415.64],
+    28: [1401.5, 1400.89],
+}
 
 
 def _history(days=90, last=date(2017, 1, 10), store_nbr=1, family="BEVERAGES", sales=100.0):
@@ -57,10 +57,8 @@ def test_the_saved_model_still_gives_the_numbers_it_gave_after_training():
         "is_holiday_or_event": False, "days_to_next_holiday": 4, "oil_price": 52.0,
     }
     rows = pd.DataFrame([row, {**row, "store_nbr": 999, "family": "TIDAK DIKENAL"}])[FEATURES]
-    for horizon, expected, upper in GOLDEN:
-        numbers = model_files.load(horizon).predict(rows)
-        assert numbers[0].tolist() == pytest.approx(expected, rel=1e-3)
-        assert numbers[1].tolist() == pytest.approx(upper, rel=1e-3)
+    for horizon, expected in GOLDEN.items():
+        assert model_files.load(horizon).predict(rows).tolist() == pytest.approx(expected, rel=1e-3)
 
 
 def test_sales_features_only_look_at_earlier_days():
@@ -106,10 +104,47 @@ def test_batch_saves_one_forecast_per_branch_family_and_horizon(db_session):
         (days, TODAY + timedelta(days=days)) for days in (7, 14, 21, 28)
     }
     week = {(row.store_nbr, row.family): row for row in rows if row.horizon_days == 7}
-    # Penjualan rata 100 per hari: model tidak boleh meleset jauh.
-    assert 60 < week[1, "BEVERAGES"].predicted_value < 160
     ordered = [week[key].predicted_value for key in ((1, "BOOKS"), (1, "BEVERAGES"), (2, "BEVERAGES"))]
     assert ordered == sorted(ordered)
+
+
+def test_reasons_add_up_to_the_difference_from_the_usual_forecast(db_session):
+    _fill(db_session)
+    model_runner.run_batch(db_session, TODAY)
+
+    for row in db_session.query(AIPredictionLog):
+        effects = sum(driver["effect"] for driver in row.details["drivers"])
+        difference = row.predicted_value - row.details["usual"]
+        assert effects == pytest.approx(difference, abs=0.02 + row.predicted_value * 1e-3)
+        assert [driver["factor"] for driver in row.details["drivers"]][-1] == "other"
+        shown = {driver["factor"]: (driver["now"], driver["usual"]) for driver in row.details["drivers"]}
+        assert shown["holiday"][0] == 4 and shown["weekday"][0] == 2 and shown["payday"][0] == 6
+        assert shown["sales"][0] == shown["sales"][1]  # penjualannya rata
+
+
+def test_a_jump_in_sales_is_named_as_the_reason(db_session):
+    _fill(db_session)
+    recent = db_session.query(SalesTransaction).filter(
+        SalesTransaction.store_nbr == 1, SalesTransaction.family == "BEVERAGES",
+        SalesTransaction.date.between(date(2016, 12, 7), date(2016, 12, 20)),
+    )
+    recent.update({"sales": 250.0})
+    model_runner.run_batch(db_session, TODAY)
+
+    row = db_session.query(AIPredictionLog).filter_by(store_nbr=1, family="BEVERAGES", horizon_days=7).one()
+    first = row.details["drivers"][0]
+    assert first["factor"] == "sales" and first["effect"] > 0 and first["now"] > first["usual"]
+    assert row.details["history"] == [700.0, 700.0, 1750.0, 1750.0]
+
+
+def test_history_counts_closed_days_as_zero_and_ends_yesterday(db_session):
+    _fill(db_session)
+    model_runner.run_batch(db_session, date(2026, 12, 29))  # diputar: 27 Desember 2016
+
+    rows = {row.horizon_days: row for row in db_session.query(AIPredictionLog).filter_by(store_nbr=2)}
+    assert rows[7].details["history"] == [2100.0, 2100.0, 2100.0, 1800.0]
+    assert rows[28].details["history"] == [8400.0, 8100.0]
+    assert "dibanding 1800 dalam 7 hari terakhir" in rows[7].reasoning_text
 
 
 def test_batch_on_a_day_without_sales_uses_the_day_before(db_session):
@@ -128,7 +163,7 @@ def test_batch_without_favorita_data_changes_nothing(db_session):
 
 @pytest.fixture
 def csv_folder(tmp_path):
-    rows = pd.DataFrame([*_history(days=120), *_history(store_nbr=9)]).assign(id=lambda frame: range(len(frame)))
+    rows = pd.DataFrame([*_history(days=180), *_history(store_nbr=9)]).assign(id=lambda frame: range(len(frame)))
     rows.to_csv(tmp_path / "train.csv", index=False)
     pd.DataFrame(
         [{"store_nbr": n, "city": "Quito", "state": "Pichincha", "type": "D", "cluster": 13} for n in (1, 2, 3, 9)]

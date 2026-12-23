@@ -27,8 +27,8 @@ from scripts.demo import reset  # noqa: E402,F401  (memuat semua model tabel)
 
 # Satu toko Favorita untuk setiap cabang demo.
 STORES = (1, 2, 3)
-# Dua bulan sebelum hari pertama yang diputar batch, untuk menghitung rata-ratanya.
-FIRST_DAY = date(2016, 10, 3)
+# Empat kali 28 hari sebelum hari pertama yang diputar batch, untuk grafik riwayatnya.
+FIRST_DAY = date(2016, 8, 15)
 FILES = ("train.csv", "stores.csv", "oil.csv", "holidays_events.csv")
 BATCH = 1000
 

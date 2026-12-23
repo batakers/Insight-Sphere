@@ -31,19 +31,3 @@ test("P4 page modals route max-h literals through MODAL.maxHeight tokens", () =>
   }
   assert.deepEqual(offenders.sort(), []);
 });
-
-const XAI_FILE = "src/app/components/pages/XAIPage.tsx";
-
-test("P4 XAIPage chart wrappers stop using arbitrary chart heights", () => {
-  const xai = read(XAI_FILE);
-  assert.doesNotMatch(xai, /h-\[(?:180|300|320)px\]/);
-  assert.match(xai, /CHART_HEIGHT/);
-  assert.match(xai, /from "@\/app\/lib\/charts"/);
-});
-
-test("P4 ExplanationCharts uses CHART_HEIGHT.md instead of min-h-[260px]", () => {
-  const ec = read("src/app/components/ExplanationCharts.tsx");
-  assert.doesNotMatch(ec, /min-h-\[260px\]/);
-  assert.match(ec, /CHART_HEIGHT\.md/);
-  assert.match(ec, /from "@\/app\/lib\/charts"/);
-});
