@@ -54,6 +54,13 @@ class StockVersionConflictError(CheckoutError):
     code = "STOK_CONFLICT"
 
 
+class PromoChangedError(CheckoutError):
+    """Promo mulai, berakhir, atau berubah sejak keranjang dihitung (SPEC 4.8); kasir mengecek total baru."""
+
+    status_code = 409
+    code = "PROMO_BERUBAH"
+
+
 class StoreAccessDeniedError(CheckoutError):
     """Pengguna toko (bukan admin/owner) mencatat transaksi untuk toko lain."""
 

@@ -101,23 +101,29 @@ export function RiwayatDetail({
       <SoldItems detail={detail} failed={detailFailed} retrying={retrying} onRetry={onRetry} />
 
       <dl aria-label={t("riwayat.panel.sums")} className={RIWAYAT.sums}>
-        {mark ? (
-          <>
-            <div className={RIWAYAT.sumRow}>
-              <dt className={RIWAYAT.sumLabel}>{t("riwayat.panel.subtotal")}</dt>
-              <dd className={RIWAYAT.sumValue}>{formatRupiah(row.subtotal)}</dd>
-            </div>
-            <div className={RIWAYAT.sumRow}>
-              <dt className={RIWAYAT.sumLabel}>
-                {mark.kind === "percent"
-                  ? t("riwayat.panel.discount_pct", { value: percentText(mark.value) })
-                  : t("riwayat.panel.discount")}
-              </dt>
-              <dd className={RIWAYAT.sumValue}>{formatRupiah(-row.discount)}</dd>
-            </div>
-          </>
+        {mark || row.promo > 0 ? (
+          <div className={RIWAYAT.sumRow}>
+            <dt className={RIWAYAT.sumLabel}>{t("riwayat.panel.subtotal")}</dt>
+            <dd className={RIWAYAT.sumValue}>{formatRupiah(row.subtotal)}</dd>
+          </div>
         ) : null}
-        <div className={cn(RIWAYAT.sumRow, mark && RIWAYAT.sumTotal)}>
+        {row.promo > 0 ? (
+          <div className={RIWAYAT.sumRow}>
+            <dt className={RIWAYAT.sumLabel}>{t("riwayat.panel.promo")}</dt>
+            <dd className={RIWAYAT.sumValue}>{formatRupiah(-row.promo)}</dd>
+          </div>
+        ) : null}
+        {mark ? (
+          <div className={RIWAYAT.sumRow}>
+            <dt className={RIWAYAT.sumLabel}>
+              {mark.kind === "percent"
+                ? t("riwayat.panel.discount_pct", { value: percentText(mark.value) })
+                : t("riwayat.panel.discount")}
+            </dt>
+            <dd className={RIWAYAT.sumValue}>{formatRupiah(-row.discount)}</dd>
+          </div>
+        ) : null}
+        <div className={cn(RIWAYAT.sumRow, (mark || row.promo > 0) && RIWAYAT.sumTotal)}>
           <dt className="font-medium">{t("riwayat.panel.total")}</dt>
           <dd className={RIWAYAT.total}>{formatRupiah(row.total)}</dd>
         </div>

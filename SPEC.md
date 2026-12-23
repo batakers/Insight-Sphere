@@ -90,7 +90,8 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 | Pengaturan WhatsApp dan AI | Belum ada | WhatsApp di T4-04, AI di Tahap 6 |
 | Refund | Jalan | |
 | Layanan | Jalan | |
-| Antrian, promo | Belum ada | Tahap 4 |
+| Promo | Jalan | |
+| Antrian | Belum ada | Tahap 4 |
 | Prediksi Stok | Jalan | Kosong sampai batch AI dijalankan (T6-02); tidak ada di menu sampai Tahap 6 |
 | Penjelasan AI, MLOps | Mockup | Tahap 6; tidak ada di menu sampai saat itu |
 | Penjualan saat offline | Belum ada | API sinkronisasi ada, kasir belum memakainya (T7-01) |
@@ -111,8 +112,8 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 - Mengubah diskon, barang, atau jumlahnya setelah disetujui berarti meminta persetujuan baru. Tanpa aturan ini, persetujuan 50% untuk belanja Rp 50.000 bisa dipakai untuk belanja Rp 2 juta. Jadi atasan dipanggil setelah isi keranjang selesai. Hal yang sama berlaku kalau harga produknya berubah dalam 5 menit itu, karena totalnya tidak lagi sama dengan yang dilihat atasan.
 - Tidak ada batas besar diskon untuk peran yang boleh memberi diskon. Diskon boleh sampai 100%.
 - Diskon dikirim sebagai persen, per barang atau per transaksi. Server menghitung nilainya: diskon per barang dulu, lalu diskon transaksi dari sisanya.
-- Promo berjalan otomatis tanpa PIN. Bentuknya potongan persen atau rupiah untuk produk, kategori, atau layanan, berlaku di semua cabang atau cabang tertentu, dengan jadwal mulai dan selesai (WIB), sama seperti model promo di situs Lisna. Promo dibuat admin atau pemilik. Diskon manual dihitung dari harga setelah promo.
-- Transaksi menyimpan subtotal, total diskon, total yang dibayar, dan penyetuju diskon. Setiap barang menyimpan persen dan nilai diskonnya, ditambah bagiannya dari diskon transaksi, jadi jumlah semua barang sama dengan total yang dibayar. Laporan omzet, terlaris, dan laba memakai total yang dibayar.
+- Promo berjalan otomatis tanpa PIN. Bentuknya potongan persen atau rupiah untuk produk, kategori, atau layanan, berlaku di semua cabang atau cabang tertentu, dengan jadwal mulai dan selesai (WIB), sama seperti model promo di situs Lisna. Promo dibuat admin atau pemilik. Potongannya dihitung per satuan dan dibulatkan ke rupiah, paling banyak seharga barangnya, dan untuk layanan bertingkat dihitung dari harga tingkatnya. Diskon manual dihitung dari harga setelah promo.
+- Transaksi menyimpan subtotal, total promo, total diskon, total yang dibayar, dan penyetuju diskon. Setiap barang menyimpan promo yang dipakai dan potongannya, persen dan nilai diskonnya, ditambah bagiannya dari diskon transaksi, jadi jumlah semua barang sama dengan total yang dibayar. Laporan omzet, terlaris, dan laba memakai total yang dibayar.
 - Total di layar, struk, dan database harus sama persis.
 - Nilai uang dibulatkan ke rupiah terdekat.
 
@@ -228,6 +229,7 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 - Antrian mencatat nama pelanggan (wajib) dan nomor HP (opsional). Nomor HP dihapus setelah 30 hari.
 - Kalau ada nomor HP, WhatsApp otomatis dikirim lewat Fonnte dua kali: saat pesanan dibuat (nomor antrian dan perkiraan selesai) dan saat selesai. Kalau Fonnte gagal, staf bisa mengirim manual lewat tombol. Fonnte memakai nomor WhatsApp biasa, jadi pesan dibatasi pada dua kejadian itu untuk mengurangi risiko nomor diblokir. Satu nomor dipakai untuk semua cabang, dan selama token Fonnte belum diisi, pesan hanya dicatat dan dikirim lewat tombol manual. Token disimpan di pengaturan server dan tidak pernah tampil di aplikasi. Teks pesannya tetap.
 - Kalau promo mulai atau berakhir di antara keranjang dan pembayaran, penjualan ditahan dan kasir diminta mengecek total baru.
+- Promo yang sudah selesai tidak bisa diubah. Promo yang berjalan bisa dihentikan, dan yang belum mulai bisa dibatalkan.
 - Promo tidak bertumpuk: hanya potongan terbesar yang dipakai. Kupon dan poin hanya ada di situs Lisna, tidak di kasir.
 
 ### 4.9 Situs Lisna dan perangkat toko
@@ -321,6 +323,7 @@ Alur permintaan: browser → proxy Next.js (`/api/backend/...`, memasang token d
 | `sales` | `transactions`, `transaction_items`, `refunds`, `refund_items`, `discount_approvals` |
 | `finance` | `cash_sessions`, `petty_cash_transactions` |
 | `services` | `service_price_tiers`, `service_off_branches`; layanannya sendiri baris `products` dengan `is_service` |
+| `promos` | `promos`, `promo_targets`, `promo_branches` |
 | `settings` | `store_settings` |
 | `reporting`, `notification` | `report_exports`, `notifications` |
 | `observability` | `audit_events`, `etl_job_logs`, `dead_letter_queue` |

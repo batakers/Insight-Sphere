@@ -19,9 +19,9 @@ import { LAYANAN } from "@/app/lib/layanan-ui";
 import { filterServices, serviceCategories, type LayananFilter } from "@/app/lib/layanan-view";
 import { useBreakpoint } from "@/app/lib/responsive";
 import { cn } from "@/app/lib/utils";
+import { DockedPanel } from "../DockedPanel";
 import { LayananDetail } from "../layanan/LayananDetail";
 import { LayananForm } from "../layanan/LayananForm";
-import { LayananPanel } from "../layanan/LayananPanel";
 import { LayananRows } from "../layanan/LayananRows";
 import { PenggunaPager } from "../pengguna/PenggunaStates";
 
@@ -179,7 +179,7 @@ export function LayananPage() {
           ) : null}
         </div>
 
-        <LayananPanel open={open} docked={docked} onClose={close}>
+        <DockedPanel open={open} docked={docked} onClose={close}>
           {(frame) =>
             formOpen ? (
               <LayananForm
@@ -206,7 +206,7 @@ export function LayananPage() {
               />
             ) : null
           }
-        </LayananPanel>
+        </DockedPanel>
       </div>
     </div>
   );

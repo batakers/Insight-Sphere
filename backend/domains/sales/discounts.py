@@ -137,6 +137,7 @@ def grant_approval(
         "approved_by": str(approver.id),
         "cart": cart,
         "subtotal_amount": sale.subtotal_amount,
+        "promo_amount": sale.promo_amount,
         "discount_amount": sale.discount_amount,
         "total_amount": sale.total_amount,
         "ip_address": ip_address,

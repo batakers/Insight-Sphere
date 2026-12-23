@@ -13,6 +13,7 @@
  * - `PERSETUJUAN_TIDAK_COCOK` (409) — barang, jumlah, atau harga berubah setelah disetujui.
  * - `SHIFT_BELUM_DIBUKA` dan `SHIFT_CABANG_LAIN` (409) — kasir belum membuka shift,
  *   atau shift terbukanya ada di cabang lain (SPEC 4.3).
+ * - `PROMO_BERUBAH` (409) — promo mulai atau berakhir sejak total ditampilkan (SPEC 4.8).
  * - `UANG_DITERIMA_TIDAK_WAJAR` (400) — uang diterima jauh di atas total, biasanya salah ketik.
  * - `METODE_BAYAR_TIDAK_DIKENAL` (400) — selain tunai dan QRIS (SPEC 4.2).
  *
@@ -26,6 +27,7 @@ export type CheckoutErrorKind =
   | "already_recorded"
   | "discount_approval"
   | "discount_mismatch"
+  | "promo_changed"
   | "no_shift"
   | "other_branch_shift"
   | "cash_too_high"
@@ -147,6 +149,9 @@ export function resolveCheckoutError(
   }
   if (detail?.code === "PERSETUJUAN_TIDAK_COCOK") {
     return { kind: "discount_mismatch", params: { product }, message, refreshProducts: true };
+  }
+  if (detail?.code === "PROMO_BERUBAH") {
+    return { kind: "promo_changed", params: {}, message, refreshProducts: true };
   }
   if (detail?.code === "SHIFT_BELUM_DIBUKA") {
     return { kind: "no_shift", params: {}, message, refreshProducts: false };

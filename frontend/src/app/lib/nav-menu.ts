@@ -62,6 +62,7 @@ export const NAV_MENU_GROUPS: readonly NavMenuGroupConfig[] = [
       { routeId: "kasir", labelKey: "menu.kasir" },
       { routeId: "transactions", labelKey: "menu.transactions" },
       { routeId: "cash_management", labelKey: "menu.cash" },
+      { routeId: "promo", labelKey: "menu.promo" },
     ],
   },
   {

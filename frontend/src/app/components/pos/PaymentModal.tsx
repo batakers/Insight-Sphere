@@ -63,6 +63,8 @@ export function PaymentModal({ sale, store, autoPrint, onClose, returnFocusRef }
     if (height) setPreviewHeight(Math.max(PREVIEW_MIN_HEIGHT, height));
   };
 
+  const promo = sale.promo ?? 0;
+  const reduced = promo > 0 || sale.discount !== null;
   const headlineLabel =
     headline.kind === "change"
       ? t("kasir.success.change")
@@ -115,8 +117,14 @@ export function PaymentModal({ sale, store, autoPrint, onClose, returnFocusRef }
                   </span>
                 </div>
                 {headline.kind === "amount_due" && <p className={KASIR.success.hint}>{t("kasir.success.amount_due_hint")}</p>}
-                {sale.discount && (
+                {promo > 0 && (
                   <div className={cn(KASIR.success.row, KASIR.success.rowFirst)}>
+                    <span className={KASIR.success.rowLabel}>{t("kasir.promo.label")}</span>
+                    <span className={KASIR.success.rowValue}>{formatRupiah(-promo)}</span>
+                  </div>
+                )}
+                {sale.discount && (
+                  <div className={cn(KASIR.success.row, promo <= 0 && KASIR.success.rowFirst)}>
                     <span className={KASIR.success.rowLabel}>
                       {sale.discount.approvedBy
                         ? t("kasir.success.discount_by", { name: sale.discount.approvedBy })
@@ -126,7 +134,7 @@ export function PaymentModal({ sale, store, autoPrint, onClose, returnFocusRef }
                   </div>
                 )}
                 {headline.kind !== "total" && (
-                  <div className={cn(KASIR.success.row, !sale.discount && KASIR.success.rowFirst)}>
+                  <div className={cn(KASIR.success.row, !reduced && KASIR.success.rowFirst)}>
                     <span className={KASIR.success.rowLabel}>{t("kasir.success.total")}</span>
                     <span className={KASIR.success.rowValue}>{formatRupiah(sale.total)}</span>
                   </div>
@@ -137,7 +145,7 @@ export function PaymentModal({ sale, store, autoPrint, onClose, returnFocusRef }
                     <span className={KASIR.success.rowValue}>{formatRupiah(sale.cash.received)}</span>
                   </div>
                 ) : (
-                  <div className={cn(KASIR.success.row, !sale.discount && KASIR.success.rowFirst)}>
+                  <div className={cn(KASIR.success.row, !reduced && KASIR.success.rowFirst)}>
                     <span className={KASIR.success.rowLabel}>{t("kasir.success.method")}</span>
                     <span>{t("kasir.success.qris_paid")}</span>
                   </div>

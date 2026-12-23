@@ -89,7 +89,7 @@ Sisa Tahap 1 (shift) ikut di bagian C, karena halaman Shift & kas baru benar set
 - [ ] **T4-02** Antrian pekerjaan: dibayar di depan, lalu menunggu → dikerjakan → selesai → diambil.
 - [ ] **T4-03** Antrian di layar lain: chip di Kasir, "Lewat janji" di Beranda, tanda dan linimasa di Riwayat Transaksi.
 - [ ] **T4-04** WhatsApp otomatis lewat Fonnte saat pesanan dibuat dan saat selesai, dengan tombol kirim manual. Tanpa token, pesan hanya dicatat.
-- [ ] **T4-05** Promo otomatis per produk, kategori, atau layanan, per cabang, dan berjadwal. Kasir menampilkan baris promo.
+- [x] **T4-05** Promo otomatis per produk, kategori, atau layanan, per cabang, dan berjadwal. Kasir menampilkan baris promo. ([PR 53](https://github.com/batakers/Insight-Sphere/pull/53))
 - [x] **T4-06** Porsi layanan dan barang di Laporan. ([PR 52](https://github.com/batakers/Insight-Sphere/pull/52))
 - [ ] **T4-08** Struk digital: halaman publik dengan kode acak, QR di layar sukses, dan tombol Kirim WA.
 - [ ] **T4-09** Nomor HP pelanggan antrian terhapus setelah 30 hari.

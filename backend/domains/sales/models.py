@@ -13,6 +13,7 @@ from core.base_model import AbstractBase
 from domains.branches.models import Branch
 from domains.identity.models import User
 from domains.inventory.models import Product
+from domains.promos.models import Promo
 
 REFUND_DAYS = 7  # SPEC 4.4
 
@@ -34,9 +35,12 @@ class Transaction(AbstractBase):
     date = Column(Date, nullable=False, index=True)
     time = Column(Time, nullable=False)
 
-    # Uang (SPEC 4.1). Subtotal sebelum diskon dihitung database, jadi selalu cocok dengan
-    # total dan diskonnya, dan tidak bisa diisi dari kode.
-    subtotal_amount = Column(Float, Computed("total_amount + discount_amount", persisted=True), nullable=False)
+    # Uang (SPEC 4.1). Subtotal sebelum promo dan diskon dihitung database, jadi selalu cocok
+    # dengan total, promo, dan diskonnya, dan tidak bisa diisi dari kode.
+    subtotal_amount = Column(
+        Float, Computed("total_amount + discount_amount + promo_amount", persisted=True), nullable=False
+    )
+    promo_amount = Column(Float, default=0, server_default="0", nullable=False)  # semua potongan promo
     discount_pct = Column(Float, default=0, server_default="0", nullable=False)  # persen diskon transaksi
     discount_amount = Column(Float, default=0, server_default="0", nullable=False)  # semua diskon: barang + transaksi
     total_amount = Column(Float, nullable=False)  # yang dibayar; dipakai laporan omzet dan hitungan kas
@@ -97,7 +101,7 @@ class Transaction(AbstractBase):
 
 class TransactionItem(AbstractBase):
     """
-    quantity x unit_price_at_time - discount_amount - transaction_discount_amount = subtotal.
+    quantity x unit_price_at_time - promo_amount - discount_amount - transaction_discount_amount = subtotal.
     `subtotal` adalah uang yang dibayar untuk baris ini, jadi jumlah semua baris sama
     dengan `transactions.total_amount` (dipakai laporan terlaris dan refund).
     """
@@ -107,6 +111,10 @@ class TransactionItem(AbstractBase):
     product_id = Column(UUID(as_uuid=True), ForeignKey("products.id"), nullable=False, index=True)
     quantity = Column(Integer, nullable=False)
     unit_price_at_time = Column(Float, nullable=False)
+    promo_id = Column(
+        UUID(as_uuid=True), ForeignKey(Promo.id, name="fk_transaction_items_promo_id"), nullable=True, index=True
+    )
+    promo_amount = Column(Float, default=0, server_default="0", nullable=False)  # potongan promo seluruh baris
     discount_pct = Column(Float, default=0, server_default="0", nullable=False)  # persen diskon barang ini
     discount_amount = Column(Float, default=0, server_default="0", nullable=False)  # nilai diskon barang ini
     # Bagian baris ini dari diskon transaksi.

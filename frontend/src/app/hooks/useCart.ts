@@ -124,11 +124,12 @@ export function useCart() {
     setHeldCarts((prev) => prev.filter((_, i) => i !== index));
   };
 
-  // --- Summary --- (sebelum diskon; diskon ditambahkan Kasir dari useCartDiscount)
+  // --- Summary --- (sebelum promo dan diskon; keduanya ditambahkan Kasir)
   const summary = useMemo<CartSummary>(() => {
     const subtotal = items.reduce((sum, i) => sum + i.price * i.quantity, 0);
     return {
       subtotal,
+      promo: 0,
       discount: 0,
       tax: 0,
       total: subtotal,

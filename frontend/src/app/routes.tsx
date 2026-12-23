@@ -11,6 +11,7 @@ import {
   ArrowLeftRight,
   ClipboardCheck,
   FileSpreadsheet,
+  BadgePercent,
   Printer,
   Users,
   User,
@@ -111,6 +112,14 @@ export const routes = [
     labelKey: "nav.stock_movement",
     icon: ArrowLeftRight,
     allowedRoles: ROLE_SETS.inventoryAccess,
+  },
+  {
+    id: "promo",
+    group: "operations",
+    path: "/promo",
+    labelKey: "nav.promo",
+    icon: BadgePercent,
+    allowedRoles: ROLE_SETS.adminOwner,
   },
   // Opened from the header of Inventaris, not from the menu.
   {
