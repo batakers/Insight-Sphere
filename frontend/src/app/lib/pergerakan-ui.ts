@@ -68,6 +68,7 @@ export const GERAK_TAG: Record<GerakKind, string> = {
   in: `${TAG} bg-brand-lime text-on-lime`,
   out: `${TAG} bg-bg-muted text-text-strong`,
   sale: `${TAG} bg-bg-muted text-text-strong`,
+  refund: `${TAG} bg-bg-muted text-text-strong`,
   waste: `${TAG} bg-danger-bg text-danger-text`,
   opname: `${TAG} bg-warning-bg text-warning-text`,
 };

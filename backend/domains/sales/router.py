@@ -4,7 +4,7 @@ Kurus dan bersih: hanya menerima request, delegasi ke service, kembalikan respon
 """
 from datetime import date
 from uuid import UUID
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request
 from sqlalchemy.orm import Session
 from typing import List, Optional
 
@@ -24,6 +24,8 @@ from domains.sales.schemas import (
     DiscountApprovalRequest,
     DiscountApprovalResponse,
     HistoryTab,
+    RefundCreate,
+    RefundResponse,
     TransactionCreate,
     TransactionDetailResponse,
     TransactionHistoryResponse,
@@ -32,6 +34,7 @@ from domains.sales.schemas import (
     TransactionSummaryResponse,
 )
 from domains.sales import history as sales_history
+from domains.sales import refunds as sales_refunds
 from domains.sales import service as sales_service
 from domains.sales import repository as sales_repo
 from domains.sales.exceptions import CheckoutError
@@ -242,6 +245,47 @@ def transaction_history(
         db, actor, day=day, tab=tab, query=query, store_nbr=store_nbr, cashier_id=cashier_id,
         cash_session_id=cash_session_id, limit=limit, offset=offset,
     )
+
+
+@router.get("/by-number/{number}", response_model=TransactionDetailResponse)
+@limiter.limit("30/minute")
+def transaction_by_number(
+    request: Request,
+    number: str = Path(..., pattern=r"^[0-9a-fA-F]{8}$", description="Nomor lengkap di struk."),
+    db: Session = Depends(get_db),
+    actor: sales_service.CheckoutActor = Depends(get_checkout_actor),
+):
+    """
+    Penjualan untuk di-refund (SPEC 4.4). Kasir boleh membuka penjualan kasir lain di cabangnya,
+    tetapi hanya dengan nomor lengkap; penjualan cabang lain dijawab 404.
+    """
+    try:
+        return sales_refunds.find_by_number(db, number, actor)
+    except CheckoutError as e:
+        raise _checkout_http_error(e)
+
+
+@router.post("/{transaction_id}/refunds", response_model=RefundResponse, status_code=201)
+@limiter.limit("5/minute")
+def create_refund(
+    request: Request,
+    transaction_id: UUID,
+    refund: RefundCreate,
+    db: Session = Depends(get_db),
+    actor: sales_service.CheckoutActor = Depends(get_checkout_actor),
+):
+    """
+    Catat refund: stok, uang laci, dan catatannya sekaligus. Refund tunai butuh shift terbuka
+    milik yang login (409 `SHIFT_BELUM_DIBUKA`). PIN atasan salah dijawab 403, dengan batas
+    percobaan yang sama seperti persetujuan diskon.
+    """
+    try:
+        return sales_refunds.create_refund(
+            db, transaction_id, refund, actor,
+            ip_address=client_ip(request), user_agent=request.headers.get("user-agent"),
+        )
+    except CheckoutError as e:
+        raise _checkout_http_error(e)
 
 
 # Harus paling bawah, supaya kata seperti "history" dan "mine" tidak dibaca sebagai id.

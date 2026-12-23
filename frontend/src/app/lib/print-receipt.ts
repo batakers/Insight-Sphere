@@ -4,6 +4,7 @@
 import { formatRupiah } from "./format";
 import type { ReceiptSale } from "./pos-completed-sale";
 import { buildReceiptHtml, type ReceiptStore } from "./pos-receipt";
+import type { RefundResponse, TransactionDetail } from "../types/pos";
 
 export function receiptHtml(
   t: (key: string) => string,
@@ -11,6 +12,8 @@ export function receiptHtml(
   sale: ReceiptSale,
   store: ReceiptStore,
   printedAt: Date,
+  /** Label yang berbeda dari struk penjualan (bukti refund). */
+  labels: { title?: string; total?: string; paid?: string } = {},
 ): string {
   return buildReceiptHtml(
     sale,
@@ -26,11 +29,43 @@ export function receiptHtml(
       paid: t("pos.receipt.paid"),
       thanks: t("pos.receipt.thanks"),
       madeWith: t("pos.receipt.made_with"),
+      ...labels,
     },
     lang === "ID" ? "id-ID" : "en-US",
     printedAt,
     formatRupiah,
     store,
+  );
+}
+
+/** Bukti refund 58 mm dengan nomor penjualan asalnya. Judulnya tidak diganti nama toko. */
+export function refundReceiptHtml(
+  t: (key: string) => string,
+  lang: string,
+  sale: Pick<TransactionDetail, "id" | "branch_name">,
+  refund: RefundResponse,
+  printedAt: Date,
+): string {
+  return receiptHtml(
+    t,
+    lang,
+    {
+      transactionId: sale.id,
+      total: refund.total_amount,
+      method: refund.payment_method,
+      lines: refund.items.map((item) => ({
+        name: item.product_name,
+        quantity: item.quantity,
+        price: Math.round(item.amount / item.quantity),
+        lineTotal: item.amount,
+      })),
+      discount: null,
+      cash: null,
+      recordedAt: { date: refund.date, time: refund.time },
+    },
+    { storeName: null, branchName: sale.branch_name, cashierName: refund.processed_by_name },
+    printedAt,
+    { title: t("refund.receipt.title"), total: t("refund.receipt.total"), paid: t("refund.receipt.returned") },
   );
 }
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { Undo2 } from "lucide-react";
 import { useTranslation } from "@/app/i18n";
 import { formatFactsDate } from "@/app/lib/beranda-view";
 import { formatNumber, formatRupiah, formatRupiahJuta } from "@/app/lib/format";
@@ -17,10 +18,12 @@ interface RiwayatHeaderProps {
   shift: string | null;
   showDemoChip: boolean;
   refreshing: boolean;
+  /** Opens the refund dialog at the receipt number; null in demo mode. */
+  onRefund: (() => void) | null;
 }
 
 /** Title and one facts line: "Jumat, 18 Des · 1.284 transaksi di 10 cabang · omzet Rp 18,42 jt" (board). */
-export function RiwayatHeader({ day, summary, mine, shift, showDemoChip, refreshing }: RiwayatHeaderProps) {
+export function RiwayatHeader({ day, summary, mine, shift, showDemoChip, refreshing, onRefund }: RiwayatHeaderProps) {
   const { t, lang } = useTranslation();
 
   const facts = [shift ?? formatFactsDate(`${day}T12:00:00+07:00`, lang)];
@@ -40,6 +43,10 @@ export function RiwayatHeader({ day, summary, mine, shift, showDemoChip, refresh
       facts.push(t("riwayat.facts.discount", { amount: formatRupiah(summary.discount) }));
     }
   }
+  // Also on a day without sales: the goods may have been bought earlier.
+  if (summary && summary.refund > 0) {
+    facts.push(t("riwayat.facts.refund", { amount: formatRupiah(summary.refund) }));
+  }
 
   return (
     <div className={RIWAYAT.header}>
@@ -55,6 +62,12 @@ export function RiwayatHeader({ day, summary, mine, shift, showDemoChip, refresh
           </span>
         ) : null}
         {showDemoChip ? <span className={RIWAYAT.chip}>{t("riwayat.demo_chip")}</span> : null}
+        {onRefund ? (
+          <button type="button" onClick={onRefund} className={RIWAYAT.outlineButton}>
+            <Undo2 className="size-4" aria-hidden="true" />
+            {t("riwayat.refund")}
+          </button>
+        ) : null}
       </div>
     </div>
   );

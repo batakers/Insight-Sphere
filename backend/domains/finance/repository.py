@@ -14,7 +14,7 @@ from domains.branches.models import Branch
 from domains.dataset.models import Store
 from domains.finance.models import CashSession, PettyCashTransaction
 from domains.identity.models import User
-from domains.sales.models import Transaction
+from domains.sales.models import Refund, Transaction
 from domains.observability.models import AuditEvent
 
 PSEUDO_STORE_ID_PATTERN = r"00000000-0000-0000-0000-[0-9]{12}"
@@ -120,6 +120,16 @@ def sum_sales_by_method(db: Session, session_ids: Iterable[UUID]) -> dict[tuple[
         .group_by(Transaction.cash_session_id, Transaction.payment_method)
     )
     return {(session_id, method): float(total or 0) for session_id, method, total in rows}
+
+
+def sum_refunds(db: Session, session_ids: Iterable[UUID]) -> dict[UUID, float]:
+    """Uang refund yang diambil dari laci tiap shift."""
+    rows = (
+        db.query(Refund.cash_session_id, func.sum(Refund.total_amount))
+        .filter(Refund.cash_session_id.in_(list(session_ids)))
+        .group_by(Refund.cash_session_id)
+    )
+    return {session_id: float(total or 0) for session_id, total in rows}
 
 
 def sum_petty_by_type(db: Session, session_ids: Iterable[UUID]) -> dict[tuple[UUID, str], float]:

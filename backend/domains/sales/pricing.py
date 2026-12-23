@@ -6,7 +6,7 @@ dibulatkan ke rupiah terdekat (setengah ke atas), jadi semua hitungan bilangan b
 """
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
-from typing import Iterable
+from typing import Iterable, Optional
 from uuid import UUID
 
 
@@ -18,6 +18,7 @@ class PricedItem:
     quantity: int
     unit_price: float
     discount_pct: float = 0.0
+    unit_cost: Optional[float] = None
 
 
 @dataclass(frozen=True)
@@ -31,6 +32,7 @@ class SaleLine:
     discount_amount: int
     transaction_discount_amount: int
     subtotal: int
+    unit_cost: Optional[float] = None  # harga modal saat terjual; None = belum diisi
 
 
 @dataclass(frozen=True)
@@ -67,6 +69,18 @@ def _split(amount: int, weights: list[int]) -> list[int]:
     return shares
 
 
+def refund_amount(subtotal: float, quantity: int, already: int, returned: int) -> int:
+    """
+    Uang kembali untuk `returned` barang dari baris berisi `quantity` barang seharga
+    `subtotal` (setelah diskon), kalau `already` barang sudah kembali. Dihitung dari
+    selisih kumulatif, jadi refund sedikit demi sedikit tepat sama dengan yang dibayar.
+    """
+    def paid_for(count: int) -> int:
+        return _round_rupiah(Decimal(str(subtotal)) * count / quantity)
+
+    return paid_for(already + returned) - paid_for(already)
+
+
 def price_sale(items: Iterable[PricedItem], discount_pct: float) -> PricedSale:
     """Hitung nilai diskon tiap barang, bagian diskon transaksinya, dan total yang dibayar."""
     items = list(items)
@@ -84,6 +98,7 @@ def price_sale(items: Iterable[PricedItem], discount_pct: float) -> PricedSale:
             discount_amount=item_discount,
             transaction_discount_amount=share,
             subtotal=net - share,
+            unit_cost=item.unit_cost,
         )
         for item, item_discount, net, share in zip(items, item_discounts, after_items, shares)
     ]

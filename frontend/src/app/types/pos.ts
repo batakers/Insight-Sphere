@@ -147,6 +147,7 @@ export interface TransactionHistoryItem {
   cashier_name: string | null;
   cash_session_id: string | null;
   client_txn_id: string | null;
+  refunded_amount: number; // Semua refund penjualan ini, di hari apa pun
 }
 
 /**
@@ -156,20 +157,51 @@ export interface TransactionHistoryItem {
 export interface TransactionHistoryPage {
   items: TransactionHistoryItem[];
   total: number;
-  counts: { all: number; cash: number; qris: number; discount: number };
-  summary: { count: number; branches: number; revenue: number; discount: number };
+  counts: { all: number; cash: number; qris: number; discount: number; refund: number };
+  summary: { count: number; branches: number; revenue: number; discount: number; refund: number };
   cashiers: { id: string; name: string }[];
   branches: { store_nbr: number; name: string }[];
 }
 
 export interface TransactionDetailItem extends Required<TransactionItemResponse> {
+  id: string;
   product_name: string;
   sku: string;
+  refunded_quantity: number;
 }
 
-/** `GET /transactions/{id}`. */
+/** `GET /transactions/{id}` dan `GET /transactions/by-number/{nomor}`. */
 export interface TransactionDetail extends TransactionHistoryItem {
   items: TransactionDetailItem[];
+  refunds: RefundResponse[];
+  refund_state: "open" | "expired" | "done";
+  refund_until: string; // "YYYY-MM-DD" (WIB)
+}
+
+export type RefundReason = "damaged" | "wrong_item" | "changed_mind" | "other";
+
+/** `POST /transactions/{id}/refunds`. Selain admin dan pemilik wajib membawa username dan PIN atasan. */
+export interface RefundRequest {
+  items: { item_id: string; quantity: number; damaged: boolean }[];
+  reason: RefundReason;
+  note: string | null;
+  total_amount: number;
+  client_refund_id: string;
+  username?: string;
+  pin?: string;
+}
+
+export interface RefundResponse {
+  id: string;
+  date: string; // "YYYY-MM-DD" (WIB)
+  time: string; // "HH:mm:ss" (WIB)
+  total_amount: number;
+  payment_method: string;
+  reason: RefundReason;
+  note: string | null;
+  processed_by_name: string | null;
+  approved_by_name: string | null;
+  items: { product_name: string; sku: string; quantity: number; amount: number; damaged: boolean }[];
 }
 
 /**

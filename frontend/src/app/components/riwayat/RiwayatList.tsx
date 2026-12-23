@@ -5,12 +5,12 @@ import { formatClock } from "@/app/lib/beranda-view";
 import { formatRupiah } from "@/app/lib/format";
 import { RIWAYAT } from "@/app/lib/riwayat-ui";
 import { cn } from "@/app/lib/utils";
-import { branchLabel, cashierLabel } from "../shift-kas/shift-text";
-import { discountLabel, methodLabel, rowLabel } from "./riwayat-text";
+import { branchLabel, cashierLabel, shortDate } from "../shift-kas/shift-text";
+import { discountLabel, methodLabel, refundLabel, rowLabel } from "./riwayat-text";
 import type { RiwayatRowsProps } from "./RiwayatTable";
 
 /** Phone layout (< 768 px, board "Transaksi HP"): time, number with branch, cashier, and method, then the total. */
-export function RiwayatList({ rows, mine, selectedId, onSelect }: RiwayatRowsProps) {
+export function RiwayatList({ rows, day, mine, selectedId, onSelect }: RiwayatRowsProps) {
   const { t, lang } = useTranslation();
 
   return (
@@ -18,7 +18,9 @@ export function RiwayatList({ rows, mine, selectedId, onSelect }: RiwayatRowsPro
       {rows.map((row) => {
         const selected = row.id === selectedId;
         const discount = discountLabel(t, row);
+        const refund = refundLabel(t, row);
         const meta = [
+          ...(row.day !== day ? [shortDate(row.day, lang)] : []),
           ...(mine ? [] : [branchLabel(t, { storeNbr: row.storeNbr, name: row.branch }), cashierLabel(t, row)]),
           methodLabel(t, row),
         ];
@@ -35,9 +37,10 @@ export function RiwayatList({ rows, mine, selectedId, onSelect }: RiwayatRowsPro
               <span className={RIWAYAT.listText}>
                 <span className={cn(RIWAYAT.code, "block")}>{row.code}</span>
                 <span className={RIWAYAT.listMeta}>{meta.join(" · ")}</span>
-                {discount ? (
-                  <span className="mt-1.5 block">
-                    <span className={cn(RIWAYAT.tag, selected && RIWAYAT.tagSelected)}>{discount}</span>
+                {discount || refund ? (
+                  <span className={cn(RIWAYAT.tags, "mt-1.5")}>
+                    {discount ? <span className={cn(RIWAYAT.tag, selected && RIWAYAT.tagSelected)}>{discount}</span> : null}
+                    {refund ? <span className={cn(RIWAYAT.tag, RIWAYAT.tagRefund)}>{refund}</span> : null}
                   </span>
                 ) : null}
               </span>

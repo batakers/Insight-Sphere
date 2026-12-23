@@ -54,6 +54,7 @@ class CashSessionResponse(BaseModel):
     cash_sales: float | None = None
     petty_income: float | None = None
     petty_expense: float | None = None
+    cash_refunds: float | None = None
     qris_sales: float | None = Field(None, description="Tidak masuk laci, jadi tidak ikut hitungan.")
     expected_closing_balance: float | None = None
     actual_closing_balance: float | None = None

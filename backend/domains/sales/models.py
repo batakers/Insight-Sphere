@@ -1,16 +1,20 @@
 """
-Domain Sales — Transaction, Transaction Items, dan persetujuan diskon.
+Domain Sales — Transaction, Transaction Items, refund, dan persetujuan diskon.
 Kernel POS: mencatat setiap keranjang belanja beserta detail item-nya.
 """
+from datetime import date as DateValue, timedelta
 from typing import Optional
 
-from sqlalchemy import Column, Computed, DateTime, Integer, String, Float, Date, Time, ForeignKey
+from sqlalchemy import Boolean, Column, Computed, DateTime, Integer, String, Float, Date, Time, ForeignKey
 from sqlalchemy.orm import relationship
 from sqlalchemy.dialects.postgresql import JSONB, UUID
+from core import clock
 from core.base_model import AbstractBase
 from domains.branches.models import Branch
 from domains.identity.models import User
 from domains.inventory.models import Product
+
+REFUND_DAYS = 7  # SPEC 4.4
 
 
 def _name(user: Optional[User]) -> Optional[str]:
@@ -61,6 +65,7 @@ class Transaction(AbstractBase):
     discount_approver = relationship(User, foreign_keys=[discount_approved_by])
     cashier = relationship(User, foreign_keys=[cashier_id])
     branch = relationship(Branch)
+    refunds = relationship("Refund", back_populates="transaction", order_by="Refund.created_at")
 
     @property
     def discount_approved_by_name(self) -> Optional[str]:
@@ -74,12 +79,27 @@ class Transaction(AbstractBase):
     def branch_name(self) -> Optional[str]:
         return self.branch.name if self.branch else None
 
+    @property
+    def refunded_amount(self) -> float:
+        return sum(refund.total_amount for refund in self.refunds)
+
+    @property
+    def refund_until(self) -> DateValue:
+        return self.date + timedelta(days=REFUND_DAYS)
+
+    @property
+    def refund_state(self) -> str:
+        """'done': semua barang sudah kembali; 'expired': lewat batas waktu; selain itu 'open'."""
+        if all(item.refunded_quantity >= item.quantity for item in self.items):
+            return "done"
+        return "expired" if clock.today_wib() > self.refund_until else "open"
+
 
 class TransactionItem(AbstractBase):
     """
     quantity x unit_price_at_time - discount_amount - transaction_discount_amount = subtotal.
     `subtotal` adalah uang yang dibayar untuk baris ini, jadi jumlah semua baris sama
-    dengan `transactions.total_amount` (dipakai laporan terlaris, dan nanti refund).
+    dengan `transactions.total_amount` (dipakai laporan terlaris dan refund).
     """
     __tablename__ = "transaction_items"
     
@@ -92,8 +112,15 @@ class TransactionItem(AbstractBase):
     # Bagian baris ini dari diskon transaksi.
     transaction_discount_amount = Column(Float, default=0, server_default="0", nullable=False)
     subtotal = Column(Float, nullable=False)
+    # Harga modal barang saat terjual; NULL = belum diisi saat itu, atau penjualan sebelum kolom ini ada.
+    unit_cost_at_time = Column(Float, nullable=True)
 
     product = relationship(Product)
+    refund_items = relationship("RefundItem", back_populates="transaction_item")
+
+    @property
+    def refunded_quantity(self) -> int:
+        return sum(item.quantity for item in self.refund_items)
 
     @property
     def product_name(self) -> str:
@@ -104,6 +131,78 @@ class TransactionItem(AbstractBase):
         return self.product.sku
 
     transaction = relationship("Transaction", back_populates="items")
+
+
+class Refund(AbstractBase):
+    """Uang dan barang yang kembali dari satu penjualan (SPEC 4.4). Penjualan asalnya tidak diubah."""
+    __tablename__ = "refunds"
+
+    transaction_id = Column(
+        UUID(as_uuid=True), ForeignKey("transactions.id", name="fk_refunds_transaction_id_transactions"),
+        nullable=False, index=True,
+    )
+    store_nbr = Column(
+        Integer, ForeignKey("branches.store_nbr", name="fk_refunds_store_nbr_branches"), nullable=False, index=True
+    )
+    date = Column(Date, nullable=False, index=True)  # WIB; omzet berkurang di hari ini
+    time = Column(Time, nullable=False)
+    total_amount = Column(Float, nullable=False)
+    payment_method = Column(String, nullable=False)  # sama dengan penjualan asalnya
+    reason = Column(String, nullable=False)  # 'damaged', 'wrong_item', 'changed_mind', 'other'
+    note = Column(String, nullable=True)
+    processed_by = Column(
+        UUID(as_uuid=True), ForeignKey("users.id", name="fk_refunds_processed_by_users"), nullable=False, index=True
+    )
+    approved_by = Column(
+        UUID(as_uuid=True), ForeignKey("users.id", name="fk_refunds_approved_by_users"), nullable=False
+    )
+    # Laci tempat uangnya diambil; NULL untuk QRIS.
+    cash_session_id = Column(
+        UUID(as_uuid=True), ForeignKey("cash_sessions.id", name="fk_refunds_cash_session_id_cash_sessions"),
+        nullable=True, index=True,
+    )
+    client_refund_id = Column(String(64), unique=True, nullable=True, index=True)
+
+    transaction = relationship("Transaction", back_populates="refunds")
+    items = relationship("RefundItem", back_populates="refund")
+    processor = relationship(User, foreign_keys=[processed_by])
+    approver = relationship(User, foreign_keys=[approved_by])
+
+    @property
+    def processed_by_name(self) -> Optional[str]:
+        return _name(self.processor)
+
+    @property
+    def approved_by_name(self) -> Optional[str]:
+        return _name(self.approver)
+
+
+class RefundItem(AbstractBase):
+    __tablename__ = "refund_items"
+
+    refund_id = Column(
+        UUID(as_uuid=True), ForeignKey("refunds.id", name="fk_refund_items_refund_id_refunds"),
+        nullable=False, index=True,
+    )
+    transaction_item_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("transaction_items.id", name="fk_refund_items_transaction_item_id_transaction_items"),
+        nullable=False, index=True,
+    )
+    quantity = Column(Integer, nullable=False)
+    amount = Column(Float, nullable=False)
+    damaged = Column(Boolean, nullable=False, default=False)  # barang rusak tidak kembali ke stok
+
+    refund = relationship("Refund", back_populates="items")
+    transaction_item = relationship("TransactionItem", back_populates="refund_items")
+
+    @property
+    def product_name(self) -> str:
+        return self.transaction_item.product_name
+
+    @property
+    def sku(self) -> str:
+        return self.transaction_item.sku
 
 
 class DiscountApproval(AbstractBase):

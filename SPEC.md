@@ -73,9 +73,9 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 | Profil | Jalan | Foto, waktu ganti PIN, persetujuan hari ini (K-05) |
 | Beranda | Jalan | Baris antrian (T4-03), saran restok (T6-01) |
 | Kasir: tunai, QRIS, diskon, struk | Jalan | |
-| Buka dan tutup shift | Jalan | Refund tunai belum dihitung (T3-01) |
-| Shift & kas | Jalan | Refund (T3-01) |
-| Riwayat Transaksi | Jalan | Refund (T3-01), antrian (Tahap 4) |
+| Buka dan tutup shift | Jalan | |
+| Shift & kas | Jalan | |
+| Riwayat Transaksi | Jalan | Antrian (Tahap 4) |
 | Inventaris: daftar stok | Jalan | Saran restok di panel (T6-01) |
 | Tambah dan ubah barang | Jalan | Foto barang belum bisa diunggah |
 | Pergerakan Stok | Jalan | Transfer dan Opname (Tahap 3) |
@@ -85,7 +85,7 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 | Laporan dan unduhan | Jalan | Laba kotor (K-02), tab Laba rugi dan Barang rusak (K-03) |
 | Notifikasi | Jalan | |
 | Pengaturan toko, struk, WhatsApp, AI | Belum ada | Toko dan struk di awal Tahap 4 (T4-07) |
-| Refund | Belum ada | Tahap 3 |
+| Refund | Sebagian | Omzet di Beranda, Laporan, dan unduhan belum dikurangi refund (T3-01) |
 | Layanan, antrian, promo | Belum ada | Tahap 4 |
 | Prediksi Stok | Jalan | Kosong sampai batch AI dijalankan (T6-02); tidak ada di menu sampai Tahap 6 |
 | Penjelasan AI, MLOps | Mockup | Tahap 6; tidak ada di menu sampai saat itu |
@@ -131,7 +131,7 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 - Siapa pun yang berjualan, termasuk admin dan pemilik, harus membuka shift atas namanya sendiri di cabang itu. Satu orang hanya punya satu shift terbuka.
 - Satu shift untuk satu orang dan satu laci. Kalau orang yang melayani berganti, shift ditutup dulu, lalu orang berikutnya membuka shift baru.
 - Setiap penjualan terhubung ke shift kasirnya (`transactions.cash_session_id`).
-- Saldo seharusnya = saldo awal + penjualan tunai + pemasukan kas kecil − pengeluaran kas kecil − refund tunai. Refund tunai baru dihitung setelah refund dibangun (T3-01).
+- Saldo seharusnya = saldo awal + penjualan tunai + pemasukan kas kecil − pengeluaran kas kecil − refund tunai.
 - Tutup shift memakai hitung buta: kasir mengisi jumlah uang fisik tanpa melihat saldo seharusnya. Selisih baru ditampilkan setelah disimpan.
 - Selisih = uang fisik − saldo seharusnya. Selisih selalu dicatat di log audit, dan catatan wajib diisi kalau selisihnya tidak nol.
 - Tutup shift dua langkah: simpan hitungan, lalu tutup. Hitungan batal kalau setelahnya ada penjualan atau kas kecil, dan laci dihitung lagi.
@@ -166,7 +166,7 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 ### 4.6 Stok
 
 - Setiap perubahan stok menghasilkan catatan di `stock_movements`. Catatan itu tidak diubah atau dihapus.
-- Setiap catatan menyimpan sisa stok, sumbernya (staf atau kasir), dan akun yang mencatat. Penjualan kasir menghasilkan catatan `OUT` dalam penyimpanan yang sama dengan transaksinya.
+- Setiap catatan menyimpan sisa stok, sumbernya (staf atau kasir), dan akun yang mencatat. Penjualan kasir menghasilkan catatan `OUT`, dan refund menghasilkan `IN`, dalam penyimpanan yang sama dengan transaksinya.
 - Yang boleh mencatat pergerakan dan melihat daftarnya hanya admin, pemilik, dan manajer stok (cabangnya sendiri).
 - Pengguna mengisi jumlah tanpa tanda, dan server yang menentukan tambah atau kurang dari jenisnya. Pemakaian dan rusak yang melebihi stok ditolak.
 - Jenisnya: `IN` menambah, `OUT` dan `WASTE` mengurangi, `ADJUSTMENT` menetapkan jumlah baru.
@@ -241,7 +241,7 @@ Pindah ke [`DESIGN.md`](DESIGN.md).
 ### 4.12 Akun dan keamanan
 
 - Masuk memakai username dan PIN 4–6 angka, di satu halaman untuk semua peran. 2FA opsional, dengan 10 kode cadangan sekali pakai.
-- **Batas per IP, per menit:** masuk 5, kode 2FA 10, lupa PIN 3, ganti PIN 5, matikan 2FA 5, ganti email 5, langkah 2 aktivasi 2FA 5, persetujuan diskon 5. IPv6 dihitung per blok /64.
+- **Batas per IP, per menit:** masuk 5, kode 2FA 10, lupa PIN 3, ganti PIN 5, matikan 2FA 5, ganti email 5, langkah 2 aktivasi 2FA 5, persetujuan diskon 5, refund 5, cari nomor struk 30. IPv6 dihitung per blok /64.
 - **Batas per username:** setelah 10 percobaan gagal dalam 15 menit, akun itu terkunci 15 menit dari IP mana pun. Yang dihitung: PIN salah di mana pun PIN diminta (termasuk PIN atasan di layar kasir), kode 2FA salah saat masuk atau saat mematikan 2FA, username yang tidak ada, dan akun nonaktif. Kode yang salah saat aktivasi 2FA tidak dihitung.
 - Masuk yang berhasil mengosongkan hitungan username itu. Percobaan saat terkunci dicatat tetapi tidak memperpanjang kunci. Admin atau pemilik bisa membuka kunci, dan itu tercatat di audit (`LOGIN_UNLOCK`).
 - Jawaban gagal tidak membocorkan apa pun: isi dan lamanya sama untuk akun yang ada dan tidak ada, dan pesan tidak menyebut faktor mana yang salah.
@@ -298,7 +298,7 @@ Alur permintaan: browser → proxy Next.js (`/api/backend/...`, memasang token d
 | `identity` | `users`, `user_invites`, `login_activities`, `password_resets`, `mirror_sessions` |
 | `branches` | `branches` |
 | `inventory` | `products`, `inventory`, `stock_movements` |
-| `sales` | `transactions`, `transaction_items`, `discount_approvals` |
+| `sales` | `transactions`, `transaction_items`, `refunds`, `refund_items`, `discount_approvals` |
 | `finance` | `cash_sessions`, `petty_cash_transactions` |
 | `reporting`, `notification` | `report_exports`, `notifications` |
 | `observability` | `audit_events`, `etl_job_logs`, `dead_letter_queue` |

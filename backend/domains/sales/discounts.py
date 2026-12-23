@@ -83,6 +83,7 @@ def verify_approver(
     cashier_id: UUID,
     ip_address: Optional[str],
     user_agent: Optional[str],
+    rejected_event: str = EVENT_REJECTED,
 ) -> User:
     """Atasan dengan PIN yang benar dan berhak di cabang ini. Penolakan tercatat di audit."""
     error: CheckoutError
@@ -92,12 +93,12 @@ def verify_approver(
         )
         if supervisor.can_approve_at(approver, store_nbr):
             return approver
-        error = ApproverNotAllowedError("This account cannot approve discounts at this branch.")
+        error = ApproverNotAllowedError("This account cannot approve at this branch.")
     except supervisor.SupervisorPinLocked:
         error = ApproverLockedError("Too many failed attempts for this approver. Try again later.")
     except supervisor.SupervisorPinRejected:
         error = ApproverRejectedError("Approver username or PIN is incorrect.")
-    sales_repo.add_audit_event(db, store_nbr, EVENT_REJECTED, {
+    sales_repo.add_audit_event(db, store_nbr, rejected_event, {
         "cashier_id": str(cashier_id),
         "username_attempted": username,
         "reason": error.code,

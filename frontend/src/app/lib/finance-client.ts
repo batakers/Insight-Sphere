@@ -34,6 +34,7 @@ export interface CashSessionResponse {
   cash_sales: number | null;
   petty_income: number | null;
   petty_expense: number | null;
+  cash_refunds: number | null;
   /** Never in the drawer, so not part of the count. */
   qris_sales: number | null;
   expected_closing_balance: number | null;

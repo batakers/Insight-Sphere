@@ -35,8 +35,8 @@ export const GERAK_RULES = {
  * Rows
  * -----------------------------------------------------------------------*/
 
-/** "out" is recorded by staff (Pemakaian); "sale" left through the cashier. */
-export type GerakKind = "in" | "out" | "waste" | "opname" | "sale";
+/** "out" is recorded by staff (Pemakaian); "sale" left through the cashier, and "refund" came back there. */
+export type GerakKind = "in" | "out" | "waste" | "opname" | "sale" | "refund";
 
 const KIND_OF: Record<StockMovementType, GerakKind> = {
   IN: "in",
@@ -62,7 +62,7 @@ export interface GerakRow {
   /** null for records older than this column ("—", not 0). */
   stockAfter: number | null;
   note: string;
-  /** Receipt number of a cashier sale ("F1DC341A"). */
+  /** Receipt number of a cashier sale or refund ("F1DC341A"). */
   saleCode: string | null;
   person: string | null;
   initial: string;
@@ -79,12 +79,12 @@ function wibClock(iso: string): { day: string; minutes: number } {
 
 export function buildMovementRows(items: readonly StockMovementItem[]): GerakRow[] {
   return items.map((item) => {
-    const sale = item.source === "cashier";
+    const cashier = item.source === "cashier";
     const person = item.performed_by_name?.trim() || null;
     return {
       id: item.id,
       ...wibClock(item.created_at),
-      kind: sale ? "sale" : KIND_OF[item.movement_type],
+      kind: cashier ? (item.movement_type === "IN" ? "refund" : "sale") : KIND_OF[item.movement_type],
       product: item.product_name,
       sku: item.product_sku,
       unit: item.product_unit?.trim() || null,
@@ -94,7 +94,7 @@ export function buildMovementRows(items: readonly StockMovementItem[]): GerakRow
       stockAfter: item.stock_after,
       note: item.reason,
       // Same as `shortTransactionCode` (pos-completed-sale).
-      saleCode: sale && item.reference_id ? item.reference_id.replace(/-/g, "").slice(0, 8).toUpperCase() : null,
+      saleCode: cashier && item.reference_id ? item.reference_id.replace(/-/g, "").slice(0, 8).toUpperCase() : null,
       person,
       initial: person ? person.charAt(0).toUpperCase() : "?",
     };
@@ -141,7 +141,7 @@ export function movementCounts(summary: readonly StockMovementSummary[]): GerakC
 
 /**
  * Opname gets its page in Tahap 3, so its tab only appears when such records
- * exist. Everything from the cashier is a sale, so there is nothing to split.
+ * exist. The cashier side is sales with a rare refund, so it is not split.
  */
 export function visibleTabs(source: StockMovementSource, counts: GerakCounts | null, current: GerakTab): GerakTab[] {
   if (source === "cashier") return [];

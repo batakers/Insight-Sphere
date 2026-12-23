@@ -176,6 +176,7 @@ def price_items(db: Session, items: Iterable[DiscountedItem]) -> list[PricedItem
                 quantity=item.quantity,
                 unit_price=product.pos_price,
                 discount_pct=item.discount_pct,
+                unit_cost=product.cost_price or None,
             )
         )
     return priced

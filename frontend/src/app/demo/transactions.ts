@@ -69,6 +69,7 @@ const TRANSACTIONS: TransactionHistoryItem[] = SALES.map((sale) => {
     cashier_name: cashier?.full_name ?? null,
     cash_session_id: null,
     client_txn_id: null,
+    refunded_amount: 0,
   };
 });
 
@@ -77,6 +78,7 @@ const IN_TAB: Record<TransactionHistoryQuery["tab"], (sale: TransactionHistoryIt
   cash: (sale) => sale.payment_method === "CASH",
   qris: (sale) => sale.payment_method === "QRIS",
   discount: (sale) => sale.discount_amount > 0,
+  refund: (sale) => sale.refunded_amount > 0,
 };
 
 export function demoHistory(query: TransactionHistoryQuery): TransactionHistoryPage {
@@ -95,12 +97,13 @@ export function demoHistory(query: TransactionHistoryQuery): TransactionHistoryP
   return {
     items: matching.slice(query.offset, query.offset + query.limit),
     total: matching.length,
-    counts: { all: count("all"), cash: count("cash"), qris: count("qris"), discount: count("discount") },
+    counts: { all: count("all"), cash: count("cash"), qris: count("qris"), discount: count("discount"), refund: count("refund") },
     summary: {
       count: inDay.length,
       branches: branches.size,
       revenue: inDay.reduce((sum, sale) => sum + sale.total_amount, 0),
       discount: inDay.reduce((sum, sale) => sum + sale.discount_amount, 0),
+      refund: 0,
     },
     cashiers: [...cashiers].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name, "id")),
     branches: [...branches].map(([store_nbr, name]) => ({ store_nbr, name })).sort((a, b) => a.store_nbr - b.store_nbr),
@@ -116,6 +119,7 @@ export function demoDetail(id: string): TransactionDetail {
     ...sale,
     items: [
       {
+        id: `demo-item-${index}`,
         product_id: `demo-${index}`,
         product_name: "Fotokopi dan jilid",
         sku: "DEMO-1",
@@ -125,7 +129,11 @@ export function demoDetail(id: string): TransactionDetail {
         discount_amount: itemDiscount,
         transaction_discount_amount: sale.discount_amount - itemDiscount,
         subtotal: sale.total_amount,
+        refunded_quantity: 0,
       },
     ],
+    refunds: [],
+    refund_state: "open",
+    refund_until: sale.date,
   };
 }

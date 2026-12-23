@@ -100,7 +100,7 @@ test("Pergerakan: semua teks ada dalam bahasa Indonesia dan Inggris", () => {
   }
   for (const tab of ["all", "in", "out", "waste", "opname"]) used.add(`gerak.tab.${tab}`);
   for (const tab of ["in", "out", "waste", "opname"]) used.add(`gerak.empty.tab_${tab}`);
-  for (const kind of ["in", "out", "waste", "opname", "sale"]) used.add(`gerak.kind.${kind}`);
+  for (const kind of ["in", "out", "waste", "opname", "sale", "refund"]) used.add(`gerak.kind.${kind}`);
   for (const kind of ["in", "out", "waste"]) used.add(`gerak.form.note_${kind}`);
   for (const source of ["staff", "cashier"]) used.add(`gerak.source.${source}`);
   for (const code of ["already_saved", "no_stock_row", "forbidden", "session", "invalid_input", "network", "server"]) {

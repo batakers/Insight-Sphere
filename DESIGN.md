@@ -191,7 +191,7 @@ Papannya sudah disetujui. Bagian yang datanya belum ada tetap disembunyikan (SPE
 
 - **Pergerakan stok:** jenis Transfer dan Opname. Pratinjau transfer menampilkan stok kedua cabang sebelum disimpan.
 - **Panel barang di Inventaris:** ditambah saran restok, dan tombol Transfer dan Opname. Layanan dibuka lewat tombol Layanan.
-- **Riwayat transaksi:** linimasa bayar → antrian → siap diambil di panel. Refund butuh PIN atasan.
+- **Riwayat transaksi:** linimasa bayar → antrian → siap diambil di panel.
 - **Undangan pengguna:** status, tautan yang bisa disalin atau dikirim lewat WhatsApp, email, dan halaman yang bisa dibuka pegawai itu.
 - **Cabang:** tabel nomor, nama dan alamat, kode, jam buka, jumlah pegawai, acuan AI, dan status. Panel untuk mengubah: nomor terkunci, acuan AI bisa dipilih, riwayat perubahan, dan tombol nonaktifkan yang mati selama masih ada pegawai aktif.
 - **Antrian:** papan per cabang dengan kolom Menunggu, Dikerjakan, dan Siap diambil. Tab Aktif, Lewat janji, Diambil, dan Semua. Yang lewat janji bertanda merah. Panel berisi linimasa, pekerjaan, total, orang, "Kabari lewat WA", dan "Tandai selesai".

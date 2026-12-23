@@ -6,11 +6,13 @@ import { formatRupiah } from "@/app/lib/format";
 import { RIWAYAT } from "@/app/lib/riwayat-ui";
 import type { RiwayatRow } from "@/app/lib/riwayat-view";
 import { cn } from "@/app/lib/utils";
-import { branchLabel, cashierLabel } from "../shift-kas/shift-text";
-import { discountLabel, methodLabel, rowLabel } from "./riwayat-text";
+import { branchLabel, cashierLabel, shortDate } from "../shift-kas/shift-text";
+import { discountLabel, methodLabel, refundLabel, rowLabel } from "./riwayat-text";
 
 export interface RiwayatRowsProps {
   rows: RiwayatRow[];
+  /** The day on screen: a sale from another day (tab Refund) also shows its date. */
+  day: string;
   /** The signed-in cashier's own sales: no Cabang and Kasir columns. */
   mine: boolean;
   selectedId: string | null;
@@ -26,7 +28,7 @@ interface RiwayatTableProps extends RiwayatRowsProps {
 }
 
 /** Sales of one day (tablet and desktop, board order): Waktu, No., Cabang, Kasir, Metode, Total, Tanda. */
-export function RiwayatTable({ rows, mine, selectedId, onSelect, compact }: RiwayatTableProps) {
+export function RiwayatTable({ rows, day, mine, selectedId, onSelect, compact }: RiwayatTableProps) {
   const { t, lang } = useTranslation();
   const th = (label: string, className?: string) => (
     <th scope="col" className={cn(RIWAYAT.th, className)}>
@@ -57,16 +59,24 @@ export function RiwayatTable({ rows, mine, selectedId, onSelect, compact }: Riwa
             const cell = cn(RIWAYAT.td, selected && RIWAYAT.cellSelected);
             const branch = branchLabel(t, { storeNbr: row.storeNbr, name: row.branch });
             const discount = discountLabel(t, row, !compact);
-            const tag = discount ? (
-              <span className={cn(RIWAYAT.tag, selected && RIWAYAT.tagSelected)}>{discount}</span>
-            ) : null;
+            const refund = refundLabel(t, row);
+            const tag =
+              discount || refund ? (
+                <span className={RIWAYAT.tags}>
+                  {discount ? <span className={cn(RIWAYAT.tag, selected && RIWAYAT.tagSelected)}>{discount}</span> : null}
+                  {refund ? <span className={cn(RIWAYAT.tag, RIWAYAT.tagRefund)}>{refund}</span> : null}
+                </span>
+              ) : null;
             return (
               <tr
                 key={row.id}
                 onClick={() => onSelect(row.id)}
                 className={cn(!selected && RIWAYAT.row, index === rows.length - 1 && RIWAYAT.lastRow)}
               >
-                <td className={cn(cell, RIWAYAT.time)}>{formatClock(row.minutes, lang)}</td>
+                <td className={cn(cell, RIWAYAT.time)}>
+                  {formatClock(row.minutes, lang)}
+                  {row.day !== day ? <span className={RIWAYAT.timeDay}>{shortDate(row.day, lang)}</span> : null}
+                </td>
                 <th scope="row" className={cn(cell, "font-normal")}>
                   <button
                     type="button"
@@ -100,7 +110,7 @@ export function RiwayatTable({ rows, mine, selectedId, onSelect, compact }: Riwa
                 <td className={cell}>{methodLabel(t, row)}</td>
                 <td className={cn(cell, RIWAYAT.money)}>
                   {formatRupiah(row.total)}
-                  {compact && tag ? <span className="mt-0.5 block">{tag}</span> : null}
+                  {compact && tag ? <span className="mt-0.5 flex justify-end">{tag}</span> : null}
                 </td>
                 {compact ? null : <td className={cn(cell, RIWAYAT.statusCell)}>{tag}</td>}
               </tr>
