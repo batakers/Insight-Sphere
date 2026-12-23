@@ -332,21 +332,21 @@ def report(sheet: ImportSheet, job_id: Optional[UUID]) -> dict:
 # Berkas untuk diunduh
 # ========================
 
-def _write_text(cell, value: Optional[str]) -> None:
+def write_text(cell, value: Optional[str]) -> None:
     """Teks apa adanya: isi yang diawali = tidak menjadi rumus."""
     cell.value = value
     if value is not None:
         cell.data_type = "s"
 
 
-def _new_book(headers: list[str]) -> Workbook:
+def new_book(headers: list[str]) -> Workbook:
     book = Workbook()
     sheet = book.active
     sheet.title = "Barang"
     sheet.freeze_panes = "A2"
     for index, header in enumerate(headers, start=1):
         cell = sheet.cell(row=1, column=index)
-        _write_text(cell, header)
+        write_text(cell, header)
         column = sheet.column_dimensions[cell.column_letter]
         column.width = max(14, len(header) + 2)
         if header in (LABELS["sku"], LABELS["barcode"]):
@@ -354,7 +354,7 @@ def _new_book(headers: list[str]) -> Workbook:
     return book
 
 
-def _content(book: Workbook) -> bytes:
+def book_bytes(book: Workbook) -> bytes:
     buffer = io.BytesIO()
     book.save(buffer)
     return buffer.getvalue()
@@ -363,14 +363,14 @@ def _content(book: Workbook) -> bytes:
 def template(db: Session, store_nbr: Optional[int]) -> bytes:
     """Berkas kosong dengan semua kolom, dan lembar Petunjuk."""
     stock_labels = stock_columns(db, store_nbr)
-    book = _new_book([*LABELS.values(), *stock_labels])
+    book = new_book([*LABELS.values(), *stock_labels])
     guide = book.create_sheet("Petunjuk")
     guide.column_dimensions["A"].width, guide.column_dimensions["B"].width = 26, 90
     for line in [("Kolom", "Isi"), *((label, text) for _, label, text in COLUMNS)]:
         guide.append(line)
     for label in stock_labels:
         guide.append((label, STOCK_HELP))
-    return _content(book)
+    return book_bytes(book)
 
 
 def failed_rows(db: Session, job_id: UUID) -> bytes:
@@ -381,12 +381,12 @@ def failed_rows(db: Session, job_id: UUID) -> bytes:
     letters.sort(key=lambda letter: letter.raw_data["row"])
     headers = list(dict.fromkeys(label for letter in letters for label in letter.raw_data["cells"]))
     headers.sort(key=lambda label: _column_order(label))
-    book = _new_book([*headers, PROBLEM_COLUMN])
+    book = new_book([*headers, PROBLEM_COLUMN])
     for number, letter in enumerate(letters, start=2):
         for index, header in enumerate(headers, start=1):
-            _write_text(book.active.cell(row=number, column=index), letter.raw_data["cells"].get(header))
-        _write_text(book.active.cell(row=number, column=len(headers) + 1), letter.error_reason)
-    return _content(book)
+            write_text(book.active.cell(row=number, column=index), letter.raw_data["cells"].get(header))
+        write_text(book.active.cell(row=number, column=len(headers) + 1), letter.error_reason)
+    return book_bytes(book)
 
 
 def _column_order(label: str) -> int:

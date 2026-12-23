@@ -7,6 +7,7 @@ from core.database import get_db
 from core.security import get_current_user_payload, resolve_store_scope
 from domains.dashboard.schemas import BerandaAsOf, DashboardBerandaResponse, DashboardOverviewResponse
 from domains.dashboard.service import get_dashboard_beranda, get_dashboard_overview
+from domains.identity.constants import STOCK_ROLES
 
 router = APIRouter(prefix="/dashboard", tags=["Dashboard"])
 
@@ -22,7 +23,10 @@ def dashboard_overview(
     role cabang hanya tokonya sendiri (lihat `resolve_store_scope`), toko lain 403.
     """
     store_nbr = resolve_store_scope(store_nbr, payload)
-    return get_dashboard_overview(db, store_nbr=store_nbr)
+    overview = get_dashboard_overview(db, store_nbr=store_nbr)
+    if payload.get("role") not in STOCK_ROLES:
+        overview.inventory.total_inventory_value = None
+    return overview
 
 
 @router.get("/beranda", response_model=DashboardBerandaResponse)

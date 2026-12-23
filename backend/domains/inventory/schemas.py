@@ -193,7 +193,7 @@ class StockSummaryResponse(BaseModel):
     critical: int
     overstock: int
     out_of_stock: int
-    total_inventory_value: float
+    total_inventory_value: Optional[float] = Field(description="null untuk kasir (SPEC 4.6)")
 
 
 # ========================

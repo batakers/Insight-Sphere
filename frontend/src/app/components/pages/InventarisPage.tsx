@@ -26,9 +26,17 @@ import {
   type InventarisFilter,
   type ProductRow,
 } from "@/app/lib/inventaris-view";
-import type { StockMatrixResponse, StockMovementList, StockMovementQuery } from "@/app/lib/inventory-client";
+import {
+  downloadProductList,
+  type StockMatrixResponse,
+  type StockMovementList,
+  type StockMovementQuery,
+} from "@/app/lib/inventory-client";
 import { GERAK_RULES } from "@/app/lib/pergerakan-view";
+import { PENGGUNA } from "@/app/lib/pengguna-ui";
+import { saveBlobAsFile } from "@/app/lib/reporting-client";
 import { useBreakpoint } from "@/app/lib/responsive";
+import { todayWib } from "@/app/lib/shift-kas-view";
 import { cn } from "@/app/lib/utils";
 import { BarangPanel } from "../inventaris/BarangPanel";
 import { InventarisHeader } from "../inventaris/InventarisHeader";
@@ -71,7 +79,7 @@ function OpenFromAddress({ onOpen }: { onOpen: () => void }) {
  * Inventaris (R8, SPEC 7 Tahap 1R). The page fetches; the components only
  * receive data. Real data only: `GET /inventory/stock/matrix`. Sample data
  * appears only when `isDemoDataEnabled()`. Buttons for work that is not built
- * yet (ekspor, Layanan, Saran restok) are not
+ * yet (Layanan, Saran restok) are not
  * shown (SPEC 4.10).
  */
 export function InventarisPage() {
@@ -165,6 +173,18 @@ export function InventarisPage() {
   const canEdit = !demo && Boolean(user) && screen !== "no_branches";
   const editing = canEdit && editor.open;
 
+  const [exportState, setExportState] = useState<"idle" | "busy" | "failed">("idle");
+  /** Every active item of the branch in the sidebar, whatever the search shows. */
+  const handleExport = async () => {
+    setExportState("busy");
+    try {
+      saveBlobAsFile(await downloadProductList(picked ?? undefined), `barang-${todayWib(Date.now())}.xlsx`);
+      setExportState("idle");
+    } catch {
+      setExportState("failed");
+    }
+  };
+
   const openEditor = (row: ProductRow | null) => {
     setSaved(null);
     if (!row) setSelectedId(null);
@@ -246,7 +266,15 @@ export function InventarisPage() {
             adding={editing && !editor.row}
             onAdd={() => openEditor(null)}
             addButtonRef={addButtonRef}
+            exporting={exportState === "busy"}
+            onExport={() => void handleExport()}
           />
+
+          {exportState === "failed" ? (
+            <p role="alert" className={cn(PENGGUNA.formError, "m-0")}>
+              {t("inventaris.export_error")}
+            </p>
+          ) : null}
 
           {showErrorNote ? (
             <InventarisErrorNote lastUpdated={lastUpdated} onRetry={live.retry} retrying={isRetrying} />

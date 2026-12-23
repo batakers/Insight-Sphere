@@ -17,6 +17,9 @@ ROLE_VALUES = (
 
 ADMIN_OWNER_ROLES = (ROLE_ADMIN, ROLE_OWNER)
 STORE_SCOPED_ROLES = (ROLE_CASHIER, ROLE_INVENTORY_MANAGER)
+# Boleh membuka Inventaris, mengubah barang, mencatat stok, dan melihat harga modal serta nilai stok
+# (SPEC 4.6; frontend ROLE_SETS.inventoryAccess).
+STOCK_ROLES = (*ADMIN_OWNER_ROLES, ROLE_INVENTORY_MANAGER)
 
 # ---- Batas percobaan masuk per username ----
 # Setelah LOGIN_FAILURE_LIMIT percobaan gagal untuk username yang sama dalam

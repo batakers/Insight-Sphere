@@ -46,8 +46,8 @@ class ReportingDashboardStatsResponse(BaseModel):
     revenue: float = 0
     transactions: int = 0
     average_order_value: float = 0
-    gross_margin: float = 0
-    inventory_value: float = 0
+    gross_margin: Optional[float] = 0
+    inventory_value: Optional[float] = 0  # null untuk kasir (SPEC 4.6)
     low_stock_count: int = 0
 
 
