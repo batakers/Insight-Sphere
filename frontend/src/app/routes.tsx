@@ -11,6 +11,7 @@ import {
   ArrowLeftRight,
   ClipboardCheck,
   FileSpreadsheet,
+  Printer,
   Users,
   User,
   FlaskConical,
@@ -118,6 +119,15 @@ export const routes = [
     path: "/inventaris/impor",
     labelKey: "nav.product_import",
     icon: FileSpreadsheet,
+    allowedRoles: ROLE_SETS.inventoryAccess,
+  },
+  // Opened from the tab row of Inventaris, not from the menu.
+  {
+    id: "services",
+    group: "operations",
+    path: "/inventaris/layanan",
+    labelKey: "nav.services",
+    icon: Printer,
     allowedRoles: ROLE_SETS.inventoryAccess,
   },
   // Opened from Pergerakan stok and from an item in Inventaris, not from the menu.

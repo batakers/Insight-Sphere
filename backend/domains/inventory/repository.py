@@ -31,11 +31,11 @@ def _coerce_uuid(value: str | UUID) -> Optional[UUID]:
 def get_products(db: Session, family: Optional[str] = None, category: Optional[str] = None,
                  is_active: Optional[bool] = None, search: Optional[str] = None,
                  skip: int = 0, limit: int = 100, updated_since: Optional[datetime] = None):
-    """List produk dengan filter opsional.
+    """List barang (tanpa layanan) dengan filter opsional.
     
     Parameter `updated_since` dipakai untuk incremental sync offline cache (PWA).
     """
-    query = db.query(Product)
+    query = db.query(Product).filter(Product.is_service.is_(False))
     
     if family:
         query = query.filter(Product.family == family)
@@ -55,11 +55,13 @@ def get_products(db: Session, family: Optional[str] = None, category: Optional[s
 
 
 def get_product_by_id(db: Session, product_id: str) -> Optional[Product]:
+    """Barang aktif. Layanan tidak ikut: harganya hanya diubah lewat `domains.services`."""
     product_uuid = _coerce_uuid(product_id)
     if product_uuid is None:
         return None
     return db.query(Product).filter(
         Product.id == product_uuid,
+        Product.is_service.is_(False),
         Product.is_active.is_(True),
         Product.deleted_at.is_(None),
     ).first()
@@ -96,7 +98,7 @@ def find_category(db: Session, category: str):
     """(category, family) yang paling banyak dipakai untuk kategori itu, atau None kalau belum pernah dipakai."""
     return (
         db.query(Product.category, Product.family)
-        .filter(func.lower(Product.category) == category.lower())
+        .filter(func.lower(Product.category) == category.lower(), Product.is_service.is_(False))
         .group_by(Product.category, Product.family)
         .order_by(func.count(Product.id).desc(), Product.category, Product.family)
         .first()
@@ -107,6 +109,7 @@ def known_categories(db: Session) -> dict[str, tuple[str, str]]:
     """Setiap kategori (huruf kecil) dengan ejaan dan family yang paling banyak dipakai, seperti `find_category`."""
     rows = (
         db.query(Product.category, Product.family)
+        .filter(Product.is_service.is_(False))
         .group_by(Product.category, Product.family)
         .order_by(func.count(Product.id).desc(), Product.category, Product.family)
     )
@@ -166,14 +169,19 @@ def count_products(db: Session, is_active: Optional[bool] = None) -> int:
     return query.scalar() or 0
 
 
+def _distinct(db: Session, column) -> list[str]:
+    rows = db.query(column).filter(Product.is_service.is_(False)).distinct().order_by(column).all()
+    return [row[0] for row in rows if row[0]]
+
+
 def get_distinct_families(db: Session):
     """Ambil daftar family unik untuk filter dropdown."""
-    return [row[0] for row in db.query(Product.family).distinct().order_by(Product.family).all()]
+    return _distinct(db, Product.family)
 
 
 def get_distinct_categories(db: Session):
     """Ambil daftar kategori unik untuk filter dropdown."""
-    return [row[0] for row in db.query(Product.category).distinct().order_by(Product.category).all()]
+    return _distinct(db, Product.category)
 
 
 # ========================
@@ -315,8 +323,8 @@ def get_stock_snapshot(db: Session, product_id: str, store_nbr: int):
 
 
 def _counted_product():
-    """Barang yang ikut dihitung di ringkasan stok dan matriks Inventaris: aktif dan tidak dihapus."""
-    return (Product.is_active.is_(True), Product.deleted_at.is_(None))
+    """Barang yang ikut dihitung di ringkasan stok dan matriks Inventaris: aktif, tidak dihapus, bukan layanan."""
+    return (Product.is_active.is_(True), Product.deleted_at.is_(None), Product.is_service.is_(False))
 
 
 def _counted_branch():

@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef } from "react";
+import Link from "next/link";
 import { ChevronDown, Search } from "lucide-react";
 import { useTranslation } from "@/app/i18n";
 import { formatNumber } from "@/app/lib/format";
@@ -32,7 +33,8 @@ const ALL_CATEGORIES = "__all__";
 
 /**
  * Tabs with counts, then one filter row: search, Kategori, Urut, and the colour
- * key (SPEC 4.11). The Layanan tab waits for Tahap 4 (services have no stock).
+ * key (SPEC 4.11). Layanan is a link beside the tabs: services have no stock,
+ * so they have their own list.
  */
 export function InventarisToolbar({ panelId, filter, counts, categories, onTab, onQuery, onCategory, onSort }: InventarisToolbarProps) {
   const { t } = useTranslation();
@@ -45,36 +47,41 @@ export function InventarisToolbar({ panelId, filter, counts, categories, onTab, 
 
   return (
     <>
-      <div role="tablist" aria-label={t("inventaris.tabs.label")} className={INVENTARIS.tabs}>
-        {tabs.map((tab, index) => {
-          const selected = filter.tab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              ref={(node) => {
-                tabRefs.current[index] = node;
-              }}
-              type="button"
-              role="tab"
-              id={`${panelId}-tab-${tab.id}`}
-              aria-selected={selected}
-              aria-controls={panelId}
-              // Roving tabindex: Tab enters the list once; arrows, Home, and End move and select.
-              tabIndex={selected ? 0 : -1}
-              onClick={() => onTab(tab.id)}
-              onKeyDown={(event) => {
-                const target = tabKeyTarget(event.key, index, tabs.length);
-                if (target == null) return;
-                event.preventDefault();
-                onTab(tabs[target].id);
-                tabRefs.current[target]?.focus();
-              }}
-              className={cn(INVENTARIS.tab, selected && INVENTARIS.tabActive)}
-            >
-              {tab.label} <span className={INVENTARIS.tabCount}>{formatNumber(tab.count)}</span>
-            </button>
-          );
-        })}
+      <div className={INVENTARIS.tabs}>
+        <div role="tablist" aria-label={t("inventaris.tabs.label")} className={INVENTARIS.tabList}>
+          {tabs.map((tab, index) => {
+            const selected = filter.tab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                ref={(node) => {
+                  tabRefs.current[index] = node;
+                }}
+                type="button"
+                role="tab"
+                id={`${panelId}-tab-${tab.id}`}
+                aria-selected={selected}
+                aria-controls={panelId}
+                // Roving tabindex: Tab enters the list once; arrows, Home, and End move and select.
+                tabIndex={selected ? 0 : -1}
+                onClick={() => onTab(tab.id)}
+                onKeyDown={(event) => {
+                  const target = tabKeyTarget(event.key, index, tabs.length);
+                  if (target == null) return;
+                  event.preventDefault();
+                  onTab(tabs[target].id);
+                  tabRefs.current[target]?.focus();
+                }}
+                className={cn(INVENTARIS.tab, selected && INVENTARIS.tabActive)}
+              >
+                {tab.label} <span className={INVENTARIS.tabCount}>{formatNumber(tab.count)}</span>
+              </button>
+            );
+          })}
+        </div>
+        <Link href="/inventaris/layanan" className={INVENTARIS.tab}>
+          {t("layanan.title")}
+        </Link>
       </div>
 
       <div className={INVENTARIS.filters}>

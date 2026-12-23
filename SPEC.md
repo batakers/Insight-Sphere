@@ -89,7 +89,8 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 | Pengaturan toko dan struk | Jalan | |
 | Pengaturan WhatsApp dan AI | Belum ada | WhatsApp di T4-04, AI di Tahap 6 |
 | Refund | Jalan | |
-| Layanan, antrian, promo | Belum ada | Tahap 4 |
+| Layanan | Sebagian | Daftar, harga, dan cabang sudah jalan; kasir belum menjualnya (T4-01) |
+| Antrian, promo | Belum ada | Tahap 4 |
 | Prediksi Stok | Jalan | Kosong sampai batch AI dijalankan (T6-02); tidak ada di menu sampai Tahap 6 |
 | Penjelasan AI, MLOps | Mockup | Tahap 6; tidak ada di menu sampai saat itu |
 | Penjualan saat offline | Belum ada | API sinkronisasi ada, kasir belum memakainya (T7-01) |
@@ -319,6 +320,7 @@ Alur permintaan: browser → proxy Next.js (`/api/backend/...`, memasang token d
 | `inventory` | `products`, `inventory`, `stock_movements` |
 | `sales` | `transactions`, `transaction_items`, `refunds`, `refund_items`, `discount_approvals` |
 | `finance` | `cash_sessions`, `petty_cash_transactions` |
+| `services` | `service_price_tiers`, `service_off_branches`; layanannya sendiri baris `products` dengan `is_service` |
 | `settings` | `store_settings` |
 | `reporting`, `notification` | `report_exports`, `notifications` |
 | `observability` | `audit_events`, `etl_job_logs`, `dead_letter_queue` |
