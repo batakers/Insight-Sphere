@@ -15,6 +15,7 @@ from core.clock import now_wib
 from domains.sales.models import Transaction
 from domains.sales import discounts
 from domains.sales import repository as sales_repo
+from domains.sales.ledger import revenue
 from domains.sales.pricing import PricedItem, price_sale
 from domains.identity.constants import ADMIN_OWNER_ROLES
 from domains.identity.models import User
@@ -460,7 +461,7 @@ def get_today_summary(
     store_nbr: Optional[int] = None,
 ) -> dict:
     """
-    Hitung omzet hari ini menggunakan agregasi langsung tingkat DB.
+    Hitung omzet hari ini (setelah refund) menggunakan agregasi langsung tingkat DB.
     Memanfaatkan Index filter date untuk efisiensi query.
     `branch_id` di response: filter cabang ("GLOBAL" = tanpa filter cabang);
     `store_nbr`: filter toko (None = semua toko).
@@ -468,15 +469,15 @@ def get_today_summary(
     today_date = clock.today_wib()
     
     query = db.query(
-        func.count(Transaction.id).label("total_transactions"),
-        func.sum(Transaction.total_amount).label("total_revenue")
-    ).select_from(Transaction).filter(Transaction.date == today_date)
+        func.sum(revenue.c.sales).label("total_transactions"),
+        func.sum(revenue.c.amount).label("total_revenue")
+    ).filter(revenue.c.date == today_date)
     
     if branch_id:
         # branches.id atau stores.id lama; tidak dikenal -> tidak ada transaksi (bukan global)
-        query = query.filter(Transaction.store_nbr == sales_repo.get_store_nbr_by_branch_id(db, branch_id))
+        query = query.filter(revenue.c.store_nbr == sales_repo.get_store_nbr_by_branch_id(db, branch_id))
     if store_nbr is not None:
-        query = query.filter(Transaction.store_nbr == store_nbr)
+        query = query.filter(revenue.c.store_nbr == store_nbr)
 
     result = query.first()
     

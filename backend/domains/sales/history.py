@@ -80,7 +80,7 @@ def list_history(
         "summary": {
             "count": numbers["all"],
             "branches": numbers["branches"],
-            "revenue": numbers["revenue"],
+            "revenue": numbers["revenue"] - refunds["amount"],
             "discount": numbers["discount"],
             "refund": refunds["amount"],
         },

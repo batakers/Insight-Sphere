@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from domains.branches.models import Branch
 from domains.inventory.models import Product
-from domains.sales.models import Transaction, TransactionItem
+from domains.sales.ledger import item_revenue, revenue
 
 
 def list_active_branches(db: Session, store_nbr: int | None = None):
@@ -30,25 +30,24 @@ def closed_day_revenue_by_branch(
     """Omzet per cabang per tanggal untuk hari yang sudah tutup, `first_day` sampai `last_day`.
 
     Baris: store_nbr, date, revenue (sehari penuh), revenue_until_cutoff (sampai jam `cutoff`
-    pada tanggal itu, untuk pembanding hari ini), transactions. Tanggal tanpa transaksi tidak
-    punya baris. Angka hari ini tidak diambil dari sini, tapi dari `hourly_revenue_by_branch`.
+    pada tanggal itu, untuk pembanding hari ini), transactions. Omzet sudah dikurangi refund
+    di tanggal itu. Tanggal tanpa penjualan dan refund tidak punya baris. Angka hari ini tidak
+    diambil dari sini, tapi dari `hourly_revenue_by_branch`.
     """
     return (
         db.query(
-            Transaction.store_nbr.label("store_nbr"),
-            Transaction.date.label("date"),
-            func.sum(Transaction.total_amount).label("revenue"),
-            func.sum(case((Transaction.time <= cutoff, Transaction.total_amount), else_=0.0)).label(
-                "revenue_until_cutoff"
-            ),
-            func.count(Transaction.id).label("transactions"),
+            revenue.c.store_nbr,
+            revenue.c.date,
+            func.sum(revenue.c.amount).label("revenue"),
+            func.sum(case((revenue.c.time <= cutoff, revenue.c.amount), else_=0.0)).label("revenue_until_cutoff"),
+            func.sum(revenue.c.sales).label("transactions"),
         )
         .filter(
-            Transaction.store_nbr.in_(store_nbrs),
-            Transaction.date >= first_day,
-            Transaction.date <= last_day,
+            revenue.c.store_nbr.in_(store_nbrs),
+            revenue.c.date >= first_day,
+            revenue.c.date <= last_day,
         )
-        .group_by(Transaction.store_nbr, Transaction.date)
+        .group_by(revenue.c.store_nbr, revenue.c.date)
         .all()
     )
 
@@ -58,48 +57,49 @@ def hourly_revenue_by_branch(db: Session, store_nbrs: list[int], days: list[date
 
     Satu-satunya sumber angka hari ini (per jam, per cabang, total, jam transaksi terakhir),
     supaya angka-angka itu tidak bisa saling beda walau ada checkout di antara query.
-    Baris: store_nbr, date, hour, revenue, transactions, last_time.
+    Baris: store_nbr, date, hour, revenue, transactions, last_time (jam penjualan terakhir;
+    None kalau jam itu hanya berisi refund).
     """
-    hour = cast(extract("hour", Transaction.time), Integer)
+    hour = cast(extract("hour", revenue.c.time), Integer)
     return (
         db.query(
-            Transaction.store_nbr.label("store_nbr"),
-            Transaction.date.label("date"),
+            revenue.c.store_nbr,
+            revenue.c.date,
             hour.label("hour"),
-            func.sum(Transaction.total_amount).label("revenue"),
-            func.count(Transaction.id).label("transactions"),
-            func.max(Transaction.time).label("last_time"),
+            func.sum(revenue.c.amount).label("revenue"),
+            func.sum(revenue.c.sales).label("transactions"),
+            func.max(case((revenue.c.sales == 1, revenue.c.time))).label("last_time"),
         )
         .filter(
-            Transaction.store_nbr.in_(store_nbrs),
-            Transaction.date.in_(days),
-            Transaction.time <= cutoff,
+            revenue.c.store_nbr.in_(store_nbrs),
+            revenue.c.date.in_(days),
+            revenue.c.time <= cutoff,
         )
-        .group_by(Transaction.store_nbr, Transaction.date, hour)
+        .group_by(revenue.c.store_nbr, revenue.c.date, hour)
         .all()
     )
 
 
 def top_products(db: Session, store_nbrs: list[int], day: date, cutoff: time, limit: int):
     """Barang dengan omzet terbesar pada `day` sampai `cutoff`. Baris: product_id, name, revenue, quantity."""
-    revenue = func.sum(TransactionItem.subtotal)
+    amount = func.sum(item_revenue.c.amount)
     return (
         db.query(
             Product.id.label("product_id"),
             Product.name.label("name"),
-            revenue.label("revenue"),
-            func.sum(TransactionItem.quantity).label("quantity"),
+            amount.label("revenue"),
+            func.sum(item_revenue.c.quantity).label("quantity"),
         )
-        .select_from(TransactionItem)
-        .join(Transaction, TransactionItem.transaction_id == Transaction.id)
-        .join(Product, TransactionItem.product_id == Product.id)
+        .select_from(Product)
+        .join(item_revenue, item_revenue.c.product_id == Product.id)
         .filter(
-            Transaction.store_nbr.in_(store_nbrs),
-            Transaction.date == day,
-            Transaction.time <= cutoff,
+            item_revenue.c.store_nbr.in_(store_nbrs),
+            item_revenue.c.date == day,
+            item_revenue.c.time <= cutoff,
         )
         .group_by(Product.id, Product.name)
-        .order_by(revenue.desc(), Product.name.asc(), Product.id.asc())
+        .having(amount > 0)
+        .order_by(amount.desc(), Product.name.asc(), Product.id.asc())
         .limit(limit)
         .all()
     )

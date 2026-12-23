@@ -1,8 +1,8 @@
 """Query agregat untuk laporan penjualan (R7).
 
-Setiap fungsi satu query, apa pun jumlah cabangnya. Tanggal dan jam transaksi sudah
-dalam WIB (`transactions.date` dan `transactions.time`), jadi batas hari tidak perlu
-dikonversi lagi di sini.
+Setiap fungsi satu query, apa pun jumlah cabangnya. Omzetnya sudah dikurangi refund
+(`domains/sales/ledger.py`), dan tanggal dan jamnya sudah dalam WIB, jadi batas hari tidak
+perlu dikonversi lagi di sini.
 """
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from domains.branches.models import Branch
 from domains.inventory.models import Product
-from domains.sales.models import Transaction, TransactionItem
+from domains.sales.ledger import item_revenue, revenue
 
 
 class Window(NamedTuple):
@@ -25,12 +25,12 @@ class Window(NamedTuple):
     until: Optional[time] = None
 
 
-def _in_window(window: Window):
-    """Kondisi SQL: transaksi jatuh di dalam `window`, termasuk potongan jam di hari terakhir."""
-    in_dates = and_(Transaction.date >= window.date_from, Transaction.date <= window.date_to)
+def _in_window(rows, window: Window):
+    """Kondisi SQL: baris omzet jatuh di dalam `window`, termasuk potongan jam di hari terakhir."""
+    in_dates = and_(rows.c.date >= window.date_from, rows.c.date <= window.date_to)
     if window.until is None:
         return in_dates
-    after_cutoff = and_(Transaction.date == window.date_to, Transaction.time > window.until)
+    after_cutoff = and_(rows.c.date == window.date_to, rows.c.time > window.until)
     return and_(in_dates, not_(after_cutoff))
 
 
@@ -56,27 +56,27 @@ def current_sales(db: Session, window: Window, store_nbr: Optional[int] = None):
     """
     query = (
         db.query(
-            Transaction.store_nbr.label("store_nbr"),
+            revenue.c.store_nbr,
             Branch.name.label("name"),
             Branch.is_active.label("is_active"),
             Branch.deleted_at.label("deleted_at"),
-            Transaction.date.label("date"),
-            Transaction.payment_method.label("payment_method"),
-            func.sum(Transaction.total_amount).label("revenue"),
-            func.count(Transaction.id).label("transactions"),
+            revenue.c.date,
+            revenue.c.payment_method,
+            func.sum(revenue.c.amount).label("revenue"),
+            func.sum(revenue.c.sales).label("transactions"),
         )
-        .join(Branch, Branch.store_nbr == Transaction.store_nbr)
-        .filter(_in_window(window))
+        .join(Branch, Branch.store_nbr == revenue.c.store_nbr)
+        .filter(_in_window(revenue, window))
     )
     if store_nbr is not None:
-        query = query.filter(Transaction.store_nbr == store_nbr)
+        query = query.filter(revenue.c.store_nbr == store_nbr)
     return query.group_by(
-        Transaction.store_nbr,
+        revenue.c.store_nbr,
         Branch.name,
         Branch.is_active,
         Branch.deleted_at,
-        Transaction.date,
-        Transaction.payment_method,
+        revenue.c.date,
+        revenue.c.payment_method,
     ).all()
 
 
@@ -89,52 +89,48 @@ def sales_by_branch(db: Session, windows: dict[str, Window], store_nbr: Optional
     """
     columns = []
     for name, window in windows.items():
-        condition = _in_window(window)
-        columns.append(
-            func.coalesce(func.sum(case((condition, Transaction.total_amount), else_=0.0)), 0.0).label(
-                f"{name}_revenue"
-            )
-        )
-        columns.append(func.count(case((condition, Transaction.id))).label(f"{name}_transactions"))
+        condition = _in_window(revenue, window)
+        columns.append(func.sum(case((condition, revenue.c.amount), else_=0.0)).label(f"{name}_revenue"))
+        columns.append(func.sum(case((condition, revenue.c.sales), else_=0)).label(f"{name}_transactions"))
 
     first_day = min(window.date_from for window in windows.values())
     last_day = max(window.date_to for window in windows.values())
     query = (
         db.query(
-            Transaction.store_nbr.label("store_nbr"),
+            revenue.c.store_nbr,
             Branch.name.label("name"),
             Branch.is_active.label("is_active"),
             Branch.deleted_at.label("deleted_at"),
             *columns,
         )
-        .join(Branch, Branch.store_nbr == Transaction.store_nbr)
-        .filter(Transaction.date >= first_day, Transaction.date <= last_day)
+        .join(Branch, Branch.store_nbr == revenue.c.store_nbr)
+        .filter(revenue.c.date >= first_day, revenue.c.date <= last_day)
     )
     if store_nbr is not None:
-        query = query.filter(Transaction.store_nbr == store_nbr)
-    return query.group_by(Transaction.store_nbr, Branch.name, Branch.is_active, Branch.deleted_at).all()
+        query = query.filter(revenue.c.store_nbr == store_nbr)
+    return query.group_by(revenue.c.store_nbr, Branch.name, Branch.is_active, Branch.deleted_at).all()
 
 
 def top_products(db: Session, window: Window, limit: int, store_nbr: Optional[int] = None):
     """Barang dengan omzet terbesar di `window`. Baris: product_id, name, revenue, quantity."""
-    revenue = func.sum(TransactionItem.subtotal)
+    amount = func.sum(item_revenue.c.amount)
     query = (
         db.query(
             Product.id.label("product_id"),
             Product.name.label("name"),
-            revenue.label("revenue"),
-            func.sum(TransactionItem.quantity).label("quantity"),
+            amount.label("revenue"),
+            func.sum(item_revenue.c.quantity).label("quantity"),
         )
-        .select_from(TransactionItem)
-        .join(Transaction, TransactionItem.transaction_id == Transaction.id)
-        .join(Product, TransactionItem.product_id == Product.id)
-        .filter(_in_window(window))
+        .select_from(Product)
+        .join(item_revenue, item_revenue.c.product_id == Product.id)
+        .filter(_in_window(item_revenue, window))
     )
     if store_nbr is not None:
-        query = query.filter(Transaction.store_nbr == store_nbr)
+        query = query.filter(item_revenue.c.store_nbr == store_nbr)
     return (
         query.group_by(Product.id, Product.name)
-        .order_by(revenue.desc(), Product.name.asc(), Product.id.asc())
+        .having(amount > 0)
+        .order_by(amount.desc(), Product.name.asc(), Product.id.asc())
         .limit(limit)
         .all()
     )

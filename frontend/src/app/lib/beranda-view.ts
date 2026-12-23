@@ -544,7 +544,8 @@ function lastOpeningHour(branches: readonly BranchResponse[] | null, inScope: Se
 function buildHourly(beranda: DashboardBerandaResponse, branches: readonly BranchResponse[] | null): HourlyView {
   const { hourly } = beranda;
   const scaleMax = Math.max(0, ...hourly.buckets.map((b) => b.revenue), ...hourly.buckets.map((b) => b.yesterday_revenue));
-  const pct = (value: number) => (scaleMax > 0 ? round1((value / scaleMax) * 100) : 0);
+  // Refunds can push an hour below zero: no bar then.
+  const pct = (value: number) => (scaleMax > 0 ? round1((Math.max(0, value) / scaleMax) * 100) : 0);
 
   let peak: HourlyView["peak"] = null;
   for (const bucket of hourly.buckets) {

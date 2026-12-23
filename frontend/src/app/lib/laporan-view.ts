@@ -274,7 +274,8 @@ function monthCount(from: string, to: string): number {
   return (yearOf(to) - yearOf(from)) * 12 + (monthOf(to) - monthOf(from)) + 1;
 }
 
-const percentOf = (value: number, scale: number) => (scale > 0 ? (value / scale) * 100 : 0);
+/** Refunds can push a day below zero: no bar then. */
+const percentOf = (value: number, scale: number) => (scale > 0 ? (Math.max(0, value) / scale) * 100 : 0);
 
 /**
  * Bars from the server's series (every day, or every month for a year, the
@@ -447,7 +448,7 @@ export function buildBranchRows(branches: readonly SalesBranchRow[]): BranchRowV
     revenue: branch.current.revenue,
     transactions: branch.current.transactions,
     averageTicket: branch.current.average_ticket,
-    shareOfTop: top > 0 ? branch.current.revenue / top : 0,
+    shareOfTop: top > 0 ? Math.max(0, branch.current.revenue) / top : 0,
     delta: compareDelta(branch.current.revenue, branch.compare.revenue, branch.compare.transactions),
   }));
 }
