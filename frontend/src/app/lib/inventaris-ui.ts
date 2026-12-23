@@ -39,6 +39,7 @@ export const INVENTARIS = {
 
   /* ---------- Tabs (underline, with counts) ---------- */
   tabs: "flex gap-5.5 overflow-x-auto overflow-y-hidden shadow-[inset_0_-1px_0_var(--ritma-border-divider)] no-scrollbar",
+  tabList: "flex shrink-0 gap-5.5",
   tab:
     "pressable flex min-h-11 shrink-0 items-center gap-1.5 border-b-2 px-0.5 text-body whitespace-nowrap " +
     "border-transparent text-text-strong hover:text-text-primary",

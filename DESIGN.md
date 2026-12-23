@@ -189,7 +189,7 @@ Hasil audit dengan skill dashboard-design, disetujui 20 Des 2026.
 
 Papannya sudah disetujui. Bagian yang datanya belum ada tetap disembunyikan (SPEC 4.10).
 
-- **Panel barang di Inventaris:** ditambah saran restok. Layanan dibuka lewat tombol Layanan.
+- **Panel barang di Inventaris:** ditambah saran restok.
 - **Riwayat transaksi:** linimasa bayar → antrian → siap diambil di panel.
 - **Antrian:** papan per cabang dengan kolom Menunggu, Dikerjakan, dan Siap diambil. Tab Aktif, Lewat janji, Diambil, dan Semua. Yang lewat janji bertanda merah. Panel berisi linimasa, pekerjaan, total, orang, "Kabari lewat WA", dan "Tandai selesai".
 - **Promo:** daftar berjalan, terjadwal, dan selesai, dengan jumlah pemakaian dan total potongan. Formulir: persen atau nominal; barang, kategori, atau layanan; semua atau sebagian cabang; mulai dan selesai dalam WIB; dan pratinjau harga di kasir.

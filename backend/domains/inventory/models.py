@@ -27,6 +27,10 @@ class Product(AbstractBase):
     supplier = Column(String, nullable=True)
     is_active = Column(Boolean, default=True, nullable=False)
     image_url = Column(String, nullable=True)
+    # Layanan (SPEC 4.8): dijual tanpa stok, tingkat harganya di `service_price_tiers`.
+    is_service = Column(Boolean, nullable=False, default=False, server_default="false")
+    needs_waiting = Column(Boolean, nullable=False, default=False, server_default="false")
+    work_minutes = Column(Integer, nullable=True)             # Lama kerja bawaan, untuk perkiraan selesai
 
     inventory_entries = relationship("Inventory", back_populates="product", uselist=True)
 
