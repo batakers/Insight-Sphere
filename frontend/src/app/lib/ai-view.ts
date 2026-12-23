@@ -9,8 +9,6 @@ const DAY_MS = 86_400_000;
 const NOTABLE_CHANGE = 0.05;
 /** Selisih faktor yang masih disebut "seperti biasanya". */
 const SAME = 0.02;
-/** Server memakai 30 untuk "tidak ada libur dalam 30 hari". */
-const NO_HOLIDAY = 30;
 
 export const forecastKey = (item: Pick<Forecast, "family" | "store_nbr">) => `${item.family}:${item.store_nbr}`;
 
@@ -42,28 +40,26 @@ export function filterForecasts(
 }
 
 /** Kalimat satu faktor sebagai kunci i18n. `weekday`: 0 = Senin, namanya ditulis komponen. */
-export function driverText(driver: ForecastDriver): { key: string; params?: { count: number }; weekday?: number } {
+export function driverText(
+  driver: ForecastDriver,
+  horizon: number,
+): { key: string; params?: Record<string, number>; weekday?: number } {
   const now = driver.now ?? 0;
   switch (driver.factor) {
-    case "sales":
-    case "promo":
-    case "oil": {
+    case "sales": {
       const usual = driver.usual ?? now;
-      const difference = now - usual;
-      const direction = Math.abs(difference) <= Math.abs(usual) * SAME ? "same" : difference > 0 ? "up" : "down";
-      return { key: `ai.why.${driver.factor}_${direction}` };
+      const direction = Math.abs(now - usual) <= Math.abs(usual) * SAME ? "same" : now > usual ? "up" : "down";
+      return { key: `ai.why.sales_${direction}` };
     }
     case "holiday":
-      if (now === 0) return { key: "ai.why.holiday_today" };
-      if (now === 1) return { key: "ai.why.holiday_one" };
-      return now >= NO_HOLIDAY ? { key: "ai.why.holiday_none" } : { key: "ai.why.holiday_days", params: { count: now } };
+      if (now === 0) return { key: "ai.why.holiday_none", params: { days: horizon } };
+      if (now === 1) return { key: "ai.why.holiday_one", params: { days: horizon } };
+      return { key: "ai.why.holiday_many", params: { count: now, days: horizon } };
     case "payday":
       if (now === 0) return { key: "ai.why.payday_today" };
       return now === 1 ? { key: "ai.why.payday_one" } : { key: "ai.why.payday_days", params: { count: now } };
     case "weekday":
       return { key: "ai.why.weekday", weekday: now };
-    case "other":
-      return { key: "ai.why.other" };
   }
 }
 

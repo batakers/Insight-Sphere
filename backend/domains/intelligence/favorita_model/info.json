@@ -1,0 +1,43 @@
+{
+  "trained_at": "2026-12-23",
+  "trained_before": "2016-12-12",
+  "stores": 54,
+  "accuracy_all_stores": [
+    {
+      "horizon_days": 7,
+      "wape": 0.0883,
+      "mae": 44.84,
+      "bias": -0.0042,
+      "r2": 0.9829,
+      "usual_wape": 0.1069,
+      "forecasts": 369159
+    },
+    {
+      "horizon_days": 14,
+      "wape": 0.0796,
+      "mae": 40.18,
+      "bias": 0.003,
+      "r2": 0.9873,
+      "usual_wape": 0.0913,
+      "forecasts": 369159
+    },
+    {
+      "horizon_days": 21,
+      "wape": 0.0743,
+      "mae": 37.46,
+      "bias": 0.0019,
+      "r2": 0.989,
+      "usual_wape": 0.0835,
+      "forecasts": 369159
+    },
+    {
+      "horizon_days": 28,
+      "wape": 0.0704,
+      "mae": 35.39,
+      "bias": 0.0029,
+      "r2": 0.9904,
+      "usual_wape": 0.0792,
+      "forecasts": 369159
+    }
+  ]
+}

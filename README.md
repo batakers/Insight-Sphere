@@ -199,7 +199,14 @@ laptop: unduh "Store Sales - Time Series Forecasting" dari Kaggle, ekstrak ke
 python -m scripts.load_favorita store-sales-time-series-forecasting
 ```
 
-Tanpa data itu, langkah AI dilewati dan data demo tetap dibuat.
+Tanpa data itu, langkah AI dilewati dan data demo tetap dibuat. Modelnya sudah ada di repo; melatih ulang
+memakai data yang sama (`--device cuda` kalau ada GPU NVIDIA):
+
+```powershell
+python -m scripts.train_favorita store-sales-time-series-forecasting
+```
+
+Setelah dilatih ulang, ganti angka acuan `GOLDEN` di `tests/domains/test_ai_batch.py`.
 
 **5. Cek setelah deploy:**
 

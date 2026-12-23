@@ -7,24 +7,35 @@ Pengaruhnya dihitung dengan SHAP, dan jumlahnya selalu sama dengan selisih itu.
 import numpy as np
 import pandas as pd
 
-from domains.intelligence.feature_engineering import FEATURES, SERIES
+from domains.intelligence.feature_engineering import (
+    SALES_FEATURES, SERIES, WEEKDAY_FEATURES, holiday_features, model_features, payday_features,
+)
 from domains.intelligence.model_files import HorizonModel
 
-# Kolom fitur yang dibaca sebagai satu alasan. Kolom lain (toko, kota, kelompok barang) masuk "other".
-FACTORS = {
-    "sales": [name for name in FEATURES if name.startswith(("rolling_", "lag_"))],
-    "holiday": ["is_holiday_or_event", "days_to_next_holiday"],
-    "payday": ["days_since_payday", "is_month_end"],
-    "weekday": ["day_of_week", "is_weekend"],
-    "promo": ["onpromotion"],
-    "oil": ["oil_price"],
-}
-OTHER = "other"
-# Angka yang disebut di kalimat alasannya.
-SHOWN = {
-    "sales": "rolling_7d_sales", "holiday": "days_to_next_holiday", "payday": "days_since_payday",
-    "weekday": "day_of_week", "promo": "onpromotion", "oil": "oil_price",
-}
+
+def factors(horizon: int) -> dict[str, list[str]]:
+    """Kolom fitur yang dibaca sebagai satu alasan. `usual_sales` ikut penjualan."""
+    return {
+        "sales": ["usual_sales", *SALES_FEATURES], "holiday": holiday_features(horizon),
+        "payday": payday_features(horizon), "weekday": WEEKDAY_FEATURES,
+    }
+
+
+def shown(horizon: int) -> dict[str, str]:
+    """Angka yang disebut di kalimat alasannya."""
+    return {
+        "sales": "recent_sales", "holiday": f"holidays_next_{horizon}d", "payday": "days_since_payday",
+        "weekday": "day_of_week",
+    }
+
+
+def _log_parts(model: HorizonModel, features: pd.DataFrame) -> pd.DataFrame:
+    """Logaritma perkiraan, diurai per kolom. Kosong kalau 28 hari terakhir tidak terjual."""
+    parts = model.tree.predict(model.matrix(features), pred_contribs=True).astype("float64")
+    table = pd.DataFrame(parts, columns=[*model_features(model.horizon), "start"], index=features.index)
+    usual = features["usual_sales"].where(features["usual_sales"] > 0)
+    table.insert(0, "usual_sales", np.log(usual.astype("float64")))
+    return table.where(usual.notna(), np.nan)
 
 
 def explain(model: HorizonModel, rows: pd.DataFrame, before: pd.DataFrame) -> tuple[np.ndarray, pd.DataFrame]:
@@ -32,18 +43,16 @@ def explain(model: HorizonModel, rows: pd.DataFrame, before: pd.DataFrame) -> tu
     (perkiraan biasanya per hari, pengaruh setiap faktor per hari) untuk setiap baris `rows`.
     `before` berisi hari-hari sebelumnya dari deret yang sama.
     """
-    # Model ini bekerja dalam logaritma: jumlah pengaruh semua fitur adalah log perkiraannya.
-    parts = model.tree.predict(model.encode(rows[FEATURES]), pred_contribs=True).astype("float64")
-    parts_before = model.tree.predict(model.encode(before[FEATURES]), pred_contribs=True).astype("float64")
-    usual_parts = pd.DataFrame(parts_before).groupby([before[key].to_numpy() for key in SERIES]).mean()
-    usual_parts = usual_parts.reindex(pd.MultiIndex.from_frame(rows[SERIES])).to_numpy()
-    usual_parts = np.where(np.isnan(usual_parts), parts, usual_parts)  # deret baru: belum ada yang biasa
+    now = _log_parts(model, rows)
+    usual = _log_parts(model, before).groupby([before[key] for key in SERIES]).mean()
+    usual = usual.reindex(pd.MultiIndex.from_frame(rows[SERIES])).set_axis(rows.index)
+    usual = usual.fillna(now)  # deret baru: belum ada yang biasa
 
-    log_now, log_usual = parts.sum(axis=1), usual_parts.sum(axis=1)
-    usual, change = np.exp(log_usual), log_now - log_usual
+    log_now, log_usual = now.sum(axis=1).to_numpy(), usual.sum(axis=1).to_numpy()
+    expected, change = np.exp(log_usual), log_now - log_usual
     # Berapa jumlah terjual untuk satu satuan log; 0 kalau tidak ada selisih.
-    slope = np.divide(np.exp(log_now) - usual, change, out=np.zeros_like(change), where=np.abs(change) > 1e-9)
-    by_feature = pd.DataFrame((parts - usual_parts)[:, :-1] * slope[:, None], columns=FEATURES)
-    by_factor = pd.DataFrame({factor: by_feature[columns].sum(axis=1) for factor, columns in FACTORS.items()})
-    by_factor[OTHER] = by_feature.sum(axis=1) - by_factor.sum(axis=1)
-    return usual, by_factor
+    slope = np.divide(np.exp(log_now) - expected, change, out=np.zeros_like(change), where=np.abs(change) > 1e-9)
+    slope[now["usual_sales"].isna()] = 0
+    by_column = (now - usual).fillna(0).mul(slope, axis=0)
+    effects = pd.DataFrame({name: by_column[columns].sum(axis=1) for name, columns in factors(model.horizon).items()})
+    return np.where(usual["usual_sales"].isna(), 0, expected), effects

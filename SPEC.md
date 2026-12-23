@@ -94,8 +94,8 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 | Promo | Jalan | |
 | Antrian | Jalan | WhatsApp otomatis menunggu token Fonnte dari pemilik |
 | Saran restok | Jalan | |
-| Penjelasan AI | Jalan | Data Favorita asli di database demo (T6-02) |
-| MLOps | Jalan | Akurasi dari data Favorita asli (T6-02) |
+| Penjelasan AI | Jalan | Data Favorita di staging (T6-02) |
+| MLOps | Jalan | Batch di GitHub Actions belum pernah jalan (T6-02) |
 | Penjualan saat offline | Belum ada | API sinkronisasi ada, kasir belum memakainya (T7-01) |
 
 **Aturan status:** status hanya boleh berubah jadi "Jalan" di PR yang sama dengan kodenya, setelah fiturnya dicoba di aplikasi dan barisnya dicek di database.
@@ -216,6 +216,8 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 - Batch AI hanya mau jalan di database demo. Data Favorita berhenti di tahun 2017, jadi setiap hari diputar satu hari berikutnya dari masa yang tidak ikut melatih model, lalu tanggalnya digeser ke hari ini.
 - Data Kaggle dimuat sendiri oleh pemilik ke database demo dan tidak pernah masuk repo.
 - Hasil model harus tetap sama kalau versi XGBoost diganti. Angka acuannya dijaga test.
+- Model menebak berapa kali lipat penjualan nanti dibanding rata-rata 28 hari terakhir. Yang dibaca hanya pola penjualan itu dan kalender: libur nasional, gajian, dan hari.
+- Masa uji (12 Desember 2016 ke atas) tidak pernah dipakai untuk melatih atau memilih desain model. Desain dipilih dari masa sebelumnya.
 - Perkiraan AI hanya ada di halaman Penjelasan AI, untuk admin dan pemilik, dan selalu berlabel "Model demo · data Favorita". Perkiraan itu tidak pernah dipakai Saran restok atau laporan toko.
 - Alasan perkiraan = pengaruh setiap faktor dibanding perkiraan 28 hari sebelumnya, ditulis sebagai kalimat biasa. Jumlah semua pengaruh sama dengan selisihnya.
 - Setiap batch mencatat dirinya, juga kalau gagal: jam, pemicu, jumlah perkiraan, dan pesan galatnya. Kalau gagal, perkiraan sebelumnya tidak berubah. Riwayatnya tidak ikut dikosongkan saat data demo dikembalikan.
@@ -395,7 +397,7 @@ Daftar endpoint tidak ditulis di sini supaya tidak usang. Lihat `http://localhos
 | Aturan angka dan grafik dashboard dari audit skill dashboard-design (20 Des 2026), lihat DESIGN bagian 9 | Audit menemukan Bekasi Timur merah 58% karena hari yang baru setengah jalan dibandingkan dengan omzet sehari penuh, batang tertinggi di grafik per jam terpotong sama tinggi, dan semua nama hari memakai kalender 2025 |
 | Larangan lime di `colors.ts` serta larangan `font-extrabold` dan `font-mono` di aturan ESLint dicabut di R1, dan test `hardcode-*` yang terkait disesuaikan (20 Des 2026) | Keputusan pemilik project. Desain Ritma memakai lime sebagai aksen, Bricolage 800 untuk judul, dan Geist Mono untuk kode. Larangan lain tetap berlaku |
 | Penjelasan AI dan MLOps tidak tampil di menu sampai dibangun ulang di Tahap 6 (23 Des 2026) | Keputusan pemilik project, menggantikan keputusan 20 Des bahwa halaman mockup tetap tampil. Prediksi Stok diganti Saran restok |
-| Model demo memakai Tweedie saja, tanpa gabungan Huber dan kalibrasi (23 Des 2026) | Model Huber melompat-lompat untuk kelompok bervolume sedang: gabungannya meleset 143% di sana menurut catatan uji saat dilatih |
+| Model demo dilatih ulang (23 Des 2026) | Model lama belajar menebak rata-rata masa lalu, bukan masa depan, dan kalah dari rata-rata 4 minggu. Model baru menang di semua jangka: 7 hari meleset 8,8% banding 10,7% di 54 toko |
 | Folder `Design System/` dihapus; acuan tampilan adalah file token di `frontend/src/app/lib/` (18 Des 2026) | Token itulah yang dipakai aplikasi, sedangkan sebagian isi folder itu sudah tidak cocok dengan tampilan |
 | Dokumen dipisah: SPEC (tujuan dan aturan), TASKS (tugas kecil bernomor), DESIGN (tampilan); laporan kerja hanya di PR (22 Des 2026) | SPEC sudah 21.000 kata dan lebih dari setengahnya laporan kerja, jadi tugas berikutnya sulit dicari |
 | Izin sekali per tahap: setelah rencana satu tahap disetujui, commit, push, PR, dan merge setelah CI lulus berjalan tanpa bertanya lagi (22 Des 2026) | Menunggu izin per PR memperlambat pekerjaan. Tetap berhenti untuk penghapusan data, hak akses, uang, dan keputusan baru |

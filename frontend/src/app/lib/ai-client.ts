@@ -5,10 +5,13 @@ export const HORIZONS = [7, 14, 21, 28] as const;
 export type Horizon = (typeof HORIZONS)[number];
 
 export interface ForecastDriver {
-  factor: "sales" | "holiday" | "payday" | "weekday" | "promo" | "oil" | "other";
+  factor: "sales" | "holiday" | "payday" | "weekday";
   /** Added to the forecast per day, compared with the usual forecast. */
   effect: number;
-  /** The factor now and its average over the 28 days before; days for holiday and payday, 0 = Monday for weekday. */
+  /**
+   * The factor now and its average over the 28 days before: units a day, holidays within the horizon,
+   * days since payday, or the weekday (0 = Monday).
+   */
   now: number | null;
   usual: number | null;
 }

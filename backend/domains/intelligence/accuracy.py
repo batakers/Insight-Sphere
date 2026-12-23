@@ -6,10 +6,9 @@ import numpy as np
 import pandas as pd
 
 from domains.intelligence import model_files
-from domains.intelligence.feature_engineering import FEATURES, SERIES
+from domains.intelligence.feature_engineering import SERIES, USUAL_DAYS
 from domains.intelligence.schemas import HORIZONS
 
-USUAL_DAYS = 28
 
 
 def _scores(forecast: np.ndarray, sold: np.ndarray) -> dict[str, float]:
@@ -43,7 +42,7 @@ def measure(features: pd.DataFrame, first_day: pd.Timestamp, days: int) -> list[
         usual = (total[line, day] - total[line, day - USUAL_DAYS]) / USUAL_DAYS
         results.append({
             "horizon_days": horizon,
-            **_scores(model_files.load(horizon).predict(known[FEATURES]), sold),
+            **_scores(model_files.load(horizon).predict(known), sold),
             "usual_wape": _scores(usual, sold)["wape"],
             "forecasts": len(known),
         })

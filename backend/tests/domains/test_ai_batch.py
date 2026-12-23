@@ -4,23 +4,24 @@ from datetime import date, timedelta
 import pandas as pd
 import pytest
 
-from domains.dataset.models import HolidayEvent, OilPrice, SalesTransaction, Store
+from domains.dataset.models import HolidayEvent, SalesTransaction, Store
 from domains.intelligence import model_files, model_runner
-from domains.intelligence.feature_engineering import FEATURES, build_features
+from domains.intelligence.feature_engineering import NO_HOLIDAY, SALES_FEATURES, build_features
 from domains.intelligence.accuracy import measure
 from domains.intelligence.models import AIBatchRun, AIPredictionLog
+from domains.intelligence.schemas import HORIZONS
 from domains.settings import repository as settings_repo
-from scripts import ai_batch, load_favorita
+from scripts import ai_batch, load_favorita, train_favorita
 from tests.factories import add_branch, committing_session
 
 TODAY = date(2026, 12, 23)
-# Perkiraan per jangka waktu dari file asli yang disimpan XGBoost 3.2. Versi lain pernah
-# salah membaca nilai dasarnya tanpa pesan error, jadi angka ini harus tetap sama kalau versinya diganti.
+# Perkiraan per jangka waktu tepat setelah model dilatih (23 Desember 2026). Versi XGBoost lain pernah salah
+# membaca nilai dasar model lama tanpa pesan error. Ganti angka ini hanya setelah model dilatih ulang.
 GOLDEN = {
-    7: [1528.79, 1525.09],
-    14: [1439.42, 1431.03],
-    21: [1417.4, 1415.64],
-    28: [1401.5, 1400.89],
+    7: [994.757, 5.436, 0],
+    14: [1026.835, 6.588, 0],
+    21: [1001.211, 5.964, 0],
+    28: [1022.458, 6.35, 0],
 }
 
 
@@ -39,7 +40,6 @@ def _fill(db):
     db.flush()
     rows = [*_history(), *_history(family="BOOKS", sales=2.0), *_history(store_nbr=2, sales=300.0)]
     db.add_all(SalesTransaction(kaggle_id=number, **row) for number, row in enumerate(rows))
-    db.add_all([OilPrice(date=date(2016, 10, 10), dcoilwtico=48.0), OilPrice(date=date(2016, 12, 1), dcoilwtico=None)])
     db.add(HolidayEvent(
         date=date(2016, 12, 25), type="Holiday", locale="National", locale_name="Ecuador", description="Navidad",
     ))
@@ -50,37 +50,62 @@ def _fill(db):
 
 
 def test_the_saved_model_still_gives_the_numbers_it_gave_after_training():
-    row = {
-        "store_nbr": 1, "family": "BEVERAGES", "city": "Quito", "state": "Pichincha", "cluster": 13, "store_type": "D",
-        "rolling_7d_sales": 1500.0, "rolling_14d_sales": 1450.0, "rolling_30d_sales": 1400.0, "rolling_7d_std": 300.0,
-        "is_weekend": False, "days_since_payday": 6, "onpromotion": 12.0, "lag_1": 1600.0, "lag_2": 1500.0,
-        "lag_3": 1450.0, "lag_7": 1550.0, "lag_14": 1400.0, "lag_30": 1300.0, "day_of_week": 2, "is_month_end": False,
-        "is_holiday_or_event": False, "days_to_next_holiday": 4, "oil_price": 52.0,
+    row = {name: 1.0 for name in SALES_FEATURES} | {
+        "ratio_average_7d": 1.2, "ratio_lag_1": 1.4, "ratio_lag_7": 1.3, "ratio_spread_7d": 0.3, "day_of_week": 2,
+        "is_weekend": False, "is_month_end": False, "is_holiday": False, "days_to_next_holiday": 2,
+        "holidays_past_28d": 1, "days_since_payday": 6, "paydays_past_28d": 2, "usual_sales": 1000.0,
     }
-    rows = pd.DataFrame([row, {**row, "store_nbr": 999, "family": "TIDAK DIKENAL"}])[FEATURES]
+    for days in HORIZONS:
+        row |= {f"holidays_next_{days}d": days // 7, f"paydays_next_{days}d": days // 14}
+    rows = pd.DataFrame([
+        row, {**row, "usual_sales": 10.0, "ratio_average_7d": 0.5, "ratio_lag_1": 0.2}, {**row, "usual_sales": 0.0},
+    ])
     for horizon, expected in GOLDEN.items():
         assert model_files.load(horizon).predict(rows).tolist() == pytest.approx(expected, rel=1e-3)
 
 
-def test_sales_features_only_look_at_earlier_days():
+def test_features_know_earlier_sales_and_the_coming_calendar():
     sales = pd.DataFrame(_history(days=40, last=date(2016, 12, 31)))
     sales["sales"] = range(len(sales))  # baris pertama 0, jadi dianggap belum mulai dijual
     sales["date"] = pd.to_datetime(sales["date"])
-    stores = pd.DataFrame([{"store_nbr": 1, "city": "Quito", "state": "Pichincha", "cluster": 13, "store_type": "D"}])
-    oil = pd.DataFrame({"date": pd.to_datetime(["2016-12-01"]), "oil_price": [50.0]})
-    rows = build_features(sales, stores, oil, pd.Series(pd.to_datetime(["2016-12-24", "2016-12-30"])))
+    rows = build_features(sales, pd.Series(pd.to_datetime(["2016-12-24", "2016-12-25", "2016-12-30"])))
 
     assert len(rows) == len(sales) - 1
     last = rows.iloc[-1]
-    assert (last["sales"], last["lag_1"], last["lag_7"], last["rolling_7d_sales"]) == (38, 37, 31, 34)
+    # Terjual 38 hari ini; 28 hari sebelumnya 10 sampai 37, tujuh hari sebelumnya 31 sampai 37.
+    assert (last["sales"], last["usual_sales"], last["recent_sales"]) == (38, 23.5, 34)
+    assert last["ratio_lag_1"] == pytest.approx(37 / 23.5) and last["ratio_average_7d"] == pytest.approx(34 / 23.5)
     assert last["is_month_end"] and last["days_since_payday"] == 0
     by_day = rows.set_index("date")
-    assert by_day.loc["2016-12-15", "days_since_payday"] == 0
-    assert by_day.loc["2016-12-20", "days_since_payday"] == 5
-    assert by_day.loc["2016-12-20", "days_to_next_holiday"] == 4
-    assert by_day.loc["2016-12-30", "is_holiday_or_event"] and by_day.loc["2016-12-30", "days_to_next_holiday"] == 0
-    assert by_day.loc["2016-12-31", "days_to_next_holiday"] == 30  # tidak ada hari libur lagi
-    assert set(rows["oil_price"]) == {50.0}
+    day = by_day.loc["2016-12-20"]
+    assert (day["days_since_payday"], day["days_to_next_holiday"]) == (5, 4)
+    assert (day["holidays_next_7d"], day["holidays_next_14d"], day["holidays_past_28d"]) == (2, 3, 0)
+    assert (day["paydays_next_7d"], day["paydays_next_14d"], day["paydays_past_28d"]) == (0, 1, 2)
+    # Hari ini tidak ikut hitungan "berikutnya".
+    assert (by_day.loc["2016-12-30", "is_holiday"], by_day.loc["2016-12-30", "holidays_next_7d"]) == (True, 0)
+    assert by_day.loc["2016-12-31", "days_to_next_holiday"] == NO_HOLIDAY
+
+
+def test_training_target_is_the_average_of_the_days_after():
+    """Skrip lama memakai jendela yang melihat ke belakang, jadi modelnya belajar mengulang masa lalu."""
+    ahead = train_favorita.next_average(pd.Series(range(20), dtype="float64"), 7)
+
+    assert ahead[10] == sum(range(11, 18)) / 7
+    assert ahead[12] == sum(range(13, 20)) / 7
+    assert ahead[13:].isna().all()  # belum genap 7 hari
+
+
+def test_training_never_sees_the_test_period(monkeypatch):
+    monkeypatch.setattr(train_favorita, "ROUNDS", 5)
+    sales = pd.DataFrame(_history(days=200, last=date(2017, 2, 1)))
+    sales["date"] = pd.to_datetime(sales["date"])
+    sales["sales"] = 100.0 + sales["date"].dt.dayofyear % 13
+    changed = sales.assign(sales=sales["sales"].where(sales["date"] < pd.Timestamp(model_runner.REPLAY_FROM), 9999))
+    no_holidays = pd.Series([], dtype="datetime64[ns]")
+
+    models = [train_favorita.fit(build_features(data, no_holidays), 7, "cpu") for data in (sales, changed)]
+
+    assert models[0].tree.get_dump() == models[1].tree.get_dump()
 
 
 def test_replayed_days_were_not_used_for_training_and_keep_the_weekday():
@@ -116,12 +141,22 @@ def test_reasons_add_up_to_the_difference_from_the_usual_forecast(db_session):
 
     for row in db_session.query(AIPredictionLog):
         effects = sum(driver["effect"] for driver in row.details["drivers"])
-        difference = row.predicted_value - row.details["usual"]
-        assert effects == pytest.approx(difference, abs=0.02 + row.predicted_value * 1e-3)
-        assert [driver["factor"] for driver in row.details["drivers"]][-1] == "other"
-        shown = {driver["factor"]: (driver["now"], driver["usual"]) for driver in row.details["drivers"]}
-        assert shown["holiday"][0] == 4 and shown["weekday"][0] == 2 and shown["payday"][0] == 6
-        assert shown["sales"][0] == shown["sales"][1]  # penjualannya rata
+        assert effects == pytest.approx(row.predicted_value - row.details["usual"], abs=0.01)
+        now = {driver["factor"]: driver["now"] for driver in row.details["drivers"]}
+        assert (now["holiday"], now["weekday"], now["payday"]) == (1, 2, 6)
+        assert now["sales"] == pytest.approx(next(d["usual"] for d in row.details["drivers"] if d["factor"] == "sales"))
+
+
+def test_a_group_that_stopped_selling_is_forecast_at_zero(db_session):
+    _fill(db_session)
+    db_session.query(SalesTransaction).filter(
+        SalesTransaction.family == "BOOKS", SalesTransaction.date > date(2016, 11, 15)
+    ).update({"sales": 0.0})
+    model_runner.run_batch(db_session, TODAY)
+
+    row = db_session.query(AIPredictionLog).filter_by(family="BOOKS", horizon_days=7).one()
+    assert row.predicted_value == 0
+    assert all(driver["effect"] == 0 for driver in row.details["drivers"])
 
 
 def test_a_jump_in_sales_is_named_as_the_reason(db_session):
@@ -206,8 +241,6 @@ def csv_folder(tmp_path):
     pd.DataFrame(
         [{"store_nbr": n, "city": "Quito", "state": "Pichincha", "type": "D", "cluster": 13} for n in (1, 2, 3, 9)]
     ).to_csv(tmp_path / "stores.csv", index=False)
-    oil = pd.DataFrame({"date": ["2016-12-01", "2016-12-02"], "dcoilwtico": [50.1, None]})
-    oil.to_csv(tmp_path / "oil.csv", index=False)
     pd.DataFrame([{
         "date": "2016-12-25", "type": "Holiday", "locale": "National", "locale_name": "Ecuador",
         "description": "Navidad", "transferred": False,
@@ -236,7 +269,6 @@ def test_loader_takes_only_what_the_demo_needs_and_can_run_again(csv_folder, mon
             assert {row.store_nbr for row in sold} == {1}
             assert min(row.date for row in sold) == load_favorita.FIRST_DAY
             assert db.query(Store).count() == 4
-            assert {row.dcoilwtico for row in db.query(OilPrice)} == {50.1, None}
             assert db.query(HolidayEvent).count() == 1
 
         assert load_favorita.main([str(csv_folder / "kosong")]) == 1
