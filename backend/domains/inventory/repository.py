@@ -8,9 +8,11 @@ from typing import Optional
 from uuid import UUID
 from datetime import datetime
 
+from core.base_model import get_utc_now
 from domains.branches.models import Branch
 from domains.identity.models import User
 from domains.inventory.models import Product, Inventory, StockMovement
+from domains.observability.models import DeadLetterQueue, ETLJobLog
 
 
 def _coerce_uuid(value: str | UUID) -> Optional[UUID]:
@@ -98,6 +100,50 @@ def find_category(db: Session, category: str):
         .group_by(Product.category, Product.family)
         .order_by(func.count(Product.id).desc(), Product.category, Product.family)
         .first()
+    )
+
+
+def known_categories(db: Session) -> dict[str, tuple[str, str]]:
+    """Setiap kategori (huruf kecil) dengan ejaan dan family yang paling banyak dipakai, seperti `find_category`."""
+    rows = (
+        db.query(Product.category, Product.family)
+        .group_by(Product.category, Product.family)
+        .order_by(func.count(Product.id).desc(), Product.category, Product.family)
+    )
+    found: dict[str, tuple[str, str]] = {}
+    for row in rows:
+        found.setdefault(row.category.lower(), (row.category, row.family))
+    return found
+
+
+def list_used_skus(db: Session, skus: set[str]) -> set[str]:
+    """SKU (huruf kecil) yang sudah dipakai, termasuk oleh barang yang dihapus."""
+    return {row.sku.lower() for row in db.query(Product.sku).filter(func.lower(Product.sku).in_(skus))}
+
+
+def list_barcode_holders(db: Session, barcodes: set[str]) -> dict[str, str]:
+    """Barcode (huruf kecil) yang sudah dipakai, dengan nama barangnya."""
+    rows = db.query(Product.barcode, Product.name).filter(
+        func.lower(Product.barcode).in_(barcodes), Product.deleted_at.is_(None)
+    )
+    return {row.barcode.lower(): row.name for row in rows}
+
+
+def add_import_job(db: Session, *, job_id: UUID, job_name: str, started: datetime, processed: int, failed: list[dict]):
+    """Catatan satu impor dan baris yang gagal. Pemanggil yang commit."""
+    db.add(ETLJobLog(
+        id=job_id, job_name=job_name, start_time=started, end_time=get_utc_now(),
+        records_processed=processed, records_failed=len(failed), status="success",
+    ))
+    db.add_all(DeadLetterQueue(job_id=job_id, **letter) for letter in failed)
+
+
+def list_failed_import_rows(db: Session, job_id: UUID, job_name: str) -> list[DeadLetterQueue]:
+    return (
+        db.query(DeadLetterQueue)
+        .join(ETLJobLog, DeadLetterQueue.job_id == ETLJobLog.id)
+        .filter(ETLJobLog.id == job_id, ETLJobLog.job_name == job_name)
+        .all()
     )
 
 

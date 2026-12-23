@@ -71,21 +71,41 @@ def _check_first_stock(db: Session, stocks: list[StockStart], product_id: Option
         raise StockExistsError(f"Product already has stock at: {sorted(taken)}.", store_nbrs=sorted(taken))
 
 
-def _add_first_stock(db: Session, product: Product, stocks: list[StockStart], performed_by: UUID) -> None:
-    """Baris stok baru per cabang; jumlah di atas 0 dicatat sebagai barang masuk (SPEC 4.6). Pemanggil yang commit."""
-    for stock in stocks:
-        row = inv_repo.create_inventory(
+def new_stock_row(db: Session, product_id: UUID, stock: StockStart) -> Inventory:
+    """Baris stok baru di satu cabang. Pemanggil yang commit."""
+    return inv_repo.create_inventory(
+        db,
+        {
+            "id": uuid4(),
+            "product_id": product_id,
+            "store_nbr": stock.store_nbr,
+            "current_stock": stock.quantity,
+            "min_stock": stock.min_stock,
+            "reorder_point": stock.reorder_point,
+            "last_restock_date": clock.today_wib() if stock.quantity else None,
+        },
+    )
+
+
+def record_first_stock(db: Session, row: Inventory, performed_by: UUID) -> None:
+    """Stok awal di atas 0 dicatat sebagai barang masuk (SPEC 4.6). Pemanggil yang commit."""
+    if row.current_stock:
+        inv_repo.create_movement(
             db,
-            {
-                "id": uuid4(),
-                "product_id": product.id,
-                "store_nbr": stock.store_nbr,
-                "current_stock": stock.quantity,
-                "min_stock": stock.min_stock,
-                "reorder_point": stock.reorder_point,
-                "last_restock_date": clock.today_wib() if stock.quantity else None,
-            },
+            inventory_id=row.id,
+            movement_type="IN",
+            quantity=row.current_stock,
+            stock_after=row.current_stock,
+            reason=FIRST_STOCK_REASON,
+            source="staff",
+            performed_by=performed_by,
         )
+
+
+def _add_first_stock(db: Session, product: Product, stocks: list[StockStart], performed_by: UUID) -> None:
+    """Baris stok baru per cabang beserta catatannya. Pemanggil yang commit."""
+    for stock in stocks:
+        row = new_stock_row(db, product.id, stock)
         try:
             db.flush()
         except IntegrityError as error:
@@ -93,17 +113,7 @@ def _add_first_stock(db: Session, product: Product, stocks: list[StockStart], pe
             raise StockExistsError(
                 f"Product already has stock at: [{stock.store_nbr}].", store_nbrs=[stock.store_nbr]
             ) from error
-        if stock.quantity:
-            inv_repo.create_movement(
-                db,
-                inventory_id=row.id,
-                movement_type="IN",
-                quantity=stock.quantity,
-                stock_after=stock.quantity,
-                reason=FIRST_STOCK_REASON,
-                source="staff",
-                performed_by=performed_by,
-            )
+        record_first_stock(db, row, performed_by)
 
 
 def _settle_category(db: Session, values: dict) -> None:

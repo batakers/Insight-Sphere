@@ -120,6 +120,29 @@ class ProductResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class ImportProblem(BaseModel):
+    column: str = Field(description="Judul kolom di berkas")
+    code: Literal["required", "invalid", "below_min", "repeated", "taken"]
+    detail: Optional[str] = Field(description="Nomor baris yang sama, atau nama barang yang memakai barcode-nya")
+
+
+class ImportedRow(BaseModel):
+    row: int = Field(description="Nomor baris di Excel")
+    sku: Optional[str]
+    name: Optional[str]
+    price: Optional[float] = Field(description="Hanya untuk baris baru")
+    stock: Optional[int] = Field(description="Jumlah stok awal semua cabang; hanya untuk baris baru")
+    status: Literal["new", "exists", "error"]
+    problems: list[ImportProblem]
+
+
+class ProductImportResponse(BaseModel):
+    job_id: Optional[UUID] = Field(description="Ada setelah disimpan; dipakai untuk mengunduh baris yang gagal")
+    saved: int
+    unknown_columns: list[str] = Field(description="Judul kolom yang tidak dikenal, jadi isinya tidak ikut")
+    rows: list[ImportedRow]
+
+
 # ========================
 # INVENTORY SCHEMAS
 # ========================

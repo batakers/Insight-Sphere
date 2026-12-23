@@ -29,6 +29,10 @@ export const OPNAME = {
   rowError: "m-0 w-full text-right text-caption text-danger-text",
   empty: "m-0 px-2 py-4 text-body text-text-secondary",
 
+  /** A button that is the label of a hidden file field: the field gets the focus, the label shows it. */
+  filePicker:
+    "cursor-pointer has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus-ring",
+
   /** Stays in reach while a long sheet scrolls; the negative offset eats the page's own bottom padding (Layout). */
   bar:
     "sticky -bottom-6 z-10 flex flex-wrap items-center gap-2 rounded-3xl border border-border-panel bg-bg-panel px-4 py-3 " +
