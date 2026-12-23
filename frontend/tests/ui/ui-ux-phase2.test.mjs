@@ -19,7 +19,8 @@ test("Phase 2 removes hardcoded aria-label strings from audited app components",
     "src/app/components/pages/MLOpsDashboardPage.tsx",
     "src/app/components/pages/PengaturanPage.tsx",
     "src/app/components/pages/TransactionHistoryPage.tsx",
-    "src/app/components/pages/XAIPage.tsx",
+    "src/app/components/pages/PenjelasanAiPage.tsx",
+    "src/app/components/ai/ForecastDetail.tsx",
   ];
 
   const offenders = auditedFiles.flatMap((file) => {
@@ -39,14 +40,16 @@ test("Phase 2 localizes SkipLink text through i18n", () => {
 });
 
 test("Phase 2 status indicators include a non-color visual cue", () => {
-  const xaiPage = read("src/app/components/pages/XAIPage.tsx");
+  // Penjelasan AI: an arrow and a sign, not only a colour.
+  const forecastRows = read("src/app/components/ai/ForecastRows.tsx");
   // R7: the fake restock table (and its status config) left Laporan. Its
   // status marks are now the deltas: an arrow plus "naik/turun" for screen
   // readers, never color alone.
   const laporanDelta = read("src/app/components/laporan/DeltaChip.tsx");
   const mlopsPage = read("src/app/components/pages/MLOpsDashboardPage.tsx");
 
-  assert.match(xaiPage, /getStatusIcon/);
+  assert.match(forecastRows, /ArrowUpRight/);
+  assert.match(forecastRows, /formatChange/);
   assert.match(laporanDelta, /↘/);
   assert.match(laporanDelta, /sr-only/);
   assert.match(mlopsPage, /MODEL_STATUS_CONFIG/);

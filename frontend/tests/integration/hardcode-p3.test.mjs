@@ -8,8 +8,8 @@ const root = fileURLToPath(new URL("../..", import.meta.url));
 const read = (path) => readFileSync(join(root, path), "utf8");
 
 const p3Files = [
-  "src/app/components/XAIComponents.tsx",
-  "src/app/components/WhatIfSimulator.tsx",
+  "src/app/components/ai/ForecastRows.tsx",
+  "src/app/components/ai/ForecastDetail.tsx",
   "src/app/components/pos/PaymentModal.tsx",
   "src/app/components/NotificationCenter.tsx",
 ];
@@ -22,24 +22,6 @@ test("P3 removes arbitrary radius classes from audited components", () => {
   });
 
   assert.deepEqual(offenders, []);
-});
-
-test("P3 replaces arbitrary glow shadows with elevation tokens", () => {
-  const whatIfSimulator = read("src/app/components/WhatIfSimulator.tsx");
-
-  assert.doesNotMatch(whatIfSimulator, /\bshadow-\[[^\]]+\]/);
-  assert.match(whatIfSimulator, /E\.glowPrimary/);
-  assert.match(whatIfSimulator, /E\.glowDestructive/);
-  assert.match(whatIfSimulator, /E\.glowSuccess/);
-});
-
-test("P3 removes one-off XAI layout tweaks covered by tokens", () => {
-  const xaiComponents = read("src/app/components/XAIComponents.tsx");
-
-  assert.doesNotMatch(xaiComponents, /max-w-\[200px\]/);
-  assert.doesNotMatch(xaiComponents, /translate-y-\[-2px\]/);
-  assert.match(xaiComponents, /max-w-48/);
-  assert.match(xaiComponents, /hover:-translate-y-0\.5/);
 });
 
 test("P3 removes raw receipt colors from the payment modal", () => {

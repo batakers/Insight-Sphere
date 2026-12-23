@@ -724,15 +724,11 @@ def _train_evaluate_horizon(
     )
 
     if save_artifacts:
+        # Aplikasi hanya memakai model Tweedie. Model Huber tidak stabil untuk kelompok bervolume sedang.
         HorizonModel(
-            trees={
-                "huber": model_huber.get_booster(),
-                "tweedie": model_tweedie.get_booster(),
-                "quantile_p85": model_quantile.get_booster(),
-            },
+            tree=model_tweedie.get_booster(),
             categories=_category_tables(encoder),
             unknown=float(encoder._mean),
-            curve=(calibrator.X_thresholds_.tolist(), calibrator.y_thresholds_.tolist()),
         ).save(horizon, Path(ARTIFACTS_DIR))
 
     return {
@@ -751,6 +747,7 @@ def _train_evaluate_horizon(
         "training_seconds": train_seconds,
         "target_diagnostics_test": _target_diagnostics(y_test),
         "raw_ensemble": raw_metrics,
+        "tweedie": _as_metric_dict(y_test, test_tweedie),
         "calibrated_ensemble": calibrated_metrics,
         "calibration_audit": _calibration_audit(
             calibrator,

@@ -1,35 +1,47 @@
 """
 Intelligence Router — HTTP Endpoint Layer.
-Endpoint untuk prediksi AI dan metrik model.
+Endpoint untuk perkiraan AI demo dan metrik model.
 """
-from fastapi import APIRouter, Depends, Query
-from sqlalchemy.orm import Session
+from enum import IntEnum
 from typing import List, Optional
-from datetime import date
+
+from fastapi import APIRouter, Depends, Query, Response
+from sqlalchemy.orm import Session
 
 from core.database import get_db
-from core.security import get_current_user_payload, resolve_store_scope
-from domains.intelligence.schemas import AIPredictionLogResponse, AIModelMetricResponse
+from core.security import get_current_user_payload, require_roles, resolve_store_scope
+from domains.identity.constants import ADMIN_OWNER_ROLES
 from domains.intelligence import service as intel_service
+from domains.intelligence.schemas import HORIZONS, AIModelMetricResponse, ForecastList
 
 router = APIRouter()
+Horizon = IntEnum("Horizon", {f"DAYS_{days}": days for days in HORIZONS})
 
 
-@router.get("/predictions", response_model=List[AIPredictionLogResponse])
-def get_analytics_predictions(
-    store_nbr: Optional[int] = Query(None, description="Filter predictions by specific store_nbr"),
-    predicted_for_date: Optional[date] = Query(None, description="Filter for a specific date"),
-    limit: int = Query(100, ge=1, le=1000, description="Batas pengembalian maksimum"),
-    offset: int = Query(0, ge=0, description="Pagination offset"),
+@router.get("/forecasts", response_model=ForecastList)
+def list_forecasts(
+    horizon_days: Horizon = Query(Horizon(HORIZONS[0]), description="Jangka waktu perkiraan, dalam hari"),
+    store_nbr: Optional[int] = Query(None, description="Satu cabang; kosong berarti semua"),
     db: Session = Depends(get_db),
-    payload: dict = Depends(get_current_user_payload),
+    _payload: dict = Depends(require_roles(ADMIN_OWNER_ROLES)),
 ):
-    """
-    Menarik tabel prediksi "Rekomendasi Stok Cerdas" beserta Reasoning AI Text.
-    Wajib login. Role cabang hanya tokonya sendiri (lihat `resolve_store_scope`).
-    """
-    store_nbr = resolve_store_scope(store_nbr, payload)
-    return intel_service.get_predictions(db, store_nbr, predicted_for_date, limit, offset)
+    """Perkiraan penjualan dari model demo (data Favorita) beserta alasannya. Admin dan pemilik saja."""
+    return intel_service.list_forecasts(db, horizon_days.value, store_nbr)
+
+
+@router.get("/forecasts/file", response_class=Response)
+def download_forecasts(
+    horizon_days: Horizon = Query(Horizon(HORIZONS[0])),
+    store_nbr: Optional[int] = Query(None),
+    db: Session = Depends(get_db),
+    _payload: dict = Depends(require_roles(ADMIN_OWNER_ROLES)),
+):
+    """Perkiraan yang sama sebagai Excel."""
+    return Response(
+        intel_service.forecast_file(db, horizon_days.value, store_nbr),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="perkiraan-demo-{horizon_days.value}-hari.xlsx"'},
+    )
 
 
 @router.get("/metrics", response_model=List[AIModelMetricResponse])

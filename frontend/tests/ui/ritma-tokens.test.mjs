@@ -267,14 +267,6 @@ test("R1 board color pairs pass WCAG contrast in light and dark", () => {
   assert.deepEqual(failures, []);
 });
 
-test("R1 WhatIfSimulator risk icon uses the danger pair, not white on danger", () => {
-  const simulator = read("src/app/components/WhatIfSimulator.tsx");
-  assert.doesNotMatch(simulator, /bg-destructive text-white/);
-  assert.match(simulator, /bg-destructive text-danger-bg/);
-  // White on dark-mode danger.text (#FF8E92) is only 2.2 : 1.
-  assert.ok(contrast("#FFFFFF", COLOR_TOKENS["danger.text"].dark) < 3);
-});
-
 test("R1 base styles use bg.page, text.primary, and focus.ring", () => {
   const globals = read("app/globals.css");
   assert.match(globals, /bg-bg-page/);

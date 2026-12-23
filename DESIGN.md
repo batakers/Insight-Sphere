@@ -157,6 +157,7 @@ Hasil audit dengan skill dashboard-design, disetujui 20 Des 2026.
 - Panel ada di kanan mulai 1280 px. Di bawahnya menjadi lembar: dari kanan di tablet, dari bawah atau layar penuh di HP. Kotak konfirmasi di dalam lembar harus langsung terlihat utuh.
 - Status stok: habis merah, kritis kuning, pesan ulang abu. Habis dan kritis juga ditandai ▾, dan habis diberi lingkaran garis.
 - Baris yang bisa dipilih memakai kotak centang di kiri. Jumlah pilihan dan tombolnya ada di satu bilah yang menempel di bawah daftar, dan hanya tampil kalau ada yang dipilih.
+- Halaman yang memakai data contoh memberi label kuning di kepala halaman dan di panelnya, ditambah satu kalimat tentang asal datanya. Di grafik, batang perkiraan berwarna lime dan batang yang sudah terjadi abu.
 - Kartu lime di Beranda berisi saran restok yang paling mendesak. Kartu itu hanya tampil kalau ada barang yang habis dalam 7 hari.
 - Halaman data harian menampilkan satu hari (WIB), bawaan hari ini, dengan pilihan tanggal dan tombol "Hari ini".
 - Kalau batas pengambilan data tercapai, halaman menulis bahwa daftarnya belum lengkap dan tidak menampilkan jumlah yang kurang.
@@ -185,12 +186,11 @@ Hasil audit dengan skill dashboard-design, disetujui 20 Des 2026.
 - Ukuran huruf memakai kelas `text-display-lg`, `text-body`, `text-caption`, dan seterusnya. Judul halaman memakai `T.pageTitle`.
 - Kode baru memakai `C.ink`, `C.lime`, `C.danger`, dan `RITMA`. Bayangan hanya `shadow-e1`, `shadow-e2`, dan `shadow-e3`.
 - Token lama hanya untuk halaman yang belum didesain ulang; jangan dipakai di komponen Ritma: `buttons.ts`, `forms.ts`, `data.ts` (`TABLE`, `BADGE`), `containers.ts`, `feedback.ts`, `TABS` di `nav.ts`, tooltip di `charts.ts`, dan cincin fokus di `a11y.ts`.
-- Halaman yang masih memakai desain lama: Penjelasan AI dan MLOps. Keduanya tidak ada di menu sampai Tahap 6.
+- Halaman yang masih memakai desain lama: MLOps. Halaman itu tidak ada di menu sampai Tahap 6 selesai.
 
 ## 14. Layar yang sudah didesain tetapi belum dibangun
 
 Papannya sudah disetujui. Bagian yang datanya belum ada tetap disembunyikan (SPEC 4.10).
 
-- **Penjelasan AI:** perkiraan 7 hari per kelompok barang dan cabang. Panel berisi faktor pendorong dengan nama yang mudah dibaca, pembagian ke barang, dan perbandingan dengan saran restok toko. Label "Model demo · data Favorita" selalu tampil. Tanpa What-If, tab Bandingkan, dan Global.
 - **MLOps (admin):** akurasi per jangka (WAPE, R², MAE, bias), daftar batch malam dengan status dan pemicu, dan panel langkah batch, versi model, serta progres data toko. Tanpa tombol promote dan rollback.
 - **Pengaturan:** tab Notifikasi, AI, dan Hak akses.

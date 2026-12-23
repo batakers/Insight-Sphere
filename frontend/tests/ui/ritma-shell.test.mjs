@@ -82,7 +82,7 @@ test("R2 reads the role rules of routes.tsx unchanged", () => {
 });
 
 // Sudah ada route-nya, tetapi baru masuk menu lagi di Tahap 6 (keputusan pemilik, 23 Des 2026).
-const HIDDEN_UNTIL_STAGE_6 = ["xai", "mlops"];
+const HIDDEN_UNTIL_STAGE_6 = ["mlops"];
 // Opened from their parent page.
 const SUB_PAGES = ["product_import", "services", "stock_count"];
 
@@ -93,7 +93,7 @@ test("R2 menu groups follow SPEC 4.11 and cover every route except the AI pages 
       ["home", ["dashboard"]],
       ["sales", ["kasir", "transactions", "cash_management", "queue", "promo"]],
       ["stock", ["inventory", "stock_movement", "restock"]],
-      ["reports", ["reports"]],
+      ["reports", ["reports", "xai"]],
       ["settings", ["user_management", "branches", "settings"]],
     ],
   );
@@ -114,7 +114,7 @@ test("R2 owner sees every menu page except Pengguna", () => {
     ["home", ["dashboard"]],
     ["sales", ["kasir", "transactions", "cash_management", "queue", "promo"]],
     ["stock", ["inventory", "stock_movement", "restock"]],
-    ["reports", ["reports"]],
+    ["reports", ["reports", "xai"]],
     ["settings", ["branches", "settings"]],
   ]);
 });
@@ -124,7 +124,7 @@ test("R2 admin sees every menu page, including Pengguna", () => {
     ["home", ["dashboard"]],
     ["sales", ["kasir", "transactions", "cash_management", "queue", "promo"]],
     ["stock", ["inventory", "stock_movement", "restock"]],
-    ["reports", ["reports"]],
+    ["reports", ["reports", "xai"]],
     ["settings", ["user_management", "branches", "settings"]],
   ]);
 });

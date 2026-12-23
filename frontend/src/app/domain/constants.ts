@@ -61,17 +61,5 @@ export const INVENTORY_STOCK_STATUS = {
 export type InventoryStockStatus =
   (typeof INVENTORY_STOCK_STATUS)[keyof typeof INVENTORY_STOCK_STATUS];
 
-export const WHAT_IF_SIMULATOR_RULES = {
-  defaultPromoDiscountPct: 10,
-  promoDiscount: {
-    minPct: 5,
-    maxPct: 50,
-    stepPct: 5,
-    demandLiftPerDiscountPct: 1.5,
-  },
-  weatherDemandMultiplier: 0.85,
-  competitorRestockDemandMultiplier: 0.8,
-} as const;
-
 /** Default page size untuk Transaction History list. */
 export const TRANSACTION_PAGE_SIZE = 5;

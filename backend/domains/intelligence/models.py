@@ -2,7 +2,9 @@
 Domain Intelligence — MLOps & AI Models.
 Tabel-tabel pendukung pipeline Machine Learning.
 """
-from sqlalchemy import Column, Integer, String, Float, Boolean, Date, DateTime, ForeignKey, Index, UniqueConstraint
+from sqlalchemy import (
+    JSON, Boolean, Column, Date, DateTime, Float, ForeignKey, Index, Integer, String, UniqueConstraint,
+)
 from sqlalchemy.dialects.postgresql import UUID
 from core.base_model import AbstractBase, get_utc_now
 
@@ -77,6 +79,8 @@ class AIPredictionLog(AbstractBase):
     safety_stock_source = Column(String, nullable=True)
     reasoning_text = Column(String, nullable=False)
     model_version = Column(String, nullable=True)
+    # Riwayat dan alasannya, dalam bentuk `schemas.ForecastDetails`.
+    details = Column(JSON(none_as_null=True), nullable=True)
     
     # Multi-Horizon + Per-Item Disaggregation
     horizon_days = Column(Integer, nullable=True, index=True)       # 7, 14, 21, 28

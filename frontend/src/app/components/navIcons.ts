@@ -14,6 +14,7 @@ import {
   Users,
   type LucideIcon,
   PackagePlus,
+  Lightbulb,
 } from "lucide-react";
 
 /**
@@ -31,6 +32,7 @@ export const NAV_ICONS: Record<string, LucideIcon> = {
   restock: PackagePlus,
   stock_movement: ArrowLeftRight,
   reports: ChartColumn,
+  xai: Lightbulb,
   branches: Store,
   user_management: Users,
   settings: SlidersHorizontal,

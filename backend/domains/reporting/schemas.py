@@ -5,7 +5,7 @@ from datetime import date, datetime, time
 from typing import List, Literal, Optional
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from domains.dashboard.schemas import BerandaAsOf
 from domains.reporting.models import ExportType, ExportFormat, ExportPeriod
@@ -28,6 +28,13 @@ class ExportRequest(BaseModel):
         description="Filter cabang. Owner/admin boleh None (semua cabang). "
                     "Cashier/inventory_manager: kosong = tokonya sendiri, toko lain 403.",
     )
+
+    @field_validator("export_type")
+    @classmethod
+    def _forecasts_have_their_own_file(cls, value: ExportType) -> ExportType:
+        if value == ExportType.PREDICTION:
+            raise ValueError("Forecasts are downloaded from /api/analytics/forecasts/file.")
+        return value
 
 
 # ============================================================

@@ -290,24 +290,12 @@ def test_profit_loss_expenses_follow_cash_session_branch(login_as, db_session):
     assert _column_total(response, "expenses") == 5000.0
 
 
-def test_prediction_export_leaves_out_branch_anomaly_rows(login_as, db_session):
-    from domains.intelligence.models import AIPredictionLog
+def test_forecasts_are_not_a_report_of_the_shop(login_as, db_session):
+    """Perkiraan AI memakai data Favorita, jadi tidak boleh diunduh sebagai laporan toko."""
+    client = login_as("admin")
 
-    add_branch(db_session, 1)
-    today = datetime.now(timezone.utc).date()
-    db_session.add_all([
-        AIPredictionLog(store_nbr=1, family="GROCERY I", predicted_for_date=today, prediction_type="stock_demand",
-                        predicted_value=12.0, reasoning_text="Prediksi"),
-        AIPredictionLog(store_nbr=1, predicted_for_date=today, prediction_type="branch_anomaly",
-                        predicted_value=-1.0, reasoning_text="ANOMALI"),
-    ])
-    db_session.commit()
-
-    response = _export(login_as("admin"), "PREDICTION", store_nbr=1)
-
-    assert response.status_code == 200, response.text
-    rows = list(csv.DictReader(io.StringIO(response.text)))
-    assert [row["family"] for row in rows] == ["GROCERY I"]
+    assert _export(client, "PREDICTION").status_code == 422
+    assert "PREDICTION" not in {template["export_type"] for template in client.get("/reporting/templates").json()}
 
 
 def test_export_file_name_uses_the_store_clock(admin_client, monkeypatch):

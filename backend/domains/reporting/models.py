@@ -22,7 +22,7 @@ from core.base_model import AbstractBase
 class ExportType(str, enum.Enum):
     """Jenis export yang didukung."""
     SALES = "SALES"
-    PREDICTION = "PREDICTION"
+    PREDICTION = "PREDICTION"  # hanya ada di riwayat lama; perkiraan AI diunduh dari halamannya sendiri
     PROFIT_LOSS = "PROFIT_LOSS"
     WASTAGE = "WASTAGE"
 

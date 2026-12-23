@@ -116,8 +116,8 @@ Sisa Tahap 1 (shift) ikut di bagian C, karena halaman Shift & kas baru benar set
 
 - [x] **T6-01** Saran restok sederhana dari penjualan toko sendiri (rumus di SPEC 4.7, dengan isian "isi per dus"), menggantikan halaman Prediksi Stok. Kartunya tampil di Beranda dan Inventaris.
 - [ ] **T6-02** Batch AI demo berjalan tiap malam di GitHub Actions, dan prediksi di staging terisi.
-- [ ] **T6-03** Tampilan prediksi menyebutkan bahwa model demo memakai data supermarket publik.
-- [ ] **T6-04** Penjelasan AI memakai data asli, dan nama faktor model ditulis sebagai kalimat biasa.
+- [x] **T6-03** Tampilan prediksi menyebutkan bahwa model demo memakai data supermarket publik.
+- [x] **T6-04** Penjelasan AI memakai data asli, dan nama faktor model ditulis sebagai kalimat biasa.
 - [ ] **T6-05** MLOps menampilkan status pelatihan yang sebenarnya. Backend menyimpan nama metrik huruf besar, halaman mencari huruf kecil.
 - [ ] **T6-07** Pembanding akurasi (WAPE) di MLOps, misalnya model sebelumnya (usulan).
 - [ ] **T6-08** Saran restok, Penjelasan AI, dan MLOps kembali tampil di menu dan pencarian Ctrl K.

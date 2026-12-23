@@ -25,7 +25,6 @@ from sqlalchemy.orm import Session
 
 from core import clock
 from domains.finance.models import PettyCashTransaction, CashSession
-from domains.intelligence.models import AIPredictionLog
 from domains.inventory.models import Inventory, Product, StockMovement
 from domains.inventory.service import get_stock_summary
 from domains.reporting import repository as reporting_repo
@@ -115,16 +114,6 @@ TEMPLATES = [
         "columns": [
             "type", "transaction_id", "date", "time", "store_nbr", "payment_method",
             "product_sku", "product_name", "quantity", "unit_price", "promo", "discount", "subtotal",
-        ],
-    },
-    {
-        "export_type": ExportType.PREDICTION,
-        "label": "Laporan Prediksi Stok",
-        "description": "Hasil forecast ML beserta nilai aktual & rekomendasi restock.",
-        "columns": [
-            "predicted_for_date", "store_nbr", "family", "horizon_days",
-            "predicted_value", "actual_value", "recommended_stock",
-            "model_version", "reasoning",
         ],
     },
     {
@@ -223,8 +212,6 @@ class ReportingService:
 
         if export_type == ExportType.SALES:
             df = self._build_sales_df(start, end, store_nbr)
-        elif export_type == ExportType.PREDICTION:
-            df = self._build_prediction_df(start, end, store_nbr)
         elif export_type == ExportType.PROFIT_LOSS:
             df = self._build_profit_loss_df(start, end, store_nbr)
         elif export_type == ExportType.WASTAGE:
@@ -318,35 +305,6 @@ class ReportingService:
         return pd.DataFrame([*sold.all(), *returned.all()], columns=[
             "type", "transaction_id", "date", "time", "store_nbr", "payment_method",
             "product_sku", "product_name", "quantity", "unit_price", "promo", "discount", "subtotal",
-        ])
-
-    def _build_prediction_df(
-        self, start: date, end: date, store_nbr: Optional[int]
-    ) -> pd.DataFrame:
-        """PREDICTION: AI forecast logs."""
-        q = self.db.query(
-            AIPredictionLog.predicted_for_date.label("predicted_for_date"),
-            AIPredictionLog.store_nbr.label("store_nbr"),
-            AIPredictionLog.family.label("family"),
-            AIPredictionLog.horizon_days.label("horizon_days"),
-            AIPredictionLog.predicted_value.label("predicted_value"),
-            AIPredictionLog.actual_value.label("actual_value"),
-            AIPredictionLog.recommended_stock.label("recommended_stock"),
-            AIPredictionLog.model_version.label("model_version"),
-            AIPredictionLog.reasoning_text.label("reasoning"),
-        ).filter(
-            AIPredictionLog.predicted_for_date >= start,
-            AIPredictionLog.predicted_for_date <= end,
-        )
-        # Skor anomali cabang bukan prediksi stok; jangan ikut di export prediksi.
-        q = q.filter(AIPredictionLog.prediction_type != "branch_anomaly")
-        if store_nbr is not None:
-            q = q.filter(AIPredictionLog.store_nbr == store_nbr)
-        rows = q.all()
-        return pd.DataFrame(rows, columns=[
-            "predicted_for_date", "store_nbr", "family", "horizon_days",
-            "predicted_value", "actual_value", "recommended_stock",
-            "model_version", "reasoning",
         ])
 
     def _build_profit_loss_df(
