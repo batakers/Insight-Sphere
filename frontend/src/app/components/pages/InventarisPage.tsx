@@ -9,6 +9,7 @@ import { INVENTORY_UNITS, ROLE_SETS, hasRole } from "@/app/domain/constants";
 import { useBarangSave } from "@/app/hooks/useBarangSave";
 import { useInventarisMatrix } from "@/app/hooks/useInventarisMatrix";
 import { useRecentMovements, type RecentMovementsState } from "@/app/hooks/usePergerakanData";
+import { useRestock } from "@/app/hooks/useRestock";
 import { useTranslation } from "@/app/i18n";
 import { openBranches } from "@/app/lib/barang-view";
 import { formatClock, wibMinutes } from "@/app/lib/beranda-view";
@@ -218,6 +219,7 @@ export function InventarisPage() {
   const slice = paginate(filtered, page);
   const emptyKind = view ? inventarisEmptyKind(view, activeFilter, filtered.length) : null;
   const selectedRow = view?.rows.find((row) => row.id === selectedId) ?? null;
+  const { advice } = useRestock(scopeStore, !demo && Boolean(user));
   const liveRecent = useRecentMovements(selectedRow?.id ?? null, access.storeScoped ? storeNbr : picked, !demo);
   const recent: RecentMovementsState =
     demo && selectedRow
@@ -241,6 +243,7 @@ export function InventarisPage() {
   const detail = {
     row: editing ? null : selectedRow,
     recent,
+    restock: advice?.items.filter((item) => item.product_id === selectedRow?.id) ?? [],
     savedNote,
     onEdit: canEdit ? () => openEditor(selectedRow) : undefined,
     onClose: () => selectProduct(null),

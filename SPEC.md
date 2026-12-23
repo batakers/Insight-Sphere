@@ -71,12 +71,12 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 | Login, 2FA, lupa PIN | Jalan | Email sungguhan belum dicoba (T7-04) |
 | Batas percobaan login | Jalan | Aturannya di 4.12 |
 | Profil | Jalan | Foto, waktu ganti PIN, persetujuan hari ini (K-05) |
-| Beranda | Jalan | Saran restok (T6-01) |
+| Beranda | Jalan | |
 | Kasir: tunai, QRIS, diskon, struk digital dan cetak | Jalan | |
 | Buka dan tutup shift | Jalan | |
 | Shift & kas | Jalan | |
 | Riwayat Transaksi | Jalan | |
-| Inventaris: daftar stok | Jalan | Saran restok di panel (T6-01) |
+| Inventaris: daftar stok | Jalan | |
 | Tambah dan ubah barang | Jalan | Foto barang belum bisa diunggah |
 | Pergerakan Stok, termasuk transfer | Jalan | |
 | Stock opname | Jalan | |
@@ -93,7 +93,7 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 | Layanan | Jalan | |
 | Promo | Jalan | |
 | Antrian | Jalan | WhatsApp otomatis menunggu token Fonnte dari pemilik |
-| Saran restok | Jalan | Unduh daftar belanja dan kirim dari cabang lain (T6-01) |
+| Saran restok | Jalan | |
 | Penjelasan AI, MLOps | Mockup | Tahap 6; tidak ada di menu sampai saat itu |
 | Penjualan saat offline | Belum ada | API sinkronisasi ada, kasir belum memakainya (T7-01) |
 
@@ -217,6 +217,8 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
   - Barang yang belum 4 minggu dijual dihitung dari hari sejak stok pertamanya, paling sedikit 7 hari.
   - Yang paling cepat habis tampil di atas. Layanan tidak ikut. Barang tanpa harga modal tetap disarankan, tetapi biayanya tidak ditulis Rp 0.
   - Dibuka admin, pemilik, dan manajer stok (cabangnya sendiri).
+  - Admin dan pemilik juga melihat cabang lain yang bisa mengirim. Yang boleh dikirim = stok cabang itu − penjualan 2 minggunya − stok minimumnya.
+  - Daftar belanja (Excel, urut supplier) hanya catatan untuk membeli. Mengunduhnya tidak mengubah stok; barang yang datang dicatat di Pergerakan stok.
 - Penjelasan ditulis sebagai kalimat yang bisa dibaca orang awam, bukan hanya angka.
 
 ### 4.8 Layanan dan antrian

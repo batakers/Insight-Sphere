@@ -11,12 +11,15 @@ interface RestokRowsProps {
   items: readonly RestockItem[];
   selectedKey: string | null;
   onSelect: (key: string) => void;
+  /** Keys of the items on the shopping list. */
+  chosen: ReadonlySet<string>;
+  onChoose: (keys: string[], chosen: boolean) => void;
   /** False while the page shows one branch. */
   showBranch: boolean;
 }
 
 /** Table from 768 px, one list row per item on phones; the most urgent first, in the order of the server. */
-export function RestokRows({ items, selectedKey, onSelect, showBranch }: RestokRowsProps) {
+export function RestokRows({ items, selectedKey, onSelect, chosen, onChoose, showBranch }: RestokRowsProps) {
   const { t } = useTranslation();
   const amount = (item: RestockItem) => `${formatNumber(item.quantity)} ${item.unit}`;
   const left = (item: RestockItem) => {
@@ -24,12 +27,33 @@ export function RestokRows({ items, selectedKey, onSelect, showBranch }: RestokR
     return t(key, params);
   };
 
+  const pageKeys = items.map(restokKey);
+  const wholePage = pageKeys.every((key) => chosen.has(key));
+  const choose = (item: RestockItem) => (
+    <input
+      type="checkbox"
+      checked={chosen.has(restokKey(item))}
+      onChange={(event) => onChoose([restokKey(item)], event.target.checked)}
+      aria-label={t("restok.choose", { name: item.name, branch: item.branch_name })}
+      className={RESTOK.checkbox}
+    />
+  );
+
   return (
     <>
       <div className={cn(RESTOK.scroller, "hidden md:block")}>
         <table className={RESTOK.table}>
           <thead>
             <tr>
+              <th scope="col" className={cn(RESTOK.th, RESTOK.choose)}>
+                <input
+                  type="checkbox"
+                  checked={wholePage}
+                  onChange={(event) => onChoose(pageKeys, event.target.checked)}
+                  aria-label={t("restok.choose_page")}
+                  className={RESTOK.checkbox}
+                />
+              </th>
               <th scope="col" className={RESTOK.th}>{t("restok.col.item")}</th>
               {showBranch ? <th scope="col" className={RESTOK.th}>{t("restok.col.branch")}</th> : null}
               <th scope="col" className={cn(RESTOK.th, RESTOK.thEnd)}>{t("restok.col.stock")}</th>
@@ -50,6 +74,10 @@ export function RestokRows({ items, selectedKey, onSelect, showBranch }: RestokR
                   onClick={() => onSelect(key)}
                   className={cn(RESTOK.row, index === items.length - 1 && RESTOK.lastRow)}
                 >
+                  {/* Choosing an item does not open its panel. */}
+                  <td className={cn(cell, RESTOK.choose)} onClick={(event) => event.stopPropagation()}>
+                    {choose(item)}
+                  </td>
                   <td className={cell}>
                     <button type="button" aria-pressed={selected} className={RESTOK.rowButton}>
                       {item.name}
@@ -79,12 +107,14 @@ export function RestokRows({ items, selectedKey, onSelect, showBranch }: RestokR
         {items.map((item) => {
           const key = restokKey(item);
           return (
-            <li key={key}>
+            <li key={key} className="flex items-stretch">
+              {/* The whole strip is the tap target. */}
+              <label className={RESTOK.listChoose}>{choose(item)}</label>
               <button
                 type="button"
                 aria-pressed={key === selectedKey}
                 onClick={() => onSelect(key)}
-                className={cn(RESTOK.listItem, "items-start", key === selectedKey && RESTOK.listItemSelected)}
+                className={cn(RESTOK.listItem, "min-w-0 flex-1 items-start", key === selectedKey && RESTOK.listItemSelected)}
               >
                 <span className={RESTOK.listText}>
                   {item.name}

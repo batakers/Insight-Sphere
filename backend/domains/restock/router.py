@@ -1,13 +1,13 @@
 from typing import Optional
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy.orm import Session
 
 from core.database import get_db
-from core.security import require_roles, resolve_store_scope
-from domains.identity.constants import STOCK_ROLES
+from core.security import require_roles, require_store_access, resolve_store_scope
+from domains.identity.constants import ADMIN_OWNER_ROLES, STOCK_ROLES
 from domains.restock import service
-from domains.restock.schemas import RestockResponse
+from domains.restock.schemas import RestockResponse, ShoppingListRequest
 
 router = APIRouter(prefix="/restock", tags=["Restock"])
 
@@ -19,4 +19,24 @@ def list_restock_advice(
     payload: dict = Depends(require_roles(STOCK_ROLES)),
 ):
     """Barang yang perlu dibeli untuk 2 minggu ke depan, dari penjualan 4 minggu terakhir."""
-    return service.list_advice(db, resolve_store_scope(store_nbr, payload))
+    return service.list_advice(
+        db, resolve_store_scope(store_nbr, payload), compare_branches=payload.get("role") in ADMIN_OWNER_ROLES
+    )
+
+
+@router.post("/shopping-list", response_class=Response)
+def download_shopping_list(
+    request: ShoppingListRequest, db: Session = Depends(get_db), payload: dict = Depends(require_roles(STOCK_ROLES))
+):
+    """Barang dan jumlah yang dipilih, sebagai Excel per supplier. Tidak ada yang dicatat."""
+    for line in request.items:
+        require_store_access(line.store_nbr, payload)
+    try:
+        content = service.shopping_list(db, request.items)
+    except service.UnknownItemError as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+    return Response(
+        content,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": 'attachment; filename="daftar-belanja.xlsx"'},
+    )

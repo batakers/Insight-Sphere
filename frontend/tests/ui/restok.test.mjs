@@ -13,7 +13,7 @@ const read = (path) => readFileSync(join(root, path), "utf8");
 const item = (over = {}) => ({
   product_id: "p1", sku: "KRT-A4-70", name: "Kertas HVS A4 70 gsm", category: "Kertas", unit: "rim", supplier: "PT Sinar",
   store_nbr: 1, branch_name: "Kelapa Gading", state: "critical", current_stock: 2, min_stock: 10, pack_size: 5,
-  weeks: [16, 19, 17, 20], weekly_average: 18, two_weeks: 36, needed: 44, quantity: 45, days_left: 0,
+  weeks: [16, 19, 17, 20], weekly_average: 18, two_weeks: 36, needed: 44, quantity: 45, days_left: 0, other_branches: [],
   cost_price: 41_500, cost: 1_867_500, ...over,
 });
 
@@ -46,7 +46,7 @@ test("Restok: kapan habis", () => {
   assert.deepEqual(when(0, 0), { key: "restok.left.now" });
   assert.deepEqual(when(-2, 0), { key: "restok.left.now" });
   assert.deepEqual(when(2, 0), { key: "restok.left.today" });
-  assert.deepEqual(when(9, 1), { key: "restok.left.days", params: { count: 1 } });
+  assert.deepEqual(when(9, 1), { key: "restok.left.one" });
   assert.deepEqual(when(90, 12), { key: "restok.left.days", params: { count: 12 } });
   assert.deepEqual(when(5, null), { key: "restok.left.unknown" });
 });
@@ -64,15 +64,50 @@ test("Restok: satu baris per barang dan cabang", () => {
 });
 
 test("Restok: barang yang sama di dua cabang tetap dua baris, dan semua teks ada dalam dua bahasa", () => {
-  const files = ["components/pages/SaranRestokPage.tsx", "components/restok/RestokRows.tsx", "components/restok/RestokDetail.tsx", "lib/restok-view.ts"];
+  const files = ["components/pages/SaranRestokPage.tsx", "components/restok/RestokRows.tsx", "components/restok/RestokDetail.tsx", "components/restok/RestokBuy.tsx", "components/restok/RestokBasket.tsx", "components/beranda/RestokCard.tsx", "components/inventaris/RestokNote.tsx", "lib/restok-view.ts"];
   const used = new Set(files.flatMap((file) => [...read(`src/app/${file}`).matchAll(/["`](restok\.[a-z_.]+)["`]/g)].map((match) => match[1])));
   for (const name of ["all", "critical", "reorder"]) used.add(`restok.tab.${name}`);
   for (const name of ["out", "critical", "reorder"]) used.add(`restok.state.${name}`);
+  for (const name of ["now", "today", "one", "days"]) used.add(`restok.card.${name}`);
   assert.ok(used.size > 25, String(used.size));
   const [id, en] = read("src/app/i18n.tsx").split("\n  EN: {");
   for (const key of used) for (const block of [id, en]) assert.ok(block.includes(`"${key}":`), key);
   const inFile = new Set([...id.matchAll(/"(restok\.[a-z_.]+)":/g)].map((match) => match[1]));
   assert.deepEqual([...inFile].filter((key) => !used.has(key)), []);
+});
+
+test("Restok: jumlah lain ikut menghitung biaya, dan tombolnya melangkah per dus", () => {
+  assert.equal(restok.withQuantity(item(), undefined).quantity, 45);
+  const less = restok.withQuantity(item(), 30);
+  assert.deepEqual([less.quantity, less.cost], [30, 1_245_000]);
+  assert.equal(restok.withQuantity(item({ cost_price: null, cost: null }), 30).cost, null);
+
+  assert.equal(restok.nextAmount(45, 5, 1), 50);
+  assert.equal(restok.nextAmount(45, 5, -1), 40);
+  // Jumlah yang diketik di antara dua dus dibulatkan ke dus terdekat searah tombolnya.
+  assert.equal(restok.nextAmount(43, 5, 1), 45);
+  assert.equal(restok.nextAmount(43, 5, -1), 40);
+  assert.equal(restok.nextAmount(5, 5, -1), 5);
+  assert.equal(restok.nextAmount(3, 5, -1), 3);
+  assert.equal(restok.nextAmount(1, null, -1), 1);
+  assert.equal(restok.nextAmount(1, null, 1), 2);
+});
+
+test("Restok: transfer tidak melebihi kebutuhan atau kelebihan cabang pengirim", () => {
+  const from = { store_nbr: 3, name: "Rawamangun", current_stock: 80, spare: 30 };
+  assert.equal(restok.transferAmount(item(), from), 30);
+  assert.equal(restok.transferAmount(item(), { ...from, spare: 90 }), 44);
+  assert.equal(restok.transferHref(item(), from), "/pergerakan-stok?transfer=p1&dari=3&ke=1&jumlah=30");
+  const page = read("src/app/components/pages/StockMovementPage.tsx");
+  for (const name of ["transfer", "dari", "ke", "jumlah"]) assert.ok(page.includes(`params.get("${name}")`), name);
+});
+
+test("Restok: kartu Beranda hanya untuk barang yang habis dalam seminggu", () => {
+  assert.equal(restok.mostUrgent([]), null);
+  assert.equal(restok.mostUrgent([item(), item({ store_nbr: 2 })]).store_nbr, 1);
+  assert.equal(restok.mostUrgent([item({ days_left: 7 })]).days_left, 7);
+  assert.equal(restok.mostUrgent([item({ days_left: 8 })]), null);
+  assert.equal(restok.mostUrgent([item({ days_left: null })]), null);
 });
 
 test("Restok: halaman lama Prediksi Stok sudah tidak ada", () => {

@@ -1,16 +1,24 @@
 "use client";
 
+import Link from "next/link";
 import { Dialog } from "radix-ui";
-import { X } from "lucide-react";
+import { ArrowLeftRight, X } from "lucide-react";
 import { useTranslation } from "@/app/i18n";
 import { formatNumber, formatRupiah } from "@/app/lib/format";
 import type { RestockItem } from "@/app/lib/restock-client";
 import { RESTOK } from "@/app/lib/restok-ui";
-import { runsOut, weekBars } from "@/app/lib/restok-view";
+import { runsOut, transferAmount, transferHref, weekBars } from "@/app/lib/restok-view";
 import { SIZE } from "@/app/lib/spacing";
+import { RestokBuy } from "./RestokBuy";
 
 interface RestokDetailProps {
+  /** The advice of the server, for the sum. */
+  advised: RestockItem;
+  /** The same item with the amount the user wants. */
   item: RestockItem;
+  onQuantity: (quantity: number) => void;
+  chosen: boolean;
+  onChoose: (chosen: boolean) => void;
   /** First day of the four weeks. */
   dateFrom: string;
   onClose: () => void;
@@ -19,7 +27,17 @@ interface RestokDetailProps {
 }
 
 /** Why this much: the sales per week, the sum in words, and what it costs. */
-export function RestokDetail({ item, dateFrom, onClose, inDialog, titleId }: RestokDetailProps) {
+export function RestokDetail({
+  advised,
+  item,
+  onQuantity,
+  chosen,
+  onChoose,
+  dateFrom,
+  onClose,
+  inDialog,
+  titleId,
+}: RestokDetailProps) {
   const { t, lang } = useTranslation();
   const amount = (count: number) => `${formatNumber(count)} ${item.unit}`;
   const left = runsOut(item);
@@ -91,21 +109,19 @@ export function RestokDetail({ item, dateFrom, onClose, inDialog, titleId }: Res
           <p className={RESTOK.sum}>
             {t("restok.sum.pack", {
               pack: amount(item.pack_size),
-              packs: formatNumber(item.quantity / item.pack_size),
-              amount: amount(item.quantity),
+              packs: formatNumber(advised.quantity / item.pack_size),
+              amount: amount(advised.quantity),
             })}
           </p>
         ) : null}
       </div>
 
+      <RestokBuy item={item} onQuantity={onQuantity} chosen={chosen} onChoose={onChoose} />
+
       <dl className="m-0 flex flex-col">
         <div className={RESTOK.priceRow}>
-          <dt className="shrink-0 text-text-secondary">{t("restok.col.quantity")}</dt>
-          <dd className={RESTOK.total}>{amount(item.quantity)}</dd>
-        </div>
-        <div className={RESTOK.priceRow}>
           <dt className="shrink-0 text-text-secondary">{t("restok.fact.cost")}</dt>
-          <dd className={RESTOK.priceValue}>
+          <dd className={item.cost === null ? RESTOK.priceValue : RESTOK.total}>
             {item.cost === null ? t("restok.fact.no_cost") : formatRupiah(item.cost)}
           </dd>
         </div>
@@ -116,6 +132,30 @@ export function RestokDetail({ item, dateFrom, onClose, inDialog, titleId }: Res
           </div>
         ) : null}
       </dl>
+
+      {item.other_branches.length > 0 ? (
+        <section aria-labelledby={`${titleId}-transfer`}>
+          <h3 id={`${titleId}-transfer`} className={RESTOK.boxTitle}>
+            {t("restok.transfer.title")}
+          </h3>
+          <ul className={RESTOK.list}>
+            {item.other_branches.map((branch) => (
+              <li key={branch.store_nbr} className={RESTOK.transferRow}>
+                <span className="min-w-0 text-body">
+                  {branch.name}
+                  <span className={RESTOK.meta}>
+                    {t("restok.transfer.stock", { stock: amount(branch.current_stock), spare: amount(branch.spare) })}
+                  </span>
+                </span>
+                <Link href={transferHref(item, branch)} className={RESTOK.outlineButton}>
+                  <ArrowLeftRight className="size-4" aria-hidden="true" />
+                  {t("restok.transfer.send", { amount: amount(transferAmount(item, branch)) })}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
     </>
   );
 }

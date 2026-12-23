@@ -12,15 +12,19 @@ import { formatNumber, formatRupiah } from "@/app/lib/format";
 import { INVENTARIS } from "@/app/lib/inventaris-ui";
 import { formatRange, problemChips, type ProductRow } from "@/app/lib/inventaris-view";
 import { buildMovementRows } from "@/app/lib/pergerakan-view";
+import type { RestockItem } from "@/app/lib/restock-client";
 import { cn } from "@/app/lib/utils";
 import { quantityLabel, stockLabel } from "../pergerakan/gerak-text";
 import { shortDate } from "../shift-kas/shift-text";
 import { ProblemChips } from "./ProblemChips";
+import { RestokNote } from "./RestokNote";
 import { CellPill } from "./StockMatrixTable";
 
 interface ProductDetailProps {
   row: ProductRow;
   recent: RecentMovementsState;
+  /** Restock advice of `row`, one per branch that needs it. */
+  restock: readonly RestockItem[];
   /** "Tersimpan …", right after Barang baru or Ubah barang. */
   savedNote: string | null;
   /** Absent when this account cannot change products here. */
@@ -83,9 +87,9 @@ function RecentMovements({ recent, titleId }: { recent: RecentMovementsState; ti
 /**
  * Real fields only: name, SKU, category, supplier, photo when there is one,
  * prices, minimum and reorder point, totals, stock per branch, and the last
- * movements. The restock suggestion (Tahap 6) is not shown (SPEC 4.10).
+ * movements. The restock advice appears only where stock is low (SPEC 4.7).
  */
-function ProductDetail({ row, recent, savedNote, onEdit, onClose, inDialog, titleId }: ProductDetailProps) {
+function ProductDetail({ row, recent, restock, savedNote, onEdit, onClose, inDialog, titleId }: ProductDetailProps) {
   const { t } = useTranslation();
   const unit = row.unit ? ` ${row.unit}` : "";
   const stocked = row.cells.filter((cell) => cell.current != null);
@@ -189,6 +193,8 @@ function ProductDetail({ row, recent, savedNote, onEdit, onClose, inDialog, titl
         </section>
       ) : null}
 
+      <RestokNote advice={restock} titleId={titleId} />
+
       <RecentMovements recent={recent} titleId={titleId} />
 
       {onEdit ? (
@@ -222,6 +228,7 @@ interface ProductPanelProps {
   row: ProductRow | null;
   /** Last movements of `row`, loaded by the page. */
   recent: RecentMovementsState;
+  restock: readonly RestockItem[];
   savedNote: string | null;
   onEdit?: () => void;
   onClose: () => void;
@@ -230,7 +237,7 @@ interface ProductPanelProps {
 }
 
 /** Right panel (desktop) or sheet: full screen on phones, from the right on tablets. */
-export function ProductPanel({ row, recent, savedNote, onEdit, onClose, docked }: ProductPanelProps) {
+export function ProductPanel({ row, recent, restock, savedNote, onEdit, onClose, docked }: ProductPanelProps) {
   const { t } = useTranslation();
   const titleId = useId();
   // Keep the last product while the sheet fades out, so it never flashes empty.
@@ -246,6 +253,7 @@ export function ProductPanel({ row, recent, savedNote, onEdit, onClose, docked }
           <ProductDetail
             row={row}
             recent={recent}
+            restock={restock}
             savedNote={savedNote}
             onEdit={onEdit}
             onClose={onClose}
@@ -272,6 +280,7 @@ export function ProductPanel({ row, recent, savedNote, onEdit, onClose, docked }
               <ProductDetail
                 row={shown}
                 recent={recent}
+                restock={restock}
                 savedNote={savedNote}
                 onEdit={onEdit}
                 onClose={onClose}

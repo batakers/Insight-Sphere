@@ -26,9 +26,14 @@ def sales_days(first_stock: date, today: date) -> int:
     return min(WINDOW_DAYS, max(FEWEST_DAYS, (today - first_stock).days))
 
 
+def two_week_sales(sold: int, days: int) -> int:
+    """Penjualan 2 minggu dari `sold` barang dalam `days` hari, dibulatkan ke atas."""
+    return _up(sold * COVER_DAYS, days)
+
+
 def advise(*, sold: int, days: int, stock: int, minimum: int, pack_size: Optional[int]) -> Optional[Advice]:
     """`sold`: yang terjual dalam `days` hari setelah refund. None kalau stoknya masih cukup."""
-    two_weeks = _up(sold * COVER_DAYS, days)
+    two_weeks = two_week_sales(sold, days)
     needed = two_weeks + minimum - stock
     if needed <= 0:
         return None

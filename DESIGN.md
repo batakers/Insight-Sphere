@@ -156,6 +156,8 @@ Hasil audit dengan skill dashboard-design, disetujui 20 Des 2026.
 - Formulir dibuka di panel kanan. Tombolnya ada di kepala halaman. Mengubah satu data memakai panel yang sama dengan rinciannya.
 - Panel ada di kanan mulai 1280 px. Di bawahnya menjadi lembar: dari kanan di tablet, dari bawah atau layar penuh di HP. Kotak konfirmasi di dalam lembar harus langsung terlihat utuh.
 - Status stok: habis merah, kritis kuning, pesan ulang abu. Habis dan kritis juga ditandai ▾, dan habis diberi lingkaran garis.
+- Baris yang bisa dipilih memakai kotak centang di kiri. Jumlah pilihan dan tombolnya ada di satu bilah yang menempel di bawah daftar, dan hanya tampil kalau ada yang dipilih.
+- Kartu lime di Beranda berisi saran restok yang paling mendesak. Kartu itu hanya tampil kalau ada barang yang habis dalam 7 hari.
 - Halaman data harian menampilkan satu hari (WIB), bawaan hari ini, dengan pilihan tanggal dan tombol "Hari ini".
 - Kalau batas pengambilan data tercapai, halaman menulis bahwa daftarnya belum lengkap dan tidak menampilkan jumlah yang kurang.
 
@@ -189,8 +191,6 @@ Hasil audit dengan skill dashboard-design, disetujui 20 Des 2026.
 
 Papannya sudah disetujui. Bagian yang datanya belum ada tetap disembunyikan (SPEC 4.10).
 
-- **Panel barang di Inventaris:** ditambah saran restok.
-- **Saran restok:** urut perkiraan kapan barang habis, dari penjualan 4 minggu terakhir. Rumus saran beli (usulan): 2 minggu penjualan + minimum − stok sekarang, dibulatkan per dus. Panel berisi grafik per minggu, hitungannya ("18 × 2 minggu + min 10 − sisa 2 = 44 → 45 rim · dus isi 5"), jumlah yang bisa diubah, dan pilihan transfer dari cabang yang stoknya cukup. Usulan: "Unduh daftar belanja" dan pilihan "Model AI · data contoh".
 - **Penjelasan AI:** perkiraan 7 hari per kelompok barang dan cabang. Panel berisi faktor pendorong dengan nama yang mudah dibaca, pembagian ke barang, dan perbandingan dengan saran restok toko. Label "Model demo · data Favorita" selalu tampil. Tanpa What-If, tab Bandingkan, dan Global.
 - **MLOps (admin):** akurasi per jangka (WAPE, R², MAE, bias), daftar batch malam dengan status dan pemicu, dan panel langkah batch, versi model, serta progres data toko. Tanpa tombol promote dan rollback.
 - **Pengaturan:** tab Notifikasi, AI, dan Hak akses.

@@ -28,6 +28,15 @@ export interface RestockItem {
   /** null: not filled in. */
   cost_price: number | null;
   cost: number | null;
+  /** Other branches with more than they need, most first. Empty for a stock manager. */
+  other_branches: BranchWithSpare[];
+}
+
+export interface BranchWithSpare {
+  store_nbr: number;
+  name: string;
+  current_stock: number;
+  spare: number;
 }
 
 export interface RestockResponse {
@@ -39,3 +48,12 @@ export interface RestockResponse {
 
 export const fetchRestock = (storeNbr: number | null) =>
   api<RestockResponse>("/restock", { query: toQuery({ store_nbr: storeNbr }) });
+
+/** The chosen items as an Excel file, sorted by supplier. Nothing is recorded. */
+export const downloadShoppingList = (items: readonly Pick<RestockItem, "product_id" | "store_nbr" | "quantity">[]) =>
+  api<Blob, "blob">("/restock/shopping-list", {
+    method: "POST",
+    body: { items: items.map(({ product_id, store_nbr, quantity }) => ({ product_id, store_nbr, quantity })) },
+    responseType: "blob",
+    timeout: 60_000,
+  });
