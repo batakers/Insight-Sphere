@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { Dialog } from "radix-ui";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, Search, WifiOff, X } from "lucide-react";
+import { ChevronLeft, ScanBarcode, Search, WifiOff, X } from "lucide-react";
 import { Toaster } from "sonner";
 import { useTranslation } from "@/app/i18n";
 import { useAuth } from "@/app/context/AuthContext";
@@ -36,7 +36,8 @@ import { MEDIA } from "@/app/lib/responsive";
 import { SIZE } from "@/app/lib/spacing";
 import { cn } from "@/app/lib/utils";
 import { getMobileCartBarState } from "@/app/lib/pos-mobile-cart";
-import { findScanMatch, productCardState, searchCatalog } from "@/app/lib/pos-catalog";
+import type { ScanResult } from "@/app/lib/camera-scan";
+import { findScanMatch, findScanned, productCardState, searchCatalog } from "@/app/lib/pos-catalog";
 import { serviceProducts } from "@/app/lib/layanan-view";
 import { bestPromo, withPromos } from "@/app/lib/promo-view";
 import { EMPTY_QUEUE, queueErrors, queueRequest, workMinutes, type QueueDraft } from "@/app/lib/antrian-view";
@@ -122,6 +123,11 @@ const PaymentModal = dynamic(
 
 const DiscountDialog = dynamic(
   () => import("@/app/components/pos/DiscountDialog").then((mod) => mod.DiscountDialog),
+  { ssr: false, loading: () => <PosModalSkeleton /> }
+);
+
+const CameraScanDialog = dynamic(
+  () => import("@/app/components/pos/CameraScanDialog").then((mod) => mod.CameraScanDialog),
   { ssr: false, loading: () => <PosModalSkeleton /> }
 );
 
@@ -229,6 +235,7 @@ export function KasirPage() {
   const [focusCashSignal, setFocusCashSignal] = useState(0);
   const [showCashHint, setShowCashHint] = useState(false);
   const [discountOpen, setDiscountOpen] = useState(false);
+  const [cameraOpen, setCameraOpen] = useState(false);
   const [queueDraft, setQueueDraft] = useState<QueueDraft>(EMPTY_QUEUE);
   const [showQueueErrors, setShowQueueErrors] = useState(false);
   const now = useNow();
@@ -386,7 +393,7 @@ export function KasirPage() {
   // F2 memindahkan fokus ke kolom uang dan menampilkan kekurangannya.
   const onShortcut = useEffectEvent((e: KeyboardEvent) => {
     if (completedSale) return;
-    if (discountOpen || needsShift || closingShift) {
+    if (discountOpen || cameraOpen || needsShift || closingShift) {
       if (e.key === "F1" || e.key === "F2") e.preventDefault();
       return;
     }
@@ -428,6 +435,14 @@ export function KasirPage() {
     event.preventDefault();
     cart.addItem(match);
     setSearchQuery("");
+  };
+
+  const addScanned = (code: string): ScanResult => {
+    const match = findScanned(everything, code);
+    if (!match) return { kind: "unknown", code };
+    if (!productCardState(match, quantityById.get(match.id) ?? 0).canIncrement) return { kind: "full", name: match.name };
+    cart.addItem(match);
+    return { kind: "added", name: match.name };
   };
 
   const clearFilters = () => {
@@ -574,23 +589,33 @@ export function KasirPage() {
             </div>
           )}
 
-          <label className={KASIR.search.field}>
-            <Search className={SIZE.iconMd} aria-hidden="true" />
-            <span className="sr-only">{t("kasir.search.label")}</span>
-            <input
-              ref={searchInputRef}
-              type="search"
-              enterKeyHint="search"
-              autoComplete="off"
-              value={searchQuery}
-              onChange={(event) => setSearchQuery(event.target.value)}
-              onKeyDown={handleSearchKey}
-              placeholder={t("kasir.search.label")}
-              aria-keyshortcuts="F1"
-              className={KASIR.search.input}
-            />
-            <kbd className={KASIR.search.kbd}>F1</kbd>
-          </label>
+          <div className={KASIR.search.row}>
+            <label className={KASIR.search.field}>
+              <Search className={SIZE.iconMd} aria-hidden="true" />
+              <span className="sr-only">{t("kasir.search.label")}</span>
+              <input
+                ref={searchInputRef}
+                type="search"
+                enterKeyHint="search"
+                autoComplete="off"
+                value={searchQuery}
+                onChange={(event) => setSearchQuery(event.target.value)}
+                onKeyDown={handleSearchKey}
+                placeholder={t("kasir.search.label")}
+                aria-keyshortcuts="F1"
+                className={KASIR.search.input}
+              />
+              <kbd className={KASIR.search.kbd}>F1</kbd>
+            </label>
+            <button
+              type="button"
+              onClick={() => setCameraOpen(true)}
+              aria-label={t("kasir.camera.open")}
+              className={KASIR.search.camera}
+            >
+              <ScanBarcode className={SIZE.iconMd} aria-hidden="true" />
+            </button>
+          </div>
 
           {storeNbr !== null && <QueueStrip storeNbr={storeNbr} />}
 
@@ -679,6 +704,7 @@ export function KasirPage() {
         </Dialog.Portal>
       </Dialog.Root>
 
+      {cameraOpen && <CameraScanDialog onCode={addScanned} onClose={() => setCameraOpen(false)} />}
       {discountOpen && (
         <DiscountDialog
           items={items}

@@ -107,7 +107,7 @@ Sisa Tahap 1 (shift) ikut di bagian C, karena halaman Shift & kas baru benar set
 - [ ] **T5-09** Staging online, mengikuti "Deploy staging" di README.
 - [ ] **T5-10** Pemilik memeriksa daftar admin di database staging. Celah pembuatan admin sudah ditutup 21 Des, tetapi akun lama tidak terhapus otomatis.
 - [x] **T5-11** Tombol masuk demo per peran dan pesan saat server sedang bangun (SPEC 4.14).
-- [ ] **T5-12** Scan barcode lewat kamera HP di Kasir, dicoba di staging karena butuh https.
+- [ ] **T5-12** Scan barcode lewat kamera HP di Kasir. Kodenya selesai; tinggal dicoba dengan HP di staging karena butuh https.
 - [ ] **T5-13** Hapus variabel backend dari Vercel (`DATABASE_URL`, `SECRET_KEY`, `SMTP_*`, dan lainnya); tampilan tidak memakainya.
 
 **Selesai kalau:** langkah 1–9 berjalan di staging.

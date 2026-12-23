@@ -65,6 +65,23 @@ export function searchCatalog<P extends CatalogProduct>(products: readonly P[], 
   );
 }
 
+/** Barang dengan barcode, lalu SKU, yang sama persis (SPEC 4.6). */
+export function findByCode<P extends CatalogProduct>(products: readonly P[], code: string): P | null {
+  const q = code.trim().toLowerCase();
+  if (!q) return null;
+  return (
+    products.find((product) => product.barcode?.toLowerCase() === q) ??
+    products.find((product) => product.sku.toLowerCase() === q) ??
+    null
+  );
+}
+
+/** Hasil kamera: barang yang barcode atau SKU-nya sama persis. UPC 12 angka sama dengan EAN 13 angka berawalan nol. */
+export function findScanned<P extends CatalogProduct>(products: readonly P[], code: string): P | null {
+  const other = /^0\d{12}$/.test(code) ? code.slice(1) : /^\d{12}$/.test(code) ? `0${code}` : null;
+  return findByCode(products, code) ?? (other === null ? null : findByCode(products, other));
+}
+
 /**
  * Hasil scan atau Enter di kolom cari: barang dengan barcode yang sama persis,
  * lalu SKU yang sama persis (SPEC 4.6), atau satu-satunya barang yang cocok dengan pencarian. Selain itu
@@ -79,9 +96,7 @@ export function findScanMatch<P extends CatalogProduct>(
 ): P | null {
   const q = query.trim().toLowerCase();
   if (!q) return null;
-  const exact =
-    everything.find((product) => product.barcode?.toLowerCase() === q) ??
-    everything.find((product) => product.sku.toLowerCase() === q);
+  const exact = findByCode(everything, q);
   if (exact) return exact;
   const matches = products.filter(
     (product) => product.name.toLowerCase().includes(q) || product.sku.toLowerCase().includes(q),
