@@ -117,7 +117,7 @@ test("without a shift the Kasir asks to open one, but only after the server said
   assert.match(kasir, /<CloseShiftDialog/);
   assert.match(kasir, /"kasir\.shift\.error"/);
   // F1 dan F2 tidak bekerja di belakang dialog shift.
-  assert.match(kasir, /if \(discountOpen \|\| needsShift \|\| closingShift\)/);
+  assert.match(kasir, /if \(discountOpen \|\| cameraOpen \|\| needsShift \|\| closingShift\)/);
 });
 
 test("a sale reloads the shift: it voids an earlier count, and a refusal means the shift is gone", () => {
@@ -461,12 +461,12 @@ test("rewritten Kasir files use Ritma tokens, not the old palette", () => {
 test("search and category chips keep their height above a long product list", () => {
   const tokens = read("src/app/lib/kasir-ui.ts");
   const search = tokens.match(/const search = \{([\s\S]*?)\n\} as const;/)?.[1] ?? "";
+  const row = search.match(/ {2}row:\s*(.*?),\n/)?.[1] ?? "";
   const field = search.match(/ {2}field:\s*([\s\S]*?),\n/)?.[1] ?? "";
   const chips = search.match(/ {2}chips:\s*(.*?),\n/)?.[1] ?? "";
 
-  // Keduanya anak kolom katalog yang menggulir: tanpa shrink-0, daftar barang yang panjang menekannya.
+  // Baris cari (kolom dan tombol kamera) dan chip adalah anak kolom katalog yang menggulir: tanpa shrink-0, daftar barang yang panjang menekannya.
   assert.match(field, /\bh-12\b/);
-  assert.match(field, /\bshrink-0\b/);
-  assert.doesNotMatch(field, /\bflex-1\b/);
+  assert.match(row, /\bshrink-0\b/);
   assert.match(chips, /\bshrink-0\b/);
 });

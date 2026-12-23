@@ -76,9 +76,14 @@ const note = {
  * Cari, scan, dan kategori
  * -----------------------------------------------------------------------*/
 const search = {
+  /** Kolom cari dan, di HP dan tablet, tombol kamera di sebelahnya. */
+  row: "flex shrink-0 items-center gap-2",
+  camera:
+    "pressable flex size-12 shrink-0 items-center justify-center rounded-full border border-border-control " +
+    "bg-bg-panel text-action-ink hover:bg-bg-muted lg:hidden",
   /** Kolom cari 48 px berbentuk pil dengan garis input (3:1). */
   field:
-    "flex h-12 w-full shrink-0 items-center gap-2.5 rounded-full border border-border-input bg-bg-field px-4 " +
+    "flex h-12 min-w-0 flex-1 items-center gap-2.5 rounded-full border border-border-input bg-bg-field px-4 " +
     "text-text-strong focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-focus-ring",
   input:
     "min-w-0 flex-1 border-0 bg-transparent text-base text-text-primary outline-none md:text-body-lg " +
@@ -446,6 +451,25 @@ const discount = {
     "disabled:cursor-not-allowed disabled:bg-bg-readonly disabled:text-text-display",
 } as const;
 
+/* -------------------------------------------------------------------------
+ * Scan lewat kamera HP (memakai kerangka dialog `discount`)
+ * -----------------------------------------------------------------------*/
+const camera = {
+  /** Gambar kamera mengisi layar di HP; di layar lebar kotak 4:3. Latarnya arang di kedua mode. */
+  view:
+    "relative flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-3xl bg-on-lime " +
+    "md:aspect-[4/3] md:flex-none",
+  video: "absolute inset-0 size-full object-cover",
+  frame: "relative aspect-[5/3] w-4/5 rounded-2xl border-2 border-brand-lime",
+  message: "relative m-0 max-w-72 px-4 text-center text-body text-white",
+  result: "flex min-h-18 shrink-0 flex-col justify-center py-2",
+  added: "bg-brand-lime font-medium text-on-lime",
+  hint: "m-0 text-center text-small text-text-secondary",
+  done:
+    "pressable mb-3 flex min-h-13 shrink-0 items-center justify-center rounded-full bg-action-ink px-5 text-body-lg " +
+    "font-medium text-on-ink hover:opacity-90 md:mb-6",
+} as const;
+
 export const KASIR = {
   shell,
   note,
@@ -457,4 +481,5 @@ export const KASIR = {
   mobile,
   success,
   discount,
+  camera,
 } as const;

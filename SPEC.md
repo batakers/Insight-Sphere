@@ -186,6 +186,7 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 - Berkas impor diperiksa dulu, lalu disimpan setelah pengguna melihat hasilnya. Aturan tiap baris sama dengan form Barang baru, paling banyak 5.000 baris. Baris yang gagal masuk `dead_letter_queue` dan bisa diunduh untuk diperbaiki.
 - Ekspor berisi semua barang aktif dan stoknya sekarang, dengan kolom yang sama seperti template impor.
 - Barang boleh punya satu barcode kemasan. Barcode tidak boleh kembar, dan scan mencocokkan barcode lebih dulu, lalu SKU. Barang yang dihapus melepas barcode-nya.
+- Di HP dan tablet, Kasir bisa scan lewat kamera. Hasilnya harus sama persis dengan barcode atau SKU, dan barang yang masih di depan kamera dihitung sekali. Kamera hanya jalan lewat https.
 - Kasir memuat semua barang aktif di cabangnya, berapa pun jumlahnya. Barang yang dihapus tidak pernah tampil di daftar stok.
 - Status stok satu barang di satu cabang (R8) memakai satu aturan di semua layar dan di backend (`determine_stock_status`, ringkasan stok):
   - habis (`OUT_OF_STOCK`): stok ≤ 0;
