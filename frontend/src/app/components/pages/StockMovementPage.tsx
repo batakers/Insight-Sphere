@@ -3,13 +3,11 @@
 /**
  * Pergerakan stok (SPEC 4.6, Tahap 2), on real data only: one WIB day of
  * `GET /inventory/stock/movements`, recorded by staff or written by cashier
- * sales, and the "Catat pergerakan" panel for Masuk, Pemakaian, and Rusak.
- *
- * Opname has its own page with a count sheet (`OpnamePage`). Waiting for the
- * backend, so not shown (SPEC 4.10): "Transfer" (tab and form, with "Dari" and
- * "Ke"), Tahap 3.
+ * sales, and the "Catat pergerakan" panel for Masuk, Transfer, Pemakaian, and
+ * Rusak. Opname has its own page with a count sheet (`OpnamePage`).
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/app/context/AuthContext";
 import { usePageOfBranch, useScopedFilter } from "@/app/hooks/useBranchScope";
 import { hasRole, ROLE_SETS } from "@/app/domain/constants";
@@ -32,13 +30,16 @@ import { GERAK } from "@/app/lib/pergerakan-ui";
 import {
   buildMovementRows,
   DEFAULT_GERAK_FILTER,
+  emptyMovementForm,
   gerakEmptyKind,
   movementCounts,
   movementFacts,
   movementPage,
   movementQuery,
+  pickProduct,
   visibleTabs,
   type GerakFilter,
+  type MovementForm,
 } from "@/app/lib/pergerakan-view";
 import { useBreakpoint } from "@/app/lib/responsive";
 import { shiftScreen } from "@/app/lib/shift-kas-view";
@@ -57,6 +58,26 @@ const RESULTS_ID = "gerak-results";
 interface DemoData {
   list: (query: StockMovementQuery) => StockMovementList;
   branches: StockMatrixBranch[];
+}
+
+/**
+ * "Transfer" on an item in Inventaris comes here as `?transfer=<id>`. The form
+ * opens once the products are here, and the address goes back to the plain page.
+ */
+function OpenTransfer({ ready, onOpen }: { ready: boolean; onOpen: (productId: string) => void }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const productId = useSearchParams().get("transfer");
+  const onOpenRef = useRef(onOpen);
+  useEffect(() => {
+    onOpenRef.current = onOpen;
+  });
+  useEffect(() => {
+    if (!productId || !ready) return;
+    onOpenRef.current(productId);
+    router.replace(pathname, { scroll: false });
+  }, [productId, ready, router, pathname]);
+  return null;
 }
 
 /** The page fetches; the components only receive data. Sample records appear only when `isDemoDataEnabled()`. */
@@ -85,8 +106,9 @@ export function StockMovementPage() {
   const [filter, patchFilter] = useScopedFilter(DEFAULT_GERAK_FILTER);
   const [page, setPage] = usePageOfBranch(filter.storeNbr);
   const [recording, setRecording] = useState(false);
-  // Every opening starts with an empty form.
+  // Every opening starts with a fresh form; an item from Inventaris is filled in.
   const [formNumber, setFormNumber] = useState(0);
+  const [prefilled, setPrefilled] = useState<MovementForm | null>(null);
   const recordButtonRef = useRef<HTMLButtonElement>(null);
   const record = useRecordMovement();
 
@@ -154,6 +176,14 @@ export function StockMovementPage() {
     });
     setPage(1);
   };
+  const initialStore = access.storeScoped ? storeNbr : filter.storeNbr;
+  const canRecord = !demo && Boolean(user) && hasBranch;
+  const openTransfer = (productId: string) => {
+    const form: MovementForm = { ...emptyMovementForm(initialStore), kind: "transfer" };
+    setPrefilled(stock.matrix ? pickProduct(form, stock.matrix, productId) : form);
+    setFormNumber((current) => current + 1);
+    setRecording(true);
+  };
   const closeForm = () => {
     setRecording(false);
     recordButtonRef.current?.focus();
@@ -170,12 +200,15 @@ export function StockMovementPage() {
             filterSummary={filterSummary || null}
             showDemoChip={demo}
             refreshing={live.isRetrying}
-            canRecord={!demo && Boolean(user) && hasBranch}
+            canRecord={canRecord}
             recording={recording}
             onRecord={() => {
               // Fresh stock numbers for the form.
               stock.retry();
-              if (!recording) setFormNumber((current) => current + 1);
+              if (!recording) {
+                setPrefilled(null);
+                setFormNumber((current) => current + 1);
+              }
               setRecording(true);
             }}
             recordButtonRef={recordButtonRef}
@@ -253,13 +286,16 @@ export function StockMovementPage() {
           stock={stock}
           recorder={user?.name ?? ""}
           today={today}
-          initialStore={access.storeScoped ? storeNbr : filter.storeNbr}
+          initialForm={prefilled ?? emptyMovementForm(initialStore)}
           record={record}
           onSaved={handleSaved}
           onClose={closeForm}
         />
       </div>
 
+      <Suspense fallback={null}>
+        <OpenTransfer ready={canRecord && (stock.matrix != null || stock.isError)} onOpen={openTransfer} />
+      </Suspense>
       <span className="sr-only" aria-live="polite">
         {list && !isStale && list.total > 0 ? t("gerak.live.count", { count: formatNumber(list.total) }) : ""}
       </span>

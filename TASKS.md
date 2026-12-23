@@ -73,7 +73,7 @@ Sisa Tahap 1 (shift) ikut di bagian C, karena halaman Shift & kas baru benar set
 - [x] **T3-01** **(izin)** Refund sesuai SPEC 4.4, termasuk stok, hitungan kas shift, dan omzet di Beranda dan Laporan. (PR 43 dan 44)
 - [x] **T3-02** Tab, tanda, dan panel refund di Riwayat Transaksi, dan kasir memulai refund lewat nomor struk. ([PR 43](https://github.com/batakers/Insight-Sphere/pull/43))
 - [x] **T3-03** Stock opname dengan lembar hitung di Inventaris dan Pergerakan Stok.
-- [ ] **T3-04** Transfer antar cabang, dengan pratinjau stok kedua cabang sebelum disimpan.
+- [x] **T3-04** Transfer antar cabang, dengan pratinjau stok kedua cabang sebelum disimpan.
 - [ ] **T3-05** Impor produk dari Excel. Baris yang gagal masuk `dead_letter_queue`.
 - [ ] **T3-06** Ekspor daftar barang dari Inventaris.
 - [x] **T3-07** Harga modal tersimpan di setiap baris penjualan. ([PR 43](https://github.com/batakers/Insight-Sphere/pull/43))

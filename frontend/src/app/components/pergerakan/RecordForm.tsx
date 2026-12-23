@@ -4,10 +4,10 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Dialog } from "radix-ui";
 import { Check, ChevronDown, Minus, Plus, X } from "lucide-react";
 import type { InventarisMatrixState } from "@/app/hooks/useInventarisMatrix";
-import type { RecordMovement } from "@/app/hooks/usePergerakanData";
+import type { RecordMovement, TransferDestinationsState } from "@/app/hooks/usePergerakanData";
 import { useTranslation } from "@/app/i18n";
 import { formatFactsDate } from "@/app/lib/beranda-view";
-import type { StockMovementItem } from "@/app/lib/inventory-client";
+import type { StockMovementItem, TransferDestination } from "@/app/lib/inventory-client";
 import { GERAK } from "@/app/lib/pergerakan-ui";
 import {
   branchStock,
@@ -32,6 +32,8 @@ import { ProductPicker } from "./ProductPicker";
 export interface RecordFormProps {
   /** Products and stock per branch, the same data as Inventaris. */
   stock: Pick<InventarisMatrixState, "matrix" | "isError" | "isRetrying" | "retry">;
+  /** Where a transfer of the chosen item can go. */
+  destinations: TransferDestinationsState;
   /** The signed-in account; the server records this name itself. */
   recorder: string;
   /** Today in WIB: a record always gets the server's time. */
@@ -50,12 +52,65 @@ interface RecordFormInternalProps extends RecordFormProps {
 
 type Message = { kind: "done"; text: string } | { kind: "error"; failure: MovementFailure; product: string; unit: string | null } | null;
 
+interface TransferTargetProps {
+  id: string;
+  state: TransferDestinationsState;
+  value: TransferDestination | null;
+  unit: string | null;
+  error: boolean;
+  onPick: (storeNbr: number | null) => void;
+}
+
+/** "Ke": the other branches that sell the item, with its stock there. */
+function TransferTarget({ id, state, value, unit, error, onPick }: TransferTargetProps) {
+  const { t } = useTranslation();
+  return (
+    <div className="min-w-0">
+      <label htmlFor={id} className={GERAK.label}>
+        {t("gerak.form.to")}
+      </label>
+      <div className={GERAK.selectField}>
+        <select
+          id={id}
+          value={value ? String(value.store_nbr) : ""}
+          disabled={!state.branches?.length}
+          onChange={(event) => onPick(event.target.value ? Number(event.target.value) : null)}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={`${id}-help`}
+          className={GERAK.selectInput}
+        >
+          <option value="">{t("gerak.form.choose_branch")}</option>
+          {(state.branches ?? []).map((option) => (
+            <option key={option.store_nbr} value={String(option.store_nbr)}>
+              {option.name}
+            </option>
+          ))}
+        </select>
+        <ChevronDown className={GERAK.selectInputIcon} aria-hidden="true" />
+      </div>
+      <p id={`${id}-help`} className={error ? GERAK.fieldError : GERAK.fieldHelp}>
+        {state.isError ? (
+          <button type="button" onClick={state.retry} className="underline">
+            {t("gerak.form.to_error")}
+          </button>
+        ) : state.branches?.length === 0 ? (
+          t("gerak.form.to_none")
+        ) : error ? (
+          t("gerak.form.to_required")
+        ) : value ? (
+          t("gerak.form.stock_now", { stock: amountLabel(value.current_stock, unit) })
+        ) : null}
+      </p>
+    </div>
+  );
+}
+
 /**
  * What is typed so far. It lives in `RecordPanel`, because turning a tablet
  * swaps the sheet for the docked panel and mounts this form again.
  */
-export function useRecordDraft(initialStore: number | null) {
-  const [form, setForm] = useState<MovementForm>(() => emptyMovementForm(initialStore));
+export function useRecordDraft(initialForm: MovementForm) {
+  const [form, setForm] = useState(initialForm);
   // One id per record: pressing Simpan again after a lost answer counts once on the server.
   const [clientId, setClientId] = useState(() => crypto.randomUUID());
   const [showErrors, setShowErrors] = useState(false);
@@ -67,12 +122,13 @@ export function useRecordDraft(initialStore: number | null) {
 export type RecordDraft = ReturnType<typeof useRecordDraft>;
 
 /**
- * "Catat pergerakan" (board, right panel): Masuk, Pemakaian, or Rusak, the
- * product, the branch, how many, and why. The success line shows the stock the
+ * "Catat pergerakan" (board, right panel): Masuk, Transfer, Pemakaian, or
+ * Rusak, the product, the branch (two for a transfer), how many, and why. The success line shows the stock the
  * server answered with, never the preview.
  */
 export function RecordForm({
   stock,
+  destinations,
   draft,
   recorder,
   today,
@@ -94,6 +150,8 @@ export function RecordForm({
   const { matrix } = stock;
   const branches = matrix ? branchStock(matrix, form.productId) : [];
   const branch = branches.find((option) => option.storeNbr === form.storeNbr) ?? null;
+  const transfer = form.kind === "transfer";
+  const target = destinations.branches?.find((option) => option.store_nbr === form.toStore) ?? null;
   const product = matrix ? productMatches(matrix, "").find((entry) => entry.id === form.productId) : undefined;
   const unit = product?.unit ?? null;
   const quantity = parseQuantity(form.quantity);
@@ -127,11 +185,19 @@ export function RecordForm({
       text:
         result.data.stock_after == null
           ? t("gerak.done.plain")
-          : t("gerak.done.stock", {
-              product: saved.product_name,
-              branch: saved.branch_name,
-              stock: amountLabel(result.data.stock_after, saved.product_unit),
-            }),
+          : saved.other_branch_name != null && saved.other_stock_after != null
+            ? t("gerak.done.transfer", {
+                product: saved.product_name,
+                from: saved.branch_name,
+                left: amountLabel(result.data.stock_after, null),
+                to: saved.other_branch_name,
+                stock: amountLabel(saved.other_stock_after, saved.product_unit),
+              })
+            : t("gerak.done.stock", {
+                product: saved.product_name,
+                branch: saved.branch_name,
+                stock: amountLabel(result.data.stock_after, saved.product_unit),
+              }),
     });
     setClientId(crypto.randomUUID());
     setShowErrors(false);
@@ -233,42 +299,56 @@ export function RecordForm({
           </div>
 
           {form.productId ? (
-            <div>
-              <label htmlFor={fieldId("branch")} className={GERAK.label}>
-                {t("gerak.form.branch")}
-              </label>
-              {matrix.branches.length === 1 && branch ? (
-                <p id={fieldId("branch")} className={cn(GERAK.readonly, "m-0")}>
-                  {branch.name}
-                </p>
-              ) : (
-                <div className={GERAK.selectField}>
-                  <select
-                    id={fieldId("branch")}
-                    value={form.storeNbr == null ? "" : String(form.storeNbr)}
-                    onChange={(event) => edit({ storeNbr: event.target.value ? Number(event.target.value) : null })}
-                    aria-invalid={errors.storeNbr ? true : undefined}
-                    aria-describedby={errors.storeNbr ? fieldId("branch-error") : undefined}
-                    className={GERAK.selectInput}
-                  >
-                    <option value="">{t("gerak.form.choose_branch")}</option>
-                    {branches.map((option) => (
-                      <option key={option.storeNbr} value={String(option.storeNbr)}>
-                        {option.name}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown className={GERAK.selectInputIcon} aria-hidden="true" />
-                </div>
-              )}
-              {errors.storeNbr ? (
-                <p id={fieldId("branch-error")} className={GERAK.fieldError}>
-                  {t("gerak.form.branch_required")}
-                </p>
-              ) : branch ? (
-                <p className={GERAK.fieldHelp}>
-                  {t("gerak.form.stock_now", { stock: amountLabel(branch.current, unit) })}
-                </p>
+            <div className={transfer ? GERAK.pair : undefined}>
+              <div className="min-w-0">
+                <label htmlFor={fieldId("branch")} className={GERAK.label}>
+                  {t(transfer ? "gerak.form.from" : "gerak.form.branch")}
+                </label>
+                {matrix.branches.length === 1 && branch ? (
+                  <p id={fieldId("branch")} className={cn(GERAK.readonly, "m-0")}>
+                    {branch.name}
+                  </p>
+                ) : (
+                  <div className={GERAK.selectField}>
+                    <select
+                      id={fieldId("branch")}
+                      value={form.storeNbr == null ? "" : String(form.storeNbr)}
+                      onChange={(event) =>
+                        edit({ storeNbr: event.target.value ? Number(event.target.value) : null, toStore: null })
+                      }
+                      aria-invalid={errors.storeNbr ? true : undefined}
+                      aria-describedby={errors.storeNbr ? fieldId("branch-error") : undefined}
+                      className={GERAK.selectInput}
+                    >
+                      <option value="">{t("gerak.form.choose_branch")}</option>
+                      {branches.map((option) => (
+                        <option key={option.storeNbr} value={String(option.storeNbr)}>
+                          {option.name}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown className={GERAK.selectInputIcon} aria-hidden="true" />
+                  </div>
+                )}
+                {errors.storeNbr ? (
+                  <p id={fieldId("branch-error")} className={GERAK.fieldError}>
+                    {t("gerak.form.branch_required")}
+                  </p>
+                ) : branch ? (
+                  <p className={GERAK.fieldHelp}>
+                    {t("gerak.form.stock_now", { stock: amountLabel(branch.current, unit) })}
+                  </p>
+                ) : null}
+              </div>
+              {transfer && branch ? (
+                <TransferTarget
+                  id={fieldId("target")}
+                  state={destinations}
+                  value={target}
+                  unit={unit}
+                  error={errors.toStore != null}
+                  onPick={(toStore) => edit({ toStore })}
+                />
               ) : null}
             </div>
           ) : null}
@@ -348,12 +428,21 @@ export function RecordForm({
             <div className={GERAK.preview}>
               <span className={GERAK.previewLabel}>{t("gerak.form.after")}</span>
               {preview.enough ? (
-                <span className={GERAK.previewValue}>
+                <span className={cn(GERAK.previewValue, "text-right")}>
                   {t("gerak.form.after_value", {
                     branch: branch.name,
                     from: amountLabel(branch.current, null),
                     to: amountLabel(preview.value, unit),
                   })}
+                  {transfer && target ? (
+                    <span className="block">
+                      {t("gerak.form.after_value", {
+                        branch: target.name,
+                        from: amountLabel(target.current_stock, null),
+                        to: amountLabel(target.current_stock + quantity, unit),
+                      })}
+                    </span>
+                  ) : null}
                 </span>
               ) : (
                 <span className={cn(GERAK.previewValue, GERAK.previewShort)}>{t("gerak.form.after_short")}</span>
@@ -366,7 +455,7 @@ export function RecordForm({
               {t("gerak.form.cancel")}
             </button>
             <button type="submit" disabled={busy} className={GERAK.primaryButton}>
-              {busy ? t("gerak.form.saving") : t("gerak.form.save")}
+              {busy ? t("gerak.form.saving") : t(transfer ? "gerak.form.save_transfer" : "gerak.form.save")}
             </button>
           </div>
         </form>

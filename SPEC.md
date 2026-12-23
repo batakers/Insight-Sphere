@@ -78,9 +78,9 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 | Riwayat Transaksi | Jalan | Antrian (Tahap 4) |
 | Inventaris: daftar stok | Jalan | Saran restok di panel (T6-01) |
 | Tambah dan ubah barang | Jalan | Foto barang belum bisa diunggah |
-| Pergerakan Stok | Jalan | Transfer (Tahap 3) |
+| Pergerakan Stok, termasuk transfer | Jalan | |
 | Stock opname | Jalan | |
-| Transfer, impor Excel, ekspor barang | Belum ada | Tahap 3 |
+| Impor Excel, ekspor barang | Belum ada | Tahap 3 |
 | Pengguna | Jalan | Email undangan sungguhan (T7-04) |
 | Cabang | Jalan | |
 | Laporan dan unduhan | Jalan | Laba kotor (K-02), tab Laba rugi dan Barang rusak (K-03) |
@@ -176,6 +176,7 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 - Setiap barang yang dihitung dicatat, juga kalau cocok. Barang yang tidak diisi tidak berubah.
 - Semua yang mengubah stok beberapa barang sekaligus mengunci barisnya urut `product_id`, supaya tidak saling menunggu.
 - Transfer langsung memindahkan stok saat disimpan. Manajer stok hanya mengirim dari cabangnya sendiri, dan di cabang tujuan ia hanya melihat jumlah stok barang yang dikirim.
+- Barang hanya bisa ditransfer ke cabang yang sudah menjualnya. Di daftar, satu transfer tampil sebagai satu baris; di tampilan satu cabang hanya bagian cabang itu.
 - Impor Excel hanya menambah barang baru. SKU yang sudah ada dan baris yang salah dilaporkan tanpa mengubah apa pun, sedangkan baris yang benar tetap disimpan.
 - Barang boleh punya satu barcode kemasan. Barcode tidak boleh kembar, dan scan mencocokkan barcode lebih dulu, lalu SKU.
 - Status stok satu barang di satu cabang (R8) memakai satu aturan di semua layar dan di backend (`determine_stock_status`, ringkasan stok):

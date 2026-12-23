@@ -3,7 +3,7 @@
 import { useId, useState } from "react";
 import Link from "next/link";
 import { Dialog } from "radix-ui";
-import { Check, ClipboardCheck, Pencil, X } from "lucide-react";
+import { ArrowLeftRight, Check, ClipboardCheck, Pencil, X } from "lucide-react";
 import type { RecentMovementsState } from "@/app/hooks/usePergerakanData";
 import { useTranslation } from "@/app/i18n";
 import { formatClock } from "@/app/lib/beranda-view";
@@ -83,8 +83,7 @@ function RecentMovements({ recent, titleId }: { recent: RecentMovementsState; ti
 /**
  * Real fields only: name, SKU, category, supplier, photo when there is one,
  * prices, minimum and reorder point, totals, stock per branch, and the last
- * movements. The restock suggestion (Tahap 6) and Transfer (Tahap 3) are not
- * shown (SPEC 4.10).
+ * movements. The restock suggestion (Tahap 6) is not shown (SPEC 4.10).
  */
 function ProductDetail({ row, recent, savedNote, onEdit, onClose, inDialog, titleId }: ProductDetailProps) {
   const { t } = useTranslation();
@@ -193,18 +192,24 @@ function ProductDetail({ row, recent, savedNote, onEdit, onClose, inDialog, titl
 
       {onEdit ? (
         <div className={INVENTARIS.panelActions}>
-          <button type="button" onClick={onEdit} className={cn(INVENTARIS.outlineButton, "flex-1")}>
+          <button type="button" onClick={onEdit} className={cn(INVENTARIS.outlineButton, "w-full")}>
             <Pencil className="size-4" aria-hidden="true" />
             {t("inventaris.edit")}
           </button>
           {stocked.length > 0 ? (
-            <Link
-              href={`/pergerakan-stok/opname?barang=${row.id}`}
-              className={cn(INVENTARIS.outlineButton, "flex-1")}
-            >
-              <ClipboardCheck className="size-4" aria-hidden="true" />
-              {t("opname.open")}
-            </Link>
+            <>
+              <Link href={`/pergerakan-stok?transfer=${row.id}`} className={cn(INVENTARIS.outlineButton, "flex-1")}>
+                <ArrowLeftRight className="size-4" aria-hidden="true" />
+                {t("gerak.kind.transfer")}
+              </Link>
+              <Link
+                href={`/pergerakan-stok/opname?barang=${row.id}`}
+                className={cn(INVENTARIS.outlineButton, "flex-1")}
+              >
+                <ClipboardCheck className="size-4" aria-hidden="true" />
+                {t("opname.open")}
+              </Link>
+            </>
           ) : null}
         </div>
       ) : null}

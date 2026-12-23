@@ -25,7 +25,6 @@ const files = [
   { name: "usePergerakanData.ts", source: hook },
 ];
 const allSources = files.map((file) => file.source).join("\n");
-const pageHead = page.slice(0, page.indexOf("export function StockMovementPage"));
 const component = (name) => components.find((file) => file.name === name)?.source ?? "";
 const client = read("src/app/lib/inventory-client.ts");
 
@@ -39,9 +38,12 @@ test("Pergerakan: mockup lama diganti, nama ekspor untuk route tetap", () => {
   assert.doesNotMatch(read("src/app/i18n.tsx"), /"sm\./, "teks mockup lama ikut dihapus");
 });
 
-test("Pergerakan: transfer menunggu Tahap 3 dan dicatat di atas halaman", () => {
-  assert.ok(pageHead.includes("Transfer"), 'the page note must mention "Transfer"');
-  assert.doesNotMatch(allSources, /gerak\.[a-z_.]*transfer/);
+test("Pergerakan: transfer memilih tujuan dari server, dan bisa dibuka dari panel barang Inventaris", () => {
+  assert.match(client, /api<TransferDestination\[\]>\("\/inventory\/stock\/transfer\/destinations"/);
+  assert.match(client, /api<StockMovementItem>\("\/inventory\/stock\/transfer"/);
+  assert.match(component("RecordPanel.tsx"), /useTransferDestinations\(/);
+  assert.match(read("src/app/components/inventaris/ProductDetail.tsx"), /\/pergerakan-stok\?transfer=\$\{row\.id\}/);
+  assert.match(page, /get\("transfer"\)/);
 });
 
 test("Pergerakan: kontrak API baru, pencatat tidak dikirim dari browser", () => {
@@ -69,7 +71,7 @@ test("Pergerakan: data contoh hanya di mode demo, tanpa tombol catat", () => {
   const guard = page.indexOf("if (!isDemoDataEnabled()) return;");
   const demoImport = page.indexOf('import("@/app/demo/stock-movements")');
   assert.ok(guard >= 0 && demoImport > guard, "data contoh dimuat hanya di balik penjaga demo");
-  assert.match(page, /canRecord=\{!demo/);
+  assert.match(page, /const canRecord = !demo/);
   for (const { name, source } of files.filter((file) => file.name !== "StockMovementPage.tsx")) {
     assert.doesNotMatch(source, /@\/app\/demo\//, `${name} must not import demo data`);
   }
@@ -96,10 +98,10 @@ test("Pergerakan: semua teks ada dalam bahasa Indonesia dan Inggris", () => {
   for (const { source } of sources) {
     for (const match of source.matchAll(/["`](gerak\.[a-z_.]+)["`]/g)) used.add(match[1]);
   }
-  for (const tab of ["all", "in", "out", "waste", "opname"]) used.add(`gerak.tab.${tab}`);
-  for (const tab of ["in", "out", "waste", "opname"]) used.add(`gerak.empty.tab_${tab}`);
-  for (const kind of ["in", "out", "waste", "opname", "sale", "refund"]) used.add(`gerak.kind.${kind}`);
-  for (const kind of ["in", "out", "waste"]) used.add(`gerak.form.note_${kind}`);
+  for (const tab of ["all", "in", "transfer", "out", "waste", "opname"]) used.add(`gerak.tab.${tab}`);
+  for (const tab of ["in", "transfer", "out", "waste", "opname"]) used.add(`gerak.empty.tab_${tab}`);
+  for (const kind of ["in", "transfer", "out", "waste", "opname", "sale", "refund"]) used.add(`gerak.kind.${kind}`);
+  for (const kind of ["in", "transfer", "out", "waste"]) used.add(`gerak.form.note_${kind}`);
   for (const source of ["staff", "cashier"]) used.add(`gerak.source.${source}`);
   for (const code of ["already_saved", "no_stock_row", "forbidden", "session", "invalid_input", "network", "server"]) {
     used.add(`gerak.error.${code}`);

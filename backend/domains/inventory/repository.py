@@ -3,7 +3,7 @@ Inventory Repository — Data Access Layer.
 Query database murni. Tidak ada logika bisnis.
 """
 from sqlalchemy.orm import Session, joinedload
-from sqlalchemy import and_, case, func, or_
+from sqlalchemy import and_, case, func, literal_column, or_
 from typing import Optional
 from uuid import UUID
 from datetime import datetime
@@ -178,6 +178,19 @@ def lock_active_stock(db: Session, product_id: UUID, store_nbr: int) -> Optional
     )
 
 
+def list_branch_stock(db: Session, product_id: UUID):
+    """Stok satu barang aktif di setiap cabang aktif yang menjualnya: baris (store_nbr, name, current_stock)."""
+    return (
+        db.query(Branch.store_nbr, Branch.name, Inventory.current_stock)
+        .select_from(Inventory)
+        .join(Product, Inventory.product_id == Product.id)
+        .join(Branch, Inventory.store_nbr == Branch.store_nbr)
+        .filter(Inventory.product_id == product_id, *_counted_product(), *_counted_branch())
+        .order_by(Branch.store_nbr)
+        .all()
+    )
+
+
 def lock_stock(db: Session, product_id: UUID, store_nbr: int) -> Inventory:
     """Baris stok yang dikunci sampai commit, juga untuk barang yang sudah dinonaktifkan (refund)."""
     return (
@@ -349,13 +362,18 @@ def find_movements(db: Session, movement_ids: list[UUID]) -> dict[UUID, StockMov
     return {row.id: row for row in db.query(StockMovement).filter(StockMovement.id.in_(movement_ids))}
 
 
+_IS_TRANSFER = StockMovement.source == "transfer"
+# Jenis yang tampil di daftar dan ringkasan: kiriman antar cabang bukan barang masuk atau pemakaian.
+_LISTED_TYPE = case((_IS_TRANSFER, literal_column("'TRANSFER'")), else_=StockMovement.movement_type)
+
+
 def _movement_rows(db: Session):
     """Catatan beserta barang, cabang, dan pencatatnya. Barang dan cabang yang sudah nonaktif tetap ikut."""
     return (
         db.query(
             StockMovement.id,
-            StockMovement.movement_type,
-            StockMovement.source,
+            _LISTED_TYPE.label("movement_type"),
+            case((_IS_TRANSFER, "staff"), else_=StockMovement.source).label("source"),
             StockMovement.quantity,
             StockMovement.stock_after,
             StockMovement.reason,
@@ -383,6 +401,11 @@ def get_movement_row(db: Session, movement_id: UUID):
     return _movement_rows(db).filter(StockMovement.id == movement_id).first()
 
 
+def get_movement_rows(db: Session, movement_ids: list[UUID]) -> dict:
+    """Beberapa catatan dalam bentuk baris daftar, per id."""
+    return {row.id: row for row in _movement_rows(db).filter(StockMovement.id.in_(movement_ids))}
+
+
 def list_movements(
     db: Session,
     *,
@@ -398,7 +421,8 @@ def list_movements(
 ):
     """(baris satu halaman, ringkasan per jenis). `start` inklusif, `end` eksklusif.
 
-    Ringkasan memakai semua filter kecuali `movement_type`, untuk angka di tab.
+    Ringkasan memakai semua filter kecuali `movement_type`, untuk angka di tab. Transfer tampil
+    sekali: tanpa `store_nbr` sebagai kiriman keluar, dengan `store_nbr` sebagai bagian cabang itu.
     """
     filters = []
     if start is not None:
@@ -407,9 +431,13 @@ def list_movements(
         filters.append(StockMovement.created_at < end)
     if store_nbr is not None:
         filters.append(Inventory.store_nbr == store_nbr)
+    else:
+        filters.append(or_(~_IS_TRANSFER, StockMovement.quantity < 0))
     if product_id is not None:
         filters.append(Inventory.product_id == product_id)
-    if source is not None:
+    if source == "staff":
+        filters.append(StockMovement.source != "cashier")
+    elif source is not None:
         filters.append(StockMovement.source == source)
     if search:
         filters.append(
@@ -419,7 +447,7 @@ def list_movements(
     cost = func.coalesce(Product.cost_price, 0)
     summary = (
         db.query(
-            StockMovement.movement_type,
+            _LISTED_TYPE.label("movement_type"),
             func.count(StockMovement.id).label("count"),
             func.sum(func.abs(StockMovement.quantity) * cost).label("value"),
             func.sum(case((cost <= 0, 1), else_=0)).label("without_cost"),
@@ -428,13 +456,13 @@ def list_movements(
         .join(Inventory, StockMovement.inventory_id == Inventory.id)
         .join(Product, Inventory.product_id == Product.id)
         .filter(*filters)
-        .group_by(StockMovement.movement_type)
-        .order_by(StockMovement.movement_type)
+        .group_by(_LISTED_TYPE)
+        .order_by(_LISTED_TYPE)
         .all()
     )
 
     page = _movement_rows(db).filter(*filters)
     if movement_type is not None:
-        page = page.filter(StockMovement.movement_type == movement_type)
+        page = page.filter(_LISTED_TYPE == movement_type)
     rows = page.order_by(StockMovement.created_at.desc(), StockMovement.id.desc()).offset(skip).limit(limit).all()
     return rows, summary

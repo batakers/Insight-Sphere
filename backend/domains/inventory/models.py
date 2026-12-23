@@ -74,7 +74,8 @@ class StockMovement(AbstractBase):
     """
     Log setiap perubahan stok (SPEC 4.6); tidak pernah diubah atau dihapus.
     movement_type: IN (masuk), OUT (pemakaian atau penjualan), ADJUSTMENT (hasil hitung fisik), WASTE (rusak).
-    source: "staff" (dicatat orang di Pergerakan Stok) atau "cashier" (otomatis dari penjualan).
+    source: "staff" (dicatat orang di Pergerakan Stok), "cashier" (otomatis dari penjualan), atau
+    "transfer" (satu OUT dan satu IN dengan `reference_id` yang sama).
     """
     __tablename__ = "stock_movements"
     

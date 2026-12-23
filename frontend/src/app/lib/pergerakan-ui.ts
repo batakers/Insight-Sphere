@@ -36,6 +36,8 @@ export const GERAK = {
 
   /* ---------- Form ---------- */
   kinds: "flex flex-wrap gap-2",
+  /** "Dari" and "Ke" of a transfer, side by side (board). */
+  pair: "grid grid-cols-2 gap-2.5",
   kind:
     "pressable inline-flex min-h-11 cursor-pointer items-center rounded-full border border-border-control bg-bg-panel " +
     "px-4 text-body text-text-primary hover:bg-bg-muted has-[:focus-visible]:outline-2 " +
@@ -66,6 +68,7 @@ export const GERAK = {
 
 export const GERAK_TAG: Record<GerakKind, string> = {
   in: `${TAG} bg-brand-lime text-on-lime`,
+  transfer: `${TAG} bg-action-ink text-on-ink`,
   out: `${TAG} bg-bg-muted text-text-strong`,
   sale: `${TAG} bg-bg-muted text-text-strong`,
   refund: `${TAG} bg-bg-muted text-text-strong`,

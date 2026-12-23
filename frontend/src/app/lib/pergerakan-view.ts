@@ -10,13 +10,14 @@
  * No value imports (types only), so `node --test` can load this file.
  */
 import type {
+  ListedMovementType,
   StockMatrixResponse,
   StockMovementItem,
   StockMovementQuery,
   StockMovementRequest,
   StockMovementSource,
   StockMovementSummary,
-  StockMovementType,
+  StockTransferRequest,
 } from "./inventory-client";
 
 export const GERAK_RULES = {
@@ -36,10 +37,11 @@ export const GERAK_RULES = {
  * -----------------------------------------------------------------------*/
 
 /** "out" is recorded by staff (Pemakaian); "sale" left through the cashier, and "refund" came back there. */
-export type GerakKind = "in" | "out" | "waste" | "opname" | "sale" | "refund";
+export type GerakKind = "in" | "transfer" | "out" | "waste" | "opname" | "sale" | "refund";
 
-const KIND_OF: Record<StockMovementType, GerakKind> = {
+const KIND_OF: Record<ListedMovementType, GerakKind> = {
   IN: "in",
+  TRANSFER: "transfer",
   OUT: "out",
   WASTE: "waste",
   ADJUSTMENT: "opname",
@@ -56,11 +58,14 @@ export interface GerakRow {
   sku: string;
   unit: string | null;
   storeNbr: number;
+  /** "Matraman → Rawamangun" for a transfer. */
   branch: string;
   /** Signed by the server: positive adds, negative takes away. */
   quantity: number;
   /** null for records older than this column ("—", not 0). */
   stockAfter: number | null;
+  /** Stock at the receiving branch, when the row shows a whole transfer instead of one branch's half. */
+  otherStock: number | null;
   note: string;
   /** Receipt number of a cashier sale or refund ("F1DC341A"). */
   saleCode: string | null;
@@ -77,6 +82,13 @@ function wibClock(iso: string): { day: string; minutes: number } {
   return { day: wib.toISOString().slice(0, 10), minutes: wib.getUTCHours() * 60 + wib.getUTCMinutes() };
 }
 
+function branchLabel(item: StockMovementItem): string {
+  if (item.other_branch_name == null) return item.branch_name;
+  const [from, to] =
+    item.quantity < 0 ? [item.branch_name, item.other_branch_name] : [item.other_branch_name, item.branch_name];
+  return `${from} → ${to}`;
+}
+
 export function buildMovementRows(items: readonly StockMovementItem[]): GerakRow[] {
   return items.map((item) => {
     const cashier = item.source === "cashier";
@@ -89,9 +101,10 @@ export function buildMovementRows(items: readonly StockMovementItem[]): GerakRow
       sku: item.product_sku,
       unit: item.product_unit?.trim() || null,
       storeNbr: item.store_nbr,
-      branch: item.branch_name,
+      branch: branchLabel(item),
       quantity: item.quantity,
       stockAfter: item.stock_after,
+      otherStock: item.other_stock_after,
       note: item.reason,
       // Same as `shortTransactionCode` (pos-completed-sale).
       saleCode: cashier && item.reference_id ? item.reference_id.replace(/-/g, "").slice(0, 8).toUpperCase() : null,
@@ -105,12 +118,12 @@ export function buildMovementRows(items: readonly StockMovementItem[]): GerakRow
  * Tabs, filters, facts
  * -----------------------------------------------------------------------*/
 
-/** The board's Transfer tab joins in Tahap 3, with the transfer API. */
-export type GerakTab = "all" | "in" | "out" | "waste" | "opname";
+export type GerakTab = "all" | "in" | "transfer" | "out" | "waste" | "opname";
 
-const TAB_TYPE: Record<GerakTab, StockMovementType | undefined> = {
+const TAB_TYPE: Record<GerakTab, ListedMovementType | undefined> = {
   all: undefined,
   in: "IN",
+  transfer: "TRANSFER",
   out: "OUT",
   waste: "WASTE",
   opname: "ADJUSTMENT",
@@ -128,11 +141,12 @@ export const DEFAULT_GERAK_FILTER: GerakFilter = { tab: "all", source: "staff", 
 export type GerakCounts = Record<GerakTab, number>;
 
 export function movementCounts(summary: readonly StockMovementSummary[]): GerakCounts {
-  const count = (type: StockMovementType) =>
+  const count = (type: ListedMovementType) =>
     summary.filter((entry) => entry.movement_type === type).reduce((sum, entry) => sum + entry.count, 0);
   return {
     all: summary.reduce((sum, entry) => sum + entry.count, 0),
     in: count("IN"),
+    transfer: count("TRANSFER"),
     out: count("OUT"),
     waste: count("WASTE"),
     opname: count("ADJUSTMENT"),
@@ -141,7 +155,7 @@ export function movementCounts(summary: readonly StockMovementSummary[]): GerakC
 
 /** The cashier side is sales with a rare refund, so it is not split. */
 export function visibleTabs(source: StockMovementSource): readonly GerakTab[] {
-  return source === "cashier" ? [] : ["all", "in", "out", "waste", "opname"];
+  return source === "cashier" ? [] : ["all", "in", "transfer", "out", "waste", "opname"];
 }
 
 export interface GerakFacts {
@@ -155,7 +169,7 @@ export interface GerakFacts {
 }
 
 export function movementFacts(summary: readonly StockMovementSummary[]): GerakFacts {
-  const value = (type: StockMovementType) =>
+  const value = (type: ListedMovementType) =>
     summary.filter((entry) => entry.movement_type === type).reduce((sum, entry) => sum + entry.value, 0);
   return {
     count: summary.reduce((sum, entry) => sum + entry.count, 0),
@@ -214,19 +228,22 @@ export function gerakEmptyKind(filter: GerakFilter, counts: GerakCounts, total: 
  * -----------------------------------------------------------------------*/
 
 /** What staff can record here; a count belongs to Opname (`opname-view.ts`). */
-export type RecordKind = "in" | "out" | "waste";
-export const RECORD_KINDS: readonly RecordKind[] = ["in", "out", "waste"];
+export type RecordKind = "in" | "transfer" | "out" | "waste";
+export const RECORD_KINDS: readonly RecordKind[] = ["in", "transfer", "out", "waste"];
 
 export interface MovementForm {
   kind: RecordKind;
   productId: string | null;
+  /** The branch whose stock changes; for a transfer the one that sends. */
   storeNbr: number | null;
+  /** The receiving branch, only for a transfer. */
+  toStore: number | null;
   quantity: string;
   note: string;
 }
 
 export function emptyMovementForm(storeNbr: number | null = null): MovementForm {
-  return { kind: "in", productId: null, storeNbr, quantity: "", note: "" };
+  return { kind: "in", productId: null, storeNbr, toStore: null, quantity: "", note: "" };
 }
 
 type FormMatrix = Pick<StockMatrixResponse, "branches"> & {
@@ -286,6 +303,7 @@ export function pickProduct(form: MovementForm, matrix: FormMatrix, productId: s
   return {
     ...form,
     productId,
+    toStore: null,
     storeNbr: kept ? form.storeNbr : branches.length === 1 ? branches[0].storeNbr : null,
   };
 }
@@ -321,6 +339,7 @@ export function stockAfterSave(
 export interface MovementFormErrors {
   productId?: "required";
   storeNbr?: "required";
+  toStore?: "required";
   quantity?: "invalid";
   note?: "required" | "too_long";
 }
@@ -329,6 +348,7 @@ export function movementFormErrors(form: MovementForm): MovementFormErrors {
   const errors: MovementFormErrors = {};
   if (form.productId == null) errors.productId = "required";
   if (form.storeNbr == null) errors.storeNbr = "required";
+  if (form.kind === "transfer" && (form.toStore == null || form.toStore === form.storeNbr)) errors.toStore = "required";
   if (parseQuantity(form.quantity) == null) errors.quantity = "invalid";
   const note = form.note.trim();
   if (note === "") errors.note = "required";
@@ -336,21 +356,19 @@ export function movementFormErrors(form: MovementForm): MovementFormErrors {
   return errors;
 }
 
-const KIND_TYPE: Record<RecordKind, StockMovementRequest["movement_type"]> = { in: "IN", out: "OUT", waste: "WASTE" };
+const KIND_TYPE = { in: "IN", out: "OUT", waste: "WASTE" } as const;
 
 /** The request, or null while the form is incomplete. The server fills in who records it. */
-export function movementPayload(form: MovementForm, clientId: string): StockMovementRequest | null {
+export function movementPayload(
+  form: MovementForm,
+  clientId: string,
+): StockMovementRequest | StockTransferRequest | null {
   const quantity = parseQuantity(form.quantity);
   if (form.productId == null || form.storeNbr == null || quantity == null) return null;
   if (Object.keys(movementFormErrors(form)).length > 0) return null;
-  return {
-    product_id: form.productId,
-    store_nbr: form.storeNbr,
-    movement_type: KIND_TYPE[form.kind],
-    quantity,
-    reason: form.note.trim(),
-    client_id: clientId,
-  };
+  const record = { product_id: form.productId, quantity, reason: form.note.trim(), client_id: clientId };
+  if (form.kind !== "transfer") return { ...record, store_nbr: form.storeNbr, movement_type: KIND_TYPE[form.kind] };
+  return form.toStore == null ? null : { ...record, from_store: form.storeNbr, to_store: form.toStore };
 }
 
 export type MovementFailure =
