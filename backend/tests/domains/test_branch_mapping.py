@@ -1,9 +1,7 @@
 from datetime import date
 
 from domains.dataset.models import Store
-from domains.intelligence import model_runner
 from domains.intelligence.branch_mapping import map_predictions_to_branches
-from domains.intelligence.models import AIPredictionLog
 from tests.factories import add_branch
 
 
@@ -47,38 +45,3 @@ def test_predictions_are_copied_to_every_active_branch_mapped_to_the_kaggle_stor
     ]
     assert all(row["family"] == "GROCERY I" for row in mapped)
     assert kaggle[0]["store_nbr"] == 1  # input tidak diubah
-
-
-def test_daily_batch_saves_predictions_under_branch_store_nbr(db_session, monkeypatch):
-    _setup_branches(db_session)
-
-    class FakePredictor:
-        def __init__(self, db):
-            pass
-
-        def predict_latest(self):
-            return [_prediction(1), _prediction(3), _prediction(7)]
-
-    class FakeDisaggregator:
-        def __init__(self, db):
-            pass
-
-        def disaggregate(self, family_results):
-            return [{**row, "prediction_level": "product"} for row in family_results]
-
-    class FakeDetector:
-        def __init__(self, db):
-            pass
-
-        def detect_anomalies(self):
-            return []
-
-    monkeypatch.setattr(model_runner, "StockAggressivePredictor", FakePredictor)
-    monkeypatch.setattr(model_runner, "DemandDisaggregator", FakeDisaggregator)
-    monkeypatch.setattr(model_runner, "AnomalyDetector", FakeDetector)
-
-    result = model_runner.run_daily_ml_batch(db_session)
-
-    assert result["status"] == "success"
-    saved = {(row.store_nbr, row.prediction_level) for row in db_session.query(AIPredictionLog).all()}
-    assert saved == {(nbr, level) for nbr in (1, 7, 101) for level in ("family", "product")}

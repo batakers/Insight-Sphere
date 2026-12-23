@@ -47,7 +47,7 @@ Setiap hal punya satu tempat:
 - Master data memakai soft delete (`deleted_at`, dengan zona waktu). Baris impor yang gagal validasi masuk `dead_letter_queue`.
 - Hindari query N+1: pakai `selectinload` atau `joinedload`.
 - Konfigurasi dibaca dari `core.config.settings`, bukan `os.getenv` di kode domain. Jangan hardcode kredensial.
-- Pekerjaan AI yang berat berjalan di Celery. Fitur saat latihan dan saat prediksi harus sama.
+- Pekerjaan AI yang berat berjalan di GitHub Actions (`python -m scripts.ai_batch`), bukan di server. Fitur saat latihan dan saat prediksi harus sama.
 
 ### Perubahan schema
 

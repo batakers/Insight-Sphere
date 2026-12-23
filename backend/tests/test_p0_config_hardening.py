@@ -16,7 +16,6 @@ def _clear_runtime_env(monkeypatch: pytest.MonkeyPatch) -> None:
         "NODE_ENV",
         "DATABASE_URL",
         "SECRET_KEY",
-        "REDIS_URL",
         "FRONTEND_URL",
         "PROXY_SHARED_SECRET",
     ):
@@ -31,7 +30,6 @@ def test_development_config_uses_explicit_dev_defaults(monkeypatch: pytest.Monke
     assert settings.APP_ENV == "development"
     assert settings.DATABASE_URL
     assert settings.SECRET_KEY
-    assert settings.REDIS_URL
     assert settings.FRONTEND_URL
 
 
@@ -44,7 +42,6 @@ def test_production_config_requires_runtime_values(monkeypatch: pytest.MonkeyPat
     message = str(exc_info.value)
     assert "DATABASE_URL" in message
     assert "SECRET_KEY" in message
-    assert "REDIS_URL" not in message
     assert "FRONTEND_URL" in message
 
 
@@ -56,7 +53,6 @@ def test_production_config_rejects_development_defaults(monkeypatch: pytest.Monk
             APP_ENV="production",
             DATABASE_URL="postgresql://postgres:root@localhost:5433/pos_cerdas_db",
             SECRET_KEY="supersecretkey123",
-            REDIS_URL="redis://localhost:6379/0",
             FRONTEND_URL="http://localhost:3000",
             _env_file=None,
         )
@@ -77,7 +73,6 @@ def test_production_config_rejects_short_secret_key(monkeypatch: pytest.MonkeyPa
             APP_ENV="production",
             DATABASE_URL="postgresql://prod-db.internal:5432/pos",
             SECRET_KEY="short_key",
-            REDIS_URL="redis://prod-redis:6379/0",
             FRONTEND_URL="https://app.example.com",
             _env_file=None,
         )
@@ -95,7 +90,6 @@ def test_staging_config_requires_runtime_values(monkeypatch: pytest.MonkeyPatch)
     message = str(exc_info.value)
     assert "DATABASE_URL" in message
     assert "SECRET_KEY" in message
-    assert "REDIS_URL" not in message
     assert "FRONTEND_URL" in message
 
 
@@ -156,7 +150,6 @@ def test_development_default_database_url_uses_psycopg2_on_port_5433(
 VALID_PRODUCTION = {
     "DATABASE_URL": "postgresql://prod-db.internal:5432/pos",
     "SECRET_KEY": "s" * 48,
-    "REDIS_URL": "redis://prod-redis:6379/0",
     "FRONTEND_URL": "https://app.example.com",
 }
 

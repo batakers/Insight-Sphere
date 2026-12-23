@@ -212,6 +212,9 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
   - **Toko sungguhan:** saran restok sederhana dari penjualan toko sendiri, misalnya rata-rata 4 minggu terakhir. Model dilatih ulang dari data toko setelah sekitar 6 bulan berjualan.
 - Prediksi berjalan di proses latar belakang, tidak pernah saat kasir menunggu.
 - Batch AI berjalan di GitHub Actions setiap malam, dan file modelnya tetap di repo. Saran restok sederhana dihitung langsung dari database, tanpa batch.
+- Batch AI hanya mau jalan di database demo. Data Favorita berhenti di tahun 2017, jadi setiap hari diputar satu hari berikutnya dari masa yang tidak ikut melatih model, lalu tanggalnya digeser ke hari ini.
+- Data Kaggle dimuat sendiri oleh pemilik ke database demo dan tidak pernah masuk repo.
+- Hasil model harus tetap sama kalau versi XGBoost diganti. Angka acuannya dijaga test.
 - Saran beli = penjualan 2 minggu (dari rata-rata 4 minggu terakhir) + stok minimum − stok sekarang, dibulatkan ke atas per dus kalau isi per dus diisi.
   - Penjualannya setelah refund, sampai kemarin, dan per cabang. Penjualan 2 minggu dibulatkan ke atas.
   - Barang yang belum 4 minggu dijual dihitung dari hari sejak stok pertamanya, paling sedikit 7 hari.
@@ -321,9 +324,8 @@ Pindah ke [`DESIGN.md`](DESIGN.md).
 | Tampilan | Next.js, TypeScript, Tailwind | `frontend/` |
 | API | Python 3.12, FastAPI, SQLAlchemy | `backend/domains/<domain>/` |
 | Database | PostgreSQL, migrasi dengan Alembic | `backend/alembic/versions/` |
-| Proses latar | Celery dan Redis | `backend/core/celery_app.py` |
-| Model AI | XGBoost, LightGBM, SHAP | `backend/domains/intelligence/` |
-| Batch AI | GitHub Actions terjadwal, file model di repo | Belum dibuat |
+| Model AI | XGBoost | `backend/domains/intelligence/` |
+| Batch AI | GitHub Actions terjadwal, file model di repo | `backend/scripts/ai_batch.py` |
 | WhatsApp antrian | Fonnte (`FONNTE_TOKEN`) | Jalan; belum diuji dengan token sungguhan |
 
 Alur permintaan: browser → proxy Next.js (`/api/backend/...`, memasang token dari cookie) → FastAPI → PostgreSQL.

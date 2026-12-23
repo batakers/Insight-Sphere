@@ -7,6 +7,7 @@ import pytest
 from core import clock
 from core.database import Base
 from domains.branches.models import Branch
+from domains.dataset.models import Store
 from domains.finance import service as finance_service
 from domains.finance.models import CashSession
 from domains.identity.constants import ROLE_ADMIN
@@ -47,6 +48,20 @@ def demo():
             reset.mark_demo(db)
             reset.reset_demo(db)
             yield db
+
+
+def test_branches_use_the_favorita_stores_once_those_are_loaded(monkeypatch):
+    _freeze(monkeypatch, THURSDAY)
+    with committing_session() as db:
+        _admin(db)
+        reset.mark_demo(db)
+        reset.reset_demo(db)
+        assert {nbr for (nbr,) in db.query(Branch.ml_store_nbr)} == {None}
+
+        db.add_all(Store(store_nbr=n, city="Quito", state="Pichincha", type="D", cluster=13) for n in (1, 2, 3, 4))
+        db.commit()
+        reset.reset_demo(db)
+        assert {tuple(row) for row in db.query(Branch.store_nbr, Branch.ml_store_nbr)} == {(1, 1), (2, 2), (3, 3)}
 
 
 def test_refuses_a_database_that_is_not_marked():

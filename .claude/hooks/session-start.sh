@@ -1,7 +1,7 @@
 #!/bin/bash
 # SessionStart hook untuk Claude Code cloud session.
 #
-# Hanya aktif kalau CLAUDE_CODE_REMOTE=true. Menyalakan PostgreSQL + Redis,
+# Hanya aktif kalau CLAUDE_CODE_REMOTE=true. Menyalakan PostgreSQL,
 # memasang dependency Python/npm kalau file dependency berubah sejak install
 # terakhir yang sukses, lalu menjalankan `alembic upgrade head`.
 #
@@ -43,12 +43,6 @@ start_postgres() {
   wait_until pg_isready -q
 }
 
-start_redis() {
-  redis-cli ping && return 0
-  service redis-server start || return 1
-  wait_until redis-cli ping
-}
-
 # Hash disimpan di site-packages: kalau container baru tanpa paket, hash ikut hilang.
 install_python_deps() {
   local purelib hashes
@@ -83,7 +77,6 @@ run_migrations() {
 }
 
 step "PostgreSQL" start_postgres
-step "Redis" start_redis
 step "dependency Python" install_python_deps
 step "alembic upgrade head" run_migrations
 step "dependency frontend" install_frontend_deps
