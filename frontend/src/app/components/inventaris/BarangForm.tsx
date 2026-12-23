@@ -46,7 +46,7 @@ interface BarangFormInternalProps extends BarangFormProps {
   titleId: string;
 }
 
-type Message = { kind: "unchanged" } | { kind: "error"; failure: BarangFailure; sku: string } | null;
+type Message = { kind: "unchanged" } | { kind: "error"; failure: BarangFailure; sku: string; holder: string } | null;
 
 /** What is typed so far, kept in `BarangPanel`. */
 export function useBarangDraft(row: ProductRow | null) {
@@ -74,9 +74,11 @@ interface FieldProps {
   inputMode?: HTMLAttributes<HTMLInputElement>["inputMode"];
   list?: string;
   mono?: boolean;
+  /** A scanner ends with Enter, which would save a half-filled form. */
+  scanned?: boolean;
 }
 
-function Field({ id, label, value, onChange, onBlur, error, help, maxLength, inputMode, list, mono }: FieldProps) {
+function Field({ id, label, value, onChange, onBlur, error, help, maxLength, inputMode, list, mono, scanned }: FieldProps) {
   const note = error ? `${id}-error` : help ? `${id}-help` : undefined;
   return (
     <div className="min-w-0">
@@ -93,6 +95,13 @@ function Field({ id, label, value, onChange, onBlur, error, help, maxLength, inp
         value={value}
         onChange={(event) => onChange(event.target.value)}
         onBlur={onBlur}
+        onKeyDown={
+          scanned
+            ? (event) => {
+                if (event.key === "Enter") event.preventDefault();
+              }
+            : undefined
+        }
         aria-invalid={error ? true : undefined}
         aria-describedby={note}
         className={cn(PENGGUNA.input, inputMode === "numeric" && "tabular-nums", mono && "font-mono")}
@@ -190,7 +199,12 @@ export function BarangForm({
     );
     setBusy(false);
     if (!result.ok) {
-      setMessage({ kind: "error", failure: result.failure, sku: sent.sku.trim() });
+      setMessage({
+        kind: "error",
+        failure: result.failure,
+        sku: sent.sku.trim(),
+        holder: result.holder ?? t("inventaris.form.other_product"),
+      });
       return;
     }
     onSaved(result.product.id, start.mode);
@@ -231,7 +245,7 @@ export function BarangForm({
           className={cn(message.kind === "error" ? PENGGUNA.formError : PENGGUNA.readonly, "m-0 outline-none")}
         >
           {message.kind === "error"
-            ? t(`inventaris.save_error.${message.failure}`, { sku: message.sku })
+            ? t(`inventaris.save_error.${message.failure}`, { sku: message.sku, product: message.holder })
             : t("inventaris.form.unchanged")}
         </p>
       ) : null}
@@ -273,6 +287,17 @@ export function BarangForm({
               mono
             />
           )}
+          <Field
+            id={fieldId("barcode")}
+            label={t("inventaris.form.barcode")}
+            value={form.barcode}
+            onChange={setText("barcode")}
+            error={errors.barcode ? t("inventaris.form.barcode_invalid") : null}
+            help={t("inventaris.form.barcode_help")}
+            maxLength={BARANG_RULES.maxBarcode}
+            mono
+            scanned
+          />
           <div className={INVENTARIS.formPair}>
             <Field
               id={fieldId("category")}

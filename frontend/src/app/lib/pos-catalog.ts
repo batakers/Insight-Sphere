@@ -10,6 +10,7 @@
 export interface CatalogProduct {
   id: string;
   sku: string;
+  barcode?: string | null;
   name: string;
   current_stock: number;
   is_service?: boolean;
@@ -51,15 +52,17 @@ export function productCardState(product: CatalogProduct, quantityInCart: number
 }
 
 /**
- * Hasil scan barcode atau Enter di kolom cari: barang dengan SKU yang sama
- * persis, atau satu-satunya barang yang cocok dengan pencarian. Selain itu
+ * Hasil scan atau Enter di kolom cari: barang dengan barcode yang sama persis,
+ * lalu SKU yang sama persis (SPEC 4.6), atau satu-satunya barang yang cocok dengan pencarian. Selain itu
  * null, supaya Enter tidak menambah barang yang salah.
  */
 export function findScanMatch<P extends CatalogProduct>(products: readonly P[], query: string): P | null {
   const q = query.trim().toLowerCase();
   if (!q) return null;
-  const bySku = products.find((product) => product.sku.toLowerCase() === q);
-  if (bySku) return bySku;
+  const exact =
+    products.find((product) => product.barcode?.toLowerCase() === q) ??
+    products.find((product) => product.sku.toLowerCase() === q);
+  if (exact) return exact;
   const matches = products.filter(
     (product) => product.name.toLowerCase().includes(q) || product.sku.toLowerCase().includes(q),
   );

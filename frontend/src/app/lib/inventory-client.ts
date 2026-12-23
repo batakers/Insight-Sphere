@@ -16,6 +16,7 @@ import { api, toQuery } from "@/app/lib/api";
 export interface BackendProduct {
   id: string;
   sku: string;
+  barcode?: string | null;
   name: string;
   family?: string | null;
   category?: string | null;
@@ -85,6 +86,8 @@ export interface StockMatrixCell {
 export interface StockMatrixProduct {
   product_id: string;
   sku: string;
+  /** Barcode on the packaging; null when not filled in. */
+  barcode: string | null;
   name: string;
   category: string | null;
   unit: string | null;
@@ -168,6 +171,7 @@ export interface StockStartRequest {
 /** `POST /inventory/products`. The server fills the AI family from the category. */
 export interface ProductCreateRequest {
   sku: string;
+  barcode: string | null;
   name: string;
   category: string;
   unit: string;
@@ -182,6 +186,8 @@ export interface ProductCreateRequest {
 /** `PUT /inventory/products/{id}`: only the fields that change. */
 export interface ProductUpdateRequest {
   name?: string;
+  /** null clears it. */
+  barcode?: string | null;
   category?: string;
   unit?: string;
   base_price?: number;

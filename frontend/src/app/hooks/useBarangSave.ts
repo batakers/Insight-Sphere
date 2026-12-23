@@ -3,7 +3,7 @@
 import { useCallback } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "@/app/lib/api";
-import { classifyBarangError, type BarangFailure } from "@/app/lib/barang-view";
+import { barcodeHolder, classifyBarangError, type BarangFailure } from "@/app/lib/barang-view";
 import {
   createProduct,
   updateProduct,
@@ -17,7 +17,10 @@ export type BarangSaveRequest =
   | { mode: "new"; payload: ProductCreateRequest }
   | { mode: "edit"; productId: string; payload: ProductUpdateRequest };
 
-export type BarangSaveResult = { ok: true; product: BackendProduct } | { ok: false; failure: BarangFailure };
+export type BarangSaveResult =
+  | { ok: true; product: BackendProduct }
+  /** `holder`: the product that already has this barcode. */
+  | { ok: false; failure: BarangFailure; holder: string | null };
 export type SaveBarang = (request: BarangSaveRequest) => Promise<BarangSaveResult>;
 
 /**
@@ -37,9 +40,10 @@ export function useBarangSave(): SaveBarang {
             : await updateProduct(request.productId, request.payload);
         result = { ok: true, product };
       } catch (error) {
-        const failure =
-          error instanceof ApiError ? classifyBarangError(error.status, error.raw) : classifyBarangError(0, null);
-        result = { ok: false, failure };
+        result =
+          error instanceof ApiError
+            ? { ok: false, failure: classifyBarangError(error.status, error.raw), holder: barcodeHolder(error.raw) }
+            : { ok: false, failure: classifyBarangError(0, null), holder: null };
       }
       void queryClient.invalidateQueries({ queryKey: MOVEMENTS_KEY });
       void queryClient.invalidateQueries({ queryKey: ["pos", "products"] });

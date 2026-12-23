@@ -30,7 +30,9 @@ export function useProducts(store_nbr?: number, enabled = true) {
     
     const q = searchQuery.toLowerCase();
     return query.data.filter(p => {
-      const matchSearch = p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q);
+      // Barcode hanya utuh: potongannya bisa sama dengan angka di nama barang lain.
+      const matchSearch =
+        p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q) || p.barcode?.toLowerCase() === q.trim();
       const matchCategory = category === "all" || p.category === category;
       return matchSearch && matchCategory;
     });

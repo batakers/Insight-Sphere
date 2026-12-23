@@ -313,6 +313,32 @@ test("scan adds the product whose SKU matches exactly, or the only result", () =
   assert.equal(catalog.findScanMatch(products, ""), null);
 });
 
+test("scan looks at the barcode first, then the SKU", () => {
+  const products = [
+    product({ id: "a", sku: "8991111111111", name: "Kertas" }),
+    product({ id: "b", sku: "PLP-01", name: "Pulpen", barcode: "8991111111111" }),
+    product({ id: "c", sku: "MAP-01", name: "Map", barcode: null }),
+  ];
+
+  assert.equal(catalog.findScanMatch(products, " 8991111111111 ")?.id, "b");
+  assert.equal(catalog.findScanMatch(products, "map-01")?.id, "c");
+  assert.equal(catalog.findScanMatch(products.slice(1), "899111"), null, "a part of a barcode is not a scan");
+});
+
+test("the Kasir loads every page of items, not only the first", async () => {
+  const { fetchAllPages } = await import("../../src/app/lib/paging.ts");
+  const rows = Array.from({ length: 7 }, (_, index) => index);
+  const asked = [];
+  const page = async (skip, limit) => {
+    asked.push(skip);
+    return rows.slice(skip, skip + limit);
+  };
+
+  assert.deepEqual(await fetchAllPages(page, 3), rows);
+  assert.deepEqual(asked, [0, 3, 6]);
+  assert.match(read("src/app/services/productService.ts"), /fetchAllPages\(/);
+});
+
 /* -------------------------------------------------------------------------
  * Halaman
  * -----------------------------------------------------------------------*/

@@ -11,8 +11,8 @@ from uuid import UUID, uuid4, uuid5
 from core import clock
 from domains.inventory import repository as inv_repo
 from domains.inventory.exceptions import (
-    BranchNotFoundError, MovementIdReusedError, NotEnoughStockError, ProductNotFoundError, SkuTakenError,
-    StockExistsError, StockNotFoundError,
+    BarcodeTakenError, BranchNotFoundError, MovementIdReusedError, NotEnoughStockError, ProductNotFoundError,
+    SkuTakenError, StockExistsError, StockNotFoundError,
 )
 from domains.inventory.models import Inventory, Product, StockMovement
 from domains.inventory.schemas import (
@@ -119,10 +119,22 @@ def _settle_category(db: Session, values: dict) -> None:
         values["family"] = known.family if known is not None else values["category"]
 
 
+def _check_barcode(db: Session, barcode: Optional[str], product_id: Optional[UUID] = None) -> None:
+    holder = inv_repo.get_product_by_barcode(db, barcode) if barcode else None
+    if holder is not None and holder.id != product_id:
+        raise BarcodeTakenError(f"Barcode '{barcode}' is already used.", product_name=holder.name)
+
+
+def _is_barcode_clash(error: IntegrityError) -> bool:
+    """Dua kiriman barcode yang sama bersamaan: yang kedua ditolak oleh index unik."""
+    return "barcode" in str(error.orig)
+
+
 def create_product(db: Session, product_data: ProductCreate, performed_by: UUID):
     """Buat barang beserta stok awalnya dalam satu penyimpanan. SKU tidak membedakan huruf besar kecil."""
     if inv_repo.get_product_by_sku(db, product_data.sku):
         raise SkuTakenError(f"SKU '{product_data.sku}' is already used.")
+    _check_barcode(db, product_data.barcode)
     _check_first_stock(db, product_data.initial_stocks)
 
     values = product_data.model_dump(exclude={"initial_stocks"})
@@ -132,6 +144,8 @@ def create_product(db: Session, product_data: ProductCreate, performed_by: UUID)
         try:
             db.flush()
         except IntegrityError as error:
+            if _is_barcode_clash(error):
+                raise BarcodeTakenError(f"Barcode '{product_data.barcode}' is already used.") from error
             # Dua kiriman SKU yang sama bersamaan: yang kedua ditolak oleh index unik.
             raise SkuTakenError(f"SKU '{product_data.sku}' is already used.") from error
         _add_first_stock(db, product, product_data.initial_stocks, performed_by)
@@ -144,7 +158,7 @@ def create_product(db: Session, product_data: ProductCreate, performed_by: UUID)
 
 
 # Kolom yang boleh dikosongkan; null di kolom lain berarti tidak diubah.
-CLEARABLE = {"supplier", "image_url"}
+CLEARABLE = {"supplier", "image_url", "barcode"}
 
 
 def update_product(
@@ -152,6 +166,7 @@ def update_product(
 ):
     """Ubah field yang dikirim. `store_nbr` membatasi minimum dan batas pesan ke satu cabang (manajer stok)."""
     product = get_product_by_id(db, product_id)
+    _check_barcode(db, update_data.barcode, product.id)
     _check_first_stock(db, update_data.initial_stocks, product.id)
     values = {
         key: value
@@ -177,6 +192,11 @@ def update_product(
             inv_repo.set_stock_limits(db, product.id, update_data.min_stock, update_data.reorder_point, store_nbr)
         _add_first_stock(db, product, update_data.initial_stocks, performed_by)
         db.commit()
+    except IntegrityError as error:
+        db.rollback()
+        if _is_barcode_clash(error):
+            raise BarcodeTakenError(f"Barcode '{update_data.barcode}' is already used.") from error
+        raise
     except Exception:
         db.rollback()
         raise
@@ -247,6 +267,7 @@ def get_stock_list(db: Session, store_nbr: Optional[int] = None, skip: int = 0, 
             days_remaining=days,
             product_name=inv.product.name if inv.product else None,
             product_sku=inv.product.sku if inv.product else None,
+            product_barcode=inv.product.barcode if inv.product else None,
             product_category=inv.product.category if inv.product else None,
             product_family=inv.product.family if inv.product else None,
             product_unit=inv.product.unit if inv.product else None,
@@ -298,6 +319,7 @@ def get_stock_matrix(db: Session, store_nbr: Optional[int] = None) -> dict:
             current = {
                 "product_id": str(row.id),
                 "sku": row.sku,
+                "barcode": row.barcode,
                 "name": row.name,
                 "category": row.category,
                 "unit": row.unit,

@@ -1,10 +1,12 @@
 import { api } from "../lib/api";
 import { isDemoDataEnabled } from "@/app/lib/demo-mode";
+import { fetchAllPages } from "@/app/lib/paging";
 import type { Product } from "../types/pos";
 
 interface InventoryStockItem {
   product_id: string;
   product_sku: string;
+  product_barcode?: string | null;
   product_name: string;
   product_category: string;
   product_family?: string;
@@ -20,6 +22,9 @@ interface InventoryStockItem {
   price_hint?: string;
 }
 
+/** Batas `limit` di server. */
+const PAGE_SIZE = 500;
+
 /**
  * Product Service — Logic pengambilan data produk & stok untuk Kasir.
  * 
@@ -33,10 +38,14 @@ export const productService = {
   async getPOSProducts(store_nbr?: number): Promise<Product[]> {
     try {
       const params = store_nbr ? { store_nbr } : {};
-      const response = await api<InventoryStockItem[]>("/inventory/stock", { query: params });
+      const response = await fetchAllPages(
+        (skip, limit) => api<InventoryStockItem[]>("/inventory/stock", { query: { ...params, skip, limit } }),
+        PAGE_SIZE,
+      );
       return response.map((item) => ({
         id: item.product_id,
         sku: item.product_sku,
+        barcode: item.product_barcode,
         name: item.product_name,
         category: item.product_category,
         family: item.product_family || "umum",

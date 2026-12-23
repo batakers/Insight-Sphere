@@ -55,6 +55,7 @@ export const DEMO_INVENTARIS: StockMatrixResponse = {
   products: ROWS.map((row) => ({
     product_id: `demo-${row.sku.toLowerCase()}`,
     sku: row.sku,
+    barcode: null,
     name: row.name,
     category: row.category,
     unit: row.unit,

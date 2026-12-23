@@ -78,6 +78,7 @@ test("barang baru: kosong berarti tidak dijual di cabang itu, 0 berarti dijual t
   const form = filled({ min: "5", reorder: "8", stock: { 1: "12", 2: "" } });
   assert.deepEqual(barang.createPayload(form), {
     sku: "KRT-A4-70",
+    barcode: null,
     name: "Kertas HVS A4 70 gsm",
     category: "Kertas",
     unit: "rim",
@@ -88,6 +89,7 @@ test("barang baru: kosong berarti tidak dijual di cabang itu, 0 berarti dijual t
   });
   assert.deepEqual(barang.createPayload(filled({ cost: "41.500", supplier: " PT Sinar ", stock: { 2: "0" } })), {
     sku: "KRT-A4-70",
+    barcode: null,
     name: "Kertas HVS A4 70 gsm",
     category: "Kertas",
     unit: "rim",
@@ -102,6 +104,7 @@ test("ubah barang: terisi dari data sekarang, dan hanya yang berubah yang dikiri
   const draft = barang.editDraft(rowOf());
   assert.deepEqual(draft.initial, {
     sku: "KRT-A4-70",
+    barcode: "",
     name: "Kertas HVS A4 70 gsm",
     category: "Kertas",
     unit: "rim",
@@ -180,4 +183,30 @@ test("jawaban server menjadi alasan yang bisa dibaca", () => {
   assert.equal(barang.classifyBarangError(0, null), "network");
   assert.equal(code(503, "x"), "network");
   assert.equal(code(500, "x"), "server");
+});
+
+test("barcode: opsional, tanpa spasi di tengah, dan bisa dikosongkan lagi", () => {
+  const draft = barang.newDraft("pcs");
+  const filled = { ...draft.initial, sku: "A", name: "A", category: "Kertas", price: "1.000" };
+  assert.deepEqual(barang.barangFormErrors(draft, filled), {});
+  assert.equal(barang.createPayload(filled).barcode, null);
+  assert.equal(barang.createPayload({ ...filled, barcode: " 8991234567890 " }).barcode, "8991234567890");
+  assert.equal(barang.barangFormErrors(draft, { ...filled, barcode: "899 123" }).barcode, "invalid");
+
+  const saved = { mode: "edit", limitsDiffer: false, initial: { ...filled, barcode: "8991234567890" } };
+  assert.deepEqual(barang.updatePayload(saved, { ...saved.initial, barcode: "" }), { barcode: null });
+  assert.deepEqual(barang.updatePayload(saved, saved.initial), {});
+  const taken = { detail: { code: "BARCODE_SUDAH_DIPAKAI", product_name: "Pulpen" } };
+  assert.equal(barang.classifyBarangError(409, taken), "barcode_taken");
+  assert.equal(barang.barcodeHolder(taken), "Pulpen");
+  assert.equal(barang.barcodeHolder({ detail: "x" }), null);
+});
+
+test("Inventaris: barcode lengkap menemukan barangnya, potongannya tidak", () => {
+  const view = inventaris.buildInventarisView(
+    { branches: BRANCHES, products: [product({ barcode: "899ABC", stocks: [stock(1, 5)] })] },
+    { storeScoped: false, storeNbr: null },
+  );
+  assert.equal(inventaris.matchesQuery(view.rows[0], " 899abc "), true);
+  assert.equal(inventaris.matchesQuery(view.rows[0], "899"), false);
 });
