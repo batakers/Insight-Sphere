@@ -64,6 +64,7 @@ Sisa Tahap 1 (shift) ikut di bagian C, karena halaman Shift & kas baru benar set
 
 - [x] **T2-26** Langkah 1, 2, 3, 4, 6, dan 8 di skenario SPEC bagian 1 dicoba berurutan, dan selisih kasnya Rp 0. ([PR 39](https://github.com/batakers/Insight-Sphere/pull/39))
 - [ ] **T2-27** Semua layar Tahap 1 dan 2 dilihat pemilik di HP sungguhan.
+- [x] **T2-28** Temuan T2-27: menu HP jadi sidebar geser, Pengaturan memakai gaya Ritma, dan tiga halaman AI disembunyikan dari menu. ([PR 41](https://github.com/batakers/Insight-Sphere/pull/41))
 
 **Selesai kalau:** langkah 1, 2, 3, 4, 6, dan 8 berjalan. Buka shift → jual dengan diskon → cetak struk → tutup shift menghasilkan selisih Rp 0.
 
@@ -113,6 +114,7 @@ Sisa Tahap 1 (shift) ikut di bagian C, karena halaman Shift & kas baru benar set
 - [ ] **T6-05** MLOps menampilkan status pelatihan yang sebenarnya. Backend menyimpan nama metrik huruf besar, halaman mencari huruf kecil.
 - [ ] **T6-06** Pengaturan AI tersimpan per cabang.
 - [ ] **T6-07** Pembanding akurasi (WAPE) di MLOps, misalnya model sebelumnya (usulan).
+- [ ] **T6-08** Saran restok, Penjelasan AI, dan MLOps kembali tampil di menu dan pencarian Ctrl K.
 
 **Selesai kalau:** langkah 10 berjalan.
 

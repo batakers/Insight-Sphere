@@ -12,7 +12,7 @@ import { T } from "@/app/lib/typography";
 import { cn } from "@/app/lib/utils";
 
 /**
- * Cabang di sidebar dan menu layar penuh (SPEC 4.5). Admin dan pemilik
+ * Cabang di sidebar desktop dan sidebar geser HP (SPEC 4.5). Admin dan pemilik
  * memilih satu cabang atau semua cabang, dan pilihannya berlaku di semua
  * halaman operasional. Kasir dan manajer stok melihat nomor cabangnya
  * sendiri, atau "Cabang belum diatur" kalau akunnya belum punya cabang.

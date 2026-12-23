@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import test from "node:test";
 
 // R2 (SPEC 7, Tahap 1R): kerangka Ritma. Sidebar dan bar atas di layar
-// >= 1024 px, bar atas dengan menu layar penuh di bawahnya. Menu diambil
+// >= 1024 px, bar atas dengan sidebar geser di bawahnya. Menu diambil
 // dari routes.tsx, jadi aturan peran tetap satu sumber.
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
@@ -16,6 +16,9 @@ const readBytes = (path) => readFileSync(join(root, path));
 const { ROLE_SETS, ROLE_CODES } = await import("../../src/app/domain/constants.ts");
 const navMenu = await import("../../src/app/lib/nav-menu.ts");
 const { COLOR_TOKENS } = await import("../../src/app/lib/colors.ts");
+
+/** The source of the phone drawer tokens (nav.ts imports without extension, so Node cannot load it). */
+const menuDrawer = () => read("src/app/lib/nav.ts").match(/export const MENU_DRAWER = \{([\s\S]*?)\n\} as const;/)[1];
 
 /**
  * routes.tsx is TSX (lucide icons, `@/` imports), so Node cannot import it.
@@ -70,42 +73,48 @@ test("R2 reads the role rules of routes.tsx unchanged", () => {
   );
 });
 
-test("R2 menu groups follow SPEC 4.11 and cover every route in routes.tsx", () => {
+// Sudah ada route-nya, tetapi baru masuk menu lagi di Tahap 6 (keputusan pemilik, 23 Des 2026).
+const HIDDEN_UNTIL_STAGE_6 = ["predictions", "xai", "mlops"];
+
+test("R2 menu groups follow SPEC 4.11 and cover every route except the AI pages", () => {
   assert.deepEqual(
     navMenu.NAV_MENU_GROUPS.map((group) => [group.id, group.items.map((item) => item.routeId)]),
     [
       ["home", ["dashboard"]],
       ["sales", ["kasir", "transactions", "cash_management"]],
-      ["stock", ["inventory", "stock_movement", "predictions"]],
-      ["reports", ["reports", "xai", "mlops"]],
+      ["stock", ["inventory", "stock_movement"]],
+      ["reports", ["reports"]],
       ["settings", ["user_management", "branches", "settings"]],
     ],
   );
 
   const menuRouteIds = navMenu.NAV_MENU_GROUPS.flatMap((group) => group.items.map((item) => item.routeId));
-  // Profil (R9) is not a menu group item: the sidebar profile row, the account
-  // menu, and the last phone tile open it through NAV_PROFILE.
-  assert.deepEqual([...menuRouteIds, navMenu.NAV_PROFILE.id].sort(), routes.map((route) => route.id).sort());
+  // Profil (R9) is not a menu group item: the profile row and the account menu
+  // open it through NAV_PROFILE.
+  assert.deepEqual(
+    [...menuRouteIds, navMenu.NAV_PROFILE.id, ...HIDDEN_UNTIL_STAGE_6].sort(),
+    routes.map((route) => route.id).sort(),
+  );
   const profile = routes.find((route) => route.id === navMenu.NAV_PROFILE.id);
   assert.equal(profile.path, navMenu.NAV_PROFILE.path);
 });
 
-test("R2 owner sees every page except MLOps and Pengguna", () => {
+test("R2 owner sees every menu page except Pengguna", () => {
   assert.deepEqual(ids(navMenu.buildNavMenu(routes, ROLE_CODES.owner)), [
     ["home", ["dashboard"]],
     ["sales", ["kasir", "transactions", "cash_management"]],
-    ["stock", ["inventory", "stock_movement", "predictions"]],
-    ["reports", ["reports", "xai"]],
+    ["stock", ["inventory", "stock_movement"]],
+    ["reports", ["reports"]],
     ["settings", ["branches", "settings"]],
   ]);
 });
 
-test("R2 admin sees every page, including MLOps and Pengguna", () => {
+test("R2 admin sees every menu page, including Pengguna", () => {
   assert.deepEqual(ids(navMenu.buildNavMenu(routes, ROLE_CODES.admin)), [
     ["home", ["dashboard"]],
     ["sales", ["kasir", "transactions", "cash_management"]],
-    ["stock", ["inventory", "stock_movement", "predictions"]],
-    ["reports", ["reports", "xai", "mlops"]],
+    ["stock", ["inventory", "stock_movement"]],
+    ["reports", ["reports"]],
     ["settings", ["user_management", "branches", "settings"]],
   ]);
 });
@@ -121,7 +130,7 @@ test("R2 cashier sees Beranda, Kasir, Riwayat transaksi, and Pengaturan (SPEC 2)
 test("R2 inventory manager sees Beranda, Stok, Laporan, and Pengaturan (SPEC 2)", () => {
   assert.deepEqual(ids(navMenu.buildNavMenu(routes, ROLE_CODES.inventoryManager)), [
     ["home", ["dashboard"]],
-    ["stock", ["inventory", "stock_movement", "predictions"]],
+    ["stock", ["inventory", "stock_movement"]],
     ["reports", ["reports"]],
     ["settings", ["settings"]],
   ]);
@@ -138,11 +147,15 @@ test("R2 every visible menu item is allowed by its route", () => {
   }
 });
 
-test("R2 Saran restok opens Prediksi stok until Tahap 6", () => {
-  const stock = navMenu.buildNavMenu(routes, ROLE_CODES.owner).find((group) => group.id === "stock");
-  const restock = stock.items.find((item) => item.id === "predictions");
-  assert.equal(restock.path, "/prediksi-stok");
-  assert.equal(restock.labelKey, "menu.restock");
+test("the AI pages stay out of the menu and Ctrl K until Tahap 6", () => {
+  for (const role of Object.values(ROLE_CODES)) {
+    const menu = navMenu.buildNavMenu(routes, role).flatMap((group) => group.items.map((item) => item.id));
+    const actions = navMenu.buildQuickActions(routes, role).map((action) => action.routeId);
+    for (const id of HIDDEN_UNTIL_STAGE_6) {
+      assert.ok(!menu.includes(id), `${role} menu shows ${id}`);
+      assert.ok(!actions.includes(id), `${role} Ctrl K shows ${id}`);
+    }
+  }
 });
 
 test("R2 menu links only to routes that exist in app/", () => {
@@ -171,38 +184,14 @@ test("R2 hides Antrian and Promo until the stages that build them", () => {
   }
 });
 
-test("R2 phone menu merges the groups into three sections with Profil last", () => {
-  const sections = navMenu.buildMenuSections(navMenu.buildNavMenu(routes, ROLE_CODES.owner));
-  assert.deepEqual(
-    sections.map((section) => [section.id, section.items.map((item) => item.id)]),
-    [
-      ["home_sales", ["dashboard", "kasir", "transactions", "cash_management"]],
-      ["stock", ["inventory", "stock_movement", "predictions"]],
-      ["reports_settings", ["reports", "xai", "branches", "settings", "profile"]],
-    ],
-  );
-
-  const cashier = navMenu.buildMenuSections(navMenu.buildNavMenu(routes, ROLE_CODES.cashier));
-  assert.deepEqual(
-    cashier.map((section) => [section.id, section.items.map((item) => item.id)]),
-    [
-      ["home_sales", ["dashboard", "kasir", "transactions", "cash_management"]],
-      ["reports_settings", ["settings", "profile"]],
-    ],
-  );
-});
-
-test("R2 phone menu search filters page tiles by their translated label", () => {
-  const sections = navMenu.buildMenuSections(navMenu.buildNavMenu(routes, ROLE_CODES.owner));
-  const labels = { "menu.inventory": "Inventaris", "menu.stock_movement": "Pergerakan stok", "menu.restock": "Saran restok" };
-  const t = (key) => labels[key] ?? key;
-  const found = navMenu.filterMenuSections(sections, " STOK ", t);
-  assert.deepEqual(
-    found.map((section) => [section.id, section.items.map((item) => item.id)]),
-    [["stock", ["stock_movement", "predictions"]]],
-  );
-  assert.deepEqual(navMenu.filterMenuSections(sections, "tidak ada", t), []);
-  assert.deepEqual(navMenu.filterMenuSections(sections, "", t), sections);
+test("the phone drawer and the desktop sidebar draw the same menu", () => {
+  const nav = read("src/app/components/SidebarNav.tsx");
+  assert.match(nav, /buildNavMenu\(routes, role\)/);
+  for (const file of ["src/app/components/Sidebar.tsx", "src/app/components/MobileMenu.tsx"]) {
+    const source = read(file);
+    assert.match(source, /<SidebarNav\b/, file);
+    assert.doesNotMatch(source, /buildNavMenu|NAV_ICONS/, `${file} must not build its own menu`);
+  }
 });
 
 test("R2 every menu label exists in i18n for ID and EN", () => {
@@ -213,7 +202,6 @@ test("R2 every menu label exists in i18n for ID and EN", () => {
   const en = i18n.slice(split);
   const keys = [
     ...navMenu.NAV_MENU_GROUPS.flatMap((group) => [group.labelKey, ...group.items.map((item) => item.labelKey)]),
-    ...navMenu.NAV_MENU_SECTIONS.map((section) => section.labelKey),
     navMenu.NAV_PROFILE.labelKey,
   ];
   for (const key of keys) {
@@ -245,7 +233,7 @@ test("R2 theme-color follows the class-based theme toggle", () => {
   assert.match(read("src/app/components/Layout.tsx"), /useThemeColorSync\(\)/);
 });
 
-test("R2 mobile menu is a real dialog", () => {
+test("R2 mobile menu is a real dialog that slides in from the left", () => {
   const menu = read("src/app/components/MobileMenu.tsx");
   // Radix Dialog: focus trap, Escape closes, focus returns to the trigger,
   // aria-hidden on the rest of the page, and RemoveScroll through Overlay.
@@ -255,11 +243,14 @@ test("R2 mobile menu is a real dialog", () => {
   }
   assert.match(menu, /aria-expanded=\{open\}/);
   assert.match(menu, /aria-modal="true"/);
-  assert.match(menu, /overscroll-contain/);
-  assert.match(menu, /env\(safe-area-inset-bottom,0px\)/);
-  assert.match(menu, /env\(safe-area-inset-top\)/);
-  // Search input: 16 px so phones do not zoom on focus.
-  assert.match(menu, /type="search"[\s\S]*?T\.input|T\.input[\s\S]*?type="search"/);
+  const drawer = menuDrawer();
+  assert.match(read("src/app/lib/nav.ts"), /\n  nav:\s*"[^"]*overscroll-contain/);
+  // A strip of the page stays visible beside the drawer, so tapping it closes the menu.
+  assert.match(drawer, /\bleft-0\b/);
+  assert.match(drawer, /w-\[min\(19rem,calc\(100vw-3\.5rem\)\)\]/);
+  assert.match(drawer, /data-\[state=open\]:slide-in-from-left\b/);
+  assert.match(drawer, /data-\[state=closed\]:slide-out-to-left\b/);
+  assert.match(drawer, /\bh-dvh\b/);
 });
 
 test("R2 top bar: safe area on phones, Ctrl K search, Buka kasir, and the menu button", () => {
@@ -267,7 +258,8 @@ test("R2 top bar: safe area on phones, Ctrl K search, Buka kasir, and the menu b
   assert.match(header, /env\(safe-area-inset-top\)/);
   assert.match(header, /<CommandPalette\b/);
   assert.match(header, /<NotificationCenter\b/);
-  assert.match(header, /<MobileMenu\b/);
+  // The drawer comes from the left, so its button is the first thing in the bar.
+  assert.ok(header.indexOf("<MobileMenu") > 0 && header.indexOf("<MobileMenu") < header.indexOf("<RitmaLogo"));
   assert.match(header, /href="\/kasir"/);
   assert.match(header, /t\("shell\.open_kasir"\)/);
   assert.match(header, /lg:hidden/);
@@ -306,6 +298,7 @@ test("R2 shell components use Ritma tokens, not raw hex or old palette classes",
     "src/app/components/Header.tsx",
     "src/app/components/Layout.tsx",
     "src/app/components/MobileMenu.tsx",
+    "src/app/components/SidebarNav.tsx",
     "src/app/components/AccountMenu.tsx",
     "src/app/components/HelpButton.tsx",
     "src/app/components/RitmaLogo.tsx",
@@ -369,11 +362,10 @@ test("R2 command palette quick actions follow the route rules per role", () => {
   assert.deepEqual(quickActions(ROLE_CODES.inventoryManager), [
     "add-product",
     "view-report",
-    "forecast",
     "settings-profile",
     "settings-security",
   ]);
-  const everything = ["add-product", "new-sale", "view-report", "forecast", "settings-profile", "settings-security"];
+  const everything = ["add-product", "new-sale", "view-report", "settings-profile", "settings-security"];
   assert.deepEqual(quickActions(ROLE_CODES.owner), everything);
   assert.deepEqual(quickActions(ROLE_CODES.admin), everything);
 
@@ -400,11 +392,11 @@ test("R2 command palette quick actions follow the route rules per role", () => {
 });
 
 test("R2 phone menu closes when the page changes", () => {
-  const open = { open: true, query: "stok", pathname: "/" };
+  const open = { open: true, pathname: "/" };
   assert.equal(navMenu.syncMenuSheet(open, "/"), open, "same page keeps the same state");
-  assert.deepEqual(navMenu.syncMenuSheet(open, "/profil"), { open: false, query: "", pathname: "/profil" });
-  const closed = { open: false, query: "", pathname: "/" };
-  assert.deepEqual(navMenu.syncMenuSheet(closed, "/laporan"), { open: false, query: "", pathname: "/laporan" });
+  assert.deepEqual(navMenu.syncMenuSheet(open, "/profil"), { open: false, pathname: "/profil" });
+  const closed = { open: false, pathname: "/" };
+  assert.deepEqual(navMenu.syncMenuSheet(closed, "/laporan"), { open: false, pathname: "/laporan" });
 
   const menu = read("src/app/components/MobileMenu.tsx");
   assert.match(menu, /syncMenuSheet\(sheet, pathname\)/);
@@ -417,7 +409,6 @@ test("R2 landscape notch: left and right safe areas on the shell", () => {
   const nav = read("src/app/lib/nav.ts");
   const layoutTokens = read("src/app/lib/layout.ts");
   const layout = read("src/app/components/Layout.tsx");
-  const menu = read("src/app/components/MobileMenu.tsx");
   const sides = /safe-area-inset-left,0px\)[\s\S]*safe-area-inset-right,0px\)/;
 
   const row = nav.match(/\n  row:([\s\S]*?),\n\n/)?.[1] ?? "";
@@ -436,8 +427,10 @@ test("R2 landscape notch: left and right safe areas on the shell", () => {
   assert.match(fullscreen, /SAFE_AREA\.all/);
   assert.match(layoutTokens, /all:[\s\S]*?safe-area-inset-top[\s\S]*?safe-area-inset-bottom/);
 
-  // Every horizontal block of the menu sheet keeps clear of the notch.
-  assert.ok((menu.match(/SAFE_AREA\.(?:x|sheet)/g) ?? []).length >= 3, "sheet blocks use SAFE_AREA");
+  // The drawer sits on the left edge: it keeps clear of the notch on three sides.
+  for (const side of ["top", "bottom", "left"]) {
+    assert.match(menuDrawer(), new RegExp(`env\\(safe-area-inset-${side},0px\\)`), side);
+  }
 });
 
 test("R2 shell touch targets are at least 44 px and the delete button shows on touch screens", () => {

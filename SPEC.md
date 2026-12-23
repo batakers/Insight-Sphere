@@ -87,8 +87,8 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 | Pengaturan toko, struk, WhatsApp, AI | Belum ada | Belum ada tabel dan API (bagian 9) |
 | Refund | Belum ada | Tahap 3 |
 | Layanan, antrian, promo | Belum ada | Tahap 4 |
-| Prediksi Stok | Jalan | Kosong sampai batch AI dijalankan (T6-02) |
-| Penjelasan AI, MLOps | Mockup | Tahap 6 |
+| Prediksi Stok | Jalan | Kosong sampai batch AI dijalankan (T6-02); tidak ada di menu sampai Tahap 6 |
+| Penjelasan AI, MLOps | Mockup | Tahap 6; tidak ada di menu sampai saat itu |
 | Penjualan saat offline | Belum ada | API sinkronisasi ada, kasir belum memakainya (T7-01) |
 
 **Aturan status:** status hanya boleh berubah jadi "Jalan" di PR yang sama dengan kodenya, setelah fiturnya dicoba di aplikasi dan barisnya dicek di database.
@@ -318,7 +318,7 @@ Daftar endpoint tidak ditulis di sini supaya tidak usang. Lihat `http://localhos
 | Logo "Ayunan" menggantikan "batang menyala", dan huruf logo digambar sendiri (20 Des 2026) | Audit logo lama: batang grafiknya sama dengan ikon Laporan dan logo analitik lain, hurufnya sama dengan judul halaman, dan makna "menyala" hilang di struk satu warna |
 | Aturan angka dan grafik dashboard dari audit skill dashboard-design (20 Des 2026), lihat DESIGN bagian 9 | Audit menemukan Bekasi Timur merah 58% karena hari yang baru setengah jalan dibandingkan dengan omzet sehari penuh, batang tertinggi di grafik per jam terpotong sama tinggi, dan semua nama hari memakai kalender 2025 |
 | Larangan lime di `colors.ts` serta larangan `font-extrabold` dan `font-mono` di aturan ESLint dicabut di R1, dan test `hardcode-*` yang terkait disesuaikan (20 Des 2026) | Keputusan pemilik project. Desain Ritma memakai lime sebagai aksen, Bricolage 800 untuk judul, dan Geist Mono untuk kode. Larangan lain tetap berlaku |
-| Halaman yang masih mockup tetap tampil di menu sidebar sampai tersambung (20 Des 2026) | Keputusan pemilik project. Isi palsu di dalam halamannya tetap mengikuti 4.10, dan tombol palsunya dihapus di Tahap 2 |
+| Prediksi Stok, Penjelasan AI, dan MLOps tidak tampil di menu sampai Tahap 6 (23 Des 2026) | Keputusan pemilik project, menggantikan keputusan 20 Des bahwa halaman mockup tetap tampil. Ketiganya dibangun ulang di Tahap 6 |
 | Folder `Design System/` dihapus; acuan tampilan adalah file token di `frontend/src/app/lib/` (18 Des 2026) | Token itulah yang dipakai aplikasi, sedangkan sebagian isi folder itu sudah tidak cocok dengan tampilan |
 | Dokumen dipisah: SPEC (tujuan dan aturan), TASKS (tugas kecil bernomor), DESIGN (tampilan); laporan kerja hanya di PR (22 Des 2026) | SPEC sudah 21.000 kata dan lebih dari setengahnya laporan kerja, jadi tugas berikutnya sulit dicari |
 | Izin sekali per tahap: setelah rencana satu tahap disetujui, commit, push, PR, dan merge setelah CI lulus berjalan tanpa bertanya lagi (22 Des 2026) | Menunggu izin per PR memperlambat pekerjaan. Tetap berhenti untuk penghapusan data, hak akses, uang, dan keputusan baru |

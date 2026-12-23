@@ -48,7 +48,7 @@ Satu-satunya acuan tampilan: merek, warna, huruf, navigasi, pola halaman, dan ke
     - Kartu halaman lama memudar dengan blur, lalu kartu halaman baru masuk bergantian.
     - Angka KPI menghitung naik.
     - Semua gerak dimatikan saat pengguna memilih kurangi gerak.
-  - Di ponsel, sidebar berubah menjadi tombol yang membuka kisi semua halaman.
+  - Di ponsel dan tablet, sidebar yang sama bergeser masuk dari kiri lewat tombol menu, dengan isi dan urutan yang sama (keputusan pemilik project, 23 Des 2026).
   - Halaman Kasir tetap layar penuh tanpa navigasi.
   - Kelompok di sidebar, disetujui pemilik project pada 18 Des 2026:
 
@@ -64,7 +64,7 @@ Satu-satunya acuan tampilan: merek, warna, huruf, navigasi, pola halaman, dan ke
     - Kasir melihat Beranda, Penjualan (Kasir, transaksinya sendiri, shiftnya), dan Profil.
     - Manajer stok melihat Beranda, Stok, dan Laporan.
   - Halaman kasir mengutamakan kecepatan: target sentuh besar dan pintasan keyboard.
-  - Halaman yang masih mockup tetap tampil di menu sampai tersambung. Antrian dan Promo baru muncul di tahap yang membuatnya. Sampai Tahap 6, menu Saran restok membuka Prediksi stok.
+  - Halaman baru muncul di menu di tahap yang membuatnya: Antrian dan Promo, lalu Saran restok, Penjelasan AI, dan MLOps di Tahap 6 (keputusan pemilik project, 23 Des 2026).
   - Isi menu diambil dari `routes.tsx` lewat `src/app/lib/nav-menu.ts`, jadi aturan peran hanya punya satu sumber. Pencarian Ctrl K memakai aturan yang sama.
   - Angka di menu hanya dari data asli.
 
@@ -171,8 +171,8 @@ Hasil audit dengan skill dashboard-design, disetujui 20 Des 2026.
 
 ## 12. HP dan tablet
 
-- Di bawah 768 px (HP), bar atas berisi logo, tombol "Kasir", notifikasi, dan tombol menu. Dari 768 sampai 1023 px (tablet) ditambah kolom cari. Mulai 1024 px sidebar 248 px tampil.
-- Tombol menu membuka kisi semua halaman sebagai dialog: fokus tertahan di dalam, Esc menutup, dan fokus kembali ke tombolnya.
+- Di bawah 768 px (HP), bar atas berisi tombol menu, logo, tombol "Kasir", dan notifikasi. Dari 768 sampai 1023 px (tablet) ditambah kolom cari. Mulai 1024 px sidebar 248 px tampil.
+- Tombol menu membuka sidebar geser selebar 304 px sebagai dialog: fokus tertahan di dalam, Esc atau ketukan di luar menutup, dan fokus kembali ke tombolnya. Minimal 56 px halaman tetap terlihat di sampingnya. Mode gelap dan bantuan ada di baris atasnya.
 - Di HP, tabel menjadi daftar. Di tablet, tabel boleh bergeser di dalam kartunya, tapi halaman tidak pernah bergeser ke samping.
 - Tinggi kerangka memakai 100dvh, jarak aman layar berponi dipasang di keempat sisi, dan zoom tidak dilarang.
 - Target sentuh minimal 44 px, isian 16 px, keyboard sesuai isian (angka, email, telepon), dan hover hanya di perangkat yang bisa hover.
@@ -183,7 +183,7 @@ Hasil audit dengan skill dashboard-design, disetujui 20 Des 2026.
 - Ukuran huruf memakai kelas `text-display-lg`, `text-body`, `text-caption`, dan seterusnya. Judul halaman memakai `T.pageTitle`.
 - Kode baru memakai `C.ink`, `C.lime`, `C.danger`, dan `RITMA`. Bayangan hanya `shadow-e1`, `shadow-e2`, dan `shadow-e3`.
 - Token lama hanya untuk halaman yang belum didesain ulang; jangan dipakai di komponen Ritma: `buttons.ts`, `forms.ts`, `data.ts` (`TABLE`, `BADGE`), `containers.ts`, `feedback.ts`, `TABS` di `nav.ts`, tooltip di `charts.ts`, dan cincin fokus di `a11y.ts`.
-- Halaman yang masih memakai desain lama: tab Keluar di Pengaturan, Prediksi Stok, Penjelasan AI, dan MLOps.
+- Halaman yang masih memakai desain lama: Prediksi Stok, Penjelasan AI, dan MLOps. Ketiganya tidak ada di menu sampai Tahap 6.
 
 ## 14. Layar yang sudah didesain tetapi belum dibangun
 

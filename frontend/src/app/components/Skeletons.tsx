@@ -276,41 +276,24 @@ export function TableSkeleton() {
 }
 
 /**
- * SettingsShellSkeleton - Content-area placeholder for PengaturanPage.
- * Rendered INSIDE the page's existing content card, so no outer wrapper here.
- * Matches the profile tab layout: avatar row + 2 input fields + 2FA card + footer.
+ * SettingsShellSkeleton - Placeholder for a PengaturanPage tab, inside its card.
+ * Matches the panels: icon tile with two text lines, then four fields.
  */
 export function SettingsShellSkeleton() {
   return (
-    <div className="p-8 space-y-8 flex-1">
-       {/* Avatar row */}
-       <div className="flex items-center gap-6 pb-6 border-b border-border-divider">
-          <Skeleton className="w-20 h-20 rounded-2xl shrink-0 opacity-60" />
-          <div className="space-y-2 flex-1">
-             <Skeleton className="h-5 w-40 rounded" />
-             <Skeleton className="h-2 w-56 rounded-full opacity-40" />
-          </div>
-       </div>
-
-       {/* Input fields grid */}
-       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {[...Array(2)].map((_, i) => (
-            <div key={i} className="space-y-2">
-               <Skeleton className="h-2 w-20 rounded-full opacity-50" />
-               <Skeleton className="h-10 w-full rounded-xl opacity-60" />
-            </div>
-          ))}
-       </div>
-
-       {/* 2FA callout card */}
-       <div className="flex items-center gap-4 p-4 bg-bg-muted/50 rounded-2xl border border-border-panel">
-          <Skeleton className="w-11 h-11 rounded-xl shrink-0 opacity-60" />
-          <div className="flex-1 space-y-1.5">
-             <Skeleton className="h-2.5 w-40 rounded-full opacity-60" />
-             <Skeleton className="h-2 w-52 rounded-full opacity-40" />
-          </div>
-          <Skeleton className="h-6 w-20 rounded-lg opacity-50" />
-       </div>
+    <div className="flex flex-col gap-4 p-6 md:p-8">
+      <div className="flex items-start gap-3">
+        <Skeleton className="size-10 shrink-0 rounded-xl" />
+        <div className="flex-1 space-y-2">
+          <Skeleton className="h-5 w-40" />
+          <Skeleton className="h-4 w-full max-w-72" />
+        </div>
+      </div>
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+        {[...Array(4)].map((_, i) => (
+          <Skeleton key={i} className="h-11 w-full rounded-xl" />
+        ))}
+      </div>
     </div>
   );
 }
