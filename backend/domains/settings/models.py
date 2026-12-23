@@ -19,3 +19,5 @@ class StoreSettings(AbstractBase):
     receipt_show_cashier = Column(Boolean, nullable=False, default=True, server_default="true")
     receipt_auto_print = Column(Boolean, nullable=False, default=False, server_default="false")
     updated_by = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=True)
+    # Database demo (SPEC 4.14). Tidak ada di API; hanya `scripts.demo_data --mark-demo` yang menyalakannya.
+    is_demo = Column(Boolean, nullable=False, default=False, server_default="false")
