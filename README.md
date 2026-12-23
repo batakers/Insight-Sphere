@@ -9,7 +9,7 @@ Sistem Point of Sale (POS) untuk UMKM multi-cabang dengan fokus pada keamanan ka
 - **Tujuan dan aturan bisnis:** [`SPEC.md`](SPEC.md).
 - **Daftar tugas:** [`TASKS.md`](TASKS.md).
 - **Aturan tampilan (merek Ritma):** [`DESIGN.md`](DESIGN.md).
-- **Pedoman untuk AI agent:** [`AGENTS.md`](AGENTS.md).
+- **Pedoman untuk AI agent:** [`CLAUDE.md`](CLAUDE.md).
 
 ## Struktur singkat
 
