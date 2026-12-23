@@ -96,7 +96,6 @@ def _alembic(database_url: str, *args: str) -> subprocess.CompletedProcess:
             "APP_ENV": "development",
             "DATABASE_URL": database_url,
             "SECRET_KEY": "pytest-secret-key-with-enough-length-for-staging-checks",
-            "REDIS_URL": "redis://localhost:6379/0",
             "FRONTEND_URL": "http://localhost:3000",
         }
     )

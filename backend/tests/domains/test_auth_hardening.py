@@ -115,36 +115,6 @@ def test_register_admin_bootstraps_only_the_first_admin(client, db_session):
 
 
 # ------------------------------------------------------------------
-# C. /api/ml/run-daily-batch
-# ------------------------------------------------------------------
-
-@pytest.fixture
-def batch_calls(monkeypatch):
-    import main
-
-    calls = []
-    monkeypatch.setattr(main, "ml_daily_batch_task", lambda: calls.append(1))
-    return calls
-
-
-def test_ml_batch_requires_a_session(client, batch_calls):
-    assert client.post("/api/ml/run-daily-batch").status_code == 401
-    assert batch_calls == []
-
-
-def test_ml_batch_rejects_non_admin(regular_client, batch_calls):
-    assert regular_client.post("/api/ml/run-daily-batch").status_code == 403
-    assert batch_calls == []
-
-
-def test_ml_batch_runs_for_admin(admin_client, batch_calls):
-    response = admin_client.post("/api/ml/run-daily-batch")
-
-    assert response.status_code == 200, response.text
-    assert batch_calls == [1]
-
-
-# ------------------------------------------------------------------
 # 3. Buka kunci oleh admin/pemilik
 # ------------------------------------------------------------------
 

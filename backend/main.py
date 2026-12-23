@@ -1,10 +1,8 @@
 import logging
 import os
-from typing import cast
 
-from celery import Task
 from sqlalchemy import text
-from fastapi import FastAPI, Depends, BackgroundTasks, Request, Response
+from fastapi import FastAPI, Depends, Request, Response
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
@@ -56,28 +54,6 @@ logging.basicConfig(
 logger = logging.getLogger("SystemHealth")
 
 
-# ==========================================
-# Background Tasks (Celery & Worker)
-# ==========================================
-from domains.intelligence.tasks import ml_daily_batch_task
-from core.redis_health import should_skip_enqueue
-
-def trigger_ml_batch_task():
-    """
-    Trigger task ML di Celery Worker alih-alih di proses utama.
-
-    Dev guard: kalau Redis tidak reachable di non-production, skip enqueue
-    dan log warning sekali (warn-once) di `core.redis_health`.
-    """
-    if should_skip_enqueue():
-        return
-    try:
-        # Mengirimkan pekerjaan ke Redis queue (Non-blocking)
-        cast(Task, ml_daily_batch_task).delay()
-        logger.info("[Scheduler] ML Batch Task has been queued to Celery.")
-    except Exception as e:
-        logger.error(f"[Scheduler Error] Failed to queue ML task: {e}")
-
 # 2. Konfigurasi Lifespan (Startup/Shutdown Event Modern)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -86,42 +62,13 @@ async def lifespan(app: FastAPI):
     report_proxy_secret_status()
 
     # Jika di Vercel, kita matikan Scheduler internal.
-    # Tanggung jawab scheduler akan pindah ke Hugging Face Worker (Always-on).
     if is_vercel:
         logger.info("[Lifespan] Vercel environment detected. Internal Scheduler disabled.")
         yield
         return
 
     scheduler = AsyncIOScheduler()
-    
-    # Environment Variable Switching (Dev vs Prod)
-    dev_interval_sec = os.getenv("ANALYTICS_INTERVAL_SECONDS")
-    
-    if dev_interval_sec:
-        # Development Mode
-        scheduler.add_job(
-            trigger_ml_batch_task, 
-            'interval', 
-            seconds=int(dev_interval_sec), 
-            misfire_grace_time=3600, 
-            id='mlops_batch_dev'
-        )
-        logger.info(f"[Job Scheduler] DEV MODE: MLOps Analytics terjadwal setiap {dev_interval_sec} detik.")
-    else:
-        # Production Mode
-        scheduler.add_job(
-            trigger_ml_batch_task, 
-            'cron', 
-            hour=0, 
-            minute=0, 
-            misfire_grace_time=3600, 
-            id='mlops_batch_prod'
-        )
-        logger.info(
-            "[Job Scheduler] PROD MODE: MLOps Analytics terjadwal secara kronologis "
-            "setiap pukul 00:00 (Tengah Malam)."
-        )
-        
+
     # DB healthcheck setiap 60 detik — catat audit DB_HEALTH_FAIL kalau gagal.
     from core.health_monitor import db_healthcheck_tick
     scheduler.add_job(
@@ -156,8 +103,6 @@ async def lifespan(app: FastAPI):
 
 # 3. Inisialisasi Aplikasi Utama
 from core.mirror_middleware import MirrorReadOnlyMiddleware
-from core.security import require_roles
-from domains.identity.constants import ROLE_ADMIN
 from core.rate_limit import limiter
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
@@ -238,17 +183,6 @@ app.add_middleware(MirrorReadOnlyMiddleware)
 def read_root():
     return {"message": "InsightSphere API v2.0 — Domain-Driven Design. Welcome!"}
 
-@app.post("/api/ml/run-daily-batch", tags=["MLOps"])
-def run_daily_batch(
-    background_tasks: BackgroundTasks,
-    _admin: dict = Depends(require_roles([ROLE_ADMIN])),
-):
-    """
-    Trigger kalkulasi AI Manual via HTTP (admin saja).
-    Berjalan via BackgroundTasks untuk mengakomodir jika admin ingin memaksa eksekusi.
-    """
-    background_tasks.add_task(ml_daily_batch_task)
-    return {"status": "Batch ML process started in background via API Trigger"}
 from fastapi.responses import JSONResponse
 
 

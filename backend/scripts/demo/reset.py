@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from core import clock
 from core.database import Base
 from domains.branches.models import Branch
+from domains.dataset.models import Store
 from domains.identity.constants import ROLE_ADMIN
 from domains.identity.demo import DEMO_ACCOUNTS, DEMO_PIN
 from domains.identity.models import User
@@ -84,6 +85,10 @@ def reset_demo(db: Session) -> dict[str, int]:
     open_pin, closed_pin = get_pin_hash(DEMO_PIN), get_pin_hash(secrets.token_hex(16))
     for user in rows["users"]:
         user["pin_hash"] = open_pin if user["username"] in DEMO_ACCOUNTS.values() else closed_pin
+    # Perkiraan AI demo memakai toko Favorita bernomor sama, kalau datanya sudah dimuat.
+    favorita = {store_nbr for (store_nbr,) in db.query(Store.store_nbr)}
+    for branch in rows["branches"]:
+        branch["ml_store_nbr"] = branch["store_nbr"] if branch["store_nbr"] in favorita else None
     try:
         _lock(db)
         _empty(db)

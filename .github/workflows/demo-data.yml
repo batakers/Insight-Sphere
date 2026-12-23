@@ -1,7 +1,7 @@
 name: Data demo
 
-# Mengembalikan data demo ke contoh awal setiap malam (SPEC 4.14). Skripnya menolak jalan di
-# database yang tidak ditandai demo. Tanpa secret DEMO_DATABASE_URL, tidak ada yang dijalankan.
+# Mengembalikan data demo ke contoh awal setiap malam (SPEC 4.14), lalu menghitung perkiraan AI demo
+# (SPEC 4.7). Skripnya menolak jalan di database yang tidak ditandai demo. Tanpa secret DEMO_DATABASE_URL, tidak ada yang dijalankan.
 on:
   schedule:
     - cron: "0 20 * * *" # 03.00 WIB
@@ -46,3 +46,7 @@ jobs:
         if: steps.secret.outputs.ada
         working-directory: backend
         run: python -m scripts.demo_data
+      - name: Hitung perkiraan AI
+        if: steps.secret.outputs.ada
+        working-directory: backend
+        run: python -m scripts.ai_batch

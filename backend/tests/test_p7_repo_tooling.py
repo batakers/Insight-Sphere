@@ -161,7 +161,7 @@ def test_hook_scripts_are_committed_as_executable(relative_path: str) -> None:
 
 # --- .claude/hooks/session-start.sh ---------------------------------------
 
-SESSION_STUBS = ["pg_isready", "redis-cli", "service", "python3", "alembic", "npm"]
+SESSION_STUBS = ["pg_isready", "service", "python3", "alembic", "npm"]
 DEPENDENCY_FILES = [
     "backend/requirements.txt",
     "backend/requirements-dev.txt",
@@ -238,7 +238,6 @@ def test_session_start_hook_exits_zero_when_every_step_fails(tmp_path: Path) -> 
     calls = _stub_calls(tmp_path)
     assert result.returncode == 0, result.stdout + result.stderr
     assert "service postgresql start" in calls
-    assert "service redis-server start" in calls
     assert "alembic upgrade head" in calls
     assert any(call.startswith("npm ci") for call in calls), calls
     assert "WARN" in result.stdout

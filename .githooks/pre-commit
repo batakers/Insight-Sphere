@@ -64,8 +64,8 @@ if has_match "^backend/.*\.py$"; then
     fi
   done
   if [ -n "$PYTHON" ]; then
-    echo "[pre-commit] running pytest smoke (config + redis dev guard + mirror unit) via $PYTHON"
-    if ! "$PYTHON" -m pytest backend/tests/test_p0_config_hardening.py backend/tests/test_p2_logging_and_migrations.py backend/tests/test_p6_redis_dev_guard.py backend/tests/domains/test_identity_mirror.py -q --no-header; then
+    echo "[pre-commit] running pytest smoke (config + mirror unit) via $PYTHON"
+    if ! "$PYTHON" -m pytest backend/tests/test_p0_config_hardening.py backend/tests/test_p2_logging_and_migrations.py backend/tests/domains/test_identity_mirror.py -q --no-header; then
       echo "[pre-commit] FAIL: pytest smoke"
       FAIL=1
     fi

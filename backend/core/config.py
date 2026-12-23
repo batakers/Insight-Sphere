@@ -14,7 +14,6 @@ PRODUCTION_SECRET_KEY_MIN_LENGTH = 32
 
 DEV_DATABASE_URL = "postgresql+psycopg2://postgres:root@localhost:5433/pos_cerdas_db"
 DEV_SECRET_KEY = token_urlsafe(32)
-DEV_REDIS_URL = "redis://localhost:6379/0"
 DEV_FRONTEND_URL = "http://localhost:3000"
 
 # Driver Postgres yang terpasang (requirements.txt). SQLAlchemy 2.1 memakai
@@ -26,7 +25,6 @@ BARE_POSTGRES_SCHEMES = ("postgresql://", "postgres://")
 PRODUCTION_FORBIDDEN_VALUES = {
     "DATABASE_URL": {DEV_DATABASE_URL},
     "SECRET_KEY": {"supersecretkey123"},
-    "REDIS_URL": {DEV_REDIS_URL},
     "FRONTEND_URL": {DEV_FRONTEND_URL},
 }
 
@@ -41,7 +39,6 @@ class Settings(BaseSettings):
     # Trade-off: kalau device hilang/dicuri, attacker punya token valid s.d. 7 hari.
     # Mitigasi: token blacklist / revocation bisa ditambah kemudian.
     ACCESS_TOKEN_EXPIRE_MINUTES: int = DEFAULT_ACCESS_TOKEN_EXPIRE_MINUTES
-    REDIS_URL: str = ""  # hanya untuk batch AI lewat Celery; kosong = batch itu tidak dijalankan di sini
 
     # ---- App ----
     APP_NAME: str = "InsightSphere"
@@ -90,7 +87,6 @@ class Settings(BaseSettings):
         if not is_production:
             self.DATABASE_URL = self.DATABASE_URL or DEV_DATABASE_URL
             self.SECRET_KEY = self.SECRET_KEY or DEV_SECRET_KEY
-            self.REDIS_URL = self.REDIS_URL or DEV_REDIS_URL
             self.FRONTEND_URL = self.FRONTEND_URL or DEV_FRONTEND_URL
             return self
 
@@ -106,7 +102,7 @@ class Settings(BaseSettings):
         ]
         defaulted = [
             field
-            for field, value in {**required_values, "REDIS_URL": self.REDIS_URL}.items()
+            for field, value in required_values.items()
             if value in PRODUCTION_FORBIDDEN_VALUES[field]
         ]
 

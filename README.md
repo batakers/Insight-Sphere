@@ -4,7 +4,7 @@ Sistem Point of Sale (POS) untuk UMKM multi-cabang dengan fokus pada keamanan ka
 (cash management) dan inteligensi stok (prediksi permintaan + penjelasan AI/XAI).
 
 - **Backend:** Python 3.12, FastAPI, SQLAlchemy 2.1 + Alembic, PostgreSQL (driver psycopg2),
-  Redis + Celery, model ML (XGBoost, LightGBM, SHAP). Kode domain di `backend/domains/<domain>/`.
+  model ML (XGBoost). Kode domain di `backend/domains/<domain>/`.
 - **Frontend:** Next.js (App Router) di `frontend/`.
 - **Tujuan dan aturan bisnis:** [`SPEC.md`](SPEC.md).
 - **Daftar tugas:** [`TASKS.md`](TASKS.md).
@@ -53,12 +53,12 @@ docker compose up --build
 docker compose exec api alembic upgrade head
 ```
 
-API berjalan di `http://localhost:8000` (health check: `/health`). Worker Celery ikut berjalan.
+API berjalan di `http://localhost:8000` (health check: `/health`).
 
 ### 2b. Database di Docker, backend dan frontend di host
 
 ```bash
-docker compose up -d db redis
+docker compose up -d db
 ```
 
 ```bash
@@ -81,7 +81,7 @@ Frontend berjalan di `http://localhost:3000`.
 ## Claude Code cloud session
 
 Hook `.claude/hooks/session-start.sh` berjalan otomatis di awal sesi cloud
-(`CLAUDE_CODE_REMOTE=true`): menyalakan PostgreSQL dan Redis, memasang dependency Python
+(`CLAUDE_CODE_REMOTE=true`): menyalakan PostgreSQL, memasang dependency Python
 (dengan `constraints.txt`) dan frontend (`npm ci`) kalau file dependency berubah, lalu
 menjalankan `alembic upgrade head`. Hook tidak pernah menggagalkan sesi; langkah yang gagal
 tampil sebagai `WARN` dengan log di `$TMPDIR/insightsphere-session-start.log`
@@ -90,7 +90,7 @@ tampil sebagai `WARN` dengan log di `$TMPDIR/insightsphere-session-start.log`
 Kalau perlu dijalankan manual:
 
 ```bash
-service postgresql start && service redis-server start
+service postgresql start
 ```
 
 ```bash
@@ -190,6 +190,16 @@ variabel, lalu deploy ulang:
 **4. Data demo tiap malam (GitHub).** Isi secret `DEMO_DATABASE_URL` (Settings, Secrets and variables,
 Actions) dengan connection string yang sama. Workflow "Data demo" mengembalikan data ke awal setiap
 pukul 03.00 WIB, dan bisa dijalankan manual dari tab Actions. Tanpa secret itu, tidak ada yang berubah.
+
+Workflow yang sama lalu menghitung perkiraan AI (`python -m scripts.ai_batch`). Datanya dimuat sekali dari
+laptop: unduh "Store Sales - Time Series Forecasting" dari Kaggle, ekstrak ke
+`backend/store-sales-time-series-forecasting/` (tidak ikut ter-commit), isi `DATABASE_URL` seperti langkah 1, lalu:
+
+```powershell
+python -m scripts.load_favorita store-sales-time-series-forecasting
+```
+
+Tanpa data itu, langkah AI dilewati dan data demo tetap dibuat.
 
 **5. Cek setelah deploy:**
 

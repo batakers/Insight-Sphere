@@ -8,19 +8,20 @@ Offline CSV pipeline for strategy C:
 - XGBoost quantile regression for P85 demand
 - isotonic calibration for non-linear bias correction
 
-This script intentionally writes to a separate artifact directory so
-backend/local_training.py remains available for v1 comparison.
+Run from backend/: python -m scripts.local_training_aggressive
 """
 from __future__ import annotations
 
 import gc
 import json
 import os
+import sys
 import time
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
-import joblib
+import category_encoders as ce
 import numpy as np
 import pandas as pd
 import xgboost as xgb
@@ -32,13 +33,15 @@ from sklearn.metrics import (
     r2_score,
 )
 
+BACKEND_ROOT = Path(__file__).resolve().parents[1]
+if str(BACKEND_ROOT) not in sys.path:
+    sys.path.insert(0, str(BACKEND_ROOT))
 
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-CSV_DIR = os.path.join(os.path.dirname(BASE_DIR), "store-sales-time-series-forecasting")
-ARTIFACTS_DIR = os.getenv(
-    "STOCK_AGGRESSIVE_ARTIFACTS_DIR",
-    os.path.join(BASE_DIR, "domains", "intelligence", "artifacts_aggressive"),
-)
+from domains.intelligence.feature_engineering import FEATURES, build_features  # noqa: E402
+from domains.intelligence.model_files import MODEL_DIR, HorizonModel  # noqa: E402
+
+CSV_DIR = os.path.join(BACKEND_ROOT, "store-sales-time-series-forecasting")
+ARTIFACTS_DIR = os.getenv("STOCK_AGGRESSIVE_ARTIFACTS_DIR", str(MODEL_DIR))
 os.makedirs(ARTIFACTS_DIR, exist_ok=True)
 
 HORIZONS = [7, 14, 21, 28]
@@ -96,32 +99,6 @@ DEFAULT_OOS_WINDOWS = [
     },
 ]
 
-FEATURES_ORDER = [
-    "store_nbr",
-    "family",
-    "city",
-    "state",
-    "cluster",
-    "store_type",
-    "rolling_7d_sales",
-    "rolling_14d_sales",
-    "rolling_30d_sales",
-    "rolling_7d_std",
-    "is_weekend",
-    "days_since_payday",
-    "onpromotion",
-    "lag_1",
-    "lag_2",
-    "lag_3",
-    "lag_7",
-    "lag_14",
-    "lag_30",
-    "day_of_week",
-    "is_month_end",
-    "is_holiday_or_event",
-    "days_to_next_holiday",
-    "oil_price",
-]
 
 CATEGORICAL_FEATURES = [
     "store_nbr",
@@ -140,85 +117,15 @@ class SklearnCompatibleXGBRegressor(xgb.XGBRegressor):
         return tags
 
 
-class SimpleTargetEncoder:
-    """Small fallback when category_encoders is not installed."""
-
-    def __init__(self, cols: list[str], smoothing: float = 10.0):
-        self.cols = cols
-        self.smoothing = float(smoothing)
-        self.global_mean = 0.0
-        self.maps: dict[str, dict[Any, float]] = {}
-
-    def fit(self, X: pd.DataFrame, y: pd.Series):
-        self.global_mean = float(pd.Series(y).mean())
-        for col in self.cols:
-            stats_df = pd.DataFrame(
-                {
-                    col: X[col].astype("object").to_numpy(),
-                    "_target": pd.Series(y).to_numpy(),
-                }
-            )
-            grouped = stats_df.groupby(col, dropna=False)["_target"].agg(["mean", "count"])
-            smoothed = (
-                (grouped["mean"] * grouped["count"] + self.global_mean * self.smoothing)
-                / (grouped["count"] + self.smoothing)
-            )
-            self.maps[col] = smoothed.to_dict()
-        return self
-
-    def transform(self, X: pd.DataFrame) -> pd.DataFrame:
-        encoded = X.copy()
-        for col in self.cols:
-            encoded[col] = (
-                encoded[col]
-                .astype("object")
-                .map(self.maps.get(col, {}))
-                .fillna(self.global_mean)
-                .astype("float32")
-            )
-        return encoded
-
-    def fit_transform(self, X: pd.DataFrame, y: pd.Series) -> pd.DataFrame:
-        return self.fit(X, y).transform(X)
-
-
-def _make_target_encoder(cols: list[str], smoothing: float = 10.0, require_portable_artifact: bool = True):
-    try:
-        import category_encoders as ce
-
-        return ce.TargetEncoder(cols=cols, smoothing=smoothing)
-    except ModuleNotFoundError:
-        try:
-            from sklearn.compose import ColumnTransformer
-            from sklearn.preprocessing import TargetEncoder
-
-            print("  [Info] category_encoders not installed; using sklearn TargetEncoder fallback.")
-            return ColumnTransformer(
-                transformers=[
-                    (
-                        "target_encoder",
-                        TargetEncoder(
-                            target_type="continuous",
-                            smooth=smoothing,
-                            cv=5,
-                            shuffle=True,
-                            random_state=RANDOM_STATE,
-                        ),
-                        cols,
-                    )
-                ],
-                remainder="passthrough",
-                verbose_feature_names_out=False,
-            )
-        except (ModuleNotFoundError, ImportError) as sklearn_exc:
-            if require_portable_artifact:
-                raise ModuleNotFoundError(
-                    "category_encoders or sklearn.preprocessing.TargetEncoder is required "
-                    "for saved aggressive artifacts. Install backend/requirements.txt or "
-                    "run smoke tests with STOCK_AGGRESSIVE_SKIP_SAVE=1."
-                ) from sklearn_exc
-        print("  [Info] category_encoders/sklearn TargetEncoder unavailable; using SimpleTargetEncoder fallback.")
-        return SimpleTargetEncoder(cols=cols, smoothing=smoothing)
+def _category_tables(encoder: ce.TargetEncoder) -> dict[str, dict[str, float]]:
+    """Angka pengganti setiap isi kolom kategori, untuk `model_files`."""
+    tables = {}
+    for column in encoder.ordinal_encoder.mapping:
+        means = encoder.mapping[column["col"]]
+        # Kode 0 ke bawah adalah isi yang tidak dikenal.
+        codes = column["mapping"].items()
+        tables[column["col"]] = {str(value): float(means[code]) for value, code in codes if code > 0}
+    return tables
 
 
 def _json_default(value: Any) -> Any:
@@ -321,33 +228,6 @@ def _print_metric_line(prefix: str, metrics: dict[str, float]) -> None:
 def _future_average(series: pd.Series, horizon: int) -> pd.Series:
     # Baseline-compatible target definition from local_training.py.
     return series.shift(-1).rolling(window=horizon, min_periods=max(1, horizon // 2)).mean()
-
-
-def _days_since_payday(day: pd.Timestamp) -> int:
-    if day.day == 15 or day.is_month_end:
-        return 0
-    if day.day < 15:
-        previous_month_end = day - pd.Timedelta(days=day.day)
-        return int((day - previous_month_end).days)
-    return int((day - day.replace(day=15)).days)
-
-
-def _days_to_next_holiday_map(dates: pd.Series, holidays: pd.Series) -> pd.DataFrame:
-    unique_dates = pd.Series(pd.to_datetime(dates.unique())).sort_values().reset_index(drop=True)
-    holiday_dates = pd.Series(pd.to_datetime(holidays.unique())).sort_values().reset_index(drop=True)
-
-    mapping: list[dict[str, Any]] = []
-    holiday_idx = 0
-    for current_date in unique_dates:
-        while holiday_idx < len(holiday_dates) and holiday_dates.iloc[holiday_idx] < current_date:
-            holiday_idx += 1
-        if holiday_idx < len(holiday_dates):
-            days_to_next = int((holiday_dates.iloc[holiday_idx] - current_date).days)
-        else:
-            days_to_next = 30
-        mapping.append({"date": current_date, "days_to_next_holiday": min(max(days_to_next, 0), 30)})
-
-    return pd.DataFrame(mapping)
 
 
 def _prediction_bins(y_true, raw_pred, calibrated_pred, n_bins: int = 10) -> list[dict[str, float]]:
@@ -642,78 +522,8 @@ def feature_engineering(df_sales, df_stores, df_oil, df_holidays) -> pd.DataFram
     print("  TAHAP 2: FEATURE ENGINEERING AGGRESSIVE")
     print("=" * 72)
 
-    print("  -> cleansing histori mati")
-    first_sale = (
-        df_sales[df_sales["sales"] > 0]
-        .groupby(["store_nbr", "family"], observed=True)["date"]
-        .min()
-        .reset_index()
-    )
-    first_sale.rename(columns={"date": "first_sale_date"}, inplace=True)
-    initial_len = len(df_sales)
-    df_sales = df_sales.merge(first_sale, on=["store_nbr", "family"], how="left")
-    df_sales = df_sales[df_sales["first_sale_date"].notna()]
-    df_sales = df_sales[df_sales["date"] >= df_sales["first_sale_date"]]
-    df_sales.drop(columns=["first_sale_date"], inplace=True)
-    print(f"     removed: {initial_len - len(df_sales):,} | remaining: {len(df_sales):,}")
-
-    print("  -> merge store metadata + store_type")
-    store_cols = ["store_nbr", "city", "state", "cluster", "store_type"]
-    df_sales = df_sales.merge(df_stores[store_cols], on="store_nbr", how="left")
-    del df_stores
-    gc.collect()
-
-    print("  -> merge oil prices")
-    df_sales = df_sales.merge(df_oil, on="date", how="left")
-    df_sales.sort_values("date", inplace=True)
-    df_sales["oil_price"] = df_sales["oil_price"].ffill().bfill().astype("float32")
-    del df_oil
-    gc.collect()
-
-    print("  -> merge holidays + days_to_next_holiday")
-    dtnh = _days_to_next_holiday_map(df_sales["date"], df_holidays["date"])
-    df_sales = df_sales.merge(df_holidays, on="date", how="left")
-    df_sales = df_sales.merge(dtnh, on="date", how="left")
-    df_sales["is_holiday_or_event"] = df_sales["is_holiday_or_event"].notna()
-    df_sales["days_to_next_holiday"] = df_sales["days_to_next_holiday"].fillna(30).astype("int16")
-    del df_holidays, dtnh
-    gc.collect()
-
-    print("  -> calendar features")
-    df_sales["is_weekend"] = df_sales["date"].dt.weekday >= 5
-    df_sales["day_of_week"] = df_sales["date"].dt.weekday.astype("int8")
-    df_sales["is_month_end"] = df_sales["date"].dt.is_month_end
-
-    unique_dates = pd.Series(df_sales["date"].unique())
-    payday_map = pd.DataFrame(
-        {
-            "date": unique_dates,
-            "days_since_payday": unique_dates.apply(_days_since_payday).astype("int16"),
-        }
-    )
-    df_sales = df_sales.merge(payday_map, on="date", how="left")
-    del payday_map
-    gc.collect()
-
-    print("  -> lags and rolling windows per store-family")
-    df_sales.sort_values(["store_nbr", "family", "date"], inplace=True)
+    df_sales = build_features(df_sales, df_stores, df_oil, df_holidays["date"])
     grouped = df_sales.groupby(["store_nbr", "family"], observed=True)["sales"]
-
-    for lag in [1, 2, 3, 7, 14, 30]:
-        df_sales[f"lag_{lag}"] = grouped.shift(lag).astype("float32")
-
-    df_sales["rolling_7d_sales"] = grouped.transform(
-        lambda x: x.shift(1).rolling(window=7, min_periods=1).mean()
-    ).astype("float32")
-    df_sales["rolling_14d_sales"] = grouped.transform(
-        lambda x: x.shift(1).rolling(window=14, min_periods=3).mean()
-    ).astype("float32")
-    df_sales["rolling_30d_sales"] = grouped.transform(
-        lambda x: x.shift(1).rolling(window=30, min_periods=7).mean()
-    ).astype("float32")
-    df_sales["rolling_7d_std"] = grouped.transform(
-        lambda x: x.shift(1).rolling(window=7, min_periods=2).std()
-    ).fillna(0).astype("float32")
 
     print("  -> multi-horizon targets")
     for horizon in HORIZONS:
@@ -843,15 +653,11 @@ def _train_evaluate_horizon(
     y_cal = cal_df[target_col]
     y_test = test_df[target_col]
 
-    X_train = train_df[FEATURES_ORDER]
-    X_cal = cal_df[FEATURES_ORDER]
-    X_test = test_df[FEATURES_ORDER]
+    X_train = train_df[FEATURES]
+    X_cal = cal_df[FEATURES]
+    X_test = test_df[FEATURES]
 
-    encoder = _make_target_encoder(
-        cols=CATEGORICAL_FEATURES,
-        smoothing=10,
-        require_portable_artifact=save_artifacts,
-    )
+    encoder = ce.TargetEncoder(cols=CATEGORICAL_FEATURES, smoothing=10.0)
     X_train_enc = encoder.fit_transform(X_train, y_train)
     X_cal_enc = encoder.transform(X_cal)
     X_test_enc = encoder.transform(X_test)
@@ -918,11 +724,16 @@ def _train_evaluate_horizon(
     )
 
     if save_artifacts:
-        joblib.dump(encoder, os.path.join(ARTIFACTS_DIR, f"encoder_aggressive_{horizon}d.joblib"))
-        joblib.dump(model_huber, os.path.join(ARTIFACTS_DIR, f"huber_aggressive_{horizon}d.joblib"))
-        joblib.dump(model_tweedie, os.path.join(ARTIFACTS_DIR, f"tweedie_aggressive_{horizon}d.joblib"))
-        joblib.dump(model_quantile, os.path.join(ARTIFACTS_DIR, f"quantile_p85_aggressive_{horizon}d.joblib"))
-        joblib.dump(calibrator, os.path.join(ARTIFACTS_DIR, f"isotonic_aggressive_{horizon}d.joblib"))
+        HorizonModel(
+            trees={
+                "huber": model_huber.get_booster(),
+                "tweedie": model_tweedie.get_booster(),
+                "quantile_p85": model_quantile.get_booster(),
+            },
+            categories=_category_tables(encoder),
+            unknown=float(encoder._mean),
+            curve=(calibrator.X_thresholds_.tolist(), calibrator.y_thresholds_.tolist()),
+        ).save(horizon, Path(ARTIFACTS_DIR))
 
     return {
         "target": target_col,
@@ -1107,7 +918,7 @@ def save_metadata(metrics_by_horizon: dict[int, dict[str, Any]], total_seconds: 
         "csv_dir": CSV_DIR,
         "artifacts_dir": ARTIFACTS_DIR,
         "sample_limit": SAMPLE_LIMIT,
-        "features_order": FEATURES_ORDER,
+        "features_order": FEATURES,
         "categorical_features": CATEGORICAL_FEATURES,
         "horizons": HORIZONS,
         "p85_alpha": P85_ALPHA,
