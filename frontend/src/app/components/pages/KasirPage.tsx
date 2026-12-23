@@ -18,6 +18,7 @@ import { useCartDiscount } from "@/app/hooks/useCartDiscount";
 import { useCheckout, type CheckoutFailure } from "@/app/hooks/useCheckout";
 import { useActiveBranchesQuery, useBranchName } from "@/app/hooks/useBranchName";
 import { useOnlineStatus } from "@/app/hooks/useOnlineStatus";
+import { useStoreSettings } from "@/app/hooks/useStoreSettings";
 import { useCurrentShift, useShiftActions } from "@/app/hooks/useShift";
 import { RitmaLogo } from "@/app/components/RitmaLogo";
 import { ProductCard } from "@/app/components/pos/ProductCard";
@@ -32,6 +33,7 @@ import { SIZE } from "@/app/lib/spacing";
 import { cn } from "@/app/lib/utils";
 import { getMobileCartBarState } from "@/app/lib/pos-mobile-cart";
 import { findScanMatch, productCardState } from "@/app/lib/pos-catalog";
+import { receiptStore } from "@/app/lib/toko-view";
 import {
   applyApproval,
   applyOwnDiscount,
@@ -46,7 +48,6 @@ import {
 import { payBlockReason } from "@/app/lib/pos-payment";
 import { pendingNotice, saleFingerprint } from "@/app/lib/pos-pending-checkout";
 import { buildCompletedSale, type CompletedSale } from "@/app/lib/pos-completed-sale";
-import type { ReceiptStore } from "@/app/lib/pos-receipt";
 import { transactionService } from "@/app/services/transactionService";
 
 /** Kerangka abu seukuran panel pesanan, selama panelnya dimuat. */
@@ -245,10 +246,10 @@ export function KasirPage() {
 
   const branchText =
     branchName ?? (storeNbr !== null ? t("shell.branch.own", { nbr: storeNbr }) : t(scope.canChoose ? "shell.branch.unpicked" : "shell.branch.unset"));
-  const receiptStore = useMemo<ReceiptStore>(
-    // Nama toko menunggu tabel pengaturan (SPEC 9); sampai itu struk memakai judul umum.
-    () => ({ storeName: null, branchName, cashierName: user?.name ?? null }),
-    [branchName, user?.name],
+  const { settings } = useStoreSettings(Boolean(user));
+  const receiptHead = useMemo(
+    () => receiptStore(settings, { branchName, cashierName: user?.name ?? null }),
+    [settings, branchName, user?.name],
   );
   const catalogTime = dataUpdatedAt
     ? new Date(dataUpdatedAt).toLocaleTimeString(lang === "ID" ? "id-ID" : "en-US", { hour: "2-digit", minute: "2-digit" })
@@ -653,7 +654,8 @@ export function KasirPage() {
       {completedSale && (
         <PaymentModal
           sale={completedSale}
-          store={receiptStore}
+          store={receiptHead}
+          autoPrint={settings?.receipt_auto_print ?? false}
           onClose={startNewSale}
           returnFocusRef={searchInputRef}
         />

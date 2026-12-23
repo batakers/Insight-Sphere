@@ -16,6 +16,7 @@ import { useAuth } from "@/app/context/AuthContext";
 import { usePageOfBranch, useScopedFilter } from "@/app/hooks/useBranchScope";
 import { hasRole, ROLE_SETS } from "@/app/domain/constants";
 import { useRiwayatData, useShiftOfAddress, useTransactionDetail } from "@/app/hooks/useRiwayatData";
+import { useStoreSettings } from "@/app/hooks/useStoreSettings";
 import { useTodayWib } from "@/app/hooks/useShiftKasData";
 import { useTranslation } from "@/app/i18n";
 import { formatClock, wibDate, wibMinutes } from "@/app/lib/beranda-view";
@@ -23,6 +24,7 @@ import { isDemoDataEnabled } from "@/app/lib/demo-mode";
 import { formatNumber } from "@/app/lib/format";
 import { completedSaleFromDetail } from "@/app/lib/pos-completed-sale";
 import { printReceipt, receiptHtml, refundReceiptHtml } from "@/app/lib/print-receipt";
+import { receiptStore } from "@/app/lib/toko-view";
 import { useBreakpoint } from "@/app/lib/responsive";
 import { RIWAYAT } from "@/app/lib/riwayat-ui";
 import {
@@ -71,6 +73,7 @@ function RiwayatView({ shiftId }: { shiftId: string | null }) {
   const router = useRouter();
   const pathname = usePathname();
   const { user, role } = useAuth();
+  const { settings } = useStoreSettings(Boolean(user) && !isDemoDataEnabled());
   const { t, lang } = useTranslation();
   const demo = isDemoDataEnabled();
   const docked = useBreakpoint("xl");
@@ -159,7 +162,7 @@ function RiwayatView({ shiftId }: { shiftId: string | null }) {
         t,
         lang,
         completedSaleFromDetail(detail),
-        { storeName: null, branchName: detail.branch_name, cashierName: detail.cashier_name },
+        receiptStore(settings, { branchName: detail.branch_name, cashierName: detail.cashier_name }),
         new Date(),
       ),
     );

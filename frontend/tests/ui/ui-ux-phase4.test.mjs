@@ -32,6 +32,7 @@ test("Phase 4 lazy-loads heavy POS panels", () => {
 test("Phase 4 code-splits Pengaturan tab panels into dynamic chunks", () => {
   const settings = read("src/app/components/pages/PengaturanPage.tsx");
   const panelFiles = [
+    "src/app/components/settings/TokoStrukPanel.tsx",
     "src/app/components/settings/ProfileSettingsPanel.tsx",
     // Tab Cabang pindah ke halaman Cabang (cabang-page.test.mjs).
     // Tab Notifikasi, AI, dan Hak akses hanya tiruan dan dihapus di Tahap 2

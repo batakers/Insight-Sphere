@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { AuthScreen } from "@/app/components/auth/AuthScreen";
 import { CredentialsForm, TwoFactorForm } from "@/app/components/auth/SignInForms";
 import { useSignIn } from "@/app/hooks/useSignIn";
+import { usePublicStoreName } from "@/app/hooks/useStoreSettings";
 import { useTranslation } from "@/app/i18n";
 import {
   formatCountdown,
@@ -22,6 +23,7 @@ type LocalError = "username_required" | "pin_length" | "code_incomplete" | "back
  */
 export default function LoginPage() {
   const { t, lang } = useTranslation();
+  const storeName = usePublicStoreName();
   const { state, secondsLeft, submitCredentials, submitCode, toggleCodeMode, switchAccount } = useSignIn();
 
   const [username, setUsername] = useState("");
@@ -124,6 +126,7 @@ export default function LoginPage() {
   return (
     <AuthScreen tagline={t("auth.signin.tagline")}>
       <CredentialsForm
+        storeName={storeName}
         username={username}
         onUsernameChange={(value) => {
           setUsername(value);

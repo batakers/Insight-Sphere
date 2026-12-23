@@ -86,7 +86,8 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 | Cabang | Jalan | |
 | Laporan dan unduhan | Jalan | Laba kotor (K-02), tab Laba rugi dan Barang rusak (K-03) |
 | Notifikasi | Jalan | |
-| Pengaturan toko, struk, WhatsApp, AI | Belum ada | Toko dan struk di awal Tahap 4 (T4-07) |
+| Pengaturan toko dan struk | Jalan | |
+| Pengaturan WhatsApp dan AI | Belum ada | WhatsApp di T4-04, AI di Tahap 6 |
 | Refund | Jalan | |
 | Layanan, antrian, promo | Belum ada | Tahap 4 |
 | Prediksi Stok | Jalan | Kosong sampai batch AI dijalankan (T6-02); tidak ada di menu sampai Tahap 6 |
@@ -215,14 +216,17 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 - Setiap varian layanan, misalnya "Fotokopi A4 hitam-putih", adalah produk tanpa stok dengan satuannya sendiri (lembar, buku, foto, atau set). Menjual layanan tidak mengurangi stok apa pun.
 - Harga layanan bisa bertingkat menurut jumlah. Tingkat tertinggi yang tercapai berlaku untuk semua jumlah di baris itu.
 - Harga barang dan layanan sama di semua cabang. Layanan bisa dimatikan per cabang.
+- Semua layanan punya harga tetap. Kasir tidak bisa mengetik harga sendiri.
+- Hanya admin dan pemilik yang menambah layanan dan mengubah harganya. Manajer stok hanya menyalakan atau mematikannya di cabangnya.
 - Pemakaian kertas dan tinta dicatat manajer stok lewat pergerakan stok.
 - Pekerjaan yang perlu ditunggu (print, jilid, cetak foto) dibayar di depan, lalu masuk antrian cabang dengan status menunggu → dikerjakan → selesai → diambil.
 - Setiap layanan punya setelan bawaan "perlu ditunggu", dan kasir bisa mengubahnya untuk satu transaksi.
 - Satu transaksi mendapat satu nomor antrian, walau isinya beberapa pekerjaan. Nomornya mulai lagi setiap hari di tiap cabang.
-- Perkiraan selesai dihitung dari lama kerja bawaan tiap layanan, dan kasir bisa mengubahnya. Pesanan yang tidak diambil lebih dari 7 hari diberi tanda.
-- Semua pegawai di cabang itu boleh mengubah status antrian, dan setiap perubahan mencatat orang dan jamnya. Pembatalan dilakukan lewat refund.
+- Perkiraan selesai dihitung dari lama kerja bawaan tiap layanan, memakai pekerjaan yang paling lama, dan kasir bisa mengubahnya. Pesanan yang tidak diambil lebih dari 7 hari diberi tanda.
+- Semua pegawai di cabang itu boleh mengubah status antrian, dan setiap perubahan mencatat orang dan jamnya. Pembatalan dilakukan lewat refund: antrian batal kalau semua pekerjaannya di-refund.
 - Antrian mencatat nama pelanggan (wajib) dan nomor HP (opsional). Nomor HP dihapus setelah 30 hari.
-- Kalau ada nomor HP, WhatsApp otomatis dikirim lewat Fonnte dua kali: saat pesanan dibuat (nomor antrian dan perkiraan selesai) dan saat selesai. Kalau Fonnte gagal, staf bisa mengirim manual lewat tombol. Fonnte memakai nomor WhatsApp biasa, jadi pesan dibatasi pada dua kejadian itu untuk mengurangi risiko nomor diblokir. Satu nomor dipakai untuk semua cabang, dan selama token Fonnte belum diisi, pesan hanya dicatat dan dikirim lewat tombol manual.
+- Kalau ada nomor HP, WhatsApp otomatis dikirim lewat Fonnte dua kali: saat pesanan dibuat (nomor antrian dan perkiraan selesai) dan saat selesai. Kalau Fonnte gagal, staf bisa mengirim manual lewat tombol. Fonnte memakai nomor WhatsApp biasa, jadi pesan dibatasi pada dua kejadian itu untuk mengurangi risiko nomor diblokir. Satu nomor dipakai untuk semua cabang, dan selama token Fonnte belum diisi, pesan hanya dicatat dan dikirim lewat tombol manual. Token disimpan di pengaturan server dan tidak pernah tampil di aplikasi. Teks pesannya tetap.
+- Kalau promo mulai atau berakhir di antara keranjang dan pembayaran, penjualan ditahan dan kasir diminta mengecek total baru.
 - Promo tidak bertumpuk: hanya potongan terbesar yang dipakai. Kupon dan poin hanya ada di situs Lisna, tidak di kasir.
 
 ### 4.9 Situs Lisna dan perangkat toko
@@ -288,6 +292,12 @@ Pindah ke [`DESIGN.md`](DESIGN.md).
 - Data demo kembali ke contoh awal setiap malam, dengan tanggal yang mengikuti hari itu.
 - Kalau server sedang bangun dari tidur, halaman masuk mengatakannya.
 
+### 4.15 Pengaturan toko
+
+- Satu pengaturan berlaku untuk semua cabang. Semua peran membacanya untuk struk, tetapi hanya admin dan pemilik yang mengubahnya. Setiap perubahan masuk log audit.
+- Kepala struk memakai nama di struk (paling panjang 24 huruf), lalu nama toko, lalu judul "Struk penjualan". Baris "dibuat dengan ritma" selalu tampil.
+- Tanpa login, yang bisa dibaca hanya nama toko, untuk layar masuk.
+
 ## 5. Arsitektur
 
 | Bagian | Teknologi | Lokasi |
@@ -309,6 +319,7 @@ Alur permintaan: browser → proxy Next.js (`/api/backend/...`, memasang token d
 | `inventory` | `products`, `inventory`, `stock_movements` |
 | `sales` | `transactions`, `transaction_items`, `refunds`, `refund_items`, `discount_approvals` |
 | `finance` | `cash_sessions`, `petty_cash_transactions` |
+| `settings` | `store_settings` |
 | `reporting`, `notification` | `report_exports`, `notifications` |
 | `observability` | `audit_events`, `etl_job_logs`, `dead_letter_queue` |
 | `intelligence`, `dataset` | `ai_prediction_logs`, `ai_model_metrics`, `ml_feature_store`, `stores`, `sales_transactions` |
@@ -366,6 +377,8 @@ Daftar endpoint tidak ditulis di sini supaya tidak usang. Lihat `http://localhos
 | Kasir me-refund penjualan kasir lain di cabangnya lewat nomor struk; tanpa struk tidak bisa refund (23 Des 2026) | Pembeli bisa datang saat kasirnya sudah berganti, tanpa membuka semua transaksi cabang ke kasir |
 | Harga sama di semua cabang, dan harga layanan bertingkat menurut jumlah (23 Des 2026) | Sama dengan model di situs Lisna. Beda harga sementara bisa lewat promo per cabang |
 | Toko mulai dari satu cabang (23 Des 2026) | Angkanya dicocokkan sekitar 2 minggu dengan cara lama sebelum cabang lain ikut |
+| Semua layanan berharga tetap, dan hanya admin dan pemilik yang mengatur harganya (23 Des 2026) | Harga yang diketik kasir bisa lebih rendah dari uang yang diterima. Daftar harga situs Lisna juga tetap |
+| Layar antrian untuk pelanggan ditunda ke Tahap 7 (23 Des 2026) | Pelanggan sudah dikabari lewat WhatsApp |
 
 ## 7. Urutan kerja
 
@@ -378,7 +391,7 @@ Daftar tugas ada di [`TASKS.md`](TASKS.md). Satu tahap dikerjakan setelah tahap 
 | 1R | Redesign Ritma (R1–R9) | Tampilan baru terpasang di halaman yang sudah tersambung | Selesai |
 | 2 | Halaman operasional tersambung | Langkah 1, 2, 3, 4, 6, dan 8 | Selesai |
 | 3 | Refund dan stok lanjutan | Langkah 5 dan 7, selisih kas tetap Rp 0 | Selesai |
-| 4 | Layanan, antrian, dan promo | Langkah 9 | |
+| 4 | Layanan, antrian, dan promo | Langkah 9 | Berjalan |
 | 5 | Rapikan repo dan staging | Langkah 1–9 di staging | |
 | 6 | Saran restok dan AI | Langkah 10 | |
 | 7 | Siap dipakai toko | Diputuskan saat persiapan toko | |

@@ -22,6 +22,8 @@ const ERROR_ID = "signin-error";
  * -----------------------------------------------------------------------*/
 
 interface CredentialsFormProps {
+  /** null sampai server menjawab, atau kalau nama toko belum diisi. */
+  storeName: string | null;
   username: string;
   onUsernameChange: (value: string) => void;
   pin: string;
@@ -37,6 +39,7 @@ interface CredentialsFormProps {
 }
 
 export function CredentialsForm({
+  storeName,
   username,
   onUsernameChange,
   pin,
@@ -59,7 +62,7 @@ export function CredentialsForm({
     <>
       <div>
         <h1 className={AUTH.title}>{t("auth.signin.title")}</h1>
-        <p className={AUTH.subtitle}>{t("auth.signin.subtitle")}</p>
+        <p className={AUTH.subtitle}>{storeName ? t("auth.signin.subtitle_store", { store: storeName }) : t("auth.signin.subtitle")}</p>
       </div>
 
       <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5" aria-busy={submitting}>
