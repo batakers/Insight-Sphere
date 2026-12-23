@@ -1,31 +1,17 @@
 /**
  * InsightSphere Form Tokens
  * ===========================
- * Single source of truth untuk input, select, textarea, checkbox, radio,
- * switch, label, helper text, dan error text styling.
+ * Single source of truth untuk input, radio, switch, dan helper text.
  *
  * Architecture:
- *   - `FIELD.*`  — Field wrapper (stacked label+control+helper)
- *   - `LABEL.*`  — Label text + required/optional indicators
  *   - `INPUT.*`  — Input base + size tiers + state modifiers
- *   - `TEXTAREA.*` — Textarea base + size tiers
- *   - `SELECT.*` — Select trigger (reuse INPUT styling)
- *   - `CHECKBOX.*` — Checkbox base + states
  *   - `RADIO.*`  — Radio base + states
  *   - `SWITCH.*` — Switch track + thumb + states
  *   - `HELPER.*` — Helper/hint text
- *   - `ERROR_TEXT.*` — Validation error text
  *   - `FOCUS.*`  — Focus ring presets (standalone, reusable)
  *
  * Usage:
- *   import { FIELD, LABEL, INPUT, HELPER, ERROR_TEXT } from "@/app/lib/forms";
- *   import { cn } from "@/app/lib/utils";
- *
- *   <div className={FIELD.wrapper}>
- *     <label className={cn(LABEL.base, LABEL.required)}>Email</label>
- *     <input type="email" className={cn(INPUT.base, INPUT.size.md)} />
- *     <p className={HELPER.base}>Email kerja untuk notifikasi.</p>
- *   </div>
+ *   import { INPUT } from "@/app/lib/forms";
  */
 
 /* -------------------------------------------------------------------------
@@ -57,43 +43,6 @@ export const FOCUS = {
   ringSuccess:
     "focus:outline-none focus:border-emerald-500 " +
     "focus-visible:ring-2 focus-visible:ring-emerald-500/20",
-} as const;
-
-/* -------------------------------------------------------------------------
- * FIELD WRAPPER
- * -----------------------------------------------------------------------*/
-export const FIELD = {
-  /** Stacked wrapper: label above control, helper/error below. Gap 6px. */
-  wrapper: "space-y-1.5",
-
-  /** Inline wrapper: control left, label right (for checkbox/radio/switch). */
-  inline: "flex items-center gap-2 cursor-pointer",
-
-  /** Fieldset (radio group, checkbox group). */
-  fieldset: "space-y-2",
-} as const;
-
-/* -------------------------------------------------------------------------
- * LABEL
- * -----------------------------------------------------------------------*/
-export const LABEL = {
-  /** Base label: text-xs font-bold with dark mode. */
-  base:
-    "text-xs font-bold text-slate-700 dark:text-slate-300 " +
-    "block select-none",
-
-  /** Required indicator: red asterisk after label. */
-  required:
-    "after:content-['*'] after:ml-0.5 after:text-rose-500 after:font-bold",
-
-  /** Optional indicator: muted "(opsional)" after label. */
-  optional:
-    "after:content-['(opsional)'] after:ml-1.5 " +
-    "after:text-slate-400 dark:after:text-slate-500 " +
-    "after:font-normal after:text-[10px]",
-
-  /** Disabled label (muted). */
-  disabled: "text-slate-400 dark:text-slate-600 cursor-not-allowed",
 } as const;
 
 /* -------------------------------------------------------------------------
@@ -134,55 +83,6 @@ export const INPUT = {
 
   /** Readonly state: bg-slate-50 + no opacity. */
   readonly: "bg-slate-50 dark:bg-slate-800 text-slate-500 dark:text-slate-400",
-} as const;
-
-/* -------------------------------------------------------------------------
- * TEXTAREA
- * -----------------------------------------------------------------------*/
-export const TEXTAREA = {
-  /** Reuse INPUT.base styling. */
-  base: INPUT.base,
-
-  /** Size tiers: min-height instead of fixed height. */
-  size: {
-    sm: "min-h-[80px] px-3 py-2 text-xs",
-    md: "min-h-[100px] px-3 py-2 text-sm",
-    lg: "min-h-[140px] px-4 py-3 text-sm",
-  },
-
-  /** Resize behavior (vertical only — horizontal resize feels broken). */
-  resize: "resize-y",
-
-  /** No resize (fixed height). */
-  noResize: "resize-none",
-} as const;
-
-/* -------------------------------------------------------------------------
- * SELECT (native or shadcn trigger)
- * -----------------------------------------------------------------------*/
-export const SELECT = {
-  /** Reuse INPUT styling. */
-  base: INPUT.base,
-  size: INPUT.size,
-  error: INPUT.error,
-
-  /** Remove native arrow (pair with custom ChevronDown icon). */
-  noArrow: "appearance-none pr-10",
-} as const;
-
-/* -------------------------------------------------------------------------
- * CHECKBOX
- * -----------------------------------------------------------------------*/
-export const CHECKBOX = {
-  base:
-    "size-4 rounded transition-colors " +
-    "border border-slate-300 dark:border-slate-600 " +
-    "text-indigo-600 " +
-    "focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/20 " +
-    "disabled:opacity-50 disabled:cursor-not-allowed",
-
-  /** Error state. */
-  error: "border-rose-500 focus-visible:ring-rose-500/20",
 } as const;
 
 /* -------------------------------------------------------------------------
@@ -240,19 +140,6 @@ export const HELPER = {
 } as const;
 
 /* -------------------------------------------------------------------------
- * ERROR TEXT (validation error)
- * -----------------------------------------------------------------------*/
-export const ERROR_TEXT = {
-  /** Default error text: rose-600 / rose-400 dark. */
-  base: "text-xs font-medium text-rose-600 dark:text-rose-400",
-
-  /** With icon (AlertCircle). */
-  withIcon:
-    "text-xs font-medium text-rose-600 dark:text-rose-400 " +
-    "flex items-start gap-1",
-} as const;
-
-/* -------------------------------------------------------------------------
  * SUCCESS TEXT (validation success — optional, rare)
  * -----------------------------------------------------------------------*/
 export const SUCCESS_TEXT = {
@@ -266,5 +153,3 @@ export const SUCCESS_TEXT = {
  * Type exports
  * -----------------------------------------------------------------------*/
 export type InputSize = keyof typeof INPUT.size;
-export type TextareaSize = keyof typeof TEXTAREA.size;
-export type SelectSize = keyof typeof SELECT.size;

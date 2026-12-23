@@ -281,60 +281,6 @@ export const TABS = {
 } as const;
 
 /* -------------------------------------------------------------------------
- * STEPPER
- * -----------------------------------------------------------------------*/
-export const STEPPER = {
-  /** Horizontal wrapper. */
-  wrapperHorizontal: "flex items-center gap-2",
-
-  /** Vertical wrapper. */
-  wrapperVertical: "flex flex-col gap-0",
-
-  /** Single step (horizontal = col, vertical = row). */
-  stepHorizontal: "flex flex-col items-center",
-  stepVertical: "flex gap-4",
-
-  /** Circle base. */
-  circle: {
-    base:
-      "size-8 rounded-full flex items-center justify-center " +
-      "text-sm font-bold transition-all duration-200 shrink-0",
-    completed:
-      "bg-emerald-500 dark:bg-emerald-400 text-white",
-    active:
-      "bg-indigo-600 text-white " +
-      "ring-4 ring-indigo-100 dark:ring-indigo-900/40",
-    upcoming:
-      "bg-white dark:bg-slate-900 " +
-      "border-2 border-slate-300 dark:border-slate-700 " +
-      "text-slate-500 dark:text-slate-400",
-  },
-
-  /** Connector (line between steps). */
-  connector: {
-    base: "flex-1 h-0.5 transition-colors duration-200",
-    vertical: "w-0.5 flex-1 min-h-[40px] my-2",
-    done: "bg-emerald-500 dark:bg-emerald-400",
-    todo: "bg-slate-200 dark:bg-slate-700",
-  },
-
-  /** Step label. */
-  label: {
-    base: "mt-2 text-xs font-bold transition-colors",
-    completed: "text-emerald-600 dark:text-emerald-400",
-    active: "text-indigo-600 dark:text-indigo-400",
-    upcoming: "text-slate-500 dark:text-slate-400",
-  },
-
-  /** Size tiers. */
-  size: {
-    sm: { circle: "size-6 text-xs", label: "text-[10px]" },
-    md: { circle: "size-8 text-sm", label: "text-xs" },
-    lg: { circle: "size-10 text-base", label: "text-sm" },
-  },
-} as const;
-
-/* -------------------------------------------------------------------------
  * BREADCRUMB
  * -----------------------------------------------------------------------*/
 export const BREADCRUMB = {
@@ -426,6 +372,4 @@ export const PAGE_HEADER = {
  * Type exports
  * -----------------------------------------------------------------------*/
 export type TabsVariant = keyof typeof TABS.list;
-export type StepperState = "completed" | "active" | "upcoming";
-export type StepperSize = keyof typeof STEPPER.size;
 export type PageHeaderTone = keyof typeof PAGE_HEADER.iconBoxSemantic;

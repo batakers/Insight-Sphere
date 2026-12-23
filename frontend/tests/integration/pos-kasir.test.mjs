@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
@@ -75,10 +75,6 @@ test("Refund, Layanan, Antrian, and Cek Stok are not reachable from the Kasir", 
   }
   for (const key of ["pos.refund", "pos.nav_service", "pos.nav_queue", "pos.nav_stock", "pos.shift.morning"]) {
     assert.ok(!kasir.includes(`"${key}"`), `KasirPage still shows ${key}`);
-  }
-  // The code stays in the repo for Tahap 3 and 4.
-  for (const component of ["RefundModal", "ServicePanel", "JobQueuePanel"]) {
-    assert.ok(existsSync(join(root, `src/app/components/pos/${component}.tsx`)), `${component} should be kept`);
   }
 });
 

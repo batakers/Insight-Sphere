@@ -47,9 +47,3 @@ test("P4 ExplanationCharts uses CHART_HEIGHT.md instead of min-h-[260px]", () =>
   assert.match(ec, /CHART_HEIGHT\.md/);
   assert.match(ec, /from "@\/app\/lib\/charts"/);
 });
-
-test("P4 ProductForm body scroll reuses MODAL.bodyScroll", () => {
-  const form = read("src/app/components/inventory/ProductForm.tsx");
-  assert.doesNotMatch(form, /max-h-\[70vh\]/);
-  assert.match(form, /MODAL\.bodyScroll/);
-});

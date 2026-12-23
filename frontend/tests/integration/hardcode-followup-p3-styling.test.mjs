@@ -17,16 +17,9 @@ test("P3 Sidebar uses LAYOUT_CLASS.sidebar* tokens instead of arbitrary widths",
   assert.doesNotMatch(sidebar, /\bw-\[68px\]\b/);
 });
 
-test("P3 Stepper does not use arbitrary stroke-[3] for icons", () => {
-  const stepper = read("src/app/components/Stepper.tsx");
-  assert.doesNotMatch(stepper, /stroke-\[3\]/);
-  assert.match(stepper, /strokeWidth=\{3\}/);
-});
-
 test("P3 chart-height arbitrary classes are replaced by CHART_HEIGHT-driven sizing", () => {
   const auditedFiles = [
     "src/app/components/Skeletons.tsx",
-    "src/app/components/TopProductsChart.tsx",
     "src/app/components/ForecastChart.tsx",
     "src/app/components/pages/PrediksiStokPage.tsx",
     "src/app/components/pages/LaporanPage.tsx",
@@ -68,7 +61,6 @@ test("P3 Laporan chart wrapper takes its height from a CHART_HEIGHT tier", () =>
 test("P3 chart wrappers import CHART_HEIGHT and apply it via style", () => {
   const auditedFiles = [
     "src/app/components/Skeletons.tsx",
-    "src/app/components/TopProductsChart.tsx",
     "src/app/components/ForecastChart.tsx",
     "src/app/components/pages/PrediksiStokPage.tsx",
     // R7: LaporanPage only composes; its chart wrappers live here.

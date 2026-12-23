@@ -110,30 +110,6 @@ export const CONTAINER = {
  * Print utility class strings
  * -----------------------------------------------------------------------*/
 
-/**
- * Common print stylesheet class helpers.
- */
-export const PRINT = {
-  /** Hide on print (show only on screen). */
-  hideOnPrint: "print:hidden",
-
-  /** Show only on print. */
-  showOnPrint: "hidden print:block",
-
-  /** Thermal receipt width (80mm thermal printer). */
-  receipt:
-    "hidden print:block w-[80mm] font-data text-[10pt] leading-tight text-black bg-white",
-
-  /** A4/Letter report container. */
-  report: "hidden print:block print:text-xs print:break-inside-avoid",
-
-  /** Avoid page break inside element. */
-  avoidBreak: "print:break-inside-avoid",
-
-  /** Force page break before element. */
-  breakBefore: "print:break-before-page",
-} as const;
-
 /* -------------------------------------------------------------------------
  * React hooks
  * -----------------------------------------------------------------------*/

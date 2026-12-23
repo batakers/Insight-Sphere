@@ -2,7 +2,6 @@
 
 /**
  * EmptyState — Shared empty state component.
- * Tokens: frontend/src/app/lib/feedback.ts → EMPTY.*
  *
  * Usage:
  *   <EmptyState icon={Package} title="..." description="..." action={<Button />} />

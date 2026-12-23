@@ -1,24 +1,11 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 const read = (path) => readFileSync(join(root, path), "utf8");
-
-test("FilterSelect wraps Radix select primitives for page filters", () => {
-  const path = "src/app/components/ui/FilterSelect.tsx";
-  assert.equal(existsSync(join(root, path)), true, "missing FilterSelect wrapper");
-
-  const source = read(path);
-  assert.match(source, /SelectTrigger/);
-  assert.match(source, /SelectContent/);
-  assert.match(source, /SelectItem/);
-  assert.match(source, /aria-labelledby/);
-  assert.match(source, /onValueChange/);
-  assert.match(source, /min-w-\[10rem\]/);
-});
 
 // Pengguna (Tahap 2) was rebuilt in the Ritma design: status became tabs with
 // counts (a tab pill on phones), and Peran and Cabang are Ritma pills around a

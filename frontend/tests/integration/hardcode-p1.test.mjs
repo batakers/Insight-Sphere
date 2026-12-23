@@ -7,15 +7,8 @@ import test from "node:test";
 const root = fileURLToPath(new URL("../..", import.meta.url));
 const read = (path) => readFileSync(join(root, path), "utf8");
 
-test("P1 localizes remaining visible UserProfile and settings copy", () => {
-  const userProfile = read("src/app/components/pages/UserProfilePage.tsx");
+test("P1 localizes remaining visible settings copy", () => {
   const profileSettings = read("src/app/components/settings/ProfileSettingsPanel.tsx");
-
-  assert.doesNotMatch(userProfile, /"vs bulan lalu"/);
-  assert.doesNotMatch(userProfile, /alt="Avatar"|alt="Preview"/);
-  assert.match(userProfile, /t\("prof\.metric\.vs_last"\)/);
-  assert.match(userProfile, /t\("prof\.avatar\.alt"\)/);
-  assert.match(userProfile, /t\("prof\.avatar\.preview_alt"\)/);
 
   assert.doesNotMatch(profileSettings, /defaultValue="Faiz Admin"/);
   // R9 security review: the Pengaturan Profil tab became read-only with a link

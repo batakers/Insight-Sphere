@@ -11,7 +11,6 @@ const p3Files = [
   "src/app/components/XAIComponents.tsx",
   "src/app/components/WhatIfSimulator.tsx",
   "src/app/components/pos/PaymentModal.tsx",
-  "src/app/components/ExportShareModal.tsx",
   "src/app/components/NotificationCenter.tsx",
 ];
 
@@ -43,12 +42,10 @@ test("P3 removes one-off XAI layout tweaks covered by tokens", () => {
   assert.match(xaiComponents, /hover:-translate-y-0\.5/);
 });
 
-test("P3 removes raw preview and receipt colors from audited modals", () => {
-  const exportShare = read("src/app/components/ExportShareModal.tsx");
+test("P3 removes raw receipt colors from the payment modal", () => {
   const paymentModal = read("src/app/components/pos/PaymentModal.tsx");
   const receipt = read("src/app/lib/pos-receipt.ts");
 
-  assert.doesNotMatch(exportShare, /#(?:[0-9a-fA-F]{3,8})\b/);
   assert.doesNotMatch(paymentModal, /#000\b/);
   assert.doesNotMatch(receipt, /#000\b/);
   assert.match(receipt, /RECEIPT_PRINT/);

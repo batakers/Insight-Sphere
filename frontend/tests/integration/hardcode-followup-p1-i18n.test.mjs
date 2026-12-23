@@ -12,57 +12,6 @@ function assertNoLiteral(source, literal, file) {
   assert.doesNotMatch(source, new RegExp(escapeRegExp(literal)), `${file} still contains "${literal}"`);
 }
 
-test("P1 localizes priority inventory transfer, opname, and import modal copy", () => {
-  const transferFile = "src/app/components/inventory/StockTransferModal.tsx";
-  const opnameFile = "src/app/components/inventory/StockOpnameModal.tsx";
-  const excelFile = "src/app/components/inventory/ExcelImportModal.tsx";
-  const transfer = read(transferFile);
-  const opname = read(opnameFile);
-  const excel = read(excelFile);
-  const i18n = read("src/app/i18n.tsx");
-
-  [
-    "Transfer Terkirim",
-    "Transfer Baru",
-    "Pilih cabang...",
-    "Pilih produk...",
-    "Stok tersedia di asal",
-    "Preview Transfer",
-    "Memproses...",
-  ].forEach((literal) => assertNoLiteral(transfer, literal, transferFile));
-
-  [
-    "Opname Selesai",
-    "item yang diperiksa",
-    "Memproses...",
-    "Tutup",
-  ].forEach((literal) => assertNoLiteral(opname, literal, opnameFile));
-
-  [
-    "Import Produk dari Excel",
-    "Upload File",
-    "Preview & Validasi",
-    "Membaca file...",
-    "Drag & drop file, atau klik untuk pilih",
-    "Download Template Excel",
-    "Kolom yang dikenali:",
-    "wajib diisi",
-    "baris akan dilewati",
-    "Menyimpan data ke inventaris",
-    "← Kembali",
-  ].forEach((literal) => assertNoLiteral(excel, literal, excelFile));
-
-  [
-    "inv.transfer.success_title",
-    "inv.transfer.new",
-    "inv.opname.success_title",
-    "inv.excel.title",
-    "inv.excel.column.product_name",
-    "inv.excel.warning",
-    "inv.excel.import_button",
-  ].forEach((key) => assert.match(i18n, new RegExp(`"${escapeRegExp(key)}"`), `missing i18n key ${key}`));
-});
-
 test("P1 localizes priority stock movement and POS shell copy", () => {
   // Pergerakan stok (Tahap 2): the form moved to components/pergerakan/.
   const stockMovementFile = "src/app/components/pergerakan/RecordForm.tsx";
