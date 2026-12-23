@@ -49,7 +49,7 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 | Peran | Kode | Kebutuhan utama | Halaman |
 |---|---|---|---|
 | Kasir | `cashier` | Melayani cepat dan menutup shift dengan benar | Dashboard, Kasir, Riwayat Transaksi dan Shift & kas (miliknya sendiri), Antrian, Pengaturan |
-| Manajer stok | `inventory_manager` | Stok akurat di cabangnya | Dashboard, Antrian, Inventaris, Pergerakan Stok, Prediksi Stok, Laporan, Pengaturan |
+| Manajer stok | `inventory_manager` | Stok akurat di cabangnya | Dashboard, Antrian, Inventaris, Pergerakan Stok, Saran Restok, Laporan, Pengaturan |
 | Pemilik | `owner` | Melihat performa semua cabang | Semua, kecuali MLOps dan Manajemen Pengguna |
 | Admin | `admin` | Mengelola pengguna, cabang, dan sistem | Semua |
 
@@ -93,7 +93,7 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 | Layanan | Jalan | |
 | Promo | Jalan | |
 | Antrian | Jalan | WhatsApp otomatis menunggu token Fonnte dari pemilik |
-| Prediksi Stok | Jalan | Kosong sampai batch AI dijalankan (T6-02); tidak ada di menu sampai Tahap 6 |
+| Saran restok | Jalan | Unduh daftar belanja dan kirim dari cabang lain (T6-01) |
 | Penjelasan AI, MLOps | Mockup | Tahap 6; tidak ada di menu sampai saat itu |
 | Penjualan saat offline | Belum ada | API sinkronisasi ada, kasir belum memakainya (T7-01) |
 
@@ -213,6 +213,10 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 - Prediksi berjalan di proses latar belakang, tidak pernah saat kasir menunggu.
 - Batch AI berjalan di GitHub Actions setiap malam, dan file modelnya tetap di repo. Saran restok sederhana dihitung langsung dari database, tanpa batch.
 - Saran beli = penjualan 2 minggu (dari rata-rata 4 minggu terakhir) + stok minimum − stok sekarang, dibulatkan ke atas per dus kalau isi per dus diisi.
+  - Penjualannya setelah refund, sampai kemarin, dan per cabang. Penjualan 2 minggu dibulatkan ke atas.
+  - Barang yang belum 4 minggu dijual dihitung dari hari sejak stok pertamanya, paling sedikit 7 hari.
+  - Yang paling cepat habis tampil di atas. Layanan tidak ikut. Barang tanpa harga modal tetap disarankan, tetapi biayanya tidak ditulis Rp 0.
+  - Dibuka admin, pemilik, dan manajer stok (cabangnya sendiri).
 - Penjelasan ditulis sebagai kalimat yang bisa dibaca orang awam, bukan hanya angka.
 
 ### 4.8 Layanan dan antrian
@@ -380,7 +384,7 @@ Daftar endpoint tidak ditulis di sini supaya tidak usang. Lihat `http://localhos
 | Logo "Ayunan" menggantikan "batang menyala", dan huruf logo digambar sendiri (20 Des 2026) | Audit logo lama: batang grafiknya sama dengan ikon Laporan dan logo analitik lain, hurufnya sama dengan judul halaman, dan makna "menyala" hilang di struk satu warna |
 | Aturan angka dan grafik dashboard dari audit skill dashboard-design (20 Des 2026), lihat DESIGN bagian 9 | Audit menemukan Bekasi Timur merah 58% karena hari yang baru setengah jalan dibandingkan dengan omzet sehari penuh, batang tertinggi di grafik per jam terpotong sama tinggi, dan semua nama hari memakai kalender 2025 |
 | Larangan lime di `colors.ts` serta larangan `font-extrabold` dan `font-mono` di aturan ESLint dicabut di R1, dan test `hardcode-*` yang terkait disesuaikan (20 Des 2026) | Keputusan pemilik project. Desain Ritma memakai lime sebagai aksen, Bricolage 800 untuk judul, dan Geist Mono untuk kode. Larangan lain tetap berlaku |
-| Prediksi Stok, Penjelasan AI, dan MLOps tidak tampil di menu sampai Tahap 6 (23 Des 2026) | Keputusan pemilik project, menggantikan keputusan 20 Des bahwa halaman mockup tetap tampil. Ketiganya dibangun ulang di Tahap 6 |
+| Penjelasan AI dan MLOps tidak tampil di menu sampai dibangun ulang di Tahap 6 (23 Des 2026) | Keputusan pemilik project, menggantikan keputusan 20 Des bahwa halaman mockup tetap tampil. Prediksi Stok diganti Saran restok |
 | Folder `Design System/` dihapus; acuan tampilan adalah file token di `frontend/src/app/lib/` (18 Des 2026) | Token itulah yang dipakai aplikasi, sedangkan sebagian isi folder itu sudah tidak cocok dengan tampilan |
 | Dokumen dipisah: SPEC (tujuan dan aturan), TASKS (tugas kecil bernomor), DESIGN (tampilan); laporan kerja hanya di PR (22 Des 2026) | SPEC sudah 21.000 kata dan lebih dari setengahnya laporan kerja, jadi tugas berikutnya sulit dicari |
 | Izin sekali per tahap: setelah rencana satu tahap disetujui, commit, push, PR, dan merge setelah CI lulus berjalan tanpa bertanya lagi (22 Des 2026) | Menunggu izin per PR memperlambat pekerjaan. Tetap berhenti untuk penghapusan data, hak akses, uang, dan keputusan baru |
@@ -406,7 +410,7 @@ Daftar tugas ada di [`TASKS.md`](TASKS.md). Satu tahap dikerjakan setelah tahap 
 | 3 | Refund dan stok lanjutan | Langkah 5 dan 7, selisih kas tetap Rp 0 | Selesai |
 | 4 | Layanan, antrian, dan promo | Langkah 9 | Selesai |
 | 5 | Rapikan repo dan staging | Langkah 1–9 di staging | Berjalan |
-| 6 | Saran restok dan AI | Langkah 10 | |
+| 6 | Saran restok dan AI | Langkah 10 | Berjalan |
 | 7 | Siap dipakai toko | Diputuskan saat persiapan toko | |
 
 ## 8. Cara membuktikan pekerjaan selesai

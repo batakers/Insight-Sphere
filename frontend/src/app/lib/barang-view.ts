@@ -21,6 +21,7 @@ export const BARANG_RULES = {
   maxBarcode: 50,
   maxName: 200,
   maxCategory: 100,
+  maxPack: 10_000,
 } as const;
 
 /** Everything is text while typing. `stock` holds the start stock per `store_nbr`. */
@@ -33,6 +34,8 @@ export interface BarangForm {
   price: string;
   cost: string;
   supplier: string;
+  /** Isi per dus; kosong = dibeli satuan. */
+  pack: string;
   min: string;
   reorder: string;
   stock: Record<number, string>;
@@ -79,6 +82,7 @@ export function emptyBarangForm(unit: string): BarangForm {
     price: "",
     cost: "",
     supplier: "",
+    pack: "",
     min: String(BARANG_RULES.min),
     reorder: String(BARANG_RULES.reorder),
     stock: {},
@@ -106,6 +110,7 @@ export function editDraft(row: ProductRow): BarangDraft {
       price: THOUSANDS.format(row.price),
       cost: row.costPrice == null ? "" : THOUSANDS.format(row.costPrice),
       supplier: row.supplier ?? "",
+      pack: row.packSize == null ? "" : String(row.packSize),
       min: limitsDiffer ? "" : String(minRange?.min ?? BARANG_RULES.min),
       reorder: limitsDiffer ? "" : String(reorderRange?.min ?? BARANG_RULES.reorder),
       stock: {},
@@ -120,6 +125,7 @@ export function openBranches(row: ProductRow): OpenBranch[] {
     .map((cell) => ({ storeNbr: cell.storeNbr, name: cell.branchName }));
 }
 
+const parsePack = (text: string) => parseWhole(text, BARANG_RULES.maxPack) || null;
 const parseStock = (text: string) => parseWhole(text, BARANG_RULES.maxStock);
 
 /** Both limits left empty because they differ per branch: nothing changes there. */
@@ -137,6 +143,7 @@ export function barangFormErrors(draft: BarangDraft, form: BarangForm): BarangEr
   }
   if (judged("barcode") && /\s/.test(form.barcode.trim())) errors.barcode = "invalid";
   if (judged("price") && !parseWhole(form.price)) errors.price = "invalid";
+  if (judged("pack") && form.pack.trim() && parsePack(form.pack) == null) errors.pack = "invalid";
   if (judged("cost") && form.cost.trim() && parseWhole(form.cost) == null) errors.cost = "invalid";
 
   const usesLimits = judged("min") || judged("reorder") || Object.values(form.stock).some((text) => text.trim());
@@ -175,6 +182,7 @@ export function createPayload(form: BarangForm): ProductCreateRequest {
     base_price: parseWhole(form.price) ?? 0,
     cost_price: parseWhole(form.cost) ?? 0,
     supplier: form.supplier.trim() || null,
+    pack_size: parsePack(form.pack),
     initial_stocks: startStocks(form),
   };
 }
@@ -191,6 +199,7 @@ export function updatePayload(draft: BarangDraft, form: BarangForm): ProductUpda
   if (changed("price")) payload.base_price = parseWhole(form.price) ?? undefined;
   if (changed("cost")) payload.cost_price = parseWhole(form.cost) ?? 0;
   if (changed("supplier")) payload.supplier = form.supplier.trim() || null;
+  if (changed("pack")) payload.pack_size = parsePack(form.pack);
   if ((changed("min") || changed("reorder")) && !keepsLimits(draft, form)) {
     payload.min_stock = parseStock(form.min) ?? undefined;
     payload.reorder_point = parseStock(form.reorder) ?? undefined;

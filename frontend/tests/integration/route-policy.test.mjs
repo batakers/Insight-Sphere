@@ -78,6 +78,12 @@ test("T4-01 /inventaris/layanan is a signed-in page inside the app shell, under 
   assert.equal(routePolicy.matchesRoutePrefix("/inventaris/layanan", "/inventaris"), true);
 });
 
+test("T6-01 /saran-restok is a signed-in page inside the app shell", () => {
+  assert.equal(routePolicy.isPublicPath("/saran-restok"), false);
+  assert.equal(routePolicy.getShellMode("/saran-restok"), "app");
+  assert.equal(routePolicy.shouldHydrateAuth("/saran-restok"), true);
+});
+
 test("T4-05 /promo is a signed-in page inside the app shell", () => {
   assert.equal(routePolicy.isPublicPath("/promo"), false);
   assert.equal(routePolicy.getShellMode("/promo"), "app");

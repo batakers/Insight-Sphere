@@ -62,6 +62,7 @@ export const DEMO_INVENTARIS: StockMatrixResponse = {
     price: row.price,
     cost_price: row.cost,
     supplier: row.supplier,
+    pack_size: null,
     image_url: null,
     stocks: row.stock.map((current, index) => ({
       store_nbr: index + 1,

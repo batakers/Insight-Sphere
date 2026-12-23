@@ -384,7 +384,7 @@ def list_products_with_stock(db: Session, store_nbrs: list[int]):
     """Barang aktif beserta baris stoknya di `store_nbrs`, dalam satu query.
 
     Hanya kolom yang dipakai matriks (tanpa memuat objek ORM): baris
-    (id, sku, barcode, name, category, unit, default_price, base_price, cost_price, supplier,
+    (id, sku, barcode, name, category, unit, default_price, base_price, cost_price, supplier, pack_size,
     image_url, store_nbr, current_stock, min_stock, reorder_point, version), urut nama
     barang lalu nomor cabang. Barang tanpa baris stok di cabang itu muncul sekali dengan
     kolom stok None.
@@ -402,6 +402,7 @@ def list_products_with_stock(db: Session, store_nbrs: list[int]):
             Product.base_price,
             Product.cost_price,
             Product.supplier,
+            Product.pack_size,
             Product.image_url,
             Inventory.store_nbr,
             Inventory.current_stock,
@@ -414,6 +415,36 @@ def list_products_with_stock(db: Session, store_nbrs: list[int]):
         .order_by(Product.name.asc(), Product.id.asc(), Inventory.store_nbr.asc())
         .all()
     )
+
+
+def list_stock_to_restock(db: Session, store_nbr: Optional[int] = None):
+    """Baris stok barang aktif di cabang aktif, dengan yang dipakai saran restok (SPEC 4.7)."""
+    query = (
+        db.query(
+            Product.id.label("product_id"),
+            Product.sku,
+            Product.name,
+            Product.category,
+            Product.unit,
+            Product.supplier,
+            Product.pack_size,
+            Product.cost_price,
+            Inventory.store_nbr,
+            Branch.name.label("branch_name"),
+            Inventory.current_stock,
+            Inventory.min_stock,
+            Inventory.reorder_point,
+            Inventory.max_stock,
+            Inventory.created_at,
+        )
+        .select_from(Inventory)
+        .join(Product, Inventory.product_id == Product.id)
+        .join(Branch, Inventory.store_nbr == Branch.store_nbr)
+        .filter(*_counted_product(), *_counted_branch())
+    )
+    if store_nbr is not None:
+        query = query.filter(Inventory.store_nbr == store_nbr)
+    return query.all()
 
 
 # ========================

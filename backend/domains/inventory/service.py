@@ -168,7 +168,7 @@ def create_product(db: Session, product_data: ProductCreate, performed_by: UUID)
 
 
 # Kolom yang boleh dikosongkan; null di kolom lain berarti tidak diubah.
-CLEARABLE = {"supplier", "image_url", "barcode"}
+CLEARABLE = {"supplier", "image_url", "barcode", "pack_size"}
 
 
 def update_product(
@@ -336,6 +336,7 @@ def get_stock_matrix(db: Session, store_nbr: Optional[int] = None) -> dict:
                 "price": float(row.default_price or row.base_price),
                 "cost_price": float(row.cost_price or 0.0),
                 "supplier": row.supplier,
+                "pack_size": row.pack_size,
                 "image_url": row.image_url,
                 "stocks": [],
             }

@@ -45,11 +45,12 @@ router = APIRouter(
 # ========================
 
 def _product_for(product: Product, payload: dict) -> ProductResponse:
-    """Harga modal dan supplier hanya untuk peran yang mengurus stok (SPEC 4.6)."""
+    """Harga modal, supplier, dan isi per dus hanya untuk peran yang mengurus stok (SPEC 4.6)."""
     response = ProductResponse.model_validate(product)
     if payload.get("role") not in STOCK_ROLES:
         response.cost_price = None
         response.supplier = None
+        response.pack_size = None
     return response
 
 

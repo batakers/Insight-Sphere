@@ -72,7 +72,7 @@ test("semua halaman operasional memakai pilihan yang sama", () => {
   for (const file of ["TransactionHistoryPage", "CashManagementPage", "StockMovementPage"]) {
     assert.match(read(`${pages}/${file}.tsx`), /useScopedFilter\(/, file);
   }
-  for (const file of ["LaporanPage", "InventarisPage", "PrediksiStokPage", "KasirPage"]) {
+  for (const file of ["LaporanPage", "InventarisPage", "SaranRestokPage", "KasirPage"]) {
     assert.match(read(`${pages}/${file}.tsx`), /useBranchScope\(\)/, file);
   }
   for (const file of ["useBerandaSources", "useStockAlertCount"]) {

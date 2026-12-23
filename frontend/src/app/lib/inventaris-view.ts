@@ -87,6 +87,8 @@ export interface ProductRow {
   /** null when the cost price is not filled in (0 in the API). */
   costPrice: number | null;
   supplier: string | null;
+  /** null: bought per piece. */
+  packSize: number | null;
   imageUrl: string | null;
   /** One cell per visible branch column, in column order. */
   cells: ViewCell[];
@@ -216,6 +218,7 @@ export function buildInventarisView(
       price: product.price,
       costPrice,
       supplier: product.supplier?.trim() ? product.supplier : null,
+      packSize: product.pack_size ?? null,
       imageUrl: product.image_url?.trim() ? product.image_url : null,
       cells,
       total: rowTotal,
