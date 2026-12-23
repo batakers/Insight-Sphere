@@ -23,7 +23,8 @@ from domains.inventory.models import Product
 from domains.inventory.schemas import (
     ProductCreate, ProductUpdate, ProductResponse,
     InventoryResponse, StockSummaryResponse, StockMatrixResponse,
-    MovementSource, MovementType, StockMovementCreate, StockMovementListResponse, StockMovementResponse,
+    MovementSource, MovementType, StockCountCreate, StockCountResponse,
+    StockMovementCreate, StockMovementListResponse, StockMovementResponse,
 )
 from domains.inventory import service as inv_service
 from domains.inventory.exceptions import InventoryError
@@ -207,6 +208,21 @@ def record_stock_movement(
     require_store_access(movement.store_nbr, payload)
     try:
         return inv_service.record_stock_movement(db, movement, performed_by=user.id)
+    except InventoryError as e:
+        raise HTTPException(status_code=e.status_code, detail=e.to_detail())
+
+
+@router.post("/stock/count", response_model=StockCountResponse, status_code=201)
+def record_stock_count(
+    sheet: StockCountCreate,
+    db: Session = Depends(get_db),
+    payload: dict = Depends(require_roles(STOCK_ROLES)),
+    user: User = Depends(get_current_user),
+):
+    """Simpan lembar hitung opname. Barang yang stoknya berubah selama dihitung kembali di `changed`."""
+    require_store_access(sheet.store_nbr, payload)
+    try:
+        return inv_service.record_stock_count(db, sheet, performed_by=user.id)
     except InventoryError as e:
         raise HTTPException(status_code=e.status_code, detail=e.to_detail())
 

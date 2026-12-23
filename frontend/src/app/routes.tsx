@@ -9,6 +9,7 @@ import {
   ShoppingCart,
   Wallet,
   ArrowLeftRight,
+  ClipboardCheck,
   Users,
   User,
   FlaskConical,
@@ -107,6 +108,15 @@ export const routes = [
     path: "/pergerakan-stok",
     labelKey: "nav.stock_movement",
     icon: ArrowLeftRight,
+    allowedRoles: ROLE_SETS.inventoryAccess,
+  },
+  // Opened from Pergerakan stok and from an item in Inventaris, not from the menu.
+  {
+    id: "stock_count",
+    group: "operations",
+    path: "/pergerakan-stok/opname",
+    labelKey: "nav.stock_count",
+    icon: ClipboardCheck,
     allowedRoles: ROLE_SETS.inventoryAccess,
   },
   {

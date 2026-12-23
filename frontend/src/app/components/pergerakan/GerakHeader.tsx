@@ -1,7 +1,8 @@
 "use client";
 
 import type { Ref } from "react";
-import { Plus } from "lucide-react";
+import Link from "next/link";
+import { ClipboardCheck, Plus } from "lucide-react";
 import { useTranslation } from "@/app/i18n";
 import { formatFactsDate } from "@/app/lib/beranda-view";
 import { formatNumber, formatRupiahJuta } from "@/app/lib/format";
@@ -70,16 +71,22 @@ export function GerakHeader({
         ) : null}
         {showDemoChip ? <span className={GERAK.chip}>{t("gerak.demo_chip")}</span> : null}
         {canRecord ? (
-          <button
-            ref={recordButtonRef}
-            type="button"
-            onClick={onRecord}
-            aria-expanded={recording}
-            className={GERAK.outlineButton}
-          >
-            <Plus className="size-4" aria-hidden="true" />
-            {t("gerak.record")}
-          </button>
+          <>
+            <Link href="/pergerakan-stok/opname" className={GERAK.outlineButton}>
+              <ClipboardCheck className="size-4" aria-hidden="true" />
+              {t("opname.open")}
+            </Link>
+            <button
+              ref={recordButtonRef}
+              type="button"
+              onClick={onRecord}
+              aria-expanded={recording}
+              className={GERAK.outlineButton}
+            >
+              <Plus className="size-4" aria-hidden="true" />
+              {t("gerak.record")}
+            </button>
+          </>
         ) : null}
       </div>
     </div>

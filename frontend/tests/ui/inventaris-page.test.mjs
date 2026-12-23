@@ -28,7 +28,7 @@ const allSources = inventarisFiles.map((file) => file.source).join("\n");
 test("R8 hides the buttons of work that is not built yet", () => {
   for (const legacy of [
     "ExcelImportModal", // Impor Excel: Tahap 3
-    "StockOpnameModal", // Opname: Tahap 3
+    "StockOpnameModal", // the old mockup: opname has its own page now (T3-03)
     "StockTransferModal", // Transfer: Tahap 3
     "ExportShareModal", // ekspor / bagikan
     "ProductForm", // the old form: Barang baru and Ubah barang are `BarangForm` now (T2-08)

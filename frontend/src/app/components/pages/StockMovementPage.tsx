@@ -5,9 +5,9 @@
  * `GET /inventory/stock/movements`, recorded by staff or written by cashier
  * sales, and the "Catat pergerakan" panel for Masuk, Pemakaian, and Rusak.
  *
- * Waiting for the backend, so not shown (SPEC 4.10):
- * - "Transfer" (tab and form, with "Dari" and "Ke"): Tahap 3;
- * - "Opname" in the form: Tahap 3. Its tab appears only when such records exist.
+ * Opname has its own page with a count sheet (`OpnamePage`). Waiting for the
+ * backend, so not shown (SPEC 4.10): "Transfer" (tab and form, with "Dari" and
+ * "Ke"), Tahap 3.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/app/context/AuthContext";
@@ -141,7 +141,7 @@ export function StockMovementPage() {
     .filter((part): part is string => part != null)
     .join(" · ");
   const emptyKind = counts && list ? gerakEmptyKind(activeFilter, counts, list.total) : null;
-  const hasTabs = visibleTabs(filter.source, counts, filter.tab).length > 0;
+  const hasTabs = visibleTabs(filter.source).length > 0;
   const lastUpdated =
     list && live.updatedAt != null ? formatClock(wibMinutes(new Date(live.updatedAt).toISOString()), lang) : null;
 

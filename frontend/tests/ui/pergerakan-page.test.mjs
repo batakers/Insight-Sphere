@@ -39,10 +39,8 @@ test("Pergerakan: mockup lama diganti, nama ekspor untuk route tetap", () => {
   assert.doesNotMatch(read("src/app/i18n.tsx"), /"sm\./, "teks mockup lama ikut dihapus");
 });
 
-test("Pergerakan: transfer dan opname menunggu Tahap 3 dan dicatat di atas halaman", () => {
-  for (const missing of ["Transfer", "Opname"]) {
-    assert.ok(pageHead.includes(missing), `the page note must mention "${missing}"`);
-  }
+test("Pergerakan: transfer menunggu Tahap 3 dan dicatat di atas halaman", () => {
+  assert.ok(pageHead.includes("Transfer"), 'the page note must mention "Transfer"');
   assert.doesNotMatch(allSources, /gerak\.[a-z_.]*transfer/);
 });
 

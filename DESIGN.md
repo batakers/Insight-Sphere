@@ -189,8 +189,8 @@ Hasil audit dengan skill dashboard-design, disetujui 20 Des 2026.
 
 Papannya sudah disetujui. Bagian yang datanya belum ada tetap disembunyikan (SPEC 4.10).
 
-- **Pergerakan stok:** jenis Transfer dan Opname. Pratinjau transfer menampilkan stok kedua cabang sebelum disimpan.
-- **Panel barang di Inventaris:** ditambah saran restok, dan tombol Transfer dan Opname. Layanan dibuka lewat tombol Layanan.
+- **Pergerakan stok:** jenis Transfer. Pratinjau transfer menampilkan stok kedua cabang sebelum disimpan.
+- **Panel barang di Inventaris:** ditambah saran restok, dan tombol Transfer. Layanan dibuka lewat tombol Layanan.
 - **Riwayat transaksi:** linimasa bayar → antrian → siap diambil di panel.
 - **Undangan pengguna:** status, tautan yang bisa disalin atau dikirim lewat WhatsApp, email, dan halaman yang bisa dibuka pegawai itu.
 - **Cabang:** tabel nomor, nama dan alamat, kode, jam buka, jumlah pegawai, acuan AI, dan status. Panel untuk mengubah: nomor terkunci, acuan AI bisa dipilih, riwayat perubahan, dan tombol nonaktifkan yang mati selama masih ada pegawai aktif.

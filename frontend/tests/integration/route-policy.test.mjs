@@ -57,6 +57,13 @@ test("T2-24 /cabang is a signed-in page inside the app shell", () => {
   assert.equal(routePolicy.shouldHydrateAuth("/cabang"), true);
 });
 
+test("T3-03 /pergerakan-stok/opname is a signed-in page inside the app shell, under Pergerakan stok", () => {
+  assert.equal(routePolicy.isPublicPath("/pergerakan-stok/opname"), false);
+  assert.equal(routePolicy.getShellMode("/pergerakan-stok/opname"), "app");
+  assert.equal(routePolicy.shouldHydrateAuth("/pergerakan-stok/opname"), true);
+  assert.equal(routePolicy.matchesRoutePrefix("/pergerakan-stok/opname", "/pergerakan-stok"), true);
+});
+
 test("R3 one sign-in page: /login", () => {
   assert.equal(routePolicy.LOGIN_PATH, "/login");
 });

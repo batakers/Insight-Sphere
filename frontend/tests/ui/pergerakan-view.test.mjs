@@ -112,13 +112,9 @@ test("hitungan tab dari ringkasan server, bukan dari baris di layar", () => {
   assert.deepEqual(movementCounts([]), { all: 0, in: 0, out: 0, waste: 0, opname: 0 });
 });
 
-test("tab Opname hanya ada kalau ada catatannya; catatan kasir tidak punya tab", () => {
-  const counts = movementCounts(SUMMARY);
-  assert.deepEqual(visibleTabs("staff", counts, "all"), ["all", "in", "out", "waste"]);
-  assert.deepEqual(visibleTabs("staff", { ...counts, opname: 1 }, "all"), ["all", "in", "out", "waste", "opname"]);
-  // Tab yang sedang dibuka tidak hilang saat hitungannya menjadi nol.
-  assert.deepEqual(visibleTabs("staff", counts, "opname"), ["all", "in", "out", "waste", "opname"]);
-  assert.deepEqual(visibleTabs("cashier", counts, "all"), []);
+test("tab per jenis untuk catatan staf; catatan kasir tidak punya tab", () => {
+  assert.deepEqual(visibleTabs("staff"), ["all", "in", "out", "waste", "opname"]);
+  assert.deepEqual(visibleTabs("cashier"), []);
 });
 
 test("kalimat fakta: nilai modal per jenis dan berapa catatan tanpa harga modal", () => {

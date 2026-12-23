@@ -67,6 +67,7 @@ export const DEMO_INVENTARIS: StockMatrixResponse = {
       current_stock: current,
       min_stock: row.min,
       reorder_point: row.reorder,
+      version: 1,
     })),
   })).sort((a, b) => a.name.localeCompare(b.name, "id", { sensitivity: "base" })),
 };

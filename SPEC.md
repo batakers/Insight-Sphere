@@ -78,8 +78,9 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 | Riwayat Transaksi | Jalan | Antrian (Tahap 4) |
 | Inventaris: daftar stok | Jalan | Saran restok di panel (T6-01) |
 | Tambah dan ubah barang | Jalan | Foto barang belum bisa diunggah |
-| Pergerakan Stok | Jalan | Transfer dan Opname (Tahap 3) |
-| Opname, transfer, impor Excel, ekspor barang | Belum ada | Tahap 3 |
+| Pergerakan Stok | Jalan | Transfer (Tahap 3) |
+| Stock opname | Jalan | |
+| Transfer, impor Excel, ekspor barang | Belum ada | Tahap 3 |
 | Pengguna | Jalan | Email undangan sungguhan (T7-04) |
 | Cabang | Jalan | |
 | Laporan dan unduhan | Jalan | Laba kotor (K-02), tab Laba rugi dan Barang rusak (K-03) |
@@ -172,6 +173,8 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 - Jenisnya: `IN` menambah, `OUT` dan `WASTE` mengurangi, `ADJUSTMENT` menetapkan jumlah baru.
 - Stock opname dicatat sebagai `ADJUSTMENT`. Transfer dicatat sebagai `OUT` dan `IN` dalam satu penyimpanan.
 - Stock opname memakai lembar hitung per cabang dan kategori. Stok menurut sistem disembunyikan sampai jumlahnya diisi, selisihnya diperiksa sebelum disimpan, dan barang yang stoknya berubah selama dihitung harus dihitung ulang.
+- Setiap barang yang dihitung dicatat, juga kalau cocok. Barang yang tidak diisi tidak berubah.
+- Semua yang mengubah stok beberapa barang sekaligus mengunci barisnya urut `product_id`, supaya tidak saling menunggu.
 - Transfer langsung memindahkan stok saat disimpan. Manajer stok hanya mengirim dari cabangnya sendiri, dan di cabang tujuan ia hanya melihat jumlah stok barang yang dikirim.
 - Impor Excel hanya menambah barang baru. SKU yang sudah ada dan baris yang salah dilaporkan tanpa mengubah apa pun, sedangkan baris yang benar tetap disimpan.
 - Barang boleh punya satu barcode kemasan. Barcode tidak boleh kembar, dan scan mencocokkan barcode lebih dulu, lalu SKU.

@@ -6,7 +6,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from typing import Optional
 from datetime import date, datetime, time, timedelta, timezone
-from uuid import UUID, uuid4
+from uuid import UUID, uuid4, uuid5
 
 from core import clock
 from domains.inventory import repository as inv_repo
@@ -16,7 +16,8 @@ from domains.inventory.exceptions import (
 )
 from domains.inventory.models import Inventory, Product, StockMovement
 from domains.inventory.schemas import (
-    ProductCreate, ProductUpdate, StockMovementCreate, StockStart, InventoryResponse, StockSummaryResponse,
+    ProductCreate, ProductUpdate, StockCountCreate, StockMovementCreate, StockStart, InventoryResponse,
+    StockSummaryResponse,
 )
 
 
@@ -314,6 +315,7 @@ def get_stock_matrix(db: Session, store_nbr: Optional[int] = None) -> dict:
                     "current_stock": row.current_stock,
                     "min_stock": row.min_stock,
                     "reorder_point": row.reorder_point,
+                    "version": row.version,
                 }
             )
 
@@ -394,6 +396,67 @@ def record_stock_movement(db: Session, data: StockMovementCreate, performed_by: 
         db.rollback()
         raise
     return inv_repo.get_movement_row(db, movement_id)
+
+
+def record_stock_count(db: Session, data: StockCountCreate, performed_by: UUID) -> dict:
+    """Simpan lembar hitung opname (SPEC 4.6).
+
+    Barang yang `version`-nya masih sama dicatat sebagai ADJUSTMENT, juga kalau cocok,
+    supaya terlihat sudah dihitung. Yang stoknya berubah sejak lembar dibuka tidak disimpan
+    dan dikembalikan untuk dihitung ulang. Id catatan dibuat dari id lembar dan barangnya,
+    jadi kiriman ulang tidak mencatat dua kali.
+    """
+    if not inv_repo.list_counted_branches(db, data.store_nbr):
+        raise BranchNotFoundError(f"Branch {data.store_nbr} is not available.")
+
+    stocks = inv_repo.lock_stocks(db, [item.product_id for item in data.items], data.store_nbr)
+    for item in data.items:
+        if item.product_id not in stocks:
+            raise StockNotFoundError(f"Product {item.product_id} has no stock at branch {data.store_nbr}.")
+    movement_ids = {item.product_id: uuid5(data.client_id, str(item.product_id)) for item in data.items}
+    # Setelah kunci didapat, supaya dua kiriman yang sama tidak sama-sama lolos.
+    recorded = inv_repo.find_movements(db, list(movement_ids.values()))
+
+    saved = 0
+    changed = []
+    try:
+        for item in data.items:
+            inventory = stocks[item.product_id]
+            movement_id = movement_ids[item.product_id]
+            stored = recorded.get(movement_id)
+            if stored is not None and stored.stock_after == item.quantity:
+                saved += 1
+                continue
+            if stored is not None or inventory.version != item.version:
+                changed.append(
+                    {
+                        "product_id": item.product_id,
+                        "current_stock": inventory.current_stock,
+                        "version": inventory.version,
+                    }
+                )
+                continue
+            change = item.quantity - inventory.current_stock
+            if change:
+                inventory.current_stock = item.quantity
+                inventory.version += 1
+            inv_repo.create_movement(
+                db,
+                id=movement_id,
+                inventory_id=inventory.id,
+                movement_type="ADJUSTMENT",
+                quantity=change,
+                stock_after=item.quantity,
+                reason=data.note or "Hitung stok",
+                source="staff",
+                performed_by=performed_by,
+            )
+            saved += 1
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    return {"saved": saved, "changed": changed}
 
 
 def list_stock_movements(db: Session, *, day: Optional[date] = None, movement_type: Optional[str] = None, **filters):

@@ -37,7 +37,7 @@ export function GerakToolbar({ panelId, filter, counts, branches, day, today, on
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   // What the date field holds while it is not a usable day; leaving it returns to the day on screen.
   const [dayDraft, setDayDraft] = useState<string | null>(null);
-  const tabs = visibleTabs(filter.source, counts, filter.tab).map((id) => ({
+  const tabs = visibleTabs(filter.source).map((id) => ({
     id,
     label: t(`gerak.tab.${id}`),
     count: counts?.[id] ?? null,

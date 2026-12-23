@@ -62,6 +62,7 @@ test("R2 reads the role rules of routes.tsx unchanged", () => {
       mlops: "adminOnly",
       // T2-15: a cashier opens Shift & kas for their own shifts; the server decides which.
       cash_management: "operational",
+      stock_count: "inventoryAccess",
       stock_movement: "inventoryAccess",
       user_management: "adminOnly",
       // T2-24: halaman Cabang untuk admin dan pemilik.
@@ -75,8 +76,10 @@ test("R2 reads the role rules of routes.tsx unchanged", () => {
 
 // Sudah ada route-nya, tetapi baru masuk menu lagi di Tahap 6 (keputusan pemilik, 23 Des 2026).
 const HIDDEN_UNTIL_STAGE_6 = ["predictions", "xai", "mlops"];
+// Opened from their parent page.
+const SUB_PAGES = ["stock_count"];
 
-test("R2 menu groups follow SPEC 4.11 and cover every route except the AI pages", () => {
+test("R2 menu groups follow SPEC 4.11 and cover every route except the AI pages and sub-pages", () => {
   assert.deepEqual(
     navMenu.NAV_MENU_GROUPS.map((group) => [group.id, group.items.map((item) => item.routeId)]),
     [
@@ -92,7 +95,7 @@ test("R2 menu groups follow SPEC 4.11 and cover every route except the AI pages"
   // Profil (R9) is not a menu group item: the profile row and the account menu
   // open it through NAV_PROFILE.
   assert.deepEqual(
-    [...menuRouteIds, navMenu.NAV_PROFILE.id, ...HIDDEN_UNTIL_STAGE_6].sort(),
+    [...menuRouteIds, navMenu.NAV_PROFILE.id, ...HIDDEN_UNTIL_STAGE_6, ...SUB_PAGES].sort(),
     routes.map((route) => route.id).sort(),
   );
   const profile = routes.find((route) => route.id === navMenu.NAV_PROFILE.id);

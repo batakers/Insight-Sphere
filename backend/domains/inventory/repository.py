@@ -189,6 +189,22 @@ def lock_stock(db: Session, product_id: UUID, store_nbr: int) -> Inventory:
     )
 
 
+def lock_stocks(db: Session, product_ids: list[UUID], store_nbr: int) -> dict[UUID, Inventory]:
+    """Baris stok beberapa barang di satu cabang, dikunci urut `product_id` sampai commit.
+
+    Kasir dan refund mengunci dengan urutan yang sama, jadi tidak saling menunggu.
+    """
+    rows = (
+        db.query(Inventory)
+        .filter(Inventory.product_id.in_(product_ids), Inventory.store_nbr == store_nbr)
+        .order_by(Inventory.product_id)
+        .populate_existing()
+        .with_for_update()
+        .all()
+    )
+    return {row.product_id: row for row in rows}
+
+
 def deduct_stock_atomic(db: Session, product_id: str, store_nbr: int, quantity: int, expected_version: int) -> bool:
     """
     Mengurangi stok menggunakan Optimistic Locking dalam satu UPDATE.
@@ -287,8 +303,8 @@ def list_products_with_stock(db: Session, store_nbrs: list[int]):
 
     Hanya kolom yang dipakai matriks (tanpa memuat objek ORM): baris
     (id, sku, name, category, unit, default_price, base_price, cost_price, supplier,
-    image_url, store_nbr, current_stock, min_stock, reorder_point), urut nama barang
-    lalu nomor cabang. Barang tanpa baris stok di cabang itu muncul sekali dengan
+    image_url, store_nbr, current_stock, min_stock, reorder_point, version), urut nama
+    barang lalu nomor cabang. Barang tanpa baris stok di cabang itu muncul sekali dengan
     kolom stok None.
     """
     stock_join = and_(Inventory.product_id == Product.id, Inventory.store_nbr.in_(store_nbrs))
@@ -308,6 +324,7 @@ def list_products_with_stock(db: Session, store_nbrs: list[int]):
             Inventory.current_stock,
             Inventory.min_stock,
             Inventory.reorder_point,
+            Inventory.version,
         )
         .outerjoin(Inventory, stock_join)
         .filter(*_counted_product())
@@ -325,6 +342,11 @@ def create_movement(db: Session, **values) -> StockMovement:
     movement = StockMovement(**values)
     db.add(movement)
     return movement
+
+
+def find_movements(db: Session, movement_ids: list[UUID]) -> dict[UUID, StockMovement]:
+    """Catatan yang sudah ada di antara `movement_ids`."""
+    return {row.id: row for row in db.query(StockMovement).filter(StockMovement.id.in_(movement_ids))}
 
 
 def _movement_rows(db: Session):

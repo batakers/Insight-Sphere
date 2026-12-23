@@ -180,6 +180,7 @@ class StockMatrixCell(BaseModel):
     current_stock: int
     min_stock: int
     reorder_point: int
+    version: int = Field(description="Naik setiap stok berubah; dikirim balik oleh lembar hitung opname")
 
 
 class StockMatrixProduct(BaseModel):
@@ -243,6 +244,40 @@ class StockMovementCreate(BaseModel):
                 "reason": "PT Sinar Kertas · SJ-2218",
             }
         }
+    )
+
+
+class StockCountItem(BaseModel):
+    product_id: UUID
+    quantity: int = Field(ge=0, le=1_000_000, description="Jumlah hasil hitung")
+    version: int = Field(description="`version` stok saat lembar dibuka")
+
+
+class StockCountCreate(BaseModel):
+    """Lembar hitung opname: barang yang sudah dihitung di satu cabang (SPEC 4.6)."""
+
+    client_id: UUID = Field(description="Dibuat client per kiriman; kiriman ulang yang sama hanya dihitung sekali")
+    store_nbr: int
+    note: Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)] = ""
+    items: list[StockCountItem] = Field(min_length=1, max_length=5000)
+
+    @model_validator(mode="after")
+    def check_items(self):
+        if len({item.product_id for item in self.items}) != len(self.items):
+            raise ValueError("a product can only be counted once per sheet")
+        return self
+
+
+class StockCountChanged(BaseModel):
+    product_id: UUID
+    current_stock: int
+    version: int
+
+
+class StockCountResponse(BaseModel):
+    saved: int
+    changed: list[StockCountChanged] = Field(
+        description="Tidak disimpan: stoknya berubah sejak lembar dibuka, jadi harus dihitung ulang"
     )
 
 
