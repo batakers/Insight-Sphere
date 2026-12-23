@@ -24,5 +24,11 @@ export const PENGATURAN = {
   checkbox:
     "size-5 shrink-0 cursor-pointer accent-action-ink outline-none focus-visible:outline-2 " +
     "focus-visible:outline-offset-2 focus-visible:outline-focus-ring",
+  message: "flex flex-col items-start gap-3 p-4 text-body text-text-secondary md:p-6",
+  retry:
+    "pressable flex min-h-11 items-center rounded-full border border-border-control bg-bg-panel px-4 text-body " +
+    "font-medium text-text-primary hover:bg-bg-muted",
+  /** Pesan yang diterima pelanggan. */
+  example: "m-0 rounded-2xl bg-bg-muted px-4 py-3 text-body text-text-primary",
   fixedRow: "flex min-h-11 items-center justify-between gap-4 border-b border-border-divider text-body last:border-b-0",
 } as const;

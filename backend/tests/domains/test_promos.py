@@ -3,20 +3,16 @@ import uuid
 from datetime import datetime, timedelta
 
 import pytest
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
 
 from core import clock
 from core.clock import WIB
-from core.database import Base
 from domains.inventory.models import Inventory, Product
 from domains.promos.models import Promo
 from domains.reporting.service import ReportingService
 from domains.sales.models import Transaction, TransactionItem
 from domains.sales.pricing import PromoRule, best_promo
 from domains.services.models import ServicePriceTier
-from tests.factories import add_branch, add_open_shift
+from tests.factories import add_branch, add_open_shift, committing_session
 
 NOW = datetime(2026, 12, 23, 14, 30, tzinfo=WIB)
 URL = "/promos"
@@ -30,12 +26,8 @@ def _clock(monkeypatch):
 
 @pytest.fixture
 def db_session():
-    """Commit dan rollback sungguhan (menggantikan fixture conftest yang dibungkus satu transaksi luar)."""
-    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
-    Base.metadata.create_all(bind=engine)
-    with sessionmaker(autocommit=False, autoflush=False, bind=engine)() as session:
+    with committing_session() as session:
         yield session
-    engine.dispose()
 
 
 @pytest.fixture

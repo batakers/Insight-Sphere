@@ -87,11 +87,12 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 | Laporan dan unduhan | Jalan | Laba kotor (K-02), tab Laba rugi dan Barang rusak (K-03) |
 | Notifikasi | Jalan | |
 | Pengaturan toko dan struk | Jalan | |
-| Pengaturan WhatsApp dan AI | Belum ada | WhatsApp di T4-04, AI di Tahap 6 |
+| Pengaturan WhatsApp | Jalan | |
+| Pengaturan AI | Belum ada | Tahap 6 |
 | Refund | Jalan | |
 | Layanan | Jalan | |
 | Promo | Jalan | |
-| Antrian | Jalan | WhatsApp (T4-04) |
+| Antrian | Jalan | WhatsApp otomatis menunggu token Fonnte dari pemilik |
 | Prediksi Stok | Jalan | Kosong sampai batch AI dijalankan (T6-02); tidak ada di menu sampai Tahap 6 |
 | Penjelasan AI, MLOps | Mockup | Tahap 6; tidak ada di menu sampai saat itu |
 | Penjualan saat offline | Belum ada | API sinkronisasi ada, kasir belum memakainya (T7-01) |
@@ -229,6 +230,7 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 - Semua pegawai di cabang itu boleh mengubah status antrian, dan setiap perubahan mencatat orang dan jamnya. Pembatalan dilakukan lewat refund: antrian batal kalau semua pekerjaannya di-refund.
 - Antrian mencatat nama pelanggan (wajib) dan nomor HP (opsional). Nomor HP dihapus setelah 30 hari.
 - Kalau ada nomor HP, WhatsApp otomatis dikirim lewat Fonnte dua kali: saat pesanan dibuat (nomor antrian dan perkiraan selesai) dan saat selesai. Kalau Fonnte gagal, staf bisa mengirim manual lewat tombol. Fonnte memakai nomor WhatsApp biasa, jadi pesan dibatasi pada dua kejadian itu untuk mengurangi risiko nomor diblokir. Satu nomor dipakai untuk semua cabang, dan selama token Fonnte belum diisi, pesan hanya dicatat dan dikirim lewat tombol manual. Token disimpan di pengaturan server dan tidak pernah tampil di aplikasi. Teks pesannya tetap.
+- Pesan otomatis dikirim di belakang layar, paling cepat 15 detik setelah dicatat, supaya salah tekan masih bisa dibatalkan. Setiap pesan dicoba satu kali, dan yang tertahan lebih dari 60 menit tidak dikirim. Catatan pesan tidak menyimpan nomor HP dan isinya.
 - Kalau promo mulai atau berakhir di antara keranjang dan pembayaran, penjualan ditahan dan kasir diminta mengecek total baru.
 - Promo yang sudah selesai tidak bisa diubah. Promo yang berjalan bisa dihentikan, dan yang belum mulai bisa dibatalkan.
 - Promo tidak bertumpuk: hanya potongan terbesar yang dipakai. Kupon dan poin hanya ada di situs Lisna, tidak di kasir.
@@ -312,7 +314,7 @@ Pindah ke [`DESIGN.md`](DESIGN.md).
 | Proses latar | Celery dan Redis | `backend/core/celery_app.py` |
 | Model AI | XGBoost, LightGBM, SHAP | `backend/domains/intelligence/` |
 | Batch AI | GitHub Actions terjadwal, file model di repo | Belum dibuat |
-| WhatsApp antrian | Fonnte | Belum dibuat |
+| WhatsApp antrian | Fonnte (`FONNTE_TOKEN`) | Jalan; belum diuji dengan token sungguhan |
 
 Alur permintaan: browser → proxy Next.js (`/api/backend/...`, memasang token dari cookie) → FastAPI → PostgreSQL.
 
@@ -325,7 +327,7 @@ Alur permintaan: browser → proxy Next.js (`/api/backend/...`, memasang token d
 | `finance` | `cash_sessions`, `petty_cash_transactions` |
 | `services` | `service_price_tiers`, `service_off_branches`; layanannya sendiri baris `products` dengan `is_service` |
 | `promos` | `promos`, `promo_targets`, `promo_branches` |
-| `queue` | `queue_orders`, `queue_jobs`, `queue_events` |
+| `queue` | `queue_orders`, `queue_jobs`, `queue_events`, `queue_messages` |
 | `settings` | `store_settings` |
 | `reporting`, `notification` | `report_exports`, `notifications` |
 | `observability` | `audit_events`, `etl_job_logs`, `dead_letter_queue` |

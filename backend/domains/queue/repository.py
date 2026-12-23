@@ -6,7 +6,9 @@ from sqlalchemy import and_, func, or_
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from domains.branches.models import Branch
-from domains.queue.models import OPEN, READY, TAKEN, WAITING, QueueEvent, QueueJob, QueueOrder
+from domains.queue.models import (
+    FAILED, OPEN, PENDING, READY, SENT, TAKEN, WAITING, QueueEvent, QueueJob, QueueMessage, QueueOrder,
+)
 from domains.sales.models import TransactionItem
 
 
@@ -44,6 +46,7 @@ def _with_details(query):
         items.joinedload(TransactionItem.product),
         items.selectinload(TransactionItem.refund_items),
         selectinload(QueueOrder.events).joinedload(QueueEvent.user),
+        selectinload(QueueOrder.messages),
     )
 
 
@@ -85,6 +88,35 @@ def find_for_update(db: Session, order_id: UUID) -> Optional[QueueOrder]:
 
 def find_by_transaction_for_update(db: Session, transaction_id: UUID) -> Optional[QueueOrder]:
     return db.query(QueueOrder).filter(QueueOrder.transaction_id == transaction_id).with_for_update().first()
+
+
+def find_message(db: Session, order_id: UUID, kind: str) -> Optional[QueueMessage]:
+    db.flush()
+    return db.query(QueueMessage).filter_by(order_id=order_id, kind=kind).first()
+
+
+def delete_unsent_messages(db: Session, order_id: UUID, kind: Optional[str]) -> None:
+    query = db.query(QueueMessage).filter_by(order_id=order_id, status=PENDING)
+    (query.filter_by(kind=kind) if kind else query).delete(synchronize_session=False)
+
+
+def next_pending(db: Session, before: datetime) -> Optional[QueueMessage]:
+    """Pesan tertua yang dicatat sampai `before`, dikunci supaya proses lain tidak mengirimnya juga."""
+    return (
+        db.query(QueueMessage)
+        .filter(QueueMessage.status == PENDING, QueueMessage.at <= before)
+        .order_by(QueueMessage.at, QueueMessage.id)
+        .with_for_update(skip_locked=True)
+        .first()
+    )
+
+
+def message_counts(db: Session, since: datetime) -> tuple[dict[str, int], Optional[str]]:
+    """Jumlah pesan otomatis per status sejak `since`, dan alasan gagal yang terakhir."""
+    recent = db.query(QueueMessage).filter(QueueMessage.at >= since, QueueMessage.status.in_((SENT, FAILED)))
+    counts = recent.with_entities(QueueMessage.status, func.count()).group_by(QueueMessage.status)
+    last = recent.filter(QueueMessage.status == FAILED).order_by(QueueMessage.at.desc()).first()
+    return {status: count for status, count in counts}, last.reason if last else None
 
 
 def clear_phones_before(db: Session, day: date) -> int:

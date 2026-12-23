@@ -5,6 +5,7 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 import sys
+from unittest.mock import MagicMock
 from pathlib import Path
 sys.path.append(str(Path(__file__).parent.parent))
 
@@ -39,6 +40,12 @@ engine = create_engine(
 # FK ikut diperiksa seperti di Postgres (mis. stok dan transaksi ke branches.store_nbr).
 event.listen(engine, "connect", lambda dbapi_connection, _: dbapi_connection.execute("PRAGMA foreign_keys=ON"))
 TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+
+@pytest.fixture(autouse=True)
+def _no_scheduler(monkeypatch):
+    """TestClient menjalankan lifespan. Pekerjaan berkalanya memakai database asli, jadi tidak boleh jalan di test."""
+    monkeypatch.setattr("main.AsyncIOScheduler", MagicMock)
+
 
 @pytest.fixture(scope="session")
 def database():

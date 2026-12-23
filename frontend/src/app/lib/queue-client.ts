@@ -9,6 +9,16 @@ export interface QueueEvent {
   by: string | null;
 }
 
+export type QueueMessageKind = "created" | "ready";
+/** "noted": the server has no Fonnte token, so nothing was sent. */
+export type QueueMessageStatus = "pending" | "sent" | "failed" | "noted" | "manual";
+
+export interface QueueMessage {
+  kind: QueueMessageKind;
+  status: QueueMessageStatus;
+  at: string;
+}
+
 /** The number a paid order got (`queue` of a sale). */
 export interface QueueTicket {
   id: string;
@@ -21,6 +31,8 @@ export interface QueueTicket {
   customer_phone: string | null;
   due_at: string;
   events: QueueEvent[];
+  /** WhatsApp to the customer; empty without a phone number. */
+  messages: QueueMessage[];
 }
 
 export interface QueueOrder extends QueueTicket {
@@ -31,6 +43,8 @@ export interface QueueOrder extends QueueTicket {
   jobs: { name: string; quantity: number; unit: string }[];
   total_amount: number;
   payment_method: string;
+  /** Text for the Kabari button, for the present step; null without a phone number. */
+  manual_message: { kind: QueueMessageKind; text: string } | null;
 }
 
 export interface QueueBoard {
@@ -55,4 +69,23 @@ export function fetchQueue(storeNbr: number | null): Promise<QueueBoard> {
 /** One step forward or back; 409 when someone else was first. */
 export function moveQueueOrder(id: string, current: QueueStatus, status: QueueStatus): Promise<QueueOrder> {
   return api<QueueOrder>(`/queue/${id}/status`, { method: "POST", body: { current, status } });
+}
+
+/** Notes that an employee sends this message from their own WhatsApp. */
+export function markMessageManual(id: string, kind: QueueMessageKind): Promise<QueueOrder> {
+  return api<QueueOrder>(`/queue/${id}/messages/${kind}/manual`, { method: "POST" });
+}
+
+/** For Pengaturan. The token itself never leaves the server. */
+export interface WhatsappState {
+  enabled: boolean;
+  /** Automatic messages of the last 7 days. */
+  sent: number;
+  failed: number;
+  last_failure: string | null;
+  examples: string[];
+}
+
+export function fetchWhatsappState(): Promise<WhatsappState> {
+  return api<WhatsappState>("/queue/whatsapp");
 }

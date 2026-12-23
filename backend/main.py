@@ -9,6 +9,7 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 
+from core import fonnte
 from core.client_ip import report_proxy_secret_status
 from core.database import get_db
 
@@ -135,7 +136,7 @@ async def lifespan(app: FastAPI):
 
     # Nomor HP pelanggan antrian dihapus setelah 30 hari (SPEC 4.8). Jalan juga saat menyala,
     # karena server yang tertidur bisa melewatkan jadwalnya.
-    from domains.queue.tasks import forget_old_phones_tick
+    from domains.queue.tasks import forget_old_phones_tick, send_messages_tick
     scheduler.add_job(
         forget_old_phones_tick,
         'interval',
@@ -144,6 +145,9 @@ async def lifespan(app: FastAPI):
         misfire_grace_time=3600,
         id='queue_forget_phones',
     )
+    if fonnte.is_enabled():
+        scheduler.add_job(send_messages_tick, 'interval', seconds=10, misfire_grace_time=30, id='queue_whatsapp')
+        logger.info("[Job Scheduler] WhatsApp antrian lewat Fonnte aktif.")
 
     scheduler.start()
     yield

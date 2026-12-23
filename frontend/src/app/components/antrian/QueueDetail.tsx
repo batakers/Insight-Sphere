@@ -2,13 +2,22 @@
 
 import { useState } from "react";
 import { Dialog } from "radix-ui";
-import { Undo2, X } from "lucide-react";
+import { MessageCircle, Undo2, X } from "lucide-react";
 import { useTranslation } from "@/app/i18n";
 import { ANTRIAN } from "@/app/lib/antrian-ui";
-import { isForgotten, lateMinutes, nextStatus, previousStatus, type QueueFailure } from "@/app/lib/antrian-view";
+import {
+  isForgotten,
+  lateMinutes,
+  messageState,
+  needsManualMessage,
+  nextStatus,
+  previousStatus,
+  whatsappUrl,
+  type QueueFailure,
+} from "@/app/lib/antrian-view";
 import { formatNumber, formatPhoneID, formatRupiah } from "@/app/lib/format";
 import { shortTransactionCode } from "@/app/lib/pos-completed-sale";
-import type { QueueOrder, QueueStatus } from "@/app/lib/queue-client";
+import type { QueueMessageKind, QueueOrder, QueueStatus } from "@/app/lib/queue-client";
 import { SIZE } from "@/app/lib/spacing";
 import { QueueTimeline } from "./QueueTimeline";
 import { useQueueText } from "./useQueueText";
@@ -17,13 +26,15 @@ export interface QueueDetailProps {
   order: QueueOrder;
   now: number;
   move: (order: QueueOrder, status: QueueStatus) => Promise<QueueFailure | null>;
+  /** Called when the employee opens WhatsApp with the ready text. */
+  onManualMessage: (id: string, kind: QueueMessageKind) => void;
   onClose: () => void;
   inDialog: boolean;
   titleId: string;
 }
 
 /** One order: where it is, what has to be done, and one button for the next step. */
-export function QueueDetail({ order, now, move, onClose, inDialog, titleId }: QueueDetailProps) {
+export function QueueDetail({ order, now, move, onManualMessage, onClose, inDialog, titleId }: QueueDetailProps) {
   const { t } = useTranslation();
   const text = useQueueText(now);
   const [busy, setBusy] = useState(false);
@@ -31,6 +42,7 @@ export function QueueDetail({ order, now, move, onClose, inDialog, titleId }: Qu
   const late = lateMinutes(order, now);
   const next = nextStatus(order.status);
   const previous = previousStatus(order.status);
+  const manual = needsManualMessage(order) ? order.manual_message : null;
 
   const handleMove = async (status: QueueStatus) => {
     setBusy(true);
@@ -95,6 +107,18 @@ export function QueueDetail({ order, now, move, onClose, inDialog, titleId }: Qu
         <p role="alert" className={`${ANTRIAN.formError} m-0`}>
           {t(`antrian.error.${failure}`)}
         </p>
+      ) : null}
+      {manual && order.customer_phone ? (
+        <a
+          href={whatsappUrl(order.customer_phone, manual.text)}
+          target="_blank"
+          rel="noreferrer"
+          onClick={() => onManualMessage(order.id, manual.kind)}
+          className={ANTRIAN.outlineButton}
+        >
+          <MessageCircle className="size-4" aria-hidden="true" />
+          {t(messageState(order) === "manual" ? "antrian.wa.again" : "antrian.wa.tell", { name: order.customer_name })}
+        </a>
       ) : null}
       <div className={ANTRIAN.formActions}>
         {previous ? (

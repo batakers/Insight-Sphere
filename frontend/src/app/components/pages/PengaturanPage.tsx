@@ -10,12 +10,16 @@ import { PENGATURAN } from "@/app/lib/pengaturan-ui";
 import { PROFIL } from "@/app/lib/profil-ui";
 import { SettingsShellSkeleton } from "@/app/components/Skeletons";
 
-type SettingsTab = "store" | "profile" | "security" | "logout";
+type SettingsTab = "store" | "whatsapp" | "profile" | "security" | "logout";
 
 const settingsPanelLoading = () => <SettingsShellSkeleton />;
 
 const TokoStrukPanel = dynamic(
   () => import("@/app/components/settings/TokoStrukPanel").then((mod) => mod.TokoStrukPanel),
+  { loading: settingsPanelLoading }
+);
+const WhatsappPanel = dynamic(
+  () => import("@/app/components/settings/WhatsappPanel").then((mod) => mod.WhatsappPanel),
   { loading: settingsPanelLoading }
 );
 const ProfileSettingsPanel = dynamic(
@@ -32,9 +36,9 @@ const LogoutSettingsPanel = dynamic(
 );
 
 /**
- * Pengaturan hanya menampilkan yang sudah tersambung (SPEC 4.10): toko dan struk
- * untuk admin dan pemilik, data diri dan keamanan sebagai tautan ke Profil, dan
- * keluar. WhatsApp menyusul di T4-04, notifikasi dan AI setelah API-nya ada.
+ * Pengaturan hanya menampilkan yang sudah tersambung (SPEC 4.10): toko, struk, dan
+ * WhatsApp untuk admin dan pemilik, data diri dan keamanan sebagai tautan ke Profil,
+ * dan keluar. Notifikasi dan AI menyusul setelah API-nya ada.
  */
 export function PengaturanPage() {
   const { t } = useTranslation();
@@ -42,12 +46,18 @@ export function PengaturanPage() {
   const canEditStore = hasRole(ROLE_SETS.adminOwner, role);
   const [pickedTab, setActiveTab] = useState<SettingsTab | null>(null);
   // Peran bisa berubah selama halaman terbuka (Mode Cermin).
-  const activeTab = pickedTab && (pickedTab !== "store" || canEditStore) ? pickedTab : canEditStore ? "store" : "profile";
+  const forOwner = pickedTab === "store" || pickedTab === "whatsapp";
+  const activeTab = pickedTab && (!forOwner || canEditStore) ? pickedTab : canEditStore ? "store" : "profile";
 
   const handleGoBack = useCallback(() => setActiveTab("profile"), []);
 
   const tabs: { id: SettingsTab; label: string }[] = [
-    ...(canEditStore ? [{ id: "store" as const, label: t("toko.tab") }] : []),
+    ...(canEditStore
+      ? [
+          { id: "store" as const, label: t("toko.tab") },
+          { id: "whatsapp" as const, label: t("wa.tab") },
+        ]
+      : []),
     { id: "profile", label: t("set.tab.profile") },
     { id: "security", label: t("set.tab.security") },
     { id: "logout", label: t("set.tab.logout") },
@@ -81,6 +91,7 @@ export function PengaturanPage() {
         className={PENGATURAN.card}
       >
         {activeTab === "store" && <TokoStrukPanel />}
+        {activeTab === "whatsapp" && <WhatsappPanel />}
         {activeTab === "profile" && <ProfileSettingsPanel t={t} />}
         {activeTab === "security" && <SecuritySettingsPanel t={t} />}
         {activeTab === "logout" && <LogoutSettingsPanel t={t} onBack={handleGoBack} onLogout={logout} />}

@@ -9,6 +9,13 @@ import { useQueueText } from "./useQueueText";
 export function QueueTimeline({ ticket, now }: { ticket: QueueTicket; now: number }) {
   const { t } = useTranslation();
   const text = useQueueText(now);
+  /** The message that belongs to a step: one when the order came in, one when it was ready. */
+  const messageAt = (index: number) => {
+    const { status } = ticket.events[index];
+    const last = ticket.events.map((event) => event.status).lastIndexOf(status) === index;
+    const kind = status === "waiting" ? "created" : status === "ready" ? "ready" : null;
+    return last ? ticket.messages.find((message) => message.kind === kind) : undefined;
+  };
   const open = ticket.status === "waiting" || ticket.status === "working";
   return (
     <ol className={ANTRIAN.timeline} aria-label={t("antrian.timeline")}>
@@ -25,6 +32,9 @@ export function QueueTimeline({ ticket, now }: { ticket: QueueTicket; now: numbe
               <span className={ANTRIAN.stepTime}>{text.time(event.at)}</span>
             </span>
             {event.by ? <span className={ANTRIAN.stepDetail}>{event.by}</span> : null}
+            {messageAt(index) ? (
+              <span className={ANTRIAN.stepDetail}>{t(`antrian.wa.${messageAt(index)?.status}`)}</span>
+            ) : null}
           </span>
         </li>
       ))}
