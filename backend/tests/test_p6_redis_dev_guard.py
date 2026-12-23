@@ -39,11 +39,19 @@ def test_dev_does_not_skip_when_redis_reachable(monkeypatch: pytest.MonkeyPatch)
 
     assert redis_health.should_skip_enqueue() is False
 
+def test_without_a_redis_address_nothing_is_enqueued(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Staging tidak memakai Redis; batch AI-nya jalan di GitHub Actions (SPEC 6).
+    monkeypatch.setattr(redis_health.settings, "APP_ENV", "staging")
+    monkeypatch.setattr(redis_health.settings, "REDIS_URL", "")
+
+    assert redis_health.should_skip_enqueue() is True
+
 def test_production_never_skips_even_when_redis_unreachable(
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     monkeypatch.setattr(redis_health.settings, "APP_ENV", "production")
+    monkeypatch.setattr(redis_health.settings, "REDIS_URL", "redis://prod-redis:6379/0")
     monkeypatch.setattr(redis_health, "is_redis_reachable", lambda *args, **kwargs: False)
 
     caplog.set_level(logging.WARNING, logger="RedisHealth")

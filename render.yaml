@@ -1,29 +1,28 @@
 services:
   - type: web
     name: insightsphere-api-staging
-    env: docker
+    runtime: docker
     plan: free
+    region: singapore # satu wilayah dengan Neon dan Vercel; tidak bisa diganti setelah dibuat
     rootDir: backend
     dockerfilePath: ./Dockerfile
+    dockerCommand: sh scripts/start_server.sh
     healthCheckPath: /health
+    autoDeployTrigger: checksPass
     envVars:
       - key: APP_ENV
         value: staging
-      - key: DATABASE_URL
-        sync: false
-      - key: SECRET_KEY
-        sync: false
-      - key: REDIS_URL
-        sync: false
       - key: FRONTEND_URL
-        sync: false
-      # Sama persis dengan PROXY_SHARED_SECRET di Vercel, minimal 32 karakter (lebih pendek
-      # diabaikan). Backend tetap menyala tanpa ini, tetapi batas login per IP dibagi semua
-      # pengguna sampai kedua server memakai nilai yang sama; log mencatat CRITICAL saat start.
+        value: https://insight-sphere-chi.vercel.app
+      - key: SECRET_KEY
+        generateValue: true
+      # Dibuat Render, lalu disalin ke PROXY_SHARED_SECRET di Vercel. Tanpa nilai yang sama di kedua
+      # server, batas login per IP dibagi semua pengguna dan log mencatat CRITICAL saat start.
       - key: PROXY_SHARED_SECRET
+        generateValue: true
+      # Connection string Neon.
+      - key: DATABASE_URL
         sync: false
       # Token Fonnte untuk WhatsApp antrian. Boleh kosong: pesan lalu dikirim pegawai lewat tombol.
       - key: FONNTE_TOKEN
         sync: false
-      - key: ANALYTICS_INTERVAL_SECONDS
-        value: ""

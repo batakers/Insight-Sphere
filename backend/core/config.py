@@ -41,7 +41,7 @@ class Settings(BaseSettings):
     # Trade-off: kalau device hilang/dicuri, attacker punya token valid s.d. 7 hari.
     # Mitigasi: token blacklist / revocation bisa ditambah kemudian.
     ACCESS_TOKEN_EXPIRE_MINUTES: int = DEFAULT_ACCESS_TOKEN_EXPIRE_MINUTES
-    REDIS_URL: str = ""
+    REDIS_URL: str = ""  # hanya untuk batch AI lewat Celery; kosong = batch itu tidak dijalankan di sini
 
     # ---- App ----
     APP_NAME: str = "InsightSphere"
@@ -97,7 +97,6 @@ class Settings(BaseSettings):
         required_values = {
             "DATABASE_URL": self.DATABASE_URL,
             "SECRET_KEY": self.SECRET_KEY,
-            "REDIS_URL": self.REDIS_URL,
             "FRONTEND_URL": self.FRONTEND_URL,
         }
         missing = [
@@ -107,7 +106,7 @@ class Settings(BaseSettings):
         ]
         defaulted = [
             field
-            for field, value in required_values.items()
+            for field, value in {**required_values, "REDIS_URL": self.REDIS_URL}.items()
             if value in PRODUCTION_FORBIDDEN_VALUES[field]
         ]
 

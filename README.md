@@ -140,50 +140,64 @@ git config --unset core.hooksPath
 
 ## Deploy staging
 
-Backend di Render, frontend di Vercel, PostgreSQL di Neon, Redis di Upstash. Nilai rahasia hanya
-diisi di dashboard masing-masing layanan, jangan di-commit.
+Backend di Render, frontend di Vercel, dan PostgreSQL di Neon, semuanya di Singapura. Nilai rahasia
+hanya diisi di dashboard masing-masing layanan, jangan di-commit. Kerjakan urut, karena selama tabel
+pengguna kosong siapa pun bisa mendaftar sebagai admin pertama.
 
-**1. Backend (Render, Docker).** Root directory `backend`, health check `/health` (lihat `render.yaml`).
+**1. Database (Neon).** Buat project di wilayah Singapura, lalu salin connection string-nya. Dari
+folder `backend/`, dengan virtual env aktif (PowerShell):
+
+```powershell
+$env:DATABASE_URL = Read-Host "Connection string Neon"
+```
+
+```powershell
+alembic upgrade head
+```
+
+```powershell
+python -m scripts.create_admin <username>
+```
+
+```powershell
+python -m scripts.demo_data --mark-demo
+```
+
+Perintah kedua membuat tabel. Yang ketiga membuat admin pertama; PIN-nya ditanya dua kali dan tidak
+ditampilkan (`--promote` hanya untuk menjadikan user yang sudah ada admin). Yang keempat menandai
+database yang masih kosong ini sebagai demo dan mengisinya dengan data contoh. Tutup terminalnya
+setelah selesai, supaya perintah lain tidak memakai database staging.
+
+**2. Backend (Render).** Buat Blueprint dari repo ini; pengaturannya ada di `render.yaml`. Render hanya
+menanyakan dua nilai:
 
 | Variabel | Nilai |
 | --- | --- |
-| `APP_ENV` | `staging` |
 | `DATABASE_URL` | Connection string Neon |
-| `SECRET_KEY` | Nilai acak, minimal 32 karakter |
-| `REDIS_URL` | URL Upstash |
-| `FRONTEND_URL` | URL Vercel |
-| `PROXY_SHARED_SECRET` | Nilai acak, minimal 32 karakter; sama persis dengan di Vercel. Backend tetap menyala tanpa itu, tetapi batas login per IP dibagi semua pengguna dan log mencatat CRITICAL saat start (sudah dideklarasikan di `render.yaml`, nilainya diisi di dashboard) |
 | `FONNTE_TOKEN` | Token perangkat Fonnte untuk WhatsApp antrian. Boleh kosong: pesan hanya dicatat dan dikirim pegawai lewat tombol Kabari |
 
-**2. Migrasi database.** Arahkan `DATABASE_URL` ke Neon, lalu jalankan:
+`SECRET_KEY` dan `PROXY_SHARED_SECRET` dibuat Render. Migrasi berikutnya jalan sendiri setiap server
+dinyalakan (`scripts/start_server.sh`), dan versi baru di-deploy setelah CI di `main` lulus.
 
-```bash
-cd backend && alembic upgrade head
-```
+**3. Frontend (Vercel).** Root directory `frontend`, install `npm ci`, build `npm run build`. Isi dua
+variabel, lalu deploy ulang:
 
-Admin pertama (database baru): `cd backend && python -m scripts.create_admin <username>`. PIN ditanya
-dua kali dan tidak ditampilkan; `--promote` hanya dipakai untuk menjadikan user yang sudah ada admin.
+| Variabel | Nilai |
+| --- | --- |
+| `BACKEND_INTERNAL_URL` | Alamat service di Render |
+| `PROXY_SHARED_SECRET` | Disalin dari Render, tanpa awalan `NEXT_PUBLIC_`. Kalau kosong atau beda, batas 5 login per menit dibagi semua pengguna, dan log mencatatnya |
 
-Data demo: `cd backend && python -m scripts.demo_data --mark-demo` menandai database yang masih kosong
-sebagai demo, lalu mengisinya. Setelah itu workflow "Data demo" mengembalikannya ke awal setiap pukul
-03.00 WIB, asalkan secret `DEMO_DATABASE_URL` diisi di GitHub (Settings, Secrets and variables,
-Actions). Perintahnya menolak jalan di database toko.
+**4. Data demo tiap malam (GitHub).** Isi secret `DEMO_DATABASE_URL` (Settings, Secrets and variables,
+Actions) dengan connection string yang sama. Workflow "Data demo" mengembalikan data ke awal setiap
+pukul 03.00 WIB, dan bisa dijalankan manual dari tab Actions. Tanpa secret itu, tidak ada yang berubah.
 
-**3. Frontend (Vercel).** Root directory `frontend`, install `npm ci`, build `npm run build`.
-Isi `BACKEND_INTERNAL_URL` dan `NEXT_PUBLIC_API_URL` dengan URL Render,
-`NEXT_PUBLIC_ENABLE_QUERY_DEVTOOLS` dengan `false`, dan `PROXY_SHARED_SECRET` (server-only, tanpa
-`NEXT_PUBLIC_`) dengan nilai yang sama seperti di Render. Tanpa rahasia ini backend tidak bisa
-membedakan IP browser, jadi batas 5 login per menit dibagi semua pengguna; server Next mencatat error
-sekali di log. Kalau nilainya beda dengan di Render, backend mencatat peringatan "does not match
-PROXY_SHARED_SECRET".
-
-**4. Cek setelah deploy:**
+**5. Cek setelah deploy:**
 
 - `/health` di Render menjawab 200 dengan `"database":"connected"`.
-- Halaman login di Vercel terbuka, dan login dengan akun khusus staging berhasil.
-- Login dengan password salah tidak menampilkan detail error internal.
+- Halaman login di Vercel menampilkan tombol demo, dan login admin berhasil.
+- Login dengan PIN salah tidak menampilkan detail error internal.
 - Skenario di [`SPEC.md`](SPEC.md) bagian 1 berjalan.
 
-**5. Kalau harus mundur.** Pakai rollback deployment di Vercel dan Render. Untuk database, buat
+**6. Kalau harus mundur.** Pakai rollback deployment di Vercel dan Render. Untuk database, buat
 restore point di Neon sebelum migrasi dan kembali ke sana. Pakai `alembic downgrade` hanya kalau
 migrasinya aman untuk data.

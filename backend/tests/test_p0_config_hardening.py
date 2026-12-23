@@ -44,7 +44,7 @@ def test_production_config_requires_runtime_values(monkeypatch: pytest.MonkeyPat
     message = str(exc_info.value)
     assert "DATABASE_URL" in message
     assert "SECRET_KEY" in message
-    assert "REDIS_URL" in message
+    assert "REDIS_URL" not in message
     assert "FRONTEND_URL" in message
 
 
@@ -95,7 +95,7 @@ def test_staging_config_requires_runtime_values(monkeypatch: pytest.MonkeyPatch)
     message = str(exc_info.value)
     assert "DATABASE_URL" in message
     assert "SECRET_KEY" in message
-    assert "REDIS_URL" in message
+    assert "REDIS_URL" not in message
     assert "FRONTEND_URL" in message
 
 
@@ -181,7 +181,14 @@ def test_development_allows_an_empty_proxy_shared_secret(monkeypatch: pytest.Mon
     assert Settings(_env_file=None).PROXY_SHARED_SECRET == ""
 
 
-def test_render_blueprint_declares_proxy_shared_secret_without_a_value() -> None:
+def test_render_blueprint_keeps_secrets_out_of_the_repo_and_migrates_before_starting() -> None:
     blueprint = (BACKEND_ROOT.parent / "render.yaml").read_text(encoding="utf-8")
 
-    assert "- key: PROXY_SHARED_SECRET\n        sync: false" in blueprint
+    for secret in ("SECRET_KEY", "PROXY_SHARED_SECRET"):
+        assert f"- key: {secret}\n        generateValue: true" in blueprint
+    for filled_in_the_dashboard in ("DATABASE_URL", "FONNTE_TOKEN"):
+        assert f"- key: {filled_in_the_dashboard}\n        sync: false" in blueprint
+    assert "dockerCommand: sh scripts/start_server.sh" in blueprint
+    start = (BACKEND_ROOT / "scripts" / "start_server.sh").read_text(encoding="utf-8")
+    assert start.index("alembic upgrade head") < start.index("uvicorn main:app")
+    assert "set -e" in start
