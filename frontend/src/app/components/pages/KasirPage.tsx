@@ -19,6 +19,7 @@ import { useCart } from "@/app/hooks/useCart";
 import { useCartDiscount } from "@/app/hooks/useCartDiscount";
 import { useCheckout, type CheckoutFailure } from "@/app/hooks/useCheckout";
 import { useActiveBranchesQuery, useBranchName } from "@/app/hooks/useBranchName";
+import { useNow } from "@/app/hooks/useNow";
 import { useOnlineStatus } from "@/app/hooks/useOnlineStatus";
 import { useStoreSettings } from "@/app/hooks/useStoreSettings";
 import { useCurrentShift, useShiftActions } from "@/app/hooks/useShift";
@@ -37,6 +38,7 @@ import { getMobileCartBarState } from "@/app/lib/pos-mobile-cart";
 import { findScanMatch, productCardState, searchCatalog } from "@/app/lib/pos-catalog";
 import { serviceProducts } from "@/app/lib/layanan-view";
 import { bestPromo, withPromos } from "@/app/lib/promo-view";
+import { EMPTY_QUEUE, queueErrors, queueRequest, workMinutes, type QueueDraft } from "@/app/lib/antrian-view";
 import { receiptStore } from "@/app/lib/toko-view";
 import {
   applyApproval,
@@ -150,8 +152,8 @@ function cartKey(items: { product_id: string; quantity: number }[]): string {
  * pesanan. Setelah server mencatat penjualan, layar sukses bayar tampil
  * dengan pratinjau struk 58 mm.
  *
- * Layanan tidak punya stok dan harganya ikut jumlah (SPEC 4.8). Antrian belum
- * tampil di sini sampai benar-benar berfungsi (SPEC 4.10; Tahap 4).
+ * Layanan tidak punya stok dan harganya ikut jumlah (SPEC 4.8). Yang ditunggu
+ * masuk antrian saat dibayar, dengan nama pelanggan dan janji selesainya.
  *
  * Penjualan butuh shift terbuka (SPEC 4.3). Tanpa shift, dialog Buka shift
  * tampil di atas halaman; cabang penjualan selalu cabang shift itu. Chip shift
@@ -226,6 +228,10 @@ export function KasirPage() {
   const [focusCashSignal, setFocusCashSignal] = useState(0);
   const [showCashHint, setShowCashHint] = useState(false);
   const [discountOpen, setDiscountOpen] = useState(false);
+  const [queueDraft, setQueueDraft] = useState<QueueDraft>(EMPTY_QUEUE);
+  const [showQueueErrors, setShowQueueErrors] = useState(false);
+  const now = useNow();
+  const [focusQueueSignal, setFocusQueueSignal] = useState(0);
   const [closingShift, setClosingShift] = useState(false);
   const [justClosed, setJustClosed] = useState(false);
   /** Naik setiap dialog diskon ditutup, supaya jawaban yang datang terlambat tidak dipakai. */
@@ -260,6 +266,13 @@ export function KasirPage() {
       ? HISTORY_ROUTE.path
       : null;
   const mobileCartState = getMobileCartBarState(summary);
+  // Pesanan kosong atau sudah dibayar: data pelanggan tadi tidak boleh terbawa ke pesanan berikutnya.
+  if (items.length === 0 && queueDraft !== EMPTY_QUEUE) {
+    setQueueDraft(EMPTY_QUEUE);
+    setShowQueueErrors(false);
+  }
+  const waitMinutes = workMinutes(items);
+  const queueProblems = waitMinutes === null ? {} : queueErrors(queueDraft, now);
   const blocked = payBlockReason({
     itemCount: summary.itemCount,
     method: payment.method,
@@ -281,6 +294,11 @@ export function KasirPage() {
 
   const handlePay = async () => {
     if (blocked !== null || completedSale) return;
+    if (Object.keys(queueProblems).length > 0) {
+      setShowQueueErrors(true);
+      setFocusQueueSignal((signal) => signal + 1);
+      return;
+    }
     // Persetujuan yang baru saja lewat 5 menit: total berubah, jadi kasir melihatnya dulu.
     if (cartDiscount.refresh() !== cartDiscount.state) return;
     // Salin sebelum checkout: processCheckout mengosongkan keranjang setelah berhasil.
@@ -298,6 +316,7 @@ export function KasirPage() {
       discount,
       sale.method === "CASH" ? sale.cashReceived : null,
       promos === null ? null : priced.promo,
+      waitMinutes === null ? null : queueRequest(queueDraft),
     );
     if (!result) return;
     if (result.success) {
@@ -433,6 +452,16 @@ export function KasirPage() {
     historyHref,
     focusCashSignal,
     showCashHint,
+    queue:
+      waitMinutes === null
+        ? null
+        : {
+            draft: queueDraft,
+            onChange: setQueueDraft,
+            minutes: waitMinutes,
+            errors: showQueueErrors ? queueProblems : {},
+            focusSignal: focusQueueSignal,
+          },
   };
 
   let catalogBody;

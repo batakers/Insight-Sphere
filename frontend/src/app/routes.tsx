@@ -12,6 +12,7 @@ import {
   ClipboardCheck,
   FileSpreadsheet,
   BadgePercent,
+  ListTodo,
   Printer,
   Users,
   User,
@@ -112,6 +113,14 @@ export const routes = [
     labelKey: "nav.stock_movement",
     icon: ArrowLeftRight,
     allowedRoles: ROLE_SETS.inventoryAccess,
+  },
+  {
+    id: "queue",
+    group: "operations",
+    path: "/antrian",
+    labelKey: "nav.queue",
+    icon: ListTodo,
+    allowedRoles: ROLE_SETS.all,
   },
   {
     id: "promo",

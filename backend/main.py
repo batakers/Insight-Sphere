@@ -25,6 +25,7 @@ from domains.branches import models as _branches  # noqa: F401
 from domains.settings import models as _settings  # noqa: F401
 from domains.services import models as _services  # noqa: F401
 from domains.promos import models as _promos  # noqa: F401
+from domains.queue import models as _queue  # noqa: F401
 
 # 1. Konfigurasi Sistem Logging
 is_vercel = os.getenv("VERCEL") == "1"
@@ -177,6 +178,7 @@ from domains.branches.router import router as branches_router
 from domains.settings.router import router as settings_router
 from domains.services.router import router as services_router
 from domains.promos.router import router as promos_router
+from domains.queue.router import router as queue_router
 
 app.include_router(sales_router)
 app.include_router(finance_router)
@@ -191,6 +193,7 @@ app.include_router(branches_router)
 app.include_router(settings_router)
 app.include_router(services_router)
 app.include_router(promos_router)
+app.include_router(queue_router)
 
 app.state.limiter = limiter
 

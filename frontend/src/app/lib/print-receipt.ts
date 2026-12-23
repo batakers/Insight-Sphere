@@ -30,6 +30,8 @@ export function receiptHtml(
       paid: t("pos.receipt.paid"),
       thanks: t("pos.receipt.thanks"),
       madeWith: t("pos.receipt.made_with"),
+      queue: t("pos.receipt.queue"),
+      pickup: t("pos.receipt.pickup"),
       ...labels,
     },
     lang === "ID" ? "id-ID" : "en-US",

@@ -1,3 +1,5 @@
+import type { QueueRequest, QueueTicket } from "../lib/queue-client";
+
 /**
  * POS Domain Types — InsightSphere.
  * 
@@ -26,6 +28,9 @@ export interface Product {
   is_service?: boolean;   // Flag untuk service item (layanan fotokopi, print, dll)
   /** Harga layanan menurut jumlah, dari yang terkecil; baris pertama harga biasa (SPEC 4.8). */
   tiers?: PriceTier[];
+  /** Layanan ini biasanya ditunggu, dan lama kerjanya dalam menit (SPEC 4.8). */
+  waiting?: boolean;
+  work_minutes?: number | null;
   min_qty?: number;       // Minimum order qty (e.g. 5 untuk Cetak Foto)
   custom_price?: boolean; // Kasir menentukan harga saat transaksi (Print HQ, Jasa Edit)
   price_hint?: string;    // Panduan harga untuk custom_price (e.g. "Rp 3.000 – 5.000")
@@ -57,6 +62,9 @@ export interface CartItem {
   version_at_add: number;
   is_service?: boolean;   // Flag service item
   tiers?: PriceTier[];    // Dari Product; `price` mengikuti jumlahnya
+  /** Pelanggan menunggu pekerjaan ini, jadi masuk antrian; kasir bisa mengubahnya. */
+  waiting?: boolean;
+  work_minutes?: number | null;
   /** Promo yang berlaku sekarang; dihitung saat tampil, tidak ikut disimpan (lib/promo-view.ts). */
   promo?: CartPromo;
   min_qty?: number;       // Carried from Product — enforced in cart
@@ -79,6 +87,7 @@ export interface TransactionCreate {
   cash_received?: number; // Uang tunai dari pelanggan; tidak dikirim untuk QRIS
   discount_approval_code?: string; // Dari POST /transactions/discount-approvals, wajib untuk kasir
   promo_amount?: number; // Potongan promo di layar; server menahan penjualan kalau hitungannya beda
+  queue?: QueueRequest; // Wajib kalau ada `items[].queued`
   items: TransactionItemCreate[];
 }
 
@@ -94,6 +103,7 @@ export interface TransactionItemCreate {
   unit_price_at_time: number;
   version_at_transaction: number; // Untuk validation Optimistic Locking di backend
   discount_pct?: number; // Persen diskon barang ini
+  queued?: boolean; // Layanan yang ditunggu
 }
 
 /** Permintaan persetujuan diskon (POST /transactions/discount-approvals): seluruh isi keranjang. */
@@ -148,6 +158,7 @@ export interface TransactionResponse {
   client_txn_id?: string | null;
   items?: TransactionItemResponse[]; // Barang yang tercatat (harga server)
   _mock?: boolean;
+  queue?: QueueTicket | null; // Nomor antrian, kalau ada yang ditunggu
 }
 
 /** Satu baris `GET /transactions/history`. */
@@ -200,6 +211,7 @@ export interface TransactionDetail extends TransactionHistoryItem {
   items: TransactionDetailItem[];
   refunds: RefundResponse[];
   refund_state: "open" | "expired" | "done";
+  queue?: QueueTicket | null;
   refund_until: string; // "YYYY-MM-DD" (WIB)
 }
 

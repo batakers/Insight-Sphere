@@ -55,6 +55,7 @@ from domains.finance import repository as finance_repo
 from domains.finance.service import note_money_moved
 from domains.inventory import repository as inv_repo
 from domains.promos import service as promos_service
+from domains.queue import service as queue_service
 from domains.services import repository as services_repo
 from domains.dataset.models import Store
 
@@ -196,6 +197,7 @@ def price_items(
                 discount_pct=item.discount_pct,
                 unit_cost=product.cost_price or None,
                 is_service=product.is_service,
+                work_minutes=product.work_minutes,
                 promo_id=promo_id,
                 promo_unit=promo_unit,
             )
@@ -348,6 +350,13 @@ def _create_authorized_transaction(db: Session, transaction_data: TransactionCre
         # Dibuat di sini supaya catatan stok bisa menunjuk ke transaksinya.
         transaction_id = uuid4()
         service_ids = {item.product_id for item in priced if item.is_service}
+        work_minutes = {item.product_id: item.work_minutes for item in priced}
+        queue = queue_service.plan(
+            transaction_data.queue,
+            {item.product_id: work_minutes[item.product_id] for item in transaction_data.items if item.queued},
+            service_ids,
+            sold_at,
+        )
         goods = [item for item in transaction_data.items if item.product_id not in service_ids]
         # Urutan kunci stoknya sama dengan refund dan opname, supaya tidak saling menunggu.
         for item in sorted(goods, key=lambda item: str(item.product_id)):
@@ -362,6 +371,7 @@ def _create_authorized_transaction(db: Session, transaction_data: TransactionCre
             transaction_id=transaction_id,
             discount_approved_by=grant.approved_by if grant else None,
             discount_approval_id=grant.approval_id if grant else None,
+            queue=queue,
         )
     except (DiscountApprovalInvalidError, StockVersionConflictError, InsufficientStockError):
         db.rollback()

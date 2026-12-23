@@ -14,6 +14,8 @@ import {
 import { cartSubtotal, hasTotalDrift } from "@/app/lib/cart-sync";
 import { withDiscountFields, type AppliedDiscount } from "@/app/lib/pos-discount";
 import type { PaymentMethod } from "@/app/lib/pos-payment";
+import { isQueued } from "@/app/lib/antrian-view";
+import type { QueueRequest } from "@/app/lib/queue-client";
 import {
   checkoutAttempt,
   nextPending,
@@ -118,6 +120,7 @@ export function useCheckout(storeNbr: number | null) {
       queryClient.invalidateQueries({ queryKey: ["pos", "products"] }),
       queryClient.invalidateQueries({ queryKey: ["services"] }),
       queryClient.invalidateQueries({ queryKey: ["promos"] }),
+      queryClient.invalidateQueries({ queryKey: ["queue"] }),
     ]);
 
   /**
@@ -132,6 +135,8 @@ export function useCheckout(storeNbr: number | null) {
     cashReceived: number | null = null,
     /** Potongan promo di layar; null kalau daftar promonya belum dimuat. */
     promoAmount: number | null = null,
+    /** Data pelanggan kalau ada pekerjaan yang ditunggu. */
+    queue: QueueRequest | null = null,
   ): Promise<CheckoutResult | undefined> => {
     if (items.length === 0) return undefined;
     if (!user || storeNbr == null) {
@@ -161,6 +166,7 @@ export function useCheckout(storeNbr: number | null) {
         payment_method: paymentMethod,
         ...(cashReceived == null ? {} : { cash_received: cashReceived }),
         ...(promoAmount == null ? {} : { promo_amount: promoAmount }),
+        ...(queue == null ? {} : { queue: queue }),
         cashier_id: user.id,
         client_txn_id: attempt.clientTxnId,
         items: items.map((i) => ({
@@ -168,6 +174,7 @@ export function useCheckout(storeNbr: number | null) {
           quantity: i.quantity,
           unit_price_at_time: i.price,
           version_at_transaction: i.version_at_add,
+          ...(queue != null && isQueued(i) ? { queued: true } : {}),
         })),
       }, discount);
 

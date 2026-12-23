@@ -92,6 +92,7 @@ def integration_engine() -> Iterator[Engine]:
     import domains.settings.models  # noqa: F401
     import domains.services.models  # noqa: F401
     import domains.promos.models  # noqa: F401
+    import domains.queue.models  # noqa: F401
 
     engine = create_engine(test_url, future=True, pool_pre_ping=True)
     Base.metadata.create_all(engine)

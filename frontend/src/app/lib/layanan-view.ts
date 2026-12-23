@@ -42,6 +42,8 @@ export function serviceProducts(services: readonly ServiceItem[], storeNbr: numb
       current_stock: 0,
       version: 0,
       is_service: true,
+      waiting: service.needs_waiting,
+      work_minutes: service.work_minutes,
     }));
 }
 

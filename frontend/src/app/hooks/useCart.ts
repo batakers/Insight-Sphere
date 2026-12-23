@@ -53,6 +53,8 @@ export function useCart() {
         version_at_add: product.version,
         is_service: product.is_service,
         tiers: product.tiers,
+        waiting: product.waiting,
+        work_minutes: product.work_minutes,
         min_qty: product.min_qty,
         custom_price: product.custom_price,
       }];
@@ -78,6 +80,11 @@ export function useCart() {
   /** Jumlah layanan yang diketik langsung, misalnya 120 lembar. */
   const setQuantity = (productId: string, quantity: number) => {
     setItems((prev) => prev.map((i) => (i.product_id === productId ? withQuantity(i, quantity) : i)));
+  };
+
+  /** Kasir menentukan pekerjaan mana yang ditunggu di pesanan ini. */
+  const setWaiting = (productId: string, waiting: boolean) => {
+    setItems((prev) => prev.map((i) => (i.product_id === productId ? { ...i, waiting } : i)));
   };
 
   /** Ikuti harga dan versi stok terbaru (mis. keranjang tersimpan dari kemarin atau setelah 409). */
@@ -142,6 +149,7 @@ export function useCart() {
     addItem,
     removeItem,
     setQuantity,
+    setWaiting,
     deleteItem,
     syncWithProducts,
     clearCart,

@@ -164,6 +164,17 @@ const empty = {
 /* -------------------------------------------------------------------------
  * Panel pesanan
  * -----------------------------------------------------------------------*/
+const queue = {
+  box: "flex shrink-0 flex-col gap-2.5 rounded-2xl bg-bg-muted p-3",
+  head: "flex items-center justify-between gap-2 text-small font-medium",
+  fields: "grid grid-cols-2 gap-2",
+  label: "mb-1 block text-caption text-text-secondary",
+  input:
+    "h-11 w-full min-w-0 rounded-xl border border-border-input bg-bg-field px-3 text-base text-text-primary outline-none " +
+    "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring aria-invalid:border-danger-text",
+  error: "mt-1 text-caption text-danger-text",
+} as const;
+
 const order = {
   panel: "flex flex-col gap-3.5",
   /** Di kolom kanan desktop: setinggi layar, daftar barang yang menggulir. */
@@ -202,6 +213,11 @@ const order = {
   lineTotal: "text-body font-medium tabular-nums text-right",
   /** Harga sebelum promo, dicoret di depan harga promonya. */
   lineBefore: "mr-1.5 font-normal text-text-secondary",
+  /** "Ditunggu" di baris layanan; ditekan untuk mengubahnya. */
+  waitChip:
+    "pressable mt-1 flex min-h-9 w-fit items-center rounded-full px-3 text-caption text-text-strong ring-1 ring-inset " +
+    "ring-border-control",
+  waitChipOn: "bg-bg-muted font-medium text-text-primary ring-transparent",
   /** − qty + di baris pesanan. */
   lineStepper: "flex items-center gap-1 justify-self-end",
   lineDelete:
@@ -345,6 +361,8 @@ const success = {
   rowFirst: "border-t border-border-divider pt-2.5",
   rowLabel: "text-text-secondary",
   rowValue: "tabular-nums",
+  queue: "flex items-center gap-3.5 rounded-2xl bg-bg-muted px-4 py-3 text-body text-text-strong",
+  queueCode: "font-display text-display-md font-extrabold text-text-primary tabular-nums",
   actions: "grid grid-cols-1 gap-2.5 sm:grid-cols-2",
   print:
     "pressable flex min-h-13 items-center justify-center gap-2 rounded-full bg-action-ink px-5 " +
@@ -422,6 +440,7 @@ export const KASIR = {
   card,
   empty,
   order,
+  queue,
   mobile,
   success,
   discount,

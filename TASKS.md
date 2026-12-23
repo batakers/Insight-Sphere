@@ -86,7 +86,7 @@ Sisa Tahap 1 (shift) ikut di bagian C, karena halaman Shift & kas baru benar set
 
 - [x] **T4-07** Pengaturan toko dan struk, dikerjakan paling awal: tabel, API, dan tampilannya. Nama toko lalu tampil di struk dan layar masuk. ([PR 50](https://github.com/batakers/Insight-Sphere/pull/50))
 - [x] **T4-01** Layanan sebagai produk tanpa stok dengan satuan dan harga bertingkat, mengikuti daftar harga situs Lisna. Termasuk tab Layanan di Kasir dan Inventaris. ([PR 51](https://github.com/batakers/Insight-Sphere/pull/51), [PR 52](https://github.com/batakers/Insight-Sphere/pull/52))
-- [ ] **T4-02** Antrian pekerjaan: dibayar di depan, lalu menunggu → dikerjakan → selesai → diambil.
+- [x] **T4-02** Antrian pekerjaan: dibayar di depan, lalu menunggu → dikerjakan → selesai → diambil. ([PR 54](https://github.com/batakers/Insight-Sphere/pull/54))
 - [ ] **T4-03** Antrian di layar lain: chip di Kasir, "Lewat janji" di Beranda, tanda dan linimasa di Riwayat Transaksi.
 - [ ] **T4-04** WhatsApp otomatis lewat Fonnte saat pesanan dibuat dan saat selesai, dengan tombol kirim manual. Tanpa token, pesan hanya dicatat.
 - [x] **T4-05** Promo otomatis per produk, kategori, atau layanan, per cabang, dan berjadwal. Kasir menampilkan baris promo. ([PR 53](https://github.com/batakers/Insight-Sphere/pull/53))

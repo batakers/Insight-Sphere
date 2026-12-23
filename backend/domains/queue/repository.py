@@ -1,0 +1,93 @@
+from datetime import date, datetime
+from typing import Optional
+from uuid import UUID
+
+from sqlalchemy import and_, func, or_
+from sqlalchemy.orm import Session, joinedload, selectinload
+
+from domains.branches.models import Branch
+from domains.queue.models import OPEN, READY, TAKEN, WAITING, QueueEvent, QueueJob, QueueOrder
+from domains.sales.models import TransactionItem
+
+
+def next_number(db: Session, store_nbr: int, day: date) -> int:
+    """
+    Nomor berikutnya di cabang ini hari ini. Baris cabangnya dikunci sampai penjualannya
+    tersimpan, jadi dua kasir tidak mendapat nomor yang sama. `key_share` supaya tidak
+    menunggu penjualan lain yang baru menunjuk ke cabang ini.
+    """
+    db.query(Branch.id).filter(Branch.store_nbr == store_nbr).with_for_update(key_share=True).first()
+    last = db.query(func.max(QueueOrder.number)).filter_by(store_nbr=store_nbr, day=day).scalar()
+    return (last or 0) + 1
+
+
+def add_order(
+    db: Session, items: list[TransactionItem], *, at: datetime, user_id: Optional[UUID], **values
+) -> QueueOrder:
+    order = QueueOrder(status=WAITING, **values)
+    db.add(order)
+    db.flush()
+    db.add_all(QueueJob(order_id=order.id, transaction_item_id=item.id) for item in items)
+    add_event(db, order, at=at, user_id=user_id)
+    return order
+
+
+def add_event(db: Session, order: QueueOrder, *, at: datetime, user_id: Optional[UUID]) -> None:
+    db.add(QueueEvent(order_id=order.id, status=order.status, at=at, user_id=user_id))
+
+
+def _with_details(query):
+    items = selectinload(QueueOrder.jobs).joinedload(QueueJob.item)
+    return query.options(
+        joinedload(QueueOrder.transaction),
+        joinedload(QueueOrder.branch),
+        items.joinedload(TransactionItem.product),
+        items.selectinload(TransactionItem.refund_items),
+        selectinload(QueueOrder.events).joinedload(QueueEvent.user),
+    )
+
+
+def list_board(db: Session, store_nbr: Optional[int], start_of_day: datetime) -> list[QueueOrder]:
+    """Yang masih terbuka dari hari apa pun, ditambah yang diambil sejak `start_of_day`; urut janji selesai."""
+    taken_today = db.query(QueueEvent.order_id).filter(QueueEvent.status == TAKEN, QueueEvent.at >= start_of_day)
+    query = db.query(QueueOrder).filter(or_(
+        QueueOrder.status.in_(OPEN), and_(QueueOrder.status == TAKEN, QueueOrder.id.in_(taken_today))
+    ))
+    if store_nbr is not None:
+        query = query.filter(QueueOrder.store_nbr == store_nbr)
+    return _with_details(query).order_by(QueueOrder.due_at, QueueOrder.number, QueueOrder.id).all()
+
+
+def list_day_times(db: Session, store_nbr: Optional[int], day: date) -> list[tuple[datetime, Optional[datetime]]]:
+    """Jam masuk dan jam selesai pertama untuk setiap nomor yang keluar pada `day`."""
+    def first(status: str):
+        return (
+            db.query(QueueEvent.order_id, func.min(QueueEvent.at).label("at"))
+            .filter(QueueEvent.status == status).group_by(QueueEvent.order_id).subquery()
+        )
+
+    entered, ready = first(WAITING), first(READY)
+    query = (
+        db.query(entered.c.at, ready.c.at)
+        .select_from(QueueOrder)
+        .join(entered, entered.c.order_id == QueueOrder.id)
+        .outerjoin(ready, ready.c.order_id == QueueOrder.id)
+        .filter(QueueOrder.day == day)
+    )
+    if store_nbr is not None:
+        query = query.filter(QueueOrder.store_nbr == store_nbr)
+    return [(start, end) for start, end in query]
+
+
+def find_for_update(db: Session, order_id: UUID) -> Optional[QueueOrder]:
+    return db.query(QueueOrder).filter(QueueOrder.id == order_id).with_for_update().first()
+
+
+def find_by_transaction_for_update(db: Session, transaction_id: UUID) -> Optional[QueueOrder]:
+    return db.query(QueueOrder).filter(QueueOrder.transaction_id == transaction_id).with_for_update().first()
+
+
+def load(db: Session, order_id: UUID) -> QueueOrder:
+    return _with_details(db.query(QueueOrder).filter(QueueOrder.id == order_id)).populate_existing().one()
+
+

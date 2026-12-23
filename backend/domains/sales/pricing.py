@@ -20,6 +20,7 @@ class PricedItem:
     discount_pct: float = 0.0
     unit_cost: Optional[float] = None
     is_service: bool = False
+    work_minutes: Optional[int] = None  # lama kerja layanan, untuk antrian
     promo_id: Optional[UUID] = None
     promo_unit: int = 0  # potongan promo per satuan
 

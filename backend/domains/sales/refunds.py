@@ -20,6 +20,7 @@ from domains.finance.service import note_money_moved
 from domains.identity import service as identity_service
 from domains.identity.constants import ADMIN_OWNER_ROLES
 from domains.inventory import repository as inv_repo
+from domains.queue import service as queue_service
 from domains.sales import discounts
 from domains.sales import repository as sales_repo
 from domains.sales.exceptions import (
@@ -210,6 +211,7 @@ def create_refund(
         for line in sorted(lines, key=lambda line: str(line.item.product_id)):
             if not line.damaged and not line.item.is_service:
                 _return_to_stock(db, sale, line, actor)
+        queue_service.cancel_if_refunded(db, sale, user_id=actor.user_id)
         sales_repo.add_audit_event(db, sale.store_nbr, EVENT_CREATED, {
             "refund_id": str(refund.id),
             "transaction_id": str(sale.id),

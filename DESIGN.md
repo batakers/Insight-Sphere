@@ -55,14 +55,14 @@ Satu-satunya acuan tampilan: merek, warna, huruf, navigasi, pola halaman, dan ke
     | Kelompok | Halaman | Peran utama |
     |---|---|---|
     | Beranda | Dashboard | semua |
-    | Penjualan | Kasir, Transaksi, Shift & kas, Antrian, Promo | kasir, pemilik |
+    | Penjualan | Kasir, Transaksi, Shift & kas, Antrian, Promo | kasir, pemilik; manajer stok hanya Antrian; Promo hanya admin dan pemilik |
     | Stok | Inventaris, Pergerakan stok, Saran restok | manajer stok, pemilik |
     | Laporan | Laporan, Penjelasan AI, MLOps (admin) | pemilik, admin |
     | Pengaturan | Pengguna (admin), Cabang, Pengaturan, Profil | admin; Profil untuk semua |
 
   - Setiap peran hanya melihat kelompok dan halaman yang boleh dibukanya (SPEC bagian 2).
-    - Kasir melihat Beranda, Penjualan (Kasir, transaksinya sendiri, shiftnya), dan Profil.
-    - Manajer stok melihat Beranda, Stok, dan Laporan.
+    - Kasir melihat Beranda, Penjualan (Kasir, transaksinya sendiri, shiftnya, Antrian), dan Profil.
+    - Manajer stok melihat Beranda, Antrian, Stok, dan Laporan.
   - Halaman kasir mengutamakan kecepatan: target sentuh besar dan pintasan keyboard.
   - Halaman baru muncul di menu di tahap yang membuatnya: Antrian dan Promo, lalu Saran restok, Penjelasan AI, dan MLOps di Tahap 6 (keputusan pemilik project, 23 Des 2026).
   - Isi menu diambil dari `routes.tsx` lewat `src/app/lib/nav-menu.ts`, jadi aturan peran hanya punya satu sumber. Pencarian Ctrl K memakai aturan yang sama.
@@ -191,7 +191,7 @@ Papannya sudah disetujui. Bagian yang datanya belum ada tetap disembunyikan (SPE
 
 - **Panel barang di Inventaris:** ditambah saran restok.
 - **Riwayat transaksi:** linimasa bayar → antrian → siap diambil di panel.
-- **Antrian:** papan per cabang dengan kolom Menunggu, Dikerjakan, dan Siap diambil. Tab Aktif, Lewat janji, Diambil, dan Semua. Yang lewat janji bertanda merah. Panel berisi linimasa, pekerjaan, total, orang, "Kabari lewat WA", dan "Tandai selesai".
+- **Antrian:** tanda WhatsApp di kartu dan tombol "Kabari lewat WA" di panel.
 - **Saran restok:** urut perkiraan kapan barang habis, dari penjualan 4 minggu terakhir. Rumus saran beli (usulan): 2 minggu penjualan + minimum − stok sekarang, dibulatkan per dus. Panel berisi grafik per minggu, hitungannya ("18 × 2 minggu + min 10 − sisa 2 = 44 → 45 rim · dus isi 5"), jumlah yang bisa diubah, dan pilihan transfer dari cabang yang stoknya cukup. Usulan: "Unduh daftar belanja" dan pilihan "Model AI · data contoh".
 - **Penjelasan AI:** perkiraan 7 hari per kelompok barang dan cabang. Panel berisi faktor pendorong dengan nama yang mudah dibaca, pembagian ke barang, dan perbandingan dengan saran restok toko. Label "Model demo · data Favorita" selalu tampil. Tanpa What-If, tab Bandingkan, dan Global.
 - **MLOps (admin):** akurasi per jangka (WAPE, R², MAE, bias), daftar batch malam dengan status dan pemicu, dan panel langkah batch, versi model, serta progres data toko. Tanpa tombol promote dan rollback.

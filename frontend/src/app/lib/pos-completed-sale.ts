@@ -44,6 +44,8 @@ export interface CompletedSale {
   lines: CompletedSaleLine[];
   /** Semua potongan promo yang dicatat server; kosong berarti tanpa promo. */
   promo?: number;
+  /** Nomor antrian dan janji selesainya, kalau ada pekerjaan yang ditunggu. */
+  queue?: { code: string; customerName: string; dueAt: string } | null;
   /** null kalau penjualan ini tanpa diskon. */
   discount: CompletedSaleDiscount | null;
   /** Tunai diterima dan kembalian terhadap total tercatat; null untuk non-tunai. */
@@ -117,6 +119,7 @@ type RecordedTransaction = Pick<
   | "discount_pct"
   | "discount_amount"
   | "discount_approved_by_name"
+  | "queue"
 >;
 
 function recordedDiscount(transaction: RecordedTransaction): CompletedSaleDiscount | null {
@@ -128,6 +131,10 @@ function recordedDiscount(transaction: RecordedTransaction): CompletedSaleDiscou
     orderAmount: (transaction.items ?? []).reduce((sum, item) => sum + (item.transaction_discount_amount ?? 0), 0),
     approvedBy: transaction.discount_approved_by_name ?? null,
   };
+}
+
+function recordedQueue({ queue }: Pick<TransactionResponse, "queue">): CompletedSale["queue"] {
+  return queue ? { code: queue.code, customerName: queue.customer_name, dueAt: queue.due_at } : null;
 }
 
 export function buildCompletedSale(
@@ -144,6 +151,7 @@ export function buildCompletedSale(
     method: sale.method,
     lines: recorded && recorded.length > 0 ? linesFromServer(sale.items, recorded) : linesFromCart(sale.items),
     promo: transaction.promo_amount ?? 0,
+    queue: recordedQueue(transaction),
     discount: recordedDiscount(transaction),
     cash: sale.method === "CASH" ? { received, change: received - total } : null,
     recordedAt: transaction.date && transaction.time ? { date: transaction.date, time: transaction.time } : null,
@@ -159,6 +167,7 @@ export function completedSaleFromDetail(detail: TransactionDetail): ReceiptSale 
     method: detail.payment_method,
     lines: recordedLines(detail.items, names).sort((a, b) => a.name.localeCompare(b.name, "id")),
     promo: detail.promo_amount,
+    queue: recordedQueue(detail),
     discount: recordedDiscount(detail),
     cash:
       detail.cash_received == null

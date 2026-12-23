@@ -5,6 +5,7 @@ import { Dialog } from "radix-ui";
 import { Check, Printer } from "lucide-react";
 import { useTranslation } from "@/app/i18n";
 import { Z } from "@/app/lib/elevation";
+import { formatDue } from "@/app/lib/antrian-view";
 import { formatRupiah } from "@/app/lib/format";
 import { KASIR } from "@/app/lib/kasir-ui";
 import { saleHeadline, shortTransactionCode, type CompletedSale } from "@/app/lib/pos-completed-sale";
@@ -151,6 +152,16 @@ export function PaymentModal({ sale, store, autoPrint, onClose, returnFocusRef }
                   </div>
                 )}
               </div>
+
+              {sale.queue && (
+                <div className={KASIR.success.queue}>
+                  <span className={KASIR.success.queueCode}>{sale.queue.code}</span>
+                  <span className="min-w-0">
+                    <span className="block font-medium">{sale.queue.customerName}</span>
+                    {t("kasir.success.queue_due", { time: formatDue(sale.queue.dueAt, printedAt.getTime(), lang) })}
+                  </span>
+                </div>
+              )}
 
               <div className={KASIR.success.actions}>
                 <button ref={printRef} type="button" onClick={() => printReceipt(html)} className={KASIR.success.print}>

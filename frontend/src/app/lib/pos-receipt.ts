@@ -27,6 +27,9 @@ export interface ReceiptLabels {
   amountDue: string;
   paid: string;
   thanks: string;
+  /** "Antrian", di depan nomornya, dan "ambil ±" di depan janji selesainya. */
+  queue?: string;
+  pickup?: string;
   /** "dibuat dengan", di depan logo ritma. */
   madeWith: string;
 }
@@ -152,6 +155,23 @@ function paymentRows(sale: ReceiptSale, labels: ReceiptLabels, formatMoney: Mone
   return summaryRow(labels.cash, formatMoney(received)) + settle;
 }
 
+/** "Antrian A-033 · ambil ± 15.30"; hari lain ikut menulis tanggalnya. Jamnya WIB. */
+function queueLine(sale: ReceiptSale, labels: ReceiptLabels, locale: ReceiptLocale): string {
+  if (!sale.queue) return "";
+  const dueAt = new Date(sale.queue.dueAt);
+  const day = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Jakarta" }).format(dueAt);
+  const due = new Intl.DateTimeFormat(locale, {
+    ...(day === sale.recordedAt?.date ? {} : { day: "numeric", month: "short" }),
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "Asia/Jakarta",
+  }).format(dueAt);
+  return (
+    `<div class="divider"></div><p class="center"><strong>${escapeHtml(`${labels.queue} ${sale.queue.code}`)}</strong>` +
+    ` · ${escapeHtml(`${labels.pickup} ${due}`)}</p>`
+  );
+}
+
 /** Sama dengan `shortTransactionCode` (pos-completed-sale), disalin agar modul ini tanpa import nilai. */
 function transactionNumber(transactionId: string): string {
   return transactionId.replace(/-/g, "").slice(0, 8).toUpperCase();
@@ -215,6 +235,7 @@ ${centerLine(store.branchName)}
 ${reductionRows(sale, labels, locale, formatMoney)}
 ${summaryRow(labels.total, formatMoney(sale.total), " total")}
 ${paymentRows(sale, labels, formatMoney)}
+${queueLine(sale, labels, locale)}
 <div class="footer"><div class="divider"></div><p>${escapeHtml(store.thanks || labels.thanks)}</p>${madeWithRitma(labels)}</div>
 </body></html>`;
 }
