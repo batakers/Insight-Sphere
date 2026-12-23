@@ -184,7 +184,7 @@ class HistoryCounts(BaseModel):
 class HistorySummary(BaseModel):
     count: int
     branches: int
-    revenue: float
+    revenue: float = Field(description="Penjualan dikurangi refund.")
     discount: float
     refund: float
 

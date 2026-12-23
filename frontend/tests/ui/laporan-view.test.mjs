@@ -497,3 +497,22 @@ test("screen state: a new store with no sale anywhere is 'empty'", () => {
   );
   assert.equal(view.screenState(state), "empty");
 });
+
+test("a day with more refunds than sales has no bar but is not an empty day", () => {
+  const noPast = { totals: { ...overview.totals, previous: { revenue: 0, transactions: 0, average_ticket: null } } };
+  const series = [point("2026-12-21", 100_000, 4), point("2026-12-22", -30_000, 0), point("2026-12-23", 50_000, 2, true)];
+  const chart = view.buildBars(withSeries("week", {}, series, noPast));
+
+  assert.deepEqual(chart.buckets.map((bucket) => bucket.heightPct), [100, 0, 50]);
+  assert.equal(chart.buckets[1].isEmpty, false);
+  assert.equal(chart.lowest.key, "2026-12-21", "hari refund bukan penjualan terendah");
+});
+
+test("a branch with more refunds than sales gets no share bar", () => {
+  const [first] = overview.branches;
+  const rows = view.buildBranchRows([
+    { ...first, store_nbr: 1, current: { revenue: 100_000, transactions: 4, average_ticket: 25_000 } },
+    { ...first, store_nbr: 2, current: { revenue: -10_000, transactions: 0, average_ticket: null } },
+  ]);
+  assert.deepEqual(rows.map((row) => row.shareOfTop), [1, 0]);
+});

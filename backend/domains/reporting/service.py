@@ -20,7 +20,7 @@ from typing import List, Optional, Tuple
 from uuid import UUID as UUIDType
 
 import pandas as pd
-from sqlalchemy import Date, func
+from sqlalchemy import Date, func, literal
 from sqlalchemy.orm import Session
 
 from core import clock
@@ -44,7 +44,8 @@ from domains.reporting.schemas import (
     SalesWindow,
     SalesWindows,
 )
-from domains.sales.models import Transaction, TransactionItem
+from domains.sales.ledger import item_revenue, revenue
+from domains.sales.models import Refund, RefundItem, Transaction, TransactionItem
 from domains.sales.service import get_transaction_summary
 
 logger = logging.getLogger(__name__)
@@ -110,9 +111,9 @@ TEMPLATES = [
     {
         "export_type": ExportType.SALES,
         "label": "Laporan Penjualan",
-        "description": "Detail transaksi POS per item dalam rentang waktu tertentu.",
+        "description": "Detail transaksi POS per item dalam rentang waktu tertentu, termasuk refund.",
         "columns": [
-            "transaction_id", "date", "time", "store_nbr", "branch_id", "payment_method",
+            "type", "transaction_id", "date", "time", "store_nbr", "branch_id", "payment_method",
             "product_sku", "product_name", "quantity", "unit_price", "discount", "subtotal",
         ],
     },
@@ -264,9 +265,10 @@ class ReportingService:
     def _build_sales_df(
         self, start: date, end: date, store_nbr: Optional[int]
     ) -> pd.DataFrame:
-        """SALES: transaksi POS per item."""
-        q = (
+        """SALES: transaksi POS per item. Refund menjadi baris minus di hari refundnya."""
+        sold = (
             self.db.query(
+                literal("sale").label("type"),
                 Transaction.id.label("transaction_id"),
                 Transaction.date.label("date"),
                 Transaction.time.label("time"),
@@ -285,11 +287,33 @@ class ReportingService:
             .join(Product, Product.id == TransactionItem.product_id)
             .filter(Transaction.date >= start, Transaction.date <= end)
         )
+        returned = (
+            self.db.query(
+                literal("refund"),
+                Refund.transaction_id,
+                Refund.date,
+                Refund.time,
+                Refund.store_nbr,
+                Transaction.branch_id,
+                Refund.payment_method,
+                Product.sku,
+                Product.name,
+                -RefundItem.quantity,
+                TransactionItem.unit_price_at_time,
+                RefundItem.amount - RefundItem.quantity * TransactionItem.unit_price_at_time,
+                -RefundItem.amount,
+            )
+            .join(Transaction, Transaction.id == Refund.transaction_id)
+            .join(RefundItem, RefundItem.refund_id == Refund.id)
+            .join(TransactionItem, TransactionItem.id == RefundItem.transaction_item_id)
+            .join(Product, Product.id == TransactionItem.product_id)
+            .filter(Refund.date >= start, Refund.date <= end)
+        )
         if store_nbr is not None:
-            q = _filter_transactions_by_store(q, store_nbr)
-        rows = q.all()
-        return pd.DataFrame(rows, columns=[
-            "transaction_id", "date", "time", "store_nbr", "branch_id", "payment_method",
+            sold = sold.filter(Transaction.store_nbr == store_nbr)
+            returned = returned.filter(Refund.store_nbr == store_nbr)
+        return pd.DataFrame([*sold.all(), *returned.all()], columns=[
+            "type", "transaction_id", "date", "time", "store_nbr", "branch_id", "payment_method",
             "product_sku", "product_name", "quantity", "unit_price", "discount", "subtotal",
         ])
 
@@ -326,26 +350,23 @@ class ReportingService:
         self, start: date, end: date, store_nbr: Optional[int]
     ) -> pd.DataFrame:
         """
-        PROFIT_LOSS: revenue (transactions) - expenses (petty_cash type=expense),
-        di-aggregate per tanggal. Filter toko: transaksi lewat `stores.id`, petty cash
-        lewat cabang sesi kas (`cash_sessions.store_nbr`, sama dengan aturan finance).
+        PROFIT_LOSS: omzet setelah refund - expenses (petty_cash type=expense), di-aggregate
+        per tanggal. Petty cash disaring lewat cabang sesi kas (`cash_sessions.store_nbr`,
+        sama dengan aturan finance).
         """
         # Revenue per hari
         rev_q = (
-            self.db.query(
-                Transaction.date.label("date"),
-                func.sum(Transaction.total_amount).label("revenue"),
-            )
-            .filter(Transaction.date >= start, Transaction.date <= end)
-            .group_by(Transaction.date)
+            self.db.query(revenue.c.date, func.sum(revenue.c.amount).label("revenue"))
+            .filter(revenue.c.date >= start, revenue.c.date <= end)
+            .group_by(revenue.c.date)
         )
         if store_nbr is not None:
-            rev_q = _filter_transactions_by_store(rev_q, store_nbr)
+            rev_q = rev_q.filter(revenue.c.store_nbr == store_nbr)
         rev_df = pd.DataFrame(rev_q.all(), columns=["date", "revenue"])
 
         # Expenses per hari (dari petty_cash JOIN cash_session utk dapet tanggal).
         # type_=Date: hasilnya `date` di semua dialect (SQLite mengembalikan string),
-        # supaya bisa di-merge dengan `Transaction.date`.
+        # supaya bisa di-merge dengan tanggal omzet.
         session_date = func.date(CashSession.start_time, type_=Date)
         exp_q = (
             self.db.query(
@@ -411,27 +432,21 @@ class ReportingService:
     ) -> float:
         query = (
             self.db.query(
-                func.sum(TransactionItem.subtotal).label("revenue"),
-                func.sum(TransactionItem.quantity * Product.cost_price).label("cost"),
+                func.sum(item_revenue.c.amount).label("revenue"),
+                func.sum(item_revenue.c.quantity * Product.cost_price).label("cost"),
             )
-            .join(Transaction, Transaction.id == TransactionItem.transaction_id)
-            .join(Product, Product.id == TransactionItem.product_id)
-            .filter(Transaction.date >= start, Transaction.date <= end)
+            .select_from(Product)
+            .join(item_revenue, item_revenue.c.product_id == Product.id)
+            .filter(item_revenue.c.date >= start, item_revenue.c.date <= end)
         )
         if store_nbr is not None:
-            query = _filter_transactions_by_store(query, store_nbr)
+            query = query.filter(item_revenue.c.store_nbr == store_nbr)
 
-        row = query.first()
-        revenue = float(row.revenue or 0) if row else 0.0
-        cost = float(row.cost or 0) if row else 0.0
-        if revenue <= 0:
+        row = query.one()
+        earned = float(row.revenue or 0)
+        if earned <= 0:
             return 0.0
-        return round(((revenue - cost) / revenue) * 100, 2)
-
-
-def _filter_transactions_by_store(query, store_nbr: int):
-    """Batasi query `Transaction` ke satu cabang (`transactions.store_nbr`)."""
-    return query.filter(Transaction.store_nbr == store_nbr)
+        return round((earned - float(row.cost or 0)) / earned * 100, 2)
 
 
 def _coerce_period(period: str) -> ExportPeriod:
@@ -582,7 +597,7 @@ def get_sales_overview(
          dan metode bayar semuanya dijumlah dari sini, jadi selalu cocok satu sama lain;
       3. pembanding dan seluruh periode sebelumnya per cabang;
       4. terlaris periode berjalan.
-    Transaksi sesudah `as_of` tidak dihitung di mana pun. Cabang nonaktif yang masih
+    Omzet sudah dikurangi refund. Yang terjadi sesudah `as_of` tidak dihitung di mana pun. Cabang nonaktif yang masih
     berjualan tetap ikut di total.
     """
     period = ExportPeriod(period)

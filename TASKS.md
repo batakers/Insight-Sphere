@@ -70,7 +70,7 @@ Sisa Tahap 1 (shift) ikut di bagian C, karena halaman Shift & kas baru benar set
 
 ## Tahap 3 — Refund dan stok lanjutan
 
-- [ ] **T3-01** **(izin)** Refund sesuai SPEC 4.4, termasuk stok, hitungan kas shift, dan omzet di Beranda dan Laporan.
+- [x] **T3-01** **(izin)** Refund sesuai SPEC 4.4, termasuk stok, hitungan kas shift, dan omzet di Beranda dan Laporan. (PR 43 dan 44)
 - [x] **T3-02** Tab, tanda, dan panel refund di Riwayat Transaksi, dan kasir memulai refund lewat nomor struk. ([PR 43](https://github.com/batakers/Insight-Sphere/pull/43))
 - [ ] **T3-03** Stock opname dengan lembar hitung di Inventaris dan Pergerakan Stok.
 - [ ] **T3-04** Transfer antar cabang, dengan pratinjau stok kedua cabang sebelum disimpan.

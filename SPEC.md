@@ -85,7 +85,7 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 | Laporan dan unduhan | Jalan | Laba kotor (K-02), tab Laba rugi dan Barang rusak (K-03) |
 | Notifikasi | Jalan | |
 | Pengaturan toko, struk, WhatsApp, AI | Belum ada | Toko dan struk di awal Tahap 4 (T4-07) |
-| Refund | Sebagian | Omzet di Beranda, Laporan, dan unduhan belum dikurangi refund (T3-01) |
+| Refund | Jalan | |
 | Layanan, antrian, promo | Belum ada | Tahap 4 |
 | Prediksi Stok | Jalan | Kosong sampai batch AI dijalankan (T6-02); tidak ada di menu sampai Tahap 6 |
 | Penjelasan AI, MLOps | Mockup | Tahap 6; tidak ada di menu sampai saat itu |
@@ -262,6 +262,7 @@ Pindah ke [`DESIGN.md`](DESIGN.md).
 ### 4.13 Angka Beranda dan Laporan
 
 - Semua batas hari memakai WIB. Angka dalam satu halaman diambil dari satu potret, jadi total, rincian cabang, dan grafik selalu cocok. Transaksi sesudah waktu potret tidak dihitung.
+- **Omzet** adalah penjualan dikurangi refund di hari yang sama. Jumlah transaksi tidak berkurang karena refund, dan refund mengurangi metode bayar penjualan asalnya. Semua laporan membacanya dari `backend/domains/sales/ledger.py`.
 - **"Biasa"** adalah median omzet pada hari yang sama di 4 minggu sebelumnya, untuk hari ini sampai jam dan menit yang sama. Kalau kurang dari 4 hari pembanding punya transaksi, nilainya kosong, bukan 0.
 - **Pembanding Laporan** adalah periode sebelumnya yang sejenis, pada posisi kalender dan jam yang sama. Contoh: 1–18 Des sampai 14.30 dibandingkan dengan 1–18 Nov sampai 14.30. Kalau tanggalnya tidak ada di bulan pembanding, dipakai hari terakhir bulan itu, sehari penuh. Minggu dimulai Senin.
 - Aturan pembanding ditulis di backend (`sales_windows`) dan frontend (`periodWindows`), dan keduanya dicek sama lewat `period-windows.json`.

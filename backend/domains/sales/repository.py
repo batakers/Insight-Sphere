@@ -7,6 +7,7 @@ from datetime import date, datetime
 from uuid import UUID, uuid4
 from sqlalchemy import String, case, cast, func, or_, select
 from sqlalchemy.orm import Session, joinedload, selectinload
+from domains.sales.ledger import item_revenue, revenue
 from domains.sales.models import DiscountApproval, Refund, RefundItem, Transaction, TransactionItem
 from domains.sales.pricing import PricedSale
 from domains.observability.models import AuditEvent
@@ -265,41 +266,41 @@ def summarize_transactions(
     group_by: str = "day",
     store_nbr: Optional[int] = None,
 ) -> dict:
-    """Ambil transaksi dalam range dan susun summary ringan untuk reporting."""
-    query = (
-        db.query(Transaction)
-        .options(selectinload(Transaction.items))
-        .filter(Transaction.date >= date_from, Transaction.date <= date_to)
+    """Omzet (setelah refund) dalam range, per periode dan per metode bayar."""
+    def in_range(rows) -> list:
+        scope = [rows.c.date >= date_from, rows.c.date <= date_to]
+        return scope if store_nbr is None else [*scope, rows.c.store_nbr == store_nbr]
+
+    rows = (
+        db.query(
+            revenue.c.date,
+            revenue.c.payment_method,
+            func.sum(revenue.c.amount).label("revenue"),
+            func.sum(revenue.c.sales).label("transactions"),
+        )
+        .filter(*in_range(revenue))
+        .group_by(revenue.c.date, revenue.c.payment_method)
+        .order_by(revenue.c.date, revenue.c.payment_method)
+        .all()
     )
-    if store_nbr is not None:
-        query = query.filter(Transaction.store_nbr == store_nbr)
-
-    transactions = query.order_by(Transaction.date.asc(), Transaction.time.asc()).all()
-
-    total_revenue = 0.0
-    total_items = 0
     series: dict[str, dict] = {}
     payment_methods: dict[str, dict] = {}
-
-    for transaction in transactions:
-        revenue = float(transaction.total_amount or 0)
-        total_revenue += revenue
-        total_items += sum(item.quantity for item in transaction.items)
-
-        bucket = _summary_bucket(transaction.date, group_by)
+    for row in rows:
+        bucket = _summary_bucket(row.date, group_by)
         series_item = series.setdefault(bucket, {"date": bucket, "revenue": 0.0, "transactions": 0})
-        series_item["revenue"] += revenue
-        series_item["transactions"] += 1
+        series_item["revenue"] += row.revenue
+        series_item["transactions"] += row.transactions
 
-        method = transaction.payment_method or "UNKNOWN"
-        payment_item = payment_methods.setdefault(method, {"method": method, "count": 0, "total": 0.0})
-        payment_item["count"] += 1
-        payment_item["total"] += revenue
+        payment_item = payment_methods.setdefault(
+            row.payment_method, {"method": row.payment_method, "count": 0, "total": 0.0}
+        )
+        payment_item["count"] += row.transactions
+        payment_item["total"] += row.revenue
 
     return {
-        "total_revenue": round(total_revenue, 2),
-        "total_transactions": len(transactions),
-        "total_items": total_items,
+        "total_revenue": round(sum(row.revenue for row in rows), 2),
+        "total_transactions": sum(row.transactions for row in rows),
+        "total_items": db.query(func.sum(item_revenue.c.quantity)).filter(*in_range(item_revenue)).scalar() or 0,
         "payment_methods": list(payment_methods.values()),
         "series": list(series.values()),
     }

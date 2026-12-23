@@ -24,21 +24,15 @@ from domains.dashboard.schemas import (
 )
 from domains.branches.models import Branch
 from domains.inventory.service import get_stock_summary
-from domains.sales.models import Transaction, TransactionItem
+from domains.sales.ledger import item_revenue, revenue
 from domains.sales.service import get_today_summary
 
 
 def _get_today_items_sold(db: Session, store_nbr: int | None = None) -> int:
-    today_date = clock.today_wib()
-    query = (
-        db.query(func.sum(TransactionItem.quantity))
-        .join(Transaction, TransactionItem.transaction_id == Transaction.id)
-        .filter(Transaction.date == today_date)
-    )
+    query = db.query(func.sum(item_revenue.c.quantity)).filter(item_revenue.c.date == clock.today_wib())
     if store_nbr is not None:
-        query = query.filter(Transaction.store_nbr == store_nbr)
-    total = query.scalar()
-    return int(total or 0)
+        query = query.filter(item_revenue.c.store_nbr == store_nbr)
+    return int(query.scalar() or 0)
 
 
 def _stock_health_percent(safe_count: int, total_products: int) -> int:
@@ -53,14 +47,14 @@ def _get_branch_comparison(db: Session, stock_health: int, store_nbr: int | None
         db.query(
             Branch.store_nbr.label("store_nbr"),
             Branch.name.label("name"),
-            func.coalesce(func.count(Transaction.id), 0).label("transactions"),
-            func.coalesce(func.sum(Transaction.total_amount), 0).label("revenue"),
+            func.coalesce(func.sum(revenue.c.sales), 0).label("transactions"),
+            func.coalesce(func.sum(revenue.c.amount), 0).label("revenue"),
         )
         .outerjoin(
-            Transaction,
+            revenue,
             and_(
-                Transaction.store_nbr == Branch.store_nbr,
-                Transaction.date == today_date,
+                revenue.c.store_nbr == Branch.store_nbr,
+                revenue.c.date == today_date,
             ),
         )
         .filter(Branch.is_active.is_(True))
@@ -144,14 +138,15 @@ def _usual_and_ratio(revenue: float, references: list[float | None]) -> tuple[fl
     return usual, ratio, reference_days
 
 
-def _today_by_branch(today: date, hourly_rows) -> dict[int, tuple[float, time]]:
-    """Omzet hari ini dan jam transaksi terakhir per cabang, dari baris per jam yang sama."""
-    totals: dict[int, tuple[float, time]] = {}
+def _today_by_branch(today: date, hourly_rows) -> dict[int, tuple[float, time | None]]:
+    """Omzet hari ini dan jam penjualan terakhir per cabang, dari baris per jam yang sama."""
+    totals: dict[int, tuple[float, time | None]] = {}
     for row in hourly_rows:
         if row.date != today:
             continue
-        revenue, last_time = totals.get(row.store_nbr, (0.0, row.last_time))
-        totals[row.store_nbr] = (revenue + float(row.revenue or 0), max(last_time, row.last_time))
+        amount, last_time = totals.get(row.store_nbr, (0.0, None))
+        times = [moment for moment in (last_time, row.last_time) if moment is not None]
+        totals[row.store_nbr] = (amount + float(row.revenue or 0), max(times, default=None))
     return totals
 
 
@@ -203,7 +198,8 @@ def _branches_7d(today: date, branches, closed_rows, today_by_branch) -> Beranda
 
     def reference_value(store_nbr: int, reference_day: date, cutoff_today: bool) -> float | None:
         row = closed.get((store_nbr, reference_day))
-        if row is None:
+        # Hari yang hanya berisi refund bukan hari yang punya transaksi (SPEC 4.13).
+        if row is None or not row.transactions:
             return None
         # Hari tertutup dibandingkan sehari penuh; hari ini sampai jam yang sama.
         return float((row.revenue_until_cutoff if cutoff_today else row.revenue) or 0)

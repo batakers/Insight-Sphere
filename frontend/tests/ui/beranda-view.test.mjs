@@ -593,3 +593,15 @@ test("R6 cash shift pages: a cut-off list is reported, never silently treated as
   const windowed = await collectRecentPages(pager(old), start, since);
   assert.deepEqual([windowed.items.length, windowed.truncated], [400, false]);
 });
+
+test("an hour with more refunds than sales has no bar, and the total still counts it", () => {
+  const beranda = berandaPayload();
+  const [first] = beranda.hourly.buckets;
+  Object.assign(first, { revenue: -20_000, yesterday_revenue: -5_000 });
+
+  const { hourly } = build({ beranda });
+
+  assert.deepEqual([hourly.bars[0].heightPct, hourly.bars[0].yesterdayPct], [0, 0]);
+  assert.equal(hourly.bars[0].revenue, -20_000);
+  assert.equal(hourly.total, hourly.bars.reduce((sum, bar) => sum + bar.revenue, 0));
+});
