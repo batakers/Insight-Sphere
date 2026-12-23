@@ -114,7 +114,7 @@ TEMPLATES = [
         "description": "Detail transaksi POS per item dalam rentang waktu tertentu, termasuk refund.",
         "columns": [
             "type", "transaction_id", "date", "time", "store_nbr", "branch_id", "payment_method",
-            "product_sku", "product_name", "quantity", "unit_price", "discount", "subtotal",
+            "product_sku", "product_name", "quantity", "unit_price", "promo", "discount", "subtotal",
         ],
     },
     {
@@ -279,7 +279,9 @@ class ReportingService:
                 Product.name.label("product_name"),
                 TransactionItem.quantity.label("quantity"),
                 TransactionItem.unit_price_at_time.label("unit_price"),
-                # Diskon barang + bagian diskon transaksi: quantity x unit_price - discount = subtotal.
+                TransactionItem.promo_amount.label("promo"),
+                # Diskon barang + bagian diskon transaksi:
+                # quantity x unit_price - promo - discount = subtotal.
                 (TransactionItem.discount_amount + TransactionItem.transaction_discount_amount).label("discount"),
                 TransactionItem.subtotal.label("subtotal"),
             )
@@ -287,6 +289,8 @@ class ReportingService:
             .join(Product, Product.id == TransactionItem.product_id)
             .filter(Transaction.date >= start, Transaction.date <= end)
         )
+        # Potongan promo sama untuk setiap satuan, jadi pembagiannya selalu bulat.
+        returned_promo = TransactionItem.promo_amount * RefundItem.quantity / TransactionItem.quantity
         returned = (
             self.db.query(
                 literal("refund"),
@@ -300,7 +304,8 @@ class ReportingService:
                 Product.name,
                 -RefundItem.quantity,
                 TransactionItem.unit_price_at_time,
-                RefundItem.amount - RefundItem.quantity * TransactionItem.unit_price_at_time,
+                -returned_promo,
+                RefundItem.amount - RefundItem.quantity * TransactionItem.unit_price_at_time + returned_promo,
                 -RefundItem.amount,
             )
             .join(Transaction, Transaction.id == Refund.transaction_id)
@@ -314,7 +319,7 @@ class ReportingService:
             returned = returned.filter(Refund.store_nbr == store_nbr)
         return pd.DataFrame([*sold.all(), *returned.all()], columns=[
             "type", "transaction_id", "date", "time", "store_nbr", "branch_id", "payment_method",
-            "product_sku", "product_name", "quantity", "unit_price", "discount", "subtotal",
+            "product_sku", "product_name", "quantity", "unit_price", "promo", "discount", "subtotal",
         ])
 
     def _build_prediction_df(

@@ -14,6 +14,7 @@ import { hasRole, ROLE_SETS } from "@/app/domain/constants";
 import { routes } from "@/app/routes";
 import { useProducts } from "@/app/hooks/useProducts";
 import { useServices } from "@/app/hooks/useLayanan";
+import { useActivePromos } from "@/app/hooks/usePromos";
 import { useCart } from "@/app/hooks/useCart";
 import { useCartDiscount } from "@/app/hooks/useCartDiscount";
 import { useCheckout, type CheckoutFailure } from "@/app/hooks/useCheckout";
@@ -35,6 +36,7 @@ import { cn } from "@/app/lib/utils";
 import { getMobileCartBarState } from "@/app/lib/pos-mobile-cart";
 import { findScanMatch, productCardState, searchCatalog } from "@/app/lib/pos-catalog";
 import { serviceProducts } from "@/app/lib/layanan-view";
+import { bestPromo, withPromos } from "@/app/lib/promo-view";
 import { receiptStore } from "@/app/lib/toko-view";
 import {
   applyApproval,
@@ -44,6 +46,7 @@ import {
   classifyApprovalError,
   draftPcts,
   EMPTY_DRAFT,
+  priceDiscount,
   type ApprovalError,
   type DiscountDraft,
 } from "@/app/lib/pos-discount";
@@ -155,6 +158,9 @@ function cartKey(items: { product_id: string; quantity: number }[]): string {
  * di kepala membuka Tutup shift. Kalau status shift gagal dimuat, Bayar tetap
  * bisa ditekan dan server yang memutuskan.
  *
+ * Promo dipotong otomatis dari yang berjalan di cabang ini (SPEC 4.8). Kalau
+ * promonya berubah sebelum dibayar, server menahan penjualan.
+ *
  * Diskon dari kasir butuh username dan PIN atasan (papan "MintaDiskon"). Kode
  * persetujuannya terikat ke isi keranjang; lihat useCartDiscount.
  *
@@ -194,7 +200,10 @@ export function KasirPage() {
   /** Barang dan layanan sekaligus: isi keranjang boleh campur. */
   const everything = useMemo(() => [...products, ...servicesHere], [products, servicesHere]);
   const cart = useCart();
-  const cartDiscount = useCartDiscount(cart.items);
+  const promos = useActivePromos(storeNbr);
+  /** Isi keranjang dengan promo yang berlaku sekarang; promonya tidak ikut disimpan. */
+  const items = useMemo(() => withPromos(cart.items, everything, promos), [cart.items, everything, promos]);
+  const cartDiscount = useCartDiscount(items);
   const checkout = useCheckout(storeNbr);
   const ownBranchName = useBranchName(storeNbr);
   const branchName = shift?.branch_name ?? ownBranchName;
@@ -234,9 +243,14 @@ export function KasirPage() {
     [cart.items],
   );
   const discount = cartDiscount.discount;
-  const summary = discount
-    ? { ...cart.summary, discount: discount.amount, total: discount.total }
-    : cart.summary;
+  const priced = priceDiscount(items, discount?.pcts);
+  const summary = {
+    ...cart.summary,
+    subtotal: priced.subtotal,
+    promo: priced.promo,
+    discount: priced.amount,
+    total: priced.total,
+  };
   const discountNeedsApproval = !canGiveDiscount(role);
   const currentCart = cartKey(cart.items);
   const visibleFailure = failure && failure.cart === currentCart ? failure.view : null;
@@ -271,7 +285,7 @@ export function KasirPage() {
     if (cartDiscount.refresh() !== cartDiscount.state) return;
     // Salin sebelum checkout: processCheckout mengosongkan keranjang setelah berhasil.
     const sale = {
-      items: cart.items,
+      items,
       method: payment.method,
       cashReceived: payment.method === "CASH" ? payment.cashReceived : 0,
     };
@@ -283,6 +297,7 @@ export function KasirPage() {
       cart.clearCart,
       discount,
       sale.method === "CASH" ? sale.cashReceived : null,
+      promos === null ? null : priced.promo,
     );
     if (!result) return;
     if (result.success) {
@@ -309,7 +324,6 @@ export function KasirPage() {
     draft: DiscountDraft,
     approver: { username: string; pin: string },
   ): Promise<ApprovalError | null> => {
-    const { items } = cart;
     const applied = (next: NonNullable<ReturnType<typeof applyOwnDiscount>>) => {
       cartDiscount.apply(next);
       setFailure(null);
@@ -402,7 +416,7 @@ export function KasirPage() {
   };
 
   const panelProps = {
-    cart: { ...cart, summary },
+    cart: { ...cart, items, summary },
     discount: cartDiscount.state,
     discountNeedsApproval,
     onOpenDiscount: () => setDiscountOpen(true),
@@ -450,6 +464,7 @@ export function KasirPage() {
             key={product.id}
             product={product}
             quantityInCart={quantityById.get(product.id) ?? 0}
+            promo={bestPromo(promos, product, product.base_price)}
             onAdd={() => cart.addItem(product)}
             onRemove={() => cart.removeItem(product.id)}
             onQuantity={(quantity) => cart.setQuantity(product.id, quantity)}
@@ -634,7 +649,7 @@ export function KasirPage() {
 
       {discountOpen && (
         <DiscountDialog
-          items={cart.items}
+          items={items}
           initialDraft={
             cartDiscount.state.status === "applied"
               ? cartDiscount.state.discount.draft

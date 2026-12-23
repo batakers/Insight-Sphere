@@ -9,7 +9,7 @@ import { formatRupiah } from "@/app/lib/format";
 import { KASIR } from "@/app/lib/kasir-ui";
 import { canRestoreHeld, productCardState } from "@/app/lib/pos-catalog";
 import { shortTransactionCode } from "@/app/lib/pos-completed-sale";
-import type { DiscountState } from "@/app/lib/pos-discount";
+import { linePromo, type DiscountState } from "@/app/lib/pos-discount";
 import type { PendingNotice } from "@/app/lib/pos-pending-checkout";
 import {
   cashChange,
@@ -96,7 +96,8 @@ const METHOD_LABEL = { CASH: "kasir.pay.cash", QRIS: "kasir.pay.qris" } as const
  *
  * Total di sini dihitung dari harga produk terbaru dikurangi diskon yang
  * disetujui; server menghitung ulang dari tabel produk, dan layar sukses
- * memakai total server. Promo menunggu Tahap 4, jadi barisnya belum tampil.
+ * memakai total server. Barang promo tampil dengan harga promonya, dan jumlah
+ * potongannya di baris Promo.
  */
 export function CartPanel({
   cart,
@@ -230,12 +231,15 @@ export function CartPanel({
             return (
               <li key={item.product_id} className={KASIR.order.line}>
                 <span className={KASIR.order.lineName}>{item.name}</span>
-                <span className={KASIR.order.lineTotal}>{formatRupiah(item.price * item.quantity)}</span>
+                <span className={KASIR.order.lineTotal}>
+                  {item.promo && <s className={KASIR.order.lineBefore}>{formatRupiah(item.price * item.quantity)}</s>}
+                  {formatRupiah(item.price * item.quantity - linePromo(item))}
+                </span>
                 <span className={KASIR.order.lineMeta}>
                   {t("kasir.order.line", {
                     qty: item.quantity,
                     unit: item.unit,
-                    price: formatRupiah(item.price),
+                    price: formatRupiah(item.price - (item.promo?.unit ?? 0)),
                   })}
                   {discount && lineDiscount !== undefined && (
                     <span className={KASIR.order.lineDiscount}>
@@ -300,10 +304,16 @@ export function CartPanel({
             {t(`kasir.discount.dropped.${discountState.reason}`)}
           </p>
         )}
-        {discount && (
+        {(discount || summary.promo > 0) && (
           <div className={KASIR.order.sumRow}>
             <span>{t("kasir.discount.subtotal")}</span>
-            <span className={KASIR.order.sumValue}>{formatRupiah(discount.subtotal)}</span>
+            <span className={KASIR.order.sumValue}>{formatRupiah(summary.subtotal)}</span>
+          </div>
+        )}
+        {summary.promo > 0 && (
+          <div className={KASIR.order.sumRow}>
+            <span>{t("kasir.promo.label")}</span>
+            <span className={KASIR.order.sumValue}>{formatRupiah(-summary.promo)}</span>
           </div>
         )}
         <div className={KASIR.order.sumRow}>

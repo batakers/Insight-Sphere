@@ -21,6 +21,7 @@ export function receiptHtml(
       title: t("pos.receipt.title"),
       number: t("pos.receipt.number"),
       subtotal: t("kasir.discount.subtotal"),
+      promo: t("kasir.promo.label"),
       discount: t("kasir.discount.label"),
       total: t("pos.cart.total"),
       cash: t("pos.receipt.cash"),

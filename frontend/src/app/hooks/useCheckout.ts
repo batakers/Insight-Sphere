@@ -117,6 +117,7 @@ export function useCheckout(storeNbr: number | null) {
     Promise.all([
       queryClient.invalidateQueries({ queryKey: ["pos", "products"] }),
       queryClient.invalidateQueries({ queryKey: ["services"] }),
+      queryClient.invalidateQueries({ queryKey: ["promos"] }),
     ]);
 
   /**
@@ -129,6 +130,8 @@ export function useCheckout(storeNbr: number | null) {
     discount: AppliedDiscount | null = null,
     /** Uang tunai dari pelanggan; null untuk QRIS. */
     cashReceived: number | null = null,
+    /** Potongan promo di layar; null kalau daftar promonya belum dimuat. */
+    promoAmount: number | null = null,
   ): Promise<CheckoutResult | undefined> => {
     if (items.length === 0) return undefined;
     if (!user || storeNbr == null) {
@@ -142,6 +145,7 @@ export function useCheckout(storeNbr: number | null) {
     }
 
     setIsSubmitting(true);
+    const reductions = (discount?.amount ?? 0) + (promoAmount ?? 0);
     // Selama hasil sebelumnya belum pasti, id lama dikirim lagi (pesanan sama atau tidak).
     const fingerprint = saleFingerprint(items, paymentMethod, discount?.pcts);
     const attempt = checkoutAttempt(pending, fingerprint, () => crypto.randomUUID());
@@ -156,6 +160,7 @@ export function useCheckout(storeNbr: number | null) {
         store_nbr: storeNbr,
         payment_method: paymentMethod,
         ...(cashReceived == null ? {} : { cash_received: cashReceived }),
+        ...(promoAmount == null ? {} : { promo_amount: promoAmount }),
         cashier_id: user.id,
         client_txn_id: attempt.clientTxnId,
         items: items.map((i) => ({
@@ -175,7 +180,7 @@ export function useCheckout(storeNbr: number | null) {
         if (!shouldUseDemoCheckoutFallback(error, isDemoDataEnabled())) throw error;
         result = {
           id: attempt.clientTxnId,
-          total_amount: cartSubtotal(items) - (discount?.amount ?? 0),
+          total_amount: cartSubtotal(items) - reductions,
           _mock: true,
         };
       }
@@ -183,11 +188,11 @@ export function useCheckout(storeNbr: number | null) {
       // 3. Handle Success (layar sukses bayar menampilkan hasilnya)
       savePending(nextPending(pending, attempt, "success"));
       setLastTransaction(result);
-      if (!result._mock && hasTotalDrift(result.total_amount, items, discount?.amount)) {
+      if (!result._mock && hasTotalDrift(result.total_amount, items, reductions)) {
         toast.warning(t("pos.checkout.total_changed.title"), {
           description: t("pos.checkout.total_changed.desc", {
             recorded: formatRupiah(result.total_amount),
-            cart: formatRupiah(cartSubtotal(items) - (discount?.amount ?? 0)),
+            cart: formatRupiah(cartSubtotal(items) - reductions),
           }),
         });
       }

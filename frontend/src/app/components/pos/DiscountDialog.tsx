@@ -11,6 +11,7 @@ import {
   draftPcts,
   nextPctInput,
   parseDiscountPct,
+  linePromo,
   priceDiscount,
   QUICK_PCTS,
   type ApprovalError,
@@ -105,7 +106,7 @@ export function DiscountDialog({
   };
 
   const orderText = t("kasir.discount.order_total", {
-    amount: formatRupiah(items.reduce((sum, item) => sum + item.price * item.quantity, 0)),
+    amount: formatRupiah(items.reduce((sum, item) => sum + item.price * item.quantity - linePromo(item), 0)),
   });
 
   return (
@@ -217,7 +218,7 @@ export function DiscountDialog({
                       <div className="min-w-0">
                         <p className={KASIR.order.lineName}>{item.name}</p>
                         <p className={KASIR.order.lineMeta}>
-                          {formatRupiah(item.price * item.quantity)}
+                          {formatRupiah(item.price * item.quantity - linePromo(item))}
                           {amount > 0 && ` · ${formatRupiah(-amount)}`}
                         </p>
                       </div>
@@ -244,7 +245,7 @@ export function DiscountDialog({
             <div className={KASIR.success.box} aria-live="polite">
               <div className={KASIR.success.row}>
                 <span className={KASIR.success.rowLabel}>{t("kasir.discount.before")}</span>
-                <span className={KASIR.success.rowValue}>{price ? formatRupiah(price.subtotal) : "—"}</span>
+                <span className={KASIR.success.rowValue}>{price ? formatRupiah(price.subtotal - price.promo) : "—"}</span>
               </div>
               <div className={KASIR.success.row}>
                 <span className={KASIR.success.rowLabel}>{t("kasir.discount.amount")}</span>

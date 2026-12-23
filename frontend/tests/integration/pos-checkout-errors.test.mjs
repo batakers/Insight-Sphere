@@ -203,7 +203,7 @@ test("useCheckout surfaces API errors and refreshes POS products", () => {
   // shouldReuseClientTxnId dipakai classifyCheckoutFailure.
   assert.match(hook, /useState<\{ key: string \| null; pending: PendingCheckout \| null \}>/);
   assert.match(hook, /classifyCheckoutFailure\(error\)/);
-  assert.match(hook, /hasTotalDrift\(result\.total_amount, items, discount\?\.amount\)/);
+  assert.match(hook, /hasTotalDrift\(result\.total_amount, items, reductions\)/);
 });
 
 test("the POS cart is kept in sync with refreshed products", () => {

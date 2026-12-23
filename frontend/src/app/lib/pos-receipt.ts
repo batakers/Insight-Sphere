@@ -15,8 +15,9 @@ export interface ReceiptLabels {
   title: string;
   /** Awalan nomor transaksi ("No."). */
   number: string;
-  /** Jumlah sebelum diskon pesanan. */
+  /** Jumlah sebelum promo dan diskon pesanan. */
   subtotal: string;
+  promo: string;
   /** Diikuti persennya: "Diskon 10%". */
   discount: string;
   total: string;
@@ -119,19 +120,21 @@ function discountRow(
   return summaryRow(`${labels.discount} ${percent}%`, formatMoney(-amount, { noPrefix: true }));
 }
 
-/** Subtotal dan diskon pesanan. Diskon per barang sudah tercetak di bawah barangnya. */
-function orderDiscountRows(
+/** Subtotal, promo, dan diskon pesanan. Diskon per barang sudah tercetak di bawah barangnya. */
+function reductionRows(
   sale: ReceiptSale,
   labels: ReceiptLabels,
   locale: ReceiptLocale,
   formatMoney: MoneyFormatter,
 ): string {
-  if (!sale.discount || sale.discount.orderAmount <= 0) return "";
-  const { orderPct, orderAmount } = sale.discount;
+  const { orderPct = 0, orderAmount = 0 } = sale.discount ?? {};
+  const promo = sale.promo ?? 0;
+  if (orderAmount <= 0 && promo <= 0) return "";
   return (
     `<div class="divider"></div>` +
-    summaryRow(labels.subtotal, formatMoney(sale.total + orderAmount, { noPrefix: true })) +
-    discountRow(orderPct, orderAmount, labels, locale, formatMoney)
+    summaryRow(labels.subtotal, formatMoney(sale.total + promo + orderAmount, { noPrefix: true })) +
+    (promo > 0 ? summaryRow(labels.promo, formatMoney(-promo, { noPrefix: true })) : "") +
+    (orderAmount > 0 ? discountRow(orderPct, orderAmount, labels, locale, formatMoney) : "")
   );
 }
 
@@ -209,7 +212,7 @@ ${centerLine(store.branchName)}
 <p class="center">${escapeHtml(labels.number)} ${escapeHtml(transactionNumber(sale.transactionId))}</p>
 <div class="divider"></div>
 <div class="items">${itemRows}</div>
-${orderDiscountRows(sale, labels, locale, formatMoney)}
+${reductionRows(sale, labels, locale, formatMoney)}
 ${summaryRow(labels.total, formatMoney(sale.total), " total")}
 ${paymentRows(sale, labels, formatMoney)}
 <div class="footer"><div class="divider"></div><p>${escapeHtml(store.thanks || labels.thanks)}</p>${madeWithRitma(labels)}</div>

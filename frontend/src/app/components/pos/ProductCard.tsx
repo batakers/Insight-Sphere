@@ -1,7 +1,7 @@
 "use client";
 
 import { Minus, Package, Plus } from "lucide-react";
-import type { Product } from "@/app/types/pos";
+import type { CartPromo, Product } from "@/app/types/pos";
 import { useTranslation } from "@/app/i18n";
 import { formatNumber, formatRupiah } from "@/app/lib/format";
 import { KASIR } from "@/app/lib/kasir-ui";
@@ -14,6 +14,8 @@ interface ProductCardProps {
   product: Product;
   /** Jumlah barang ini di pesanan. */
   quantityInCart: number;
+  /** Promo yang berlaku untuk harga biasanya. */
+  promo: CartPromo | null;
   onAdd: () => void;
   onRemove: () => void;
   /** Jumlah yang diketik, untuk layanan. */
@@ -29,11 +31,18 @@ interface ProductCardProps {
  * Layanan tidak punya foto dan stok: kartunya memuat satuan dan harga
  * bertingkat, dan jumlahnya bisa diketik.
  */
-export function ProductCard({ product, quantityInCart, onAdd, onRemove, onQuantity }: ProductCardProps) {
+export function ProductCard({ product, quantityInCart, promo, onAdd, onRemove, onQuantity }: ProductCardProps) {
   const { t } = useTranslation();
   const state = productCardState(product, quantityInCart);
   const soldOut = state.status === "out_of_stock";
   const name = product.name;
+  const promoText = promo ? t("kasir.promo.tag", { amount: formatRupiah(-promo.unit) }) : null;
+  const price = (
+    <>
+      {formatRupiah(product.base_price - (promo?.unit ?? 0))}
+      {promo && <s className={KASIR.card.priceBefore}>{formatRupiah(product.base_price)}</s>}
+    </>
+  );
 
   return (
     <article className={cn(KASIR.card.base, state.inCart ? KASIR.card.ringSelected : KASIR.card.ring)}>
@@ -52,6 +61,7 @@ export function ProductCard({ product, quantityInCart, onAdd, onRemove, onQuanti
               {t("kasir.product.low_stock", { count: product.current_stock })}
             </span>
           ) : null}
+          {promoText && <span className={cn(KASIR.card.tag, KASIR.card.tagPromo)}>{promoText}</span>}
         </div>
       )}
 
@@ -67,11 +77,11 @@ export function ProductCard({ product, quantityInCart, onAdd, onRemove, onQuanti
         ))}
       </p>
 
+      {product.is_service && promoText && <span className={KASIR.card.promoPill}>{promoText}</span>}
+
       {state.inCart ? (
         <>
-          <p className={cn(KASIR.card.price, "mt-auto", soldOut && KASIR.card.priceMuted)}>
-            {formatRupiah(product.base_price)}
-          </p>
+          <p className={cn(KASIR.card.price, "mt-auto", soldOut && KASIR.card.priceMuted)}>{price}</p>
           <div className={KASIR.card.stepper}>
             <button
               type="button"
@@ -102,9 +112,7 @@ export function ProductCard({ product, quantityInCart, onAdd, onRemove, onQuanti
         </>
       ) : (
         <div className={KASIR.card.footer}>
-          <span className={cn(KASIR.card.price, soldOut && KASIR.card.priceMuted)}>
-            {formatRupiah(product.base_price)}
-          </span>
+          <span className={cn(KASIR.card.price, soldOut && KASIR.card.priceMuted)}>{price}</span>
           <button
             type="button"
             onClick={onAdd}

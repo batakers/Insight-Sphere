@@ -30,6 +30,7 @@ const sale = (id, time, method, total, extra = {}) => ({
   subtotal_amount: total,
   discount_pct: 0,
   discount_amount: 0,
+  promo_amount: 0,
   total_amount: total,
   discount_approved_by: null,
   discount_approved_by_name: null,
@@ -89,16 +90,17 @@ const detail = {
   subtotal_amount: 101_000,
   discount_pct: 5,
   discount_amount: 5_750,
+  promo_amount: 0,
   cash_received: 100_000,
   change_amount: 4_750,
   items: [
     {
       product_id: "p-pulpen", product_name: "Pulpen", sku: "PLP", quantity: 2, unit_price_at_time: 2_500,
-      discount_pct: 15, discount_amount: 750, transaction_discount_amount: 250, subtotal: 4_000,
+      discount_pct: 15, discount_amount: 750, promo_amount: 0, transaction_discount_amount: 250, subtotal: 4_000,
     },
     {
       product_id: "p-kertas", product_name: "Kertas A4", sku: "KRT", quantity: 2, unit_price_at_time: 48_000,
-      discount_pct: 0, discount_amount: 0, transaction_discount_amount: 4_750, subtotal: 91_250,
+      discount_pct: 0, discount_amount: 0, promo_amount: 0, transaction_discount_amount: 4_750, subtotal: 91_250,
     },
   ],
 };

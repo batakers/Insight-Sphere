@@ -38,7 +38,9 @@ export interface RiwayatRow {
   method: RiwayatMethod;
   /** The method as stored, shown when it is neither Tunai nor QRIS. */
   methodName: string;
+  /** Before promo and discount. */
   subtotal: number;
+  promo: number;
   /** Percent of the order discount; 0 when only items were discounted. */
   discountPct: number;
   /** Every discount: per item and on the order. */
@@ -81,6 +83,7 @@ export function buildTransactionRows(items: readonly TransactionHistoryItem[]): 
       method: methodOf(item.payment_method),
       methodName: item.payment_method.trim(),
       subtotal: rupiah(item.subtotal_amount),
+      promo: rupiah(item.promo_amount),
       discountPct: item.discount_pct,
       discount: rupiah(item.discount_amount),
       total: rupiah(item.total_amount),
@@ -101,7 +104,7 @@ export interface DetailLine {
   name: string;
   quantity: number;
   price: number;
-  /** Quantity × price before any discount, so the lines add up to "Subtotal". */
+  /** Quantity × price before promo and discount, so the lines add up to "Subtotal". */
   amount: number;
   /** Discount on this item only; the order discount is in the sums. */
   discount: { pct: number; amount: number } | null;
@@ -115,7 +118,9 @@ export function detailLines(detail: Pick<TransactionDetail, "items">): DetailLin
       name: item.product_name,
       quantity: item.quantity,
       price: rupiah(item.unit_price_at_time),
-      amount: rupiah(item.subtotal + item.discount_amount + item.transaction_discount_amount),
+      amount: rupiah(
+        item.subtotal + item.promo_amount + item.discount_amount + item.transaction_discount_amount,
+      ),
       discount: item.discount_amount > 0 ? { pct: item.discount_pct, amount: rupiah(item.discount_amount) } : null,
     }))
     .sort((a, b) => COLLATOR.compare(a.name, b.name));

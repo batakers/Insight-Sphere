@@ -7,9 +7,9 @@
  * atau harga yang berubah membuang kodenya, dan mengembalikan isi keranjang
  * tidak menghidupkannya lagi. Kode dan PIN hanya ada di memori.
  *
- * Hitungannya sama dengan `backend/domains/sales/pricing.py`: diskon per
- * barang dulu, lalu diskon pesanan dari sisanya, masing-masing dibulatkan ke
- * rupiah terdekat (setengah ke atas).
+ * Hitungannya sama dengan `backend/domains/sales/pricing.py`: promo dulu
+ * (`item.promo`, dari lib/promo-view.ts), lalu diskon per barang, lalu diskon
+ * pesanan dari sisanya, masing-masing dibulatkan ke rupiah terdekat (setengah ke atas).
  *
  * Fungsi murni tanpa import nilai, supaya bisa dites langsung dengan node:test.
  */
@@ -36,8 +36,10 @@ export interface DiscountPcts {
 }
 
 export interface PricedDiscount {
-  /** Sebelum diskon. */
+  /** Sebelum promo dan diskon. */
   subtotal: number;
+  /** Semua potongan promo. */
+  promo: number;
   /** Nilai diskon per barang; barang tanpa diskon tidak ada di sini. */
   itemAmounts: Record<string, number>;
   /** Semua diskon: per barang dan pesanan. */
@@ -114,19 +116,28 @@ function percentOf(amount: number, pct: number): number {
   return Math.round((amount * Math.round(pct * 100)) / 10_000);
 }
 
-export function priceDiscount(items: readonly CartItem[], pcts: DiscountPcts): PricedDiscount {
+/** Potongan promo seluruh baris. */
+export function linePromo(item: Pick<CartItem, "quantity" | "promo">): number {
+  return (item.promo?.unit ?? 0) * item.quantity;
+}
+
+const NO_DISCOUNT: DiscountPcts = { orderPct: 0, itemPcts: {} };
+
+export function priceDiscount(items: readonly CartItem[], pcts: DiscountPcts = NO_DISCOUNT): PricedDiscount {
   let subtotal = 0;
+  let promo = 0;
   let itemTotal = 0;
   const itemAmounts: Record<string, number> = {};
   for (const item of items) {
     const gross = Math.round(item.price * item.quantity);
     subtotal += gross;
-    const amount = percentOf(gross, pcts.itemPcts[item.product_id] ?? 0);
+    promo += linePromo(item);
+    const amount = percentOf(gross - linePromo(item), pcts.itemPcts[item.product_id] ?? 0);
     if (amount > 0) itemAmounts[item.product_id] = amount;
     itemTotal += amount;
   }
-  const amount = itemTotal + percentOf(subtotal - itemTotal, pcts.orderPct);
-  return { subtotal, itemAmounts, amount, total: subtotal - amount };
+  const amount = itemTotal + percentOf(subtotal - promo - itemTotal, pcts.orderPct);
+  return { subtotal, promo, itemAmounts, amount, total: subtotal - promo - amount };
 }
 
 /* -------------------------------------------------------------------------
@@ -135,7 +146,7 @@ export function priceDiscount(items: readonly CartItem[], pcts: DiscountPcts): P
 
 function discountCartKey(items: readonly CartItem[]): string {
   return items
-    .map((item) => `${item.product_id}:${item.quantity}:${item.price}`)
+    .map((item) => `${item.product_id}:${item.quantity}:${item.price}:${item.promo?.unit ?? 0}`)
     .sort()
     .join("|");
 }

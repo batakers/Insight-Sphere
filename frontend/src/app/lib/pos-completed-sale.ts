@@ -20,7 +20,7 @@ export interface CompletedSaleLine {
   name: string;
   quantity: number;
   price: number;
-  /** Jumlah × harga, sebelum diskon. */
+  /** Jumlah × harga, sebelum promo dan diskon. */
   lineTotal: number;
   /** Diskon barang ini yang dicatat server, kalau ada. */
   discount?: { pct: number; amount: number };
@@ -42,6 +42,8 @@ export interface CompletedSale {
   total: number;
   method: PaymentMethod;
   lines: CompletedSaleLine[];
+  /** Semua potongan promo yang dicatat server; kosong berarti tanpa promo. */
+  promo?: number;
   /** null kalau penjualan ini tanpa diskon. */
   discount: CompletedSaleDiscount | null;
   /** Tunai diterima dan kembalian terhadap total tercatat; null untuk non-tunai. */
@@ -97,7 +99,7 @@ function recordedLines(
       name: names.get(item.product_id) ?? item.product_id,
       quantity: item.quantity,
       price: item.unit_price_at_time,
-      lineTotal: item.subtotal + amount + (item.transaction_discount_amount ?? 0),
+      lineTotal: item.subtotal + (item.promo_amount ?? 0) + amount + (item.transaction_discount_amount ?? 0),
       ...(amount > 0 ? { discount: { pct: item.discount_pct ?? 0, amount } } : {}),
     };
   });
@@ -105,7 +107,16 @@ function recordedLines(
 
 type RecordedTransaction = Pick<
   TransactionResponse,
-  "id" | "total_amount" | "cash_received" | "items" | "date" | "time" | "discount_pct" | "discount_amount" | "discount_approved_by_name"
+  | "id"
+  | "total_amount"
+  | "cash_received"
+  | "items"
+  | "date"
+  | "time"
+  | "promo_amount"
+  | "discount_pct"
+  | "discount_amount"
+  | "discount_approved_by_name"
 >;
 
 function recordedDiscount(transaction: RecordedTransaction): CompletedSaleDiscount | null {
@@ -132,6 +143,7 @@ export function buildCompletedSale(
     total,
     method: sale.method,
     lines: recorded && recorded.length > 0 ? linesFromServer(sale.items, recorded) : linesFromCart(sale.items),
+    promo: transaction.promo_amount ?? 0,
     discount: recordedDiscount(transaction),
     cash: sale.method === "CASH" ? { received, change: received - total } : null,
     recordedAt: transaction.date && transaction.time ? { date: transaction.date, time: transaction.time } : null,
@@ -146,6 +158,7 @@ export function completedSaleFromDetail(detail: TransactionDetail): ReceiptSale 
     total: detail.total_amount,
     method: detail.payment_method,
     lines: recordedLines(detail.items, names).sort((a, b) => a.name.localeCompare(b.name, "id")),
+    promo: detail.promo_amount,
     discount: recordedDiscount(detail),
     cash:
       detail.cash_received == null

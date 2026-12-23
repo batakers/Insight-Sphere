@@ -106,6 +106,12 @@ class TransactionCreate(BaseModel):
         max_length=128,
         description="Kode dari POST /transactions/discount-approvals. Wajib kalau kasir mengirim diskon.",
     )
+    promo_amount: Optional[float] = Field(
+        default=None,
+        ge=0,
+        allow_inf_nan=False,
+        description="Potongan promo yang dilihat kasir; beda dengan hitungan server berarti 409 `PROMO_BERUBAH`.",
+    )
     items: List[TransactionItemCreate] = Field(..., min_length=1)
 
     model_config = ConfigDict(
@@ -134,10 +140,11 @@ class TransactionResponse(BaseModel):
     branch_id: Optional[UUID] = None  # stores.id lama; NULL untuk cabang tanpa baris stores (dihapus di PR 2d)
     date: date
     time: time
-    subtotal_amount: float = Field(description="Sebelum diskon.")
+    subtotal_amount: float = Field(description="Sebelum promo dan diskon.")
+    promo_amount: float = Field(description="Semua potongan promo.")
     discount_pct: float = Field(description="Persen diskon transaksi.")
     discount_amount: float = Field(description="Semua diskon: per barang + transaksi.")
-    total_amount: float = Field(description="Yang dibayar: subtotal_amount - discount_amount.")
+    total_amount: float = Field(description="Yang dibayar: subtotal_amount - promo_amount - discount_amount.")
     discount_approved_by: UUID | None = None
     discount_approved_by_name: str | None = None
     payment_method: str
@@ -154,10 +161,11 @@ class TransactionItemResponse(BaseModel):
     product_id: UUID
     quantity: int
     unit_price_at_time: float
+    promo_amount: float = Field(description="Potongan promo baris ini.")
     discount_pct: float = Field(description="Persen diskon barang ini.")
     discount_amount: float = Field(description="Nilai diskon barang ini.")
     transaction_discount_amount: float = Field(description="Bagian baris ini dari diskon transaksi.")
-    subtotal: float = Field(description="Yang dibayar untuk baris ini, setelah kedua diskon.")
+    subtotal: float = Field(description="Yang dibayar untuk baris ini, setelah promo dan kedua diskon.")
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -327,6 +335,7 @@ class DiscountApprovalResponse(BaseModel):
     expires_in_seconds: int
     approved_by: DiscountApprover
     subtotal_amount: float
+    promo_amount: float
     discount_pct: float
     discount_amount: float
     total_amount: float

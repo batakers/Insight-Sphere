@@ -64,6 +64,8 @@ test("R2 reads the role rules of routes.tsx unchanged", () => {
       cash_management: "operational",
       product_import: "inventoryAccess",
       services: "inventoryAccess",
+      // T4-05: hanya admin dan pemilik yang membuat promo.
+      promo: "adminOwner",
       stock_count: "inventoryAccess",
       stock_movement: "inventoryAccess",
       user_management: "adminOnly",
@@ -86,7 +88,7 @@ test("R2 menu groups follow SPEC 4.11 and cover every route except the AI pages 
     navMenu.NAV_MENU_GROUPS.map((group) => [group.id, group.items.map((item) => item.routeId)]),
     [
       ["home", ["dashboard"]],
-      ["sales", ["kasir", "transactions", "cash_management"]],
+      ["sales", ["kasir", "transactions", "cash_management", "promo"]],
       ["stock", ["inventory", "stock_movement"]],
       ["reports", ["reports"]],
       ["settings", ["user_management", "branches", "settings"]],
@@ -107,7 +109,7 @@ test("R2 menu groups follow SPEC 4.11 and cover every route except the AI pages 
 test("R2 owner sees every menu page except Pengguna", () => {
   assert.deepEqual(ids(navMenu.buildNavMenu(routes, ROLE_CODES.owner)), [
     ["home", ["dashboard"]],
-    ["sales", ["kasir", "transactions", "cash_management"]],
+    ["sales", ["kasir", "transactions", "cash_management", "promo"]],
     ["stock", ["inventory", "stock_movement"]],
     ["reports", ["reports"]],
     ["settings", ["branches", "settings"]],
@@ -117,7 +119,7 @@ test("R2 owner sees every menu page except Pengguna", () => {
 test("R2 admin sees every menu page, including Pengguna", () => {
   assert.deepEqual(ids(navMenu.buildNavMenu(routes, ROLE_CODES.admin)), [
     ["home", ["dashboard"]],
-    ["sales", ["kasir", "transactions", "cash_management"]],
+    ["sales", ["kasir", "transactions", "cash_management", "promo"]],
     ["stock", ["inventory", "stock_movement"]],
     ["reports", ["reports"]],
     ["settings", ["user_management", "branches", "settings"]],
@@ -175,8 +177,8 @@ test("R2 menu links only to routes that exist in app/", () => {
   assert.equal(navMenu.NAV_PROFILE.path, "/profil");
 });
 
-test("R2 hides Antrian and Promo until the stages that build them", () => {
-  const hidden = /antrian|queue|promo/i;
+test("R2 hides Antrian until the stage that builds it", () => {
+  const hidden = /antrian|queue/i;
   for (const role of Object.values(ROLE_CODES)) {
     for (const group of navMenu.buildNavMenu(routes, role)) {
       for (const item of group.items) {
@@ -185,7 +187,7 @@ test("R2 hides Antrian and Promo until the stages that build them", () => {
     }
   }
   for (const file of ["src/app/components/Sidebar.tsx", "src/app/components/MobileMenu.tsx", "src/app/lib/nav-menu.ts"]) {
-    assert.doesNotMatch(read(file), /href=["'{`]*\/(?:antrian|promo)\b/, file);
+    assert.doesNotMatch(read(file), /href=["'{`]*\/antrian\b/, file);
   }
 });
 

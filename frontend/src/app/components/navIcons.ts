@@ -1,5 +1,6 @@
 import {
   ArrowLeftRight,
+  BadgePercent,
   Banknote,
   ChartColumn,
   LayoutDashboard,
@@ -22,6 +23,7 @@ export const NAV_ICONS: Record<string, LucideIcon> = {
   kasir: ShoppingCart,
   transactions: Receipt,
   cash_management: Banknote,
+  promo: BadgePercent,
   inventory: Package,
   stock_movement: ArrowLeftRight,
   reports: ChartColumn,

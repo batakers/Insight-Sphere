@@ -11,12 +11,12 @@ from typing import Iterable, Optional
 from uuid import UUID, uuid4
 
 from core import clock
-from core.clock import now_wib
+from core.clock import WIB, now_wib
 from domains.sales.models import Transaction
 from domains.sales import discounts
 from domains.sales import repository as sales_repo
 from domains.sales.ledger import revenue
-from domains.sales.pricing import PricedItem, price_sale, tier_price
+from domains.sales.pricing import PricedItem, best_promo, price_sale, tier_price
 from domains.identity.constants import ADMIN_OWNER_ROLES
 from domains.identity.models import User
 from domains.sales.exceptions import (
@@ -31,6 +31,7 @@ from domains.sales.exceptions import (
     InsufficientStockError,
     PaymentMethodUnknownError,
     ProductUnavailableError,
+    PromoChangedError,
     ShiftBranchMismatchError,
     ShiftRequiredError,
     StockVersionConflictError,
@@ -53,6 +54,7 @@ from domains.branches import repository as branch_repo
 from domains.finance import repository as finance_repo
 from domains.finance.service import note_money_moved
 from domains.inventory import repository as inv_repo
+from domains.promos import service as promos_service
 from domains.services import repository as services_repo
 from domains.dataset.models import Store
 
@@ -157,17 +159,21 @@ def resolve_branch(db: Session, transaction_data: TransactionCreate) -> Transact
     return transaction_data.model_copy(update={"store_nbr": store_nbr, "branch_id": legacy_store_id})
 
 
-def price_items(db: Session, items: Iterable[DiscountedItem], store_nbr: int) -> list[PricedItem]:
+def price_items(
+    db: Session, items: Iterable[DiscountedItem], store_nbr: int, at: Optional[datetime] = None
+) -> list[PricedItem]:
     """
     Tetapkan harga tiap item dari database. `unit_price_at_time` kiriman client
     diabaikan, jadi harga tidak bisa dimanipulasi dari kasir. Harga layanan ikut
-    jumlahnya, dan layanan yang mati di cabang ini tidak bisa dijual (SPEC 4.8).
+    jumlahnya, dan layanan yang mati di cabang ini tidak bisa dijual (SPEC 4.8). Promo
+    diambil dari yang berjalan di cabang ini pada `at` (jam penjualan, default sekarang).
     """
     items = list(items)
     products = inv_repo.get_active_products_by_ids(db, [item.product_id for item in items])
     service_ids = [product_id for product_id, product in products.items() if product.is_service]
     tiers = services_repo.list_tiers(db, service_ids) if service_ids else {}
     off_branches = services_repo.list_off_branches(db, service_ids) if service_ids else {}
+    promos = promos_service.running_rules(db, store_nbr, at or now_wib())
     priced = []
     for item in items:
         product = products.get(item.product_id)
@@ -176,18 +182,22 @@ def price_items(db: Session, items: Iterable[DiscountedItem], store_nbr: int) ->
                 f"Product {item.product_id} is not available for sale.",
                 product_id=str(item.product_id),
             )
+        unit_price = tier_price(
+            product.pos_price,
+            ((tier.min_quantity, tier.price) for tier in tiers.get(item.product_id, ())),
+            item.quantity,
+        )
+        promo_id, promo_unit = best_promo(promos, product.id, product.category, unit_price)
         priced.append(
             PricedItem(
                 product_id=item.product_id,
                 quantity=item.quantity,
-                unit_price=tier_price(
-                    product.pos_price,
-                    ((tier.min_quantity, tier.price) for tier in tiers.get(item.product_id, ())),
-                    item.quantity,
-                ),
+                unit_price=unit_price,
                 discount_pct=item.discount_pct,
                 unit_cost=product.cost_price or None,
                 is_service=product.is_service,
+                promo_id=promo_id,
+                promo_unit=promo_unit,
             )
         )
     return priced
@@ -327,8 +337,11 @@ def _create_authorized_transaction(db: Session, transaction_data: TransactionCre
         transaction_data = transaction_data.model_copy(update={"cash_session_id": shift.id})
         note_money_moved(shift)
 
-        priced = price_items(db, transaction_data.items, transaction_data.store_nbr)
+        sold_at = datetime.combine(transaction_data.date, transaction_data.time, WIB)
+        priced = price_items(db, transaction_data.items, transaction_data.store_nbr, sold_at)
         sale = price_sale(priced, transaction_data.discount_pct)
+        if transaction_data.promo_amount is not None and transaction_data.promo_amount != sale.promo_amount:
+            raise PromoChangedError("A promo changed since the cart was priced.", promo_amount=sale.promo_amount)
         check_cash_received(transaction_data.cash_received, sale.total_amount)
         grant = discounts.authorize_discount(db, transaction_data, sale, actor.user)
 
@@ -409,6 +422,7 @@ def request_discount_approval(
         "expires_in_seconds": discounts.APPROVAL_SECONDS,
         "approved_by": {"id": approver.id, "name": approver.full_name or approver.username, "role": approver.role},
         "subtotal_amount": sale.subtotal_amount,
+        "promo_amount": sale.promo_amount,
         "discount_pct": sale.discount_pct,
         "discount_amount": sale.discount_amount,
         "total_amount": sale.total_amount,

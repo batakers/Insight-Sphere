@@ -116,6 +116,10 @@ const card = {
   tag: "absolute top-2 left-2 rounded-full px-2 py-0.5 text-micro whitespace-nowrap",
   tagWarning: "bg-warning-bg text-warning-text",
   tagNeutral: "bg-bg-panel text-text-strong",
+  /** Di pojok kanan foto, supaya tidak menutup "Sisa 3"; layanan tanpa foto memakainya di atas harga. */
+  tagPromo: "right-2 left-auto bg-brand-lime text-on-lime",
+  promoPill: "mt-auto self-start rounded-full bg-brand-lime px-2 py-0.5 text-micro text-on-lime tabular-nums",
+  priceBefore: "ml-1.5 text-small font-normal text-text-secondary",
   name: "line-clamp-2 text-body leading-snug font-medium",
   nameMuted: "text-text-secondary",
   stock: "text-small text-text-secondary tabular-nums",
@@ -196,6 +200,8 @@ const order = {
   /** "Stok tinggal N, ditahan M" setelah pesanan ditahan dipulihkan. */
   lineNote: "block text-caption text-warning-text",
   lineTotal: "text-body font-medium tabular-nums text-right",
+  /** Harga sebelum promo, dicoret di depan harga promonya. */
+  lineBefore: "mr-1.5 font-normal text-text-secondary",
   /** − qty + di baris pesanan. */
   lineStepper: "flex items-center gap-1 justify-self-end",
   lineDelete:

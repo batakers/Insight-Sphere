@@ -36,6 +36,13 @@ export interface PriceTier {
   price: number;
 }
 
+export interface CartPromo {
+  id: string;
+  name: string;
+  /** Potongan per satuan, dalam rupiah. */
+  unit: number;
+}
+
 /**
  * Item yang sedang ada di dalam Keranjang Belanja.
  */
@@ -50,6 +57,8 @@ export interface CartItem {
   version_at_add: number;
   is_service?: boolean;   // Flag service item
   tiers?: PriceTier[];    // Dari Product; `price` mengikuti jumlahnya
+  /** Promo yang berlaku sekarang; dihitung saat tampil, tidak ikut disimpan (lib/promo-view.ts). */
+  promo?: CartPromo;
   min_qty?: number;       // Carried from Product — enforced in cart
   custom_price?: boolean; // Kasir bisa edit harga langsung di cart
   /** Jumlah saat ditahan, kalau dipotong ke stok saat dipulihkan (catatan di baris). */
@@ -69,6 +78,7 @@ export interface TransactionCreate {
   discount_pct?: number; // Persen diskon pesanan; server yang menghitung nilainya
   cash_received?: number; // Uang tunai dari pelanggan; tidak dikirim untuk QRIS
   discount_approval_code?: string; // Dari POST /transactions/discount-approvals, wajib untuk kasir
+  promo_amount?: number; // Potongan promo di layar; server menahan penjualan kalau hitungannya beda
   items: TransactionItemCreate[];
 }
 
@@ -101,6 +111,7 @@ export interface DiscountApprovalResponse {
   expires_in_seconds: number;
   approved_by: { id: string; name: string; role: string };
   subtotal_amount: number;
+  promo_amount: number;
   discount_pct: number;
   discount_amount: number;
   total_amount: number;
@@ -112,6 +123,7 @@ export interface TransactionItemResponse {
   quantity: number;
   unit_price_at_time: number;
   discount_pct?: number;
+  promo_amount?: number; // Potongan promo baris ini
   discount_amount?: number; // Diskon barang ini
   transaction_discount_amount?: number; // Bagian barang ini dari diskon pesanan
   subtotal: number; // Yang dibayar, setelah kedua diskon
@@ -122,7 +134,8 @@ export interface TransactionResponse {
   branch_id?: string | null;
   date?: string | null;        // "YYYY-MM-DD"
   time?: string | null;        // "HH:mm:ss"
-  subtotal_amount?: number; // Sebelum diskon
+  subtotal_amount?: number; // Sebelum promo dan diskon
+  promo_amount?: number; // Semua potongan promo
   discount_pct?: number; // Persen diskon pesanan
   discount_amount?: number; // Semua diskon: per barang + pesanan
   discount_approved_by_name?: string | null;
@@ -144,7 +157,8 @@ export interface TransactionHistoryItem {
   branch_name: string | null;
   date: string; // "YYYY-MM-DD" (WIB)
   time: string; // "HH:mm:ss" (WIB)
-  subtotal_amount: number; // Sebelum diskon
+  subtotal_amount: number; // Sebelum promo dan diskon
+  promo_amount: number; // Semua potongan promo
   discount_pct: number; // Persen diskon pesanan
   discount_amount: number; // Semua diskon: per barang + pesanan
   total_amount: number; // Yang dibayar
@@ -220,6 +234,7 @@ export interface RefundResponse {
  */
 export interface CartSummary {
   subtotal: number;
+  promo: number; // Total potongan promo
   discount: number; // Total diskon (item + transaksi)
   tax: number;
   total: number;
