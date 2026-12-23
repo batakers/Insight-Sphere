@@ -41,9 +41,7 @@ services:
       - db
       - redis
     volumes:
-      - "./SuperMarket Analysis.csv:/SuperMarket Analysis.csv"
       - "./backend:/app"
-      - "./mlops:/app/mlops" # Mount mlops module ke dalam path container API
       
   celery_worker:
     build: 

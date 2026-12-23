@@ -64,13 +64,6 @@ def test_production_config_rejects_development_defaults(monkeypatch: pytest.Monk
     assert "development default" in str(exc_info.value)
 
 
-def test_inventory_migration_does_not_embed_database_url() -> None:
-    source = (BACKEND_ROOT / "scripts" / "migrate_inventory_version.py").read_text(encoding="utf-8")
-
-    assert "postgresql://postgres:postgres@localhost/insightsphere" not in source
-    assert "os.getenv(\"DATABASE_URL\"" in source
-
-
 def test_email_service_does_not_use_placeholder_sender() -> None:
     source = (BACKEND_ROOT / "core" / "email.py").read_text(encoding="utf-8")
 

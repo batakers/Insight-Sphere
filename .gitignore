@@ -46,6 +46,7 @@ frontend/.playwright-cli/
 pgdata/
 store-sales-time-series-forecasting/
 SuperMarket Analysis.csv/
+backend/test_data.json
 *.sqlite
 *.db
 
