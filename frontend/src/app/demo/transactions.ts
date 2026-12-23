@@ -123,6 +123,7 @@ export function demoDetail(id: string): TransactionDetail {
         product_id: `demo-${index}`,
         product_name: "Fotokopi dan jilid",
         sku: "DEMO-1",
+        is_service: true,
         quantity: 1,
         unit_price_at_time: sale.subtotal_amount,
         discount_pct: itemDiscount > 0 ? (itemDiscount / sale.subtotal_amount) * 100 : 0,

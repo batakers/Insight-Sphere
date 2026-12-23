@@ -22,6 +22,8 @@ export interface RefundLine {
   left: number;
   /** Uang yang dibayar untuk seluruh baris, setelah diskon. */
   subtotal: number;
+  /** Layanan tidak punya stok, jadi tidak ada tanda rusak. */
+  isService: boolean;
 }
 
 export interface RefundDraft {
@@ -43,6 +45,7 @@ export function refundLines(detail: Pick<TransactionDetail, "items">): RefundLin
       refunded: item.refunded_quantity,
       left: item.quantity - item.refunded_quantity,
       subtotal: Math.round(item.subtotal),
+      isService: item.is_service,
     }))
     .filter((line) => line.left > 0)
     .sort((a, b) => COLLATOR.compare(a.name, b.name));
@@ -94,7 +97,7 @@ export function refundRequest(
     items: chosen(lines, draft).map((line) => ({
       item_id: line.id,
       quantity: draft.quantities[line.id],
-      damaged: isDamaged(draft, line.id),
+      damaged: !line.isService && isDamaged(draft, line.id),
     })),
     reason: draft.reason,
     note: draft.note.trim() || null,

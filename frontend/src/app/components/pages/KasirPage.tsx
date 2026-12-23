@@ -13,6 +13,7 @@ import { useBranchScope } from "@/app/hooks/useBranchScope";
 import { hasRole, ROLE_SETS } from "@/app/domain/constants";
 import { routes } from "@/app/routes";
 import { useProducts } from "@/app/hooks/useProducts";
+import { useServices } from "@/app/hooks/useLayanan";
 import { useCart } from "@/app/hooks/useCart";
 import { useCartDiscount } from "@/app/hooks/useCartDiscount";
 import { useCheckout, type CheckoutFailure } from "@/app/hooks/useCheckout";
@@ -32,7 +33,8 @@ import { MEDIA } from "@/app/lib/responsive";
 import { SIZE } from "@/app/lib/spacing";
 import { cn } from "@/app/lib/utils";
 import { getMobileCartBarState } from "@/app/lib/pos-mobile-cart";
-import { findScanMatch, productCardState } from "@/app/lib/pos-catalog";
+import { findScanMatch, productCardState, searchCatalog } from "@/app/lib/pos-catalog";
+import { serviceProducts } from "@/app/lib/layanan-view";
 import { receiptStore } from "@/app/lib/toko-view";
 import {
   applyApproval,
@@ -139,14 +141,14 @@ function cartKey(items: { product_id: string; quantity: number }[]): string {
 /**
  * KasirPage — Kasir layar penuh (papan "Kasir", R4).
  *
- * Kepala (kembali, simbol, cabang), cari atau scan (F1), chip kategori,
- * kisi produk, dan panel "Pesanan" dengan bayar Tunai atau QRIS (F2). Di
+ * Kepala (kembali, simbol, cabang), cari atau scan (F1), Barang atau Layanan,
+ * chip kategori, kisi produk, dan panel "Pesanan" dengan bayar Tunai atau QRIS (F2). Di
  * bawah 1024 px panel pesanan pindah ke lembar bawah yang dibuka dari bar
  * pesanan. Setelah server mencatat penjualan, layar sukses bayar tampil
  * dengan pratinjau struk 58 mm.
  *
- * Refund, Layanan, dan Antrian belum tampil di sini sampai benar-benar
- * berfungsi (SPEC 4.10; Tahap 3 dan 4).
+ * Layanan tidak punya stok dan harganya ikut jumlah (SPEC 4.8). Antrian belum
+ * tampil di sini sampai benar-benar berfungsi (SPEC 4.10; Tahap 4).
  *
  * Penjualan butuh shift terbuka (SPEC 4.3). Tanpa shift, dialog Buka shift
  * tampil di atas halaman; cabang penjualan selalu cabang shift itu. Chip shift
@@ -183,9 +185,14 @@ export function KasirPage() {
     isError,
     refetch,
     dataUpdatedAt,
-    categories,
-    searchInCache,
   } = useProducts(storeNbr ?? undefined, storeNbr !== null);
+  const { services, isError: servicesFailed, retry: retryServices } = useServices(storeNbr !== null);
+  const servicesHere = useMemo(
+    () => (storeNbr === null ? [] : serviceProducts(services ?? [], storeNbr)),
+    [services, storeNbr],
+  );
+  /** Barang dan layanan sekaligus: isi keranjang boleh campur. */
+  const everything = useMemo(() => [...products, ...servicesHere], [products, servicesHere]);
   const cart = useCart();
   const cartDiscount = useCartDiscount(cart.items);
   const checkout = useCheckout(storeNbr);
@@ -197,9 +204,10 @@ export function KasirPage() {
 
   // Harga dan versi stok di keranjang mengikuti data produk terbaru (lihat lib/cart-sync.ts).
   useEffect(() => {
-    if (products.length > 0) syncWithProducts(products);
-  }, [products, syncWithProducts]);
+    if (everything.length > 0) syncWithProducts(everything);
+  }, [everything, syncWithProducts]);
 
+  const [mode, setMode] = useState<"goods" | "services">("goods");
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [payment, setPayment] = useState<PaymentDraft>(EMPTY_PAYMENT);
@@ -215,10 +223,12 @@ export function KasirPage() {
   const discountRequest = useRef(0);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
-  const displayProducts = useMemo(
-    () => searchInCache(searchQuery, selectedCategory),
-    [searchInCache, searchQuery, selectedCategory],
-  );
+  const catalog =
+    mode === "goods"
+      ? { items: products, loading: isInitialLoading, failed: isError, retry: () => void refetch() }
+      : { items: servicesHere, loading: services === null, failed: servicesFailed, retry: retryServices };
+  const categories = [...new Set(catalog.items.map((product) => product.category))];
+  const displayProducts = searchCatalog(catalog.items, searchQuery, selectedCategory);
   const quantityById = useMemo(
     () => new Map(cart.items.map((item) => [item.product_id, item.quantity])),
     [cart.items],
@@ -379,7 +389,7 @@ export function KasirPage() {
   // Scanner barcode mengetik kode lalu Enter: tambahkan barang yang cocok.
   const handleSearchKey = (event: ReactKeyboardEvent<HTMLInputElement>) => {
     if (event.key !== "Enter") return;
-    const match = findScanMatch(products, searchQuery);
+    const match = findScanMatch(catalog.items, searchQuery, everything);
     if (!match || !productCardState(match, quantityById.get(match.id) ?? 0).canIncrement) return;
     event.preventDefault();
     cart.addItem(match);
@@ -398,7 +408,7 @@ export function KasirPage() {
     onOpenDiscount: () => setDiscountOpen(true),
     onRemoveDiscount: cartDiscount.remove,
     online,
-    products,
+    products: everything,
     payment,
     onPaymentChange: changePayment,
     onPay: () => void handlePay(),
@@ -414,15 +424,19 @@ export function KasirPage() {
   let catalogBody;
   if (storeNbr === null && (shift !== undefined || currentShift.isError)) {
     catalogBody = <CatalogEmpty text={t("kasir.catalog.no_branch")} />;
-  } else if (isInitialLoading) {
-    catalogBody = <CatalogSkeleton label={t("kasir.catalog.loading")} />;
-  } else if (isError && products.length === 0) {
+  } else if (catalog.failed && catalog.items.length === 0) {
     catalogBody = (
-      <CatalogEmpty text={t("kasir.catalog.error")} action={t("kasir.catalog.retry")} onAction={() => void refetch()} />
+      <CatalogEmpty text={t("kasir.catalog.error")} action={t("kasir.catalog.retry")} onAction={catalog.retry} />
     );
-  } else if (products.length === 0) {
+  } else if (catalog.loading) {
+    catalogBody = <CatalogSkeleton label={t("kasir.catalog.loading")} />;
+  } else if (catalog.items.length === 0) {
     catalogBody = (
-      <CatalogEmpty text={t("kasir.catalog.empty")} action={t("kasir.catalog.reload")} onAction={() => void refetch()} />
+      <CatalogEmpty
+        text={t(mode === "goods" ? "kasir.catalog.empty" : "kasir.catalog.empty_services")}
+        action={t("kasir.catalog.reload")}
+        onAction={catalog.retry}
+      />
     );
   } else if (displayProducts.length === 0) {
     catalogBody = (
@@ -438,6 +452,7 @@ export function KasirPage() {
             quantityInCart={quantityById.get(product.id) ?? 0}
             onAdd={() => cart.addItem(product)}
             onRemove={() => cart.removeItem(product.id)}
+            onQuantity={(quantity) => cart.setQuantity(product.id, quantity)}
           />
         ))}
       </div>
@@ -531,6 +546,23 @@ export function KasirPage() {
             />
             <kbd className={KASIR.search.kbd}>F1</kbd>
           </label>
+
+          <div role="group" aria-label={t("kasir.mode.label")} className={KASIR.search.modes}>
+            {(["goods", "services"] as const).map((value) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={mode === value}
+                onClick={() => {
+                  setMode(value);
+                  setSelectedCategory("all");
+                }}
+                className={cn(KASIR.search.mode, mode === value && KASIR.search.modeActive)}
+              >
+                {t(value === "goods" ? "kasir.mode.goods" : "kasir.mode.services")}
+              </button>
+            ))}
+          </div>
 
           {categories.length > 0 && (
             <div role="group" aria-label={t("kasir.categories")} className={KASIR.search.chips}>

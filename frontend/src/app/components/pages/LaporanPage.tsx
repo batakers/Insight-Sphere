@@ -20,7 +20,6 @@
  *     and today's product cost would rewrite history.
  *   - Tabs Laba rugi and Barang rusak: no on-screen API yet (only exports), so
  *     the page shows Penjualan without a tab bar.
- *   - Layanan dan barang: services arrive in Tahap 4.
  *   - Bandingkan menu: there is one comparison (the previous period of the same
  *     type at the same calendar position), so it is stated in the header line.
  *   - "Perkiraan isi" and "Unduh lagi" in the download panel: there is no row
@@ -62,6 +61,7 @@ import {
   buildBranchRows,
   buildKpis,
   buildPaymentMix,
+  buildServiceMix,
   buildTopProducts,
   exportWindow,
   formatAsOf,
@@ -84,7 +84,7 @@ import { useLaporanData } from "@/app/hooks/useLaporanData";
 import { LaporanKpiCards } from "@/app/components/laporan/LaporanKpiCards";
 import { OmzetBarChart } from "@/app/components/laporan/OmzetBarChart";
 import { BranchTable } from "@/app/components/laporan/BranchTable";
-import { PaymentMixCard } from "@/app/components/laporan/PaymentMixCard";
+import { MixCard } from "@/app/components/laporan/MixCard";
 import { TopProductsCard } from "@/app/components/laporan/TopProductsCard";
 import { DownloadPanel, type DownloadHistoryRow } from "@/app/components/laporan/DownloadPanel";
 import { LaporanSkeleton } from "@/app/components/laporan/LaporanSkeleton";
@@ -251,6 +251,7 @@ export function LaporanPage() {
 
   const branchRows = overview ? buildBranchRows(overview.branches) : [];
   const paymentMix = overview ? buildPaymentMix(overview.payment_methods) : [];
+  const serviceMix = overview ? buildServiceMix(overview.totals.current.revenue, overview.services_revenue) : [];
   const topProducts = overview ? buildTopProducts(overview.top_products) : [];
   const isEmpty = state === "empty";
   const isStale = state === "stale";
@@ -497,14 +498,25 @@ export function LaporanPage() {
               )}
 
               <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-2">
-                <PaymentMixCard
-                  mix={paymentMix}
-                  title={t("lap.pay.title")}
-                  labels={{ cash: t("lap.pay.cash"), qris: t("lap.pay.qris"), other: t("lap.pay.other") }}
-                  formatMoney={money}
-                  countText={(value) => plural("lap.branch.transactions_count", value)}
-                  emptyText={t("lap.pay.empty")}
-                />
+                <div className="grid gap-3">
+                  <MixCard
+                    titleId="lap-pay-title"
+                    mix={paymentMix}
+                    title={t("lap.pay.title")}
+                    labels={{ cash: t("lap.pay.cash"), qris: t("lap.pay.qris"), other: t("lap.pay.other") }}
+                    formatMoney={money}
+                    countText={(value) => plural("lap.branch.transactions_count", value)}
+                    emptyText={t("lap.pay.empty")}
+                  />
+                  <MixCard
+                    titleId="lap-kind-title"
+                    mix={serviceMix}
+                    title={t("lap.kind.title")}
+                    labels={{ services: t("lap.kind.services"), goods: t("lap.kind.goods") }}
+                    formatMoney={money}
+                    emptyText={t("lap.pay.empty")}
+                  />
+                </div>
                 <TopProductsCard
                   rows={topProducts}
                   title={t("lap.top.title")}

@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { Product, CartItem, CartSummary } from "../types/pos";
-import { syncCartItems } from "../lib/cart-sync";
+import { syncCartItems, withQuantity } from "../lib/cart-sync";
 import { canRestoreHeld, capHeldItems } from "../lib/pos-catalog";
 
 const STORAGE_KEY = "pos_cart_v1";
@@ -39,7 +39,7 @@ export function useCart() {
       const existing = prev.find((i) => i.product_id === product.id);
       if (existing) {
         return prev.map((i) =>
-          i.product_id === product.id ? { ...i, quantity: i.quantity + 1, held_quantity: undefined } : i
+          i.product_id === product.id ? withQuantity(i, i.quantity + 1) : i
         );
       }
       return [...prev, {
@@ -52,6 +52,7 @@ export function useCart() {
         image_url: product.image_url,
         version_at_add: product.version,
         is_service: product.is_service,
+        tiers: product.tiers,
         min_qty: product.min_qty,
         custom_price: product.custom_price,
       }];
@@ -66,12 +67,17 @@ export function useCart() {
       const floor = existing.min_qty ?? 1;
       if (existing.quantity > floor) {
         return prev.map((i) =>
-          i.product_id === productId ? { ...i, quantity: i.quantity - 1, held_quantity: undefined } : i
+          i.product_id === productId ? withQuantity(i, i.quantity - 1) : i
         );
       }
       if (floor === 1) return prev.filter((i) => i.product_id !== productId);
       return prev; // at min_qty — blocked; user must delete via X
     });
+  };
+
+  /** Jumlah layanan yang diketik langsung, misalnya 120 lembar. */
+  const setQuantity = (productId: string, quantity: number) => {
+    setItems((prev) => prev.map((i) => (i.product_id === productId ? withQuantity(i, quantity) : i)));
   };
 
   /** Ikuti harga dan versi stok terbaru (mis. keranjang tersimpan dari kemarin atau setelah 409). */
@@ -134,6 +140,7 @@ export function useCart() {
     items,
     addItem,
     removeItem,
+    setQuantity,
     deleteItem,
     syncWithProducts,
     clearCart,

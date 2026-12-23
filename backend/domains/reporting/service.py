@@ -591,12 +591,13 @@ def get_sales_overview(
 ) -> SalesOverviewResponse:
     """Laporan penjualan satu periode, sebagai satu potret sampai `as_of` (default sekarang).
 
-    Empat query, apa pun jumlah cabangnya:
+    Lima query, apa pun jumlah cabangnya:
       1. cabang aktif dalam cakupan;
       2. periode berjalan per cabang, tanggal, dan metode bayar. Total, baris cabang, seri,
          dan metode bayar semuanya dijumlah dari sini, jadi selalu cocok satu sama lain;
       3. pembanding dan seluruh periode sebelumnya per cabang;
-      4. terlaris periode berjalan.
+      4. terlaris periode berjalan;
+      5. omzet layanan periode berjalan.
     Omzet sudah dikurangi refund. Yang terjadi sesudah `as_of` tidak dihitung di mana pun. Cabang nonaktif yang masih
     berjualan tetap ikut di total.
     """
@@ -661,6 +662,7 @@ def get_sales_overview(
             previous=past_total("previous"),
         ),
         branches=branches,
+        services_revenue=reporting_repo.services_revenue(db, current, store_nbr=store_nbr),
         top_products=[
             SalesTopProduct(
                 product_id=str(row.product_id),

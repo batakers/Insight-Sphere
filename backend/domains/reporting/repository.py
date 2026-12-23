@@ -111,6 +111,19 @@ def sales_by_branch(db: Session, windows: dict[str, Window], store_nbr: Optional
     return query.group_by(revenue.c.store_nbr, Branch.name, Branch.is_active, Branch.deleted_at).all()
 
 
+def services_revenue(db: Session, window: Window, store_nbr: Optional[int] = None) -> float:
+    """Omzet layanan (SPEC 4.8) di `window`, setelah diskon dan refund. Sisanya omzet barang."""
+    query = (
+        db.query(func.sum(item_revenue.c.amount))
+        .select_from(Product)
+        .join(item_revenue, item_revenue.c.product_id == Product.id)
+        .filter(Product.is_service.is_(True), _in_window(item_revenue, window))
+    )
+    if store_nbr is not None:
+        query = query.filter(item_revenue.c.store_nbr == store_nbr)
+    return float(query.scalar() or 0)
+
+
 def top_products(db: Session, window: Window, limit: int, store_nbr: Optional[int] = None):
     """Barang dengan omzet terbesar di `window`. Baris: product_id, name, revenue, quantity."""
     amount = func.sum(item_revenue.c.amount)

@@ -130,6 +130,10 @@ class TransactionItem(AbstractBase):
     def sku(self) -> str:
         return self.product.sku
 
+    @property
+    def is_service(self) -> bool:
+        return self.product.is_service
+
     transaction = relationship("Transaction", back_populates="items")
 
 

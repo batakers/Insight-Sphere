@@ -87,6 +87,10 @@ const search = {
     "hidden shrink-0 rounded-md border border-border-control px-1.5 text-caption tabular-nums " +
     "text-text-secondary md:inline",
   /** Chip kategori: geser ke samping di HP, membungkus di layar lebar. */
+  /** Barang / Layanan di atas chip kategori. */
+  modes: "flex w-fit shrink-0 rounded-full bg-bg-muted p-1",
+  mode: "pressable flex min-h-11 items-center rounded-full px-5 text-body text-text-strong hover:text-text-primary",
+  modeActive: "bg-bg-panel font-medium text-text-primary",
   chips: "-mx-4 flex shrink-0 gap-2 overflow-x-auto px-4 no-scrollbar md:mx-0 md:flex-wrap md:px-0",
   chip:
     "pressable flex min-h-11 shrink-0 items-center rounded-full px-4 text-small whitespace-nowrap",
@@ -131,6 +135,11 @@ const card = {
     "pressable flex size-11 shrink-0 items-center justify-center rounded-full border border-border-control " +
     "bg-bg-panel text-text-primary hover:bg-bg-field disabled:cursor-not-allowed disabled:opacity-40",
   stepQty: "min-w-8 text-center text-body-lg font-medium tabular-nums",
+  /** Jumlah layanan yang bisa diketik, di kartu dan di baris pesanan. */
+  quantityInput:
+    "h-11 w-16 min-w-0 rounded-xl border border-border-input bg-bg-field px-1 text-center text-base font-medium " +
+    "tabular-nums text-text-primary outline-none focus-visible:outline-2 focus-visible:outline-offset-2 " +
+    "focus-visible:outline-focus-ring",
 
   /** Kerangka abu seukuran kartu saat memuat. */
   skeleton: "flex min-h-38 flex-col gap-2 rounded-2xl p-3 ring-1 ring-inset ring-border-panel",
@@ -189,6 +198,9 @@ const order = {
   lineTotal: "text-body font-medium tabular-nums text-right",
   /** − qty + di baris pesanan. */
   lineStepper: "flex items-center gap-1 justify-self-end",
+  lineDelete:
+    "pressable flex size-11 shrink-0 items-center justify-center rounded-full text-text-secondary " +
+    "hover:bg-bg-muted hover:text-text-primary",
   lineQty: "min-w-7 text-center text-body font-medium tabular-nums",
   emptyText: "flex flex-1 items-center justify-center px-4 py-8 text-center text-body text-text-secondary",
 

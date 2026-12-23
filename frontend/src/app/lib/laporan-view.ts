@@ -478,11 +478,13 @@ export function branchSummary(branches: readonly SalesBranchRow[]): BranchSummar
  * -----------------------------------------------------------------------*/
 
 export type PaymentKey = "cash" | "qris" | "other";
+export type ServiceKey = "services" | "goods";
 
-export interface PaymentShare {
-  key: PaymentKey;
+export interface MixShare<Key extends string> {
+  key: Key;
   total: number;
-  count: number;
+  /** Transactions; absent where the parts share transactions (services and goods). */
+  count?: number;
   share: number;
   /** Whole percent; the shares add up to 100 (largest remainder). */
   sharePct: number;
@@ -500,17 +502,32 @@ function paymentKey(method: string): PaymentKey {
 }
 
 /** Tunai, QRIS, then every other method together as Lainnya. Empty when there is no omzet. */
-export function buildPaymentMix(methods: readonly SalesPaymentMethod[]): PaymentShare[] {
+export function buildPaymentMix(methods: readonly SalesPaymentMethod[]): MixShare<PaymentKey>[] {
   const groups = new Map<PaymentKey, { total: number; count: number }>();
   for (const item of methods) {
     const key = paymentKey(item.method);
     const group = groups.get(key) ?? { total: 0, count: 0 };
     groups.set(key, { total: group.total + item.revenue, count: group.count + item.transactions });
   }
-  const parts = PAYMENT_ORDER.flatMap((key) => {
-    const group = groups.get(key);
-    return group && group.total > 0 ? [{ key, ...group }] : [];
-  });
+  return shares(
+    PAYMENT_ORDER.flatMap((key) => {
+      const group = groups.get(key);
+      return group ? [{ key, ...group }] : [];
+    }),
+  );
+}
+
+/** Layanan and Barang (SPEC 4.8). Empty when there is no omzet. */
+export function buildServiceMix(revenue: number, services: number): MixShare<ServiceKey>[] {
+  return shares([
+    { key: "services", total: services },
+    { key: "goods", total: revenue - services },
+  ]);
+}
+
+/** Share per part, without the parts that brought no money. */
+function shares<Key extends string>(all: { key: Key; total: number; count?: number }[]): MixShare<Key>[] {
+  const parts = all.filter((part) => part.total > 0);
   const sum = parts.reduce((total, part) => total + part.total, 0);
   if (sum <= 0) return [];
 

@@ -211,7 +211,7 @@ test("the POS cart is kept in sync with refreshed products", () => {
   const kasir = read("src/app/components/pages/KasirPage.tsx");
 
   assert.match(cart, /syncCartItems\(prev, products\)/);
-  assert.match(kasir, /syncWithProducts\(products\)/);
+  assert.match(kasir, /syncWithProducts\(everything\)/);
 });
 
 test("transactionService keeps the ApiError so the 409 detail reaches the UI", () => {

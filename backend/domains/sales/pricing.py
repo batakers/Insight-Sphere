@@ -19,6 +19,7 @@ class PricedItem:
     unit_price: float
     discount_pct: float = 0.0
     unit_cost: Optional[float] = None
+    is_service: bool = False
 
 
 @dataclass(frozen=True)
@@ -67,6 +68,15 @@ def _split(amount: int, weights: list[int]) -> list[int]:
         shares.append(cumulative - given)
         given = cumulative
     return shares
+
+
+def tier_price(base_price: float, tiers: Iterable[tuple[int, float]], quantity: int) -> float:
+    """
+    Harga satuan layanan untuk `quantity` (SPEC 4.8): tingkat tertinggi yang tercapai
+    berlaku untuk semua jumlah di baris itu. `tiers`: (jumlah minimum, harga).
+    """
+    reached = [(minimum, price) for minimum, price in tiers if quantity >= minimum]
+    return max(reached)[1] if reached else base_price
 
 
 def refund_amount(subtotal: float, quantity: int, already: int, returned: int) -> int:

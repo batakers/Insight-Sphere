@@ -12,6 +12,7 @@ export interface CatalogProduct {
   sku: string;
   barcode?: string | null;
   name: string;
+  category?: string;
   current_stock: number;
   is_service?: boolean;
   min_qty?: number;
@@ -51,17 +52,36 @@ export function productCardState(product: CatalogProduct, quantityInCart: number
   };
 }
 
+/** Isi kisi: nama atau kode yang mengandung pencarian, dalam satu kategori ("all" = semua). */
+export function searchCatalog<P extends CatalogProduct>(products: readonly P[], query: string, category: string): P[] {
+  const q = query.toLowerCase();
+  return products.filter(
+    (product) =>
+      (category === "all" || product.category === category) &&
+      // Barcode hanya utuh: potongannya bisa sama dengan angka di nama barang lain.
+      (product.name.toLowerCase().includes(q) ||
+        product.sku.toLowerCase().includes(q) ||
+        product.barcode?.toLowerCase() === q.trim()),
+  );
+}
+
 /**
  * Hasil scan atau Enter di kolom cari: barang dengan barcode yang sama persis,
  * lalu SKU yang sama persis (SPEC 4.6), atau satu-satunya barang yang cocok dengan pencarian. Selain itu
  * null, supaya Enter tidak menambah barang yang salah.
+ *
+ * `everything`: barang dan layanan sekaligus, supaya scan tetap jalan di tab Layanan.
  */
-export function findScanMatch<P extends CatalogProduct>(products: readonly P[], query: string): P | null {
+export function findScanMatch<P extends CatalogProduct>(
+  products: readonly P[],
+  query: string,
+  everything: readonly P[] = products,
+): P | null {
   const q = query.trim().toLowerCase();
   if (!q) return null;
   const exact =
-    products.find((product) => product.barcode?.toLowerCase() === q) ??
-    products.find((product) => product.sku.toLowerCase() === q);
+    everything.find((product) => product.barcode?.toLowerCase() === q) ??
+    everything.find((product) => product.sku.toLowerCase() === q);
   if (exact) return exact;
   const matches = products.filter(
     (product) => product.name.toLowerCase().includes(q) || product.sku.toLowerCase().includes(q),

@@ -330,7 +330,7 @@ function RefundForm({ sale, needsApproval, onSubmit, onClose }: RefundFormProps)
                     </button>
                   </span>
                 </div>
-                {quantity > 0 ? (
+                {quantity > 0 && !line.isService ? (
                   <label className={RIWAYAT.checkRow}>
                     <input
                       type="checkbox"

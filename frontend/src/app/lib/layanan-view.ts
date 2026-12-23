@@ -7,6 +7,7 @@
  *
  * No value imports (types only), so `node --test` can load this file.
  */
+import type { Product } from "../types/pos";
 import type { ServiceItem, ServiceUpdateRequest } from "./services-client";
 
 export const LAYANAN_UNITS = ["lembar", "buku", "foto", "set"] as const;
@@ -22,11 +23,26 @@ export const LAYANAN_RULES = {
   maxTiers: 10,
 } as const;
 
-/** The highest tier that is reached counts for the whole line. The server decides the final price. */
-export function unitPrice(service: Pick<ServiceItem, "price" | "tiers">, quantity: number): number {
-  let price = service.price;
-  for (const tier of service.tiers) if (quantity >= tier.min_quantity) price = tier.price;
-  return price;
+/**
+ * The services this branch sells, as cashier products: no stock, and the normal
+ * price as the first tier (`withQuantity` in cart-sync.ts picks the tier).
+ */
+export function serviceProducts(services: readonly ServiceItem[], storeNbr: number): Product[] {
+  return services
+    .filter((service) => !service.off_branches.includes(storeNbr))
+    .map((service) => ({
+      id: service.id,
+      sku: service.sku,
+      name: service.name,
+      category: service.category,
+      family: "LAYANAN",
+      unit: service.unit,
+      base_price: service.price,
+      tiers: [{ min_quantity: 1, price: service.price }, ...service.tiers],
+      current_stock: 0,
+      version: 0,
+      is_service: true,
+    }));
 }
 
 /* ---------- Form ---------- */

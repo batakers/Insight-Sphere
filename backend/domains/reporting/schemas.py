@@ -130,6 +130,8 @@ class SalesOverviewResponse(BaseModel):
     # Cabang aktif dalam cakupan, ditambah cabang lain yang punya penjualan di periode
     # berjalan atau pembanding. Urut nomor cabang.
     branches: List[SalesBranchRow]
+    # Bagian layanan dari totals.current.revenue; sisanya barang.
+    services_revenue: float = 0
     # 5 barang dengan omzet terbesar di periode berjalan.
     top_products: List[SalesTopProduct]
     # "day" untuk week, month, quarter; "month" untuk year.

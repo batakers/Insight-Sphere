@@ -2,7 +2,7 @@
 
 import { cn } from "@/app/lib/utils";
 import { T } from "@/app/lib/typography";
-import type { PaymentKey, PaymentShare } from "@/app/lib/laporan-view";
+import type { MixShare, PaymentKey, ServiceKey } from "@/app/lib/laporan-view";
 import { CardTitle, ReportCard } from "./ReportCard";
 
 /**
@@ -10,28 +10,40 @@ import { CardTitle, ReportCard } from "./ReportCard";
  * dark mode (checked in tests/ui/laporan-page.test.mjs). Lime is not used:
  * on white it is 1,2 : 1, and SPEC 4.11 keeps lime as a fill behind dark text.
  */
-const SEGMENT: Record<PaymentKey, string> = {
+const SEGMENT: Record<PaymentKey | ServiceKey, string> = {
   cash: "bg-action-ink",
   qris: "bg-text-secondary",
   other: "bg-chart-compare",
+  services: "bg-action-ink",
+  goods: "bg-text-secondary",
 };
 
-export interface PaymentMixCardProps {
-  mix: PaymentShare[];
+export interface MixCardProps<Key extends PaymentKey | ServiceKey> {
+  /** id of the title; unique on the page. */
+  titleId: string;
+  mix: MixShare<Key>[];
   title: string;
-  labels: Record<PaymentKey, string>;
+  labels: Record<Key, string>;
   formatMoney: (value: number) => string;
-  /** Tooltip per method ("95 transaksi"). */
-  countText: (count: number) => string;
+  /** Tooltip per part ("95 transaksi"), when the part has a count. */
+  countText?: (count: number) => string;
   emptyText: string;
 }
 
-/** Metode bayar as one segmented share bar with a legend: name, amount, share. */
-export function PaymentMixCard({ mix, title, labels, formatMoney, countText, emptyText }: PaymentMixCardProps) {
+/** Metode bayar or Layanan dan barang: one segmented share bar with a legend: name, amount, share. */
+export function MixCard<Key extends PaymentKey | ServiceKey>({
+  titleId,
+  mix,
+  title,
+  labels,
+  formatMoney,
+  countText,
+  emptyText,
+}: MixCardProps<Key>) {
   const summary = mix.map((part) => `${labels[part.key]} ${part.shareLabel}`).join(", ");
   return (
-    <ReportCard labelledBy="lap-pay-title" className="flex flex-col gap-3.5">
-      <CardTitle id="lap-pay-title">{title}</CardTitle>
+    <ReportCard labelledBy={titleId} className="flex flex-col gap-3.5">
+      <CardTitle id={titleId}>{title}</CardTitle>
       {mix.length === 0 ? (
         <p className={cn(T.body, "m-0 text-text-secondary")}>{emptyText}</p>
       ) : (
@@ -43,7 +55,11 @@ export function PaymentMixCard({ mix, title, labels, formatMoney, countText, emp
           </div>
           <ul className="m-0 flex list-none flex-col gap-2 p-0">
             {mix.map((part) => (
-              <li key={part.key} className={cn(T.body, "flex justify-between gap-2")} title={countText(part.count)}>
+              <li
+                key={part.key}
+                className={cn(T.body, "flex justify-between gap-2")}
+                title={part.count === undefined ? undefined : countText?.(part.count)}
+              >
                 <span className="flex items-center text-text-primary">
                   <span aria-hidden="true" className={cn("mr-2 inline-block size-2.5 rounded-xs", SEGMENT[part.key])} />
                   {labels[part.key]}

@@ -208,7 +208,7 @@ def create_refund(
         )
         # Urut per barang, supaya dua refund yang bersamaan tidak saling menunggu.
         for line in sorted(lines, key=lambda line: str(line.item.product_id)):
-            if not line.damaged:
+            if not line.damaged and not line.item.is_service:
                 _return_to_stock(db, sale, line, actor)
         sales_repo.add_audit_event(db, sale.store_nbr, EVENT_CREATED, {
             "refund_id": str(refund.id),
