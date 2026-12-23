@@ -13,6 +13,7 @@ import type { ReceiptStore } from "@/app/lib/pos-receipt";
 import { printReceipt, receiptHtml } from "@/app/lib/print-receipt";
 import { SIZE } from "@/app/lib/spacing";
 import { cn } from "@/app/lib/utils";
+import { ReceiptShare } from "./ReceiptShare";
 
 interface PaymentModalProps {
   /** Penjualan yang sudah dicatat server (total, barang, tanggal, dan jam dari server). */
@@ -161,6 +162,14 @@ export function PaymentModal({ sale, store, autoPrint, onClose, returnFocusRef }
                     {t("kasir.success.queue_due", { time: formatDue(sale.queue.dueAt, printedAt.getTime(), lang) })}
                   </span>
                 </div>
+              )}
+
+              {sale.receiptCode && (
+                <ReceiptShare
+                  code={sale.receiptCode}
+                  storeName={store.storeName ?? ""}
+                  phone={sale.queue?.customerPhone ?? null}
+                />
               )}
 
               <div className={KASIR.success.actions}>

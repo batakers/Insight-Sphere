@@ -91,7 +91,7 @@ Sisa Tahap 1 (shift) ikut di bagian C, karena halaman Shift & kas baru benar set
 - [ ] **T4-04** WhatsApp otomatis lewat Fonnte saat pesanan dibuat dan saat selesai, dengan tombol kirim manual. Tanpa token, pesan hanya dicatat.
 - [x] **T4-05** Promo otomatis per produk, kategori, atau layanan, per cabang, dan berjadwal. Kasir menampilkan baris promo. ([PR 53](https://github.com/batakers/Insight-Sphere/pull/53))
 - [x] **T4-06** Porsi layanan dan barang di Laporan. ([PR 52](https://github.com/batakers/Insight-Sphere/pull/52))
-- [ ] **T4-08** Struk digital: halaman publik dengan kode acak, QR di layar sukses, dan tombol Kirim WA.
+- [x] **T4-08** Struk digital: halaman publik dengan kode acak, QR di layar sukses, dan tombol Kirim WA. ([PR 56](https://github.com/batakers/Insight-Sphere/pull/56))
 - [x] **T4-09** Nomor HP pelanggan antrian terhapus setelah 30 hari. ([PR 55](https://github.com/batakers/Insight-Sphere/pull/55))
 
 **Selesai kalau:** langkah 9 berjalan.

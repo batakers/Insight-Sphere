@@ -2,13 +2,14 @@
 
 import { useState } from "react";
 import { useNow } from "@/app/hooks/useNow";
-import { Printer, Undo2, X } from "lucide-react";
+import { MessageCircle, Printer, Undo2, X } from "lucide-react";
 import { Dialog } from "radix-ui";
 import { useTranslation } from "@/app/i18n";
 import { formatClock, formatFactsDate } from "@/app/lib/beranda-view";
 import { formatNumber, formatRupiah } from "@/app/lib/format";
 import { RIWAYAT } from "@/app/lib/riwayat-ui";
 import { cashLine, detailLines, discountTag, type RiwayatRow } from "@/app/lib/riwayat-view";
+import { canShareReceipt } from "@/app/lib/receipt-share";
 import { SIZE } from "@/app/lib/spacing";
 import { cn } from "@/app/lib/utils";
 import { branchLabel, cashierLabel, shortDate } from "../shift-kas/shift-text";
@@ -26,6 +27,8 @@ export interface RiwayatDetailData {
   onClose: () => void;
   /** Opens the browser's print window; false when the browser blocked it. */
   onPrint: (detail: TransactionDetail) => boolean;
+  /** WhatsApp link that sends the digital receipt again (SPEC 4.9). */
+  shareUrl: (detail: TransactionDetail) => string;
   /** Admin and owner start a refund here; null for a cashier, who types the receipt number. */
   onRefund: ((detail: TransactionDetail) => void) | null;
 }
@@ -45,6 +48,7 @@ export function RiwayatDetail({
   onRetry,
   onClose,
   onPrint,
+  shareUrl,
   onRefund,
   inDialog,
   titleId,
@@ -188,6 +192,12 @@ export function RiwayatDetail({
             <Undo2 className="size-4" aria-hidden="true" />
             {t("riwayat.refund")}
           </button>
+        ) : null}
+        {detail && canShareReceipt(detail, now) ? (
+          <a href={shareUrl(detail)} target="_blank" rel="noreferrer" className={RIWAYAT.actionButton}>
+            <MessageCircle className="size-4" aria-hidden="true" />
+            {t("riwayat.panel.send_wa")}
+          </a>
         ) : null}
         <button
           type="button"

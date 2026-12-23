@@ -72,7 +72,7 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 | Batas percobaan login | Jalan | Aturannya di 4.12 |
 | Profil | Jalan | Foto, waktu ganti PIN, persetujuan hari ini (K-05) |
 | Beranda | Jalan | Saran restok (T6-01) |
-| Kasir: tunai, QRIS, diskon, struk | Jalan | |
+| Kasir: tunai, QRIS, diskon, struk digital dan cetak | Jalan | |
 | Buka dan tutup shift | Jalan | |
 | Shift & kas | Jalan | |
 | Riwayat Transaksi | Jalan | |
@@ -237,7 +237,7 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 
 - InsightSphere adalah sumber utama produk, harga, promo, dan stok. Situs `lisna-website` membaca data itu dari InsightSphere lewat SKU, sedangkan foto, deskripsi, dan urutan tampil tetap di situs. Situs hanya menampilkan "tersedia" atau "habis", dan barang di bawah stok minimum dianggap habis. Sambungannya dibuat di tahap akhir, sebelum dipakai toko.
 - Pesanan online (ambil di cabang, bayar lewat Midtrans, kupon, dan poin) tetap diurus di situs. Saat pesanan dibayar, situs mengirim barangnya ke InsightSphere supaya stok berkurang dan penjualannya masuk laporan sebagai saluran Online. Uangnya tidak masuk laci shift. Kalau stok kurang, penjualannya tetap diterima dan ditandai seperti penjualan offline. Pembatalan di situs juga dikirim, dan dihitung di hari pembatalannya.
-- Struk utama berbentuk digital: setelah bayar, layar menampilkan kode QR dan tombol Kirim WA yang membuka WhatsApp dengan teks siap kirim. Tautannya memakai kode acak, berlaku 30 hari, dan tidak memuat nama atau nomor pembeli.
+- Struk utama berbentuk digital: setelah bayar, layar menampilkan kode QR dan tombol Kirim WA yang membuka WhatsApp dengan teks siap kirim. Tautannya memakai kode acak, berlaku 30 hari, dan tidak memuat nama atau nomor pembeli. Kode yang salah dan yang sudah lewat dijawab sama. Dari Riwayat, struk bisa dikirim lagi selama tautannya berlaku.
 - Tombol cetak struk 58 mm lewat browser tetap ada sebagai pilihan. Cetak langsung ke printer Bluetooth tidak dibuat.
 - Kasir di toko memakai tablet atau HP Android.
 - Undangan pegawai ditampilkan sebagai tautan yang bisa dikirim lewat WhatsApp. Kalau pegawai punya email, undangan juga dikirim lewat Resend. Email baru bisa dikirim setelah domain toko diverifikasi di Resend. Saat ini situs Lisna juga belum punya domain terverifikasi.

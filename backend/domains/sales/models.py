@@ -60,6 +60,8 @@ class Transaction(AbstractBase):
     cashier_id = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=True, index=True)
     cash_session_id = Column(UUID(as_uuid=True), ForeignKey("cash_sessions.id"), nullable=True, index=True)
     client_txn_id = Column(String(64), unique=True, nullable=True, index=True)
+    # Kode acak di tautan struk digital (SPEC 4.9); NULL untuk penjualan sebelum kolom ini ada.
+    receipt_code = Column(String(32), unique=True, nullable=True, index=True)
     
     # Tax details (Inclusive/Exclusive structure)
     tax_rate = Column(Float, default=0, nullable=False)

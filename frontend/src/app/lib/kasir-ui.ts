@@ -370,6 +370,11 @@ const success = {
   rowLabel: "text-text-secondary",
   rowValue: "tabular-nums",
   queue: "flex items-center gap-3.5 rounded-2xl bg-bg-muted px-4 py-3 text-body text-text-strong",
+  share: "flex items-center gap-4 rounded-2xl border border-border-panel p-3.5",
+  qr: "size-29 shrink-0 rounded-lg",
+  whatsapp:
+    "pressable flex min-h-11 items-center gap-2 rounded-full border border-border-control bg-bg-panel px-4 text-small " +
+    "font-medium text-text-primary hover:bg-bg-muted",
   queueCode: "font-display text-display-md font-extrabold text-text-primary tabular-nums",
   actions: "grid grid-cols-1 gap-2.5 sm:grid-cols-2",
   print:

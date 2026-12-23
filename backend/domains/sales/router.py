@@ -4,7 +4,7 @@ Kurus dan bersih: hanya menerima request, delegasi ke service, kembalikan respon
 """
 from datetime import date
 from uuid import UUID
-from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response
 from sqlalchemy.orm import Session
 from typing import List, Optional
 
@@ -25,6 +25,7 @@ from domains.sales.schemas import (
     DiscountApprovalResponse,
     HistoryTab,
     RefundCreate,
+    PublicReceipt,
     RefundResponse,
     TransactionCreate,
     TransactionDetailResponse,
@@ -34,6 +35,7 @@ from domains.sales.schemas import (
     TransactionSummaryResponse,
 )
 from domains.sales import history as sales_history
+from domains.sales import receipts
 from domains.sales import refunds as sales_refunds
 from domains.sales import service as sales_service
 from domains.sales import repository as sales_repo
@@ -298,5 +300,18 @@ def transaction_detail(
     """Rincian satu transaksi beserta barangnya; 404 bila tidak ada, 403 bila bukan penjualan sendiri."""
     try:
         return sales_history.get_detail(db, transaction_id, actor)
+    except CheckoutError as e:
+        raise _checkout_http_error(e)
+
+
+receipts_router = APIRouter(prefix="/receipts", tags=["Receipts"])
+
+
+@receipts_router.get("/{code}", response_model=PublicReceipt)
+def get_public_receipt(code: str, response: Response, db: Session = Depends(get_db)):
+    """Struk digital untuk pembeli, tanpa login. Berlaku 30 hari."""
+    response.headers["Cache-Control"] = "private, no-store"
+    try:
+        return receipts.get_public_receipt(db, code)
     except CheckoutError as e:
         raise _checkout_http_error(e)

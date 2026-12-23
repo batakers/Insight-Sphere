@@ -9,7 +9,7 @@ from datetime import date, datetime, time
 from datetime import date as DateValue, time as TimeValue
 from uuid import UUID
 
-from domains.queue.schemas import QueueRequest, QueueTicket
+from domains.queue.schemas import QueueRequest, QueueTicket, UtcDatetime
 
 
 def _at_most_two_decimals(value: float) -> float:
@@ -184,6 +184,7 @@ class CheckoutResponse(TransactionResponse):
     """Respons POST /transactions/: transaksi + barang yang tercatat (harga dari server)."""
     items: List[TransactionItemResponse]
     queue: Optional[QueueTicket] = None
+    receipt_code: str | None = Field(None, description="Kode di tautan struk digital.")
 
 
 class TransactionHistoryItem(TransactionResponse):
@@ -308,6 +309,7 @@ class TransactionDetailResponse(TransactionHistoryItem):
     refund_state: Literal["open", "expired", "done"]
     refund_until: DateValue
     queue: Optional[QueueTicket] = None
+    receipt_code: str | None = Field(None, description="Kode struk digital; kosong untuk penjualan lama.")
 
 
 class DiscountApprovalRequest(BaseModel):
@@ -394,3 +396,43 @@ class TransactionSummaryResponse(BaseModel):
     total_items: int = 0
     payment_methods: list[TransactionPaymentMethodSummary] = Field(default_factory=list)
     series: list[TransactionSummarySeriesItem] = Field(default_factory=list)
+
+
+# --- Struk digital (SPEC 4.9) ---
+
+
+class PublicReceiptLine(BaseModel):
+    name: str
+    quantity: int
+    unit: str
+    price: float
+    amount: float = Field(description="Jumlah x harga, sebelum promo dan diskon.")
+    discount_pct: float
+    discount_amount: float
+
+
+class PublicReceiptQueue(BaseModel):
+    code: str
+    due_at: UtcDatetime
+
+
+class PublicReceipt(BaseModel):
+    """Yang dibaca siapa pun yang punya tautannya. Jangan menambah nama atau nomor pembeli."""
+
+    store_name: str
+    thanks: str
+    branch_name: str | None
+    cashier_name: str | None = Field(description="Mengikuti pengaturan struk toko.")
+    number: str
+    date: DateValue
+    time: TimeValue
+    lines: List[PublicReceiptLine]
+    promo_amount: float
+    order_discount_pct: float
+    order_discount_amount: float
+    total_amount: float
+    payment_method: str
+    cash_received: float | None
+    change_amount: float | None
+    queue: PublicReceiptQueue | None
+    valid_until: DateValue
