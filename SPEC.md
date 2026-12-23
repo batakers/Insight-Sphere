@@ -178,7 +178,8 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 - Transfer langsung memindahkan stok saat disimpan. Manajer stok hanya mengirim dari cabangnya sendiri, dan di cabang tujuan ia hanya melihat jumlah stok barang yang dikirim.
 - Barang hanya bisa ditransfer ke cabang yang sudah menjualnya. Di daftar, satu transfer tampil sebagai satu baris; di tampilan satu cabang hanya bagian cabang itu.
 - Impor Excel hanya menambah barang baru. SKU yang sudah ada dan baris yang salah dilaporkan tanpa mengubah apa pun, sedangkan baris yang benar tetap disimpan.
-- Barang boleh punya satu barcode kemasan. Barcode tidak boleh kembar, dan scan mencocokkan barcode lebih dulu, lalu SKU.
+- Barang boleh punya satu barcode kemasan. Barcode tidak boleh kembar, dan scan mencocokkan barcode lebih dulu, lalu SKU. Barang yang dihapus melepas barcode-nya.
+- Kasir memuat semua barang aktif di cabangnya, berapa pun jumlahnya. Barang yang dihapus tidak pernah tampil di daftar stok.
 - Status stok satu barang di satu cabang (R8) memakai satu aturan di semua layar dan di backend (`determine_stock_status`, ringkasan stok):
   - habis (`OUT_OF_STOCK`): stok ≤ 0;
   - kritis (`CRITICAL`): stok ≤ minimum (`min_stock`);

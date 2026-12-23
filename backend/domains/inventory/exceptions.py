@@ -37,6 +37,13 @@ class SkuTakenError(ProductError):
     code = "SKU_SUDAH_DIPAKAI"
 
 
+class BarcodeTakenError(ProductError):
+    """Barcode dipakai barang lain yang tidak dihapus."""
+
+    status_code = 409
+    code = "BARCODE_SUDAH_DIPAKAI"
+
+
 class BranchNotFoundError(ProductError):
     """Stok awal diisi untuk cabang yang tidak ada atau tidak aktif."""
 

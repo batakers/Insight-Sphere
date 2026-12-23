@@ -2,7 +2,7 @@
 Inventory Repository — Data Access Layer.
 Query database murni. Tidak ada logika bisnis.
 """
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, contains_eager
 from sqlalchemy import and_, case, func, literal_column, or_
 from typing import Optional
 from uuid import UUID
@@ -81,6 +81,15 @@ def get_product_by_sku(db: Session, sku: str) -> Optional[Product]:
     return db.query(Product).filter(func.lower(Product.sku) == sku.lower()).first()
 
 
+def get_product_by_barcode(db: Session, barcode: str) -> Optional[Product]:
+    """Barang yang tidak dihapus dengan barcode itu. Huruf besar dan kecil dianggap sama."""
+    return (
+        db.query(Product)
+        .filter(func.lower(Product.barcode) == barcode.lower(), Product.deleted_at.is_(None))
+        .first()
+    )
+
+
 def find_category(db: Session, category: str):
     """(category, family) yang paling banyak dipakai untuk kategori itu, atau None kalau belum pernah dipakai."""
     return (
@@ -126,8 +135,14 @@ def get_distinct_categories(db: Session):
 # ========================
 
 def get_inventory_list(db: Session, store_nbr: Optional[int] = None, skip: int = 0, limit: int = 100):
-    """List stok dengan eager load product info."""
-    query = db.query(Inventory).options(joinedload(Inventory.product))
+    """List stok barang aktif, urut nama, dengan eager load product info."""
+    query = (
+        db.query(Inventory)
+        .join(Product, Inventory.product_id == Product.id)
+        .options(contains_eager(Inventory.product))
+        .filter(*_counted_product())
+        .order_by(Product.name, Inventory.id)
+    )
     
     if store_nbr is not None:
         query = query.filter(Inventory.store_nbr == store_nbr)
@@ -315,7 +330,7 @@ def list_products_with_stock(db: Session, store_nbrs: list[int]):
     """Barang aktif beserta baris stoknya di `store_nbrs`, dalam satu query.
 
     Hanya kolom yang dipakai matriks (tanpa memuat objek ORM): baris
-    (id, sku, name, category, unit, default_price, base_price, cost_price, supplier,
+    (id, sku, barcode, name, category, unit, default_price, base_price, cost_price, supplier,
     image_url, store_nbr, current_stock, min_stock, reorder_point, version), urut nama
     barang lalu nomor cabang. Barang tanpa baris stok di cabang itu muncul sekali dengan
     kolom stok None.
@@ -325,6 +340,7 @@ def list_products_with_stock(db: Session, store_nbrs: list[int]):
         db.query(
             Product.id,
             Product.sku,
+            Product.barcode,
             Product.name,
             Product.category,
             Product.unit,

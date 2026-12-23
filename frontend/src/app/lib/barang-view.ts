@@ -18,6 +18,7 @@ export const BARANG_RULES = {
   maxStock: 1_000_000,
   maxMoney: 1_000_000_000,
   maxSku: 50,
+  maxBarcode: 50,
   maxName: 200,
   maxCategory: 100,
 } as const;
@@ -25,6 +26,7 @@ export const BARANG_RULES = {
 /** Everything is text while typing. `stock` holds the start stock per `store_nbr`. */
 export interface BarangForm {
   sku: string;
+  barcode: string;
   name: string;
   category: string;
   unit: string;
@@ -70,6 +72,7 @@ export function formatWhole(text: string): string {
 export function emptyBarangForm(unit: string): BarangForm {
   return {
     sku: "",
+    barcode: "",
     name: "",
     category: "",
     unit,
@@ -96,6 +99,7 @@ export function editDraft(row: ProductRow): BarangDraft {
     limitsDiffer,
     initial: {
       sku: row.sku,
+      barcode: row.barcode ?? "",
       name: row.name,
       category: row.category ?? "",
       unit: row.unit ?? "",
@@ -131,6 +135,7 @@ export function barangFormErrors(draft: BarangDraft, form: BarangForm): BarangEr
   for (const field of ["sku", "name", "category"] as const) {
     if (judged(field) && !form[field].trim()) errors[field] = "required";
   }
+  if (judged("barcode") && /\s/.test(form.barcode.trim())) errors.barcode = "invalid";
   if (judged("price") && !parseWhole(form.price)) errors.price = "invalid";
   if (judged("cost") && form.cost.trim() && parseWhole(form.cost) == null) errors.cost = "invalid";
 
@@ -163,6 +168,7 @@ function startStocks(form: BarangForm): StockStartRequest[] {
 export function createPayload(form: BarangForm): ProductCreateRequest {
   return {
     sku: form.sku.trim(),
+    barcode: form.barcode.trim() || null,
     name: form.name.trim(),
     category: form.category.trim(),
     unit: form.unit,
@@ -179,6 +185,7 @@ export function updatePayload(draft: BarangDraft, form: BarangForm): ProductUpda
   const changed = (field: Exclude<keyof BarangForm, "stock">) => form[field].trim() !== initial[field].trim();
   const payload: ProductUpdateRequest = {};
   if (changed("name")) payload.name = form.name.trim();
+  if (changed("barcode")) payload.barcode = form.barcode.trim() || null;
   if (changed("category")) payload.category = form.category.trim();
   if (changed("unit")) payload.unit = form.unit;
   if (changed("price")) payload.base_price = parseWhole(form.price) ?? undefined;
@@ -195,6 +202,7 @@ export function updatePayload(draft: BarangDraft, form: BarangForm): ProductUpda
 
 export type BarangFailure =
   | "sku_taken"
+  | "barcode_taken"
   | "stock_exists"
   | "branch_missing"
   | "not_found"
@@ -206,6 +214,7 @@ export type BarangFailure =
 
 const CODES: Record<string, BarangFailure> = {
   SKU_SUDAH_DIPAKAI: "sku_taken",
+  BARCODE_SUDAH_DIPAKAI: "barcode_taken",
   STOK_SUDAH_ADA: "stock_exists",
   CABANG_TIDAK_DITEMUKAN: "branch_missing",
   BARANG_TIDAK_DITEMUKAN: "not_found",
@@ -221,4 +230,10 @@ export function classifyBarangError(status: number, body: unknown): BarangFailur
   if (status === 403) return "forbidden";
   if (status === 422) return "invalid_input";
   return "server";
+}
+
+/** The product that already has the barcode; null when the server does not name one. */
+export function barcodeHolder(body: unknown): string | null {
+  const detail = (body as { detail?: { product_name?: unknown } } | null | undefined)?.detail;
+  return typeof detail?.product_name === "string" ? detail.product_name : null;
 }

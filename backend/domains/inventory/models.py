@@ -2,7 +2,7 @@
 Domain Inventory — Product, Inventory (Stok per Cabang), StockMovement.
 Master katalog produk dan pelacakan stok real-time multi-cabang.
 """
-from sqlalchemy import Column, Integer, String, Float, Boolean, Date, ForeignKey, UniqueConstraint, Index
+from sqlalchemy import Column, Integer, String, Float, Boolean, Date, ForeignKey, UniqueConstraint, Index, text
 from sqlalchemy.orm import relationship
 from sqlalchemy.dialects.postgresql import UUID
 from core.base_model import AbstractBase
@@ -16,6 +16,7 @@ class Product(AbstractBase):
     __tablename__ = "products"
     
     sku = Column(String, unique=True, index=True, nullable=False)
+    barcode = Column(String, nullable=True)                   # Barcode kemasan; NULL = belum diisi
     name = Column(String, nullable=False, index=True)
     family = Column(String, nullable=False, index=True)      # Link ke ML: "GROCERY I", "BEVERAGES", dll
     category = Column(String, nullable=False, index=True)     # Label UI: "Sembako", "Minuman", dll
@@ -31,6 +32,14 @@ class Product(AbstractBase):
 
     __table_args__ = (
         Index('idx_product_family_category', 'family', 'category'),
+        # Barang yang dihapus melepas barcode-nya.
+        Index(
+            'uq_products_barcode',
+            'barcode',
+            unique=True,
+            postgresql_where=text("deleted_at IS NULL"),
+            sqlite_where=text("deleted_at IS NULL"),
+        ),
     )
 
     @property

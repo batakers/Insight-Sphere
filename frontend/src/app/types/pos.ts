@@ -11,6 +11,8 @@
 export interface Product {
   id: string;
   sku: string;
+  /** Barcode kemasan; kosong kalau belum diisi. */
+  barcode?: string | null;
   name: string;
   category: string;
   family: string;

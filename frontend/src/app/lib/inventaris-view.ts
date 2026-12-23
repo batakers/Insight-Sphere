@@ -76,6 +76,7 @@ export interface NumberRange {
 export interface ProductRow {
   id: string;
   sku: string;
+  barcode: string | null;
   name: string;
   /** Lowercased once in `buildInventarisView`, so search does not lowercase per keystroke. */
   searchName: string;
@@ -206,6 +207,7 @@ export function buildInventarisView(
     return {
       id: product.product_id,
       sku: product.sku,
+      barcode: product.barcode ?? null,
       name: product.name,
       searchName: product.name.toLocaleLowerCase("id"),
       searchSku: product.sku.toLocaleLowerCase("id"),
@@ -287,9 +289,17 @@ function byUrgency(a: ProductRow, b: ProductRow): number {
   );
 }
 
-/** `needle` is already trimmed and lowercased (once per filter, not per row). */
+/**
+ * `needle` is already trimmed and lowercased (once per filter, not per row). A
+ * barcode counts only as a whole: parts of it look like numbers in other names.
+ */
 function matchesNeedle(row: ProductRow, needle: string): boolean {
-  return !needle || row.searchName.includes(needle) || row.searchSku.includes(needle);
+  return (
+    !needle ||
+    row.searchName.includes(needle) ||
+    row.searchSku.includes(needle) ||
+    row.barcode?.toLocaleLowerCase("id") === needle
+  );
 }
 
 export function matchesQuery(row: ProductRow, query: string): boolean {

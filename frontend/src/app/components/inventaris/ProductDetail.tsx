@@ -89,7 +89,8 @@ function ProductDetail({ row, recent, savedNote, onEdit, onClose, inDialog, titl
   const { t } = useTranslation();
   const unit = row.unit ? ` ${row.unit}` : "";
   const stocked = row.cells.filter((cell) => cell.current != null);
-  const meta = [row.category, row.supplier].filter((part): part is string => Boolean(part));
+  const barcode = row.barcode ? t("inventaris.panel.barcode", { code: row.barcode }) : null;
+  const meta = [barcode, row.category, row.supplier].filter((part): part is string => Boolean(part));
   // In the sheet Radix gives the title its own id (aria-labelledby of the dialog),
   // so the prop must be absent there: an explicit undefined would override it.
   const heading = (

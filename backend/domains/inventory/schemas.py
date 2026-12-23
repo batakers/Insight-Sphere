@@ -39,8 +39,13 @@ def _one_per_branch(stocks: list[StockStart]) -> list[StockStart]:
 StockStarts = Annotated[list[StockStart], Field(max_length=500), AfterValidator(_one_per_branch)]
 
 
+# Isi barcode kemasan: tanpa spasi, karena scanner mengetiknya persis.
+Barcode = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50, pattern=r"^\S+$")]
+
+
 class ProductCreate(BaseModel):
     sku: Annotated[str, _text(50)]
+    barcode: Optional[Barcode] = Field(default=None, description="Barcode kemasan; tidak boleh kembar")
     name: Annotated[str, _text(200)]
     family: Optional[Annotated[str, _text(100)]] = Field(
         default=None, description="Family data latih AI, mis. BEVERAGES. Kosong = ikut barang lain di kategori itu"
@@ -74,6 +79,7 @@ class ProductUpdate(BaseModel):
     """Hanya field yang dikirim yang berubah. Jumlah stok yang sudah ada tidak bisa diubah dari sini."""
 
     name: Optional[Annotated[str, _text(200)]] = None
+    barcode: Optional[Barcode] = Field(default=None, description="null mengosongkan barcode")
     family: Optional[Annotated[str, _text(100)]] = None
     category: Optional[Annotated[str, _text(100)]] = None
     unit: Optional[Annotated[str, _text(20)]] = None
@@ -98,6 +104,7 @@ class ProductUpdate(BaseModel):
 class ProductResponse(BaseModel):
     id: UUID
     sku: str
+    barcode: Optional[str] = None
     name: str
     family: Optional[str] = None
     category: Optional[str] = None
@@ -146,6 +153,7 @@ class InventoryResponse(BaseModel):
     days_remaining: Optional[float] = None
     product_name: Optional[str] = None
     product_sku: Optional[str] = None
+    product_barcode: Optional[str] = None
     product_category: Optional[str] = None
     product_family: Optional[str] = None
     product_unit: Optional[str] = None
@@ -186,6 +194,7 @@ class StockMatrixCell(BaseModel):
 class StockMatrixProduct(BaseModel):
     product_id: UUID
     sku: str
+    barcode: Optional[str] = None
     name: str
     category: Optional[str] = None
     unit: Optional[str] = None
