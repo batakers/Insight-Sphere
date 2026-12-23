@@ -9,10 +9,6 @@ const read = (path) => readFileSync(join(root, path), "utf8");
 
 const p2TableFiles = [
   "src/app/components/PredictionTable.tsx",
-  "src/app/components/TopProductsChart.tsx",
-  "src/app/components/inventory/StockTransferModal.tsx",
-  "src/app/components/inventory/StockHistoryTable.tsx",
-  "src/app/components/inventory/StockOpnameModal.tsx",
   // Tab Cabang di Pengaturan diganti halaman Cabang di Tahap 2 (T2-24).
   "src/app/components/cabang/CabangRows.tsx",
   "src/app/components/settings/SecuritySettingsPanel.tsx",
@@ -42,9 +38,6 @@ test("P2 routes leftover sticky table columns through TABLE.stickyColumn", () =>
 
 test("P2 routes modal, dropdown, and notification layering through tokens", () => {
   const auditedFiles = [
-    "src/app/components/inventory/StockTransferModal.tsx",
-    "src/app/components/inventory/StockHistoryTable.tsx",
-    "src/app/components/inventory/StockOpnameModal.tsx",
     "src/app/components/Header.tsx",
     "src/app/components/NotificationCenter.tsx",
   ];

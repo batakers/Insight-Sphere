@@ -175,12 +175,3 @@ export const fetchHasAnyTransaction = async (): Promise<boolean> => {
   return latest.length > 0;
 };
 
-export const fetchLowStockAlerts = async (
-  storeNbr?: number,
-  limit = 100,
-): Promise<InventoryStockItem[]> => {
-  const items = await api<InventoryStockItem[]>("/inventory/stock", {
-    query: toQuery({ store_nbr: storeNbr, limit }),
-  });
-  return items.filter((i) => i.status === "LOW" || i.status === "CRITICAL");
-};

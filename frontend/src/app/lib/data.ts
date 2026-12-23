@@ -349,7 +349,6 @@ export const TREND = {
  * Type exports
  * -----------------------------------------------------------------------*/
 export type BadgeSize = keyof typeof BADGE.size;
-export type BadgeVariant = keyof typeof BADGE.variant;
 export type BadgeRole = keyof typeof BADGE.role;
 export type AvatarSize = keyof typeof AVATAR.size;
 export type AvatarRole = keyof typeof AVATAR.role;

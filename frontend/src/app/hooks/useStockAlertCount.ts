@@ -9,7 +9,7 @@ import { isDemoDataEnabled } from "@/app/lib/demo-mode";
 
 /**
  * Jumlah barang yang kritis atau sudah habis, untuk angka di menu Inventaris
- * (SPEC 4.11). Angkanya sama dengan kartu stok di Beranda (`KPICards`):
+ * (SPEC 4.11). Angkanya sama dengan kartu stok di Beranda:
  * `critical + out_of_stock` dari `GET /inventory/stock/summary`, dengan filter
  * cabang yang sama.
  *

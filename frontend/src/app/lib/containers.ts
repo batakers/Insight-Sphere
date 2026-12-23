@@ -99,10 +99,6 @@ export const MODAL = {
   body:
     "p-6",
 
-  /** Scrollable body (for long forms). */
-  bodyScroll:
-    "p-6 max-h-[70vh] overflow-y-auto",
-
   /** Footer (justify-end buttons with gap). */
   footer:
     "px-6 py-4 border-t border-slate-100 dark:border-slate-800 " +
@@ -141,17 +137,6 @@ export const MODAL = {
     /** Form panjang / data table dalam modal. */
     lg: "max-h-[90vh]",
   },
-
-  /**
-   * Numeric counter chip yang muncul di samping tombol +/- (misal RefundModal).
-   * Pisahkan dari typography agar lebar dan alignment-nya konsisten lintas modal.
-   */
-  counterValue:
-    "min-w-[16px] text-center",
-
-  /** Wrapper to center the modal in viewport. */
-  wrapper:
-    "flex items-center justify-center min-h-screen p-4",
 } as const;
 
 /* -------------------------------------------------------------------------

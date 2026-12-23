@@ -66,16 +66,8 @@ test("P1 remaining runtime targets load demo fixtures only through the demo gate
     "src/app/components/pages/DashboardPage.tsx",
     "src/app/components/pages/InventarisPage.tsx",
     "src/app/components/pages/UserManagementPage.tsx",
-    "src/app/components/pages/UserProfilePage.tsx",
     "src/app/components/pages/CashManagementPage.tsx",
-    "src/app/components/TopProductsChart.tsx",
-    "src/app/components/inventory/StockTransferModal.tsx",
-    "src/app/components/inventory/StockHistoryTable.tsx",
-    "src/app/components/inventory/ExcelImportModal.tsx",
-    "src/app/components/LowStockAlert.tsx",
     "src/app/components/NotificationCenter.tsx",
-    "src/app/components/pos/ServicePanel.tsx",
-    "src/app/components/pos/RefundModal.tsx",
   ];
 
   for (const file of auditedFiles) {
@@ -114,16 +106,8 @@ test("P1 remaining runtime targets do not keep obvious demo business rows inline
     "src/app/components/pages/DashboardPage.tsx",
     "src/app/components/pages/InventarisPage.tsx",
     "src/app/components/pages/UserManagementPage.tsx",
-    "src/app/components/pages/UserProfilePage.tsx",
     "src/app/components/pages/CashManagementPage.tsx",
-    "src/app/components/TopProductsChart.tsx",
-    "src/app/components/inventory/StockTransferModal.tsx",
-    "src/app/components/inventory/StockHistoryTable.tsx",
-    "src/app/components/inventory/ExcelImportModal.tsx",
-    "src/app/components/LowStockAlert.tsx",
     "src/app/components/NotificationCenter.tsx",
-    "src/app/components/pos/ServicePanel.tsx",
-    "src/app/components/pos/RefundModal.tsx",
   ].map(read).join("\n");
 
   assert.doesNotMatch(runtimeSources, /Beras Premium 5kg/);
@@ -151,18 +135,9 @@ test("P1 demo fixtures are isolated outside runtime pages and service modules", 
   const transactionFixtures = read("src/app/demo/transactions.ts");
   const mlopsFixtures = read("src/app/demo/mlops-dashboard.ts");
   const dashboardFixtures = read("src/app/demo/dashboard.ts");
-  const inventoryFixtures = read("src/app/demo/inventory-products.ts");
   const usersFixtures = read("src/app/demo/users.ts");
-  const profileFixtures = read("src/app/demo/user-profile.ts");
   const cashFixtures = read("src/app/demo/cash-management.ts");
-  const transferFixtures = read("src/app/demo/inventory-transfer.ts");
-  const stockHistoryFixtures = read("src/app/demo/stock-history.ts");
-  const topProductsFixtures = read("src/app/demo/top-products.ts");
-  const excelPreviewFixtures = read("src/app/demo/excel-import-preview.ts");
-  const lowStockFixtures = read("src/app/demo/low-stock.ts");
   const notificationFixtures = read("src/app/demo/notifications.ts");
-  const servicesFixtures = read("src/app/demo/services.ts");
-  const refundFixtures = read("src/app/demo/refund-transactions.ts");
 
   assert.match(demoMode, /NEXT_PUBLIC_ENABLE_DEMO_DATA/);
   assert.match(posFixtures, /DEMO_POS_PRODUCTS/);
@@ -171,26 +146,10 @@ test("P1 demo fixtures are isolated outside runtime pages and service modules", 
   assert.match(transactionFixtures, /export function demoHistory/);
   assert.match(mlopsFixtures, /DEMO_MLOPS_DASHBOARD/);
   assert.match(dashboardFixtures, /DEMO_DASHBOARD/);
-  assert.match(inventoryFixtures, /DEMO_INVENTORY_PRODUCTS/);
   assert.match(usersFixtures, /DEMO_USERS/);
-  assert.match(profileFixtures, /DEMO_USER_PROFILE/);
   // Shift & kas (Tahap 2): the made-up cash book became sample shifts.
   assert.match(cashFixtures, /DEMO_CASH_SESSIONS/);
-  assert.match(transferFixtures, /DEMO_INVENTORY_TRANSFER/);
-  assert.match(stockHistoryFixtures, /DEMO_STOCK_HISTORY/);
-  assert.match(topProductsFixtures, /DEMO_TOP_PRODUCTS/);
-  assert.match(excelPreviewFixtures, /DEMO_EXCEL_IMPORT_PREVIEW/);
-  assert.match(lowStockFixtures, /DEMO_LOW_STOCK/);
   assert.match(notificationFixtures, /DEMO_NOTIFICATIONS/);
-  assert.match(servicesFixtures, /DEMO_SERVICES/);
-  assert.match(refundFixtures, /DEMO_REFUND_TRANSACTIONS/);
-});
-
-test("P1 demo user profile fixture uses reserved test identity values", () => {
-  const profileFixtures = read("src/app/demo/user-profile.ts");
-
-  assert.doesNotMatch(profileFixtures, /@insightsphere\.id/);
-  assert.match(profileFixtures, /@example\.test/);
 });
 
 test("P1 frontend does not expose product-domain demo email addresses", () => {

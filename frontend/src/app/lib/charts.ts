@@ -130,54 +130,6 @@ export const CHART_GRID = {
 } as const;
 
 /* -------------------------------------------------------------------------
- * CHART_TOOLTIP — Custom tooltip className tokens (JSX)
- *
- * Used inside <ChartTooltip> component.
- * -----------------------------------------------------------------------*/
-export const CHART_TOOLTIP = {
-  /** Outer wrapper (rounded card surface). */
-  wrapper:
-    "rounded-xl p-3 min-w-[180px] " +
-    "bg-white dark:bg-slate-900 " +
-    "border border-slate-200 dark:border-slate-800 " +
-    "shadow-md",
-
-  /** Label (x-axis value / period). */
-  label:
-    "text-xs font-bold text-slate-900 dark:text-slate-100 " +
-    "pb-2 mb-2 border-b border-slate-100 dark:border-slate-800",
-
-  /** Data row (flex between name and value). */
-  row: "flex items-center justify-between gap-4",
-
-  /** Series dot indicator. */
-  dot: "size-2 rounded-full shrink-0",
-
-  /** Series name (left side). */
-  name:
-    "text-xs font-medium text-slate-600 dark:text-slate-400",
-
-  /** Series value (right side, tabular nums). */
-  value:
-    "text-xs font-bold tabular-nums " +
-    "text-slate-900 dark:text-slate-100 font-data",
-
-  /** Footer note (e.g., delta, alert). */
-  footer:
-    "mt-2 pt-2 border-t border-slate-100 dark:border-slate-800 " +
-    "flex items-center justify-between text-xs font-bold",
-
-  /** Footer success (positive delta). */
-  footerSuccess: "text-emerald-600 dark:text-emerald-400",
-
-  /** Footer warning (drift detected). */
-  footerWarning: "text-amber-600 dark:text-amber-400",
-
-  /** Footer destructive (negative delta). */
-  footerDestructive: "text-rose-600 dark:text-rose-400",
-} as const;
-
-/* -------------------------------------------------------------------------
  * CHART_LEGEND — Legend default props
  * -----------------------------------------------------------------------*/
 export const CHART_LEGEND = {

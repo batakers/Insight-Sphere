@@ -8,14 +8,7 @@ const root = fileURLToPath(new URL("../..", import.meta.url));
 const read = (path) => readFileSync(join(root, path), "utf8");
 
 const POS_INVENTORY_FILES = [
-  "src/app/components/inventory/StockTransferModal.tsx",
-  "src/app/components/inventory/StockHistoryTable.tsx",
-  "src/app/components/inventory/StockOpnameModal.tsx",
-  "src/app/components/inventory/ExcelImportModal.tsx",
-  "src/app/components/pos/RefundModal.tsx",
-  "src/app/components/pos/StockCheckView.tsx",
   "src/app/components/pos/ProductCard.tsx",
-  "src/app/components/pos/ServicePanel.tsx",
 ];
 
 test("P2 POS/inventory components avoid arbitrary modal max-height literals", () => {
@@ -50,9 +43,4 @@ test("P2 POS components stop using arbitrary stroke widths", () => {
     }
   }
   assert.deepEqual(offenders.sort(), []);
-});
-
-test("P2 RefundModal counters use a reusable counter token instead of min-w-[16px]", () => {
-  const refund = read("src/app/components/pos/RefundModal.tsx");
-  assert.doesNotMatch(refund, /min-w-\[16px\]/);
 });

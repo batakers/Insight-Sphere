@@ -252,27 +252,6 @@ export const KEYS = {
  * Live Region Props (spread on element)
  * -----------------------------------------------------------------------*/
 
-/**
- * Standard live region props for polite announcements (status updates).
- *
- *   <div {...LIVE_REGION.polite}>{statusText}</div>
- */
-export const LIVE_REGION = {
-  /** Non-urgent announcements (toast success, data updated). */
-  polite: {
-    role: "status" as const,
-    "aria-live": "polite" as const,
-    "aria-atomic": true,
-  },
-
-  /** Urgent announcements (errors, session expiring). Use sparingly. */
-  assertive: {
-    role: "alert" as const,
-    "aria-live": "assertive" as const,
-    "aria-atomic": true,
-  },
-} as const;
-
 /* -------------------------------------------------------------------------
  * Type exports
  * -----------------------------------------------------------------------*/

@@ -66,18 +66,9 @@ test("P4 normalizes audited Skeletons radius and fixed width outliers", () => {
   assert.match(skeletons, /SKELETON_DIMENSIONS/);
 });
 
-test("P4 tokenizes audited shadcn primitives and loading elevation", () => {
-  const dialog = read("src/app/components/ui/dialog.tsx");
-  const alertDialog = read("src/app/components/ui/alert-dialog.tsx");
+test("P4 tokenizes the loading bar and responsive table", () => {
   const loadingBar = read("src/app/components/ui/LoadingBar.tsx");
   const responsiveTable = read("src/app/components/ui/ResponsiveTable.tsx");
-
-  for (const source of [dialog, alertDialog]) {
-    assert.doesNotMatch(source, /\bz-50\b/);
-    assert.match(source, /Z\.modal/);
-    assert.match(source, /R\.sm/);
-    assert.match(source, /E\.lg/);
-  }
 
   assert.doesNotMatch(loadingBar, /\bshadow-\[[^\]]+\]/);
   assert.match(loadingBar, /E\.glowPrimary/);
