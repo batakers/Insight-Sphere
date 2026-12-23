@@ -1,24 +1,23 @@
 /**
  * Ritma navigation menu (SPEC 4.11, R2)
  * =====================================
- * Which pages the sidebar and the phone menu show, in which group, and with
+ * Which pages the sidebar (desktop and phone drawer) shows, in which group, and with
  * which label. Access rules are NOT defined here: every item points to a
  * route in `src/app/routes.tsx`, and `buildNavMenu` keeps only the items whose
  * route allows the current role. Hiding a link is not security; the route
  * guard and the backend still enforce access.
  *
- * Pages without a route yet (Antrian, Promo, Cabang) are not listed. They join
- * the menu in the stage that builds them (SPEC 7). Until Tahap 6, "Saran
- * restok" opens the existing Prediksi stok route.
+ * Pages without a route yet (Antrian, Promo) are not listed. They join the
+ * menu in the stage that builds them (SPEC 7). Prediksi stok, Penjelasan AI,
+ * and MLOps have a route but stay out of the menu until Tahap 6 (T6-08).
  *
  * This file has no imports, so `node --test` can load it directly.
  *
  * Usage:
  *   import { routes } from "@/app/routes";
- *   import { buildNavMenu, buildMenuSections } from "@/app/lib/nav-menu";
+ *   import { buildNavMenu } from "@/app/lib/nav-menu";
  *
- *   const groups = buildNavMenu(routes, role);      // desktop sidebar
- *   const sections = buildMenuSections(groups);    // phone and tablet menu
+ *   const groups = buildNavMenu(routes, role);
  */
 
 /** The part of a `routes.tsx` entry the menu needs. */
@@ -72,7 +71,6 @@ export const NAV_MENU_GROUPS: readonly NavMenuGroupConfig[] = [
     items: [
       { routeId: "inventory", labelKey: "menu.inventory", badge: "stockAlerts" },
       { routeId: "stock_movement", labelKey: "menu.stock_movement" },
-      { routeId: "predictions", labelKey: "menu.restock" },
     ],
   },
   {
@@ -81,8 +79,6 @@ export const NAV_MENU_GROUPS: readonly NavMenuGroupConfig[] = [
     showLabel: true,
     items: [
       { routeId: "reports", labelKey: "menu.reports" },
-      { routeId: "xai", labelKey: "menu.xai" },
-      { routeId: "mlops", labelKey: "menu.mlops" },
     ],
   },
   {
@@ -99,8 +95,7 @@ export const NAV_MENU_GROUPS: readonly NavMenuGroupConfig[] = [
 
 /**
  * Profil is open to every role (route "profile" in `routes.tsx`, R9) but is
- * not a menu group item: the sidebar reaches it through the profile row and
- * the account menu, and the phone menu shows it as the last tile.
+ * not a menu group item: the profile row and the account menu open it.
  */
 export const NAV_PROFILE = {
   id: "profile",
@@ -108,25 +103,13 @@ export const NAV_PROFILE = {
   labelKey: "menu.profile",
 } as const;
 
-/** The phone and tablet menu merges the five groups into three sections. */
-export const NAV_MENU_SECTIONS: readonly {
-  readonly id: string;
-  readonly labelKey: string;
-  readonly groups: readonly NavGroupId[];
-  readonly withProfile: boolean;
-}[] = [
-  { id: "home_sales", labelKey: "menu.section.home_sales", groups: ["home", "sales"], withProfile: false },
-  { id: "stock", labelKey: "menu.group.stock", groups: ["stock"], withProfile: false },
-  { id: "reports_settings", labelKey: "menu.section.reports_settings", groups: ["reports", "settings"], withProfile: true },
-];
-
 export interface NavMenuItem<R extends NavRouteLike = NavRouteLike> {
-  /** Route id from `routes.tsx` (or "profile"). */
+  /** Route id from `routes.tsx`. */
   readonly id: string;
   readonly labelKey: string;
   readonly path: string;
   readonly badge?: NavBadge;
-  /** The route entry, so the caller can read its icon. Absent for Profil. */
+  /** The route entry. */
   readonly route: R;
 }
 
@@ -136,14 +119,6 @@ export interface NavMenuGroup<R extends NavRouteLike = NavRouteLike> {
   readonly showLabel: boolean;
   readonly items: readonly NavMenuItem<R>[];
 }
-
-export interface NavMenuSection<R extends NavRouteLike = NavRouteLike> {
-  readonly id: string;
-  readonly labelKey: string;
-  readonly items: readonly (NavMenuItem<R> | NavProfileItem)[];
-}
-
-export type NavProfileItem = typeof NAV_PROFILE & { readonly route?: undefined; readonly badge?: undefined };
 
 function isAllowed(route: NavRouteLike, role: string): boolean {
   return !route.allowedRoles || route.allowedRoles.includes(role);
@@ -165,37 +140,6 @@ export function buildNavMenu<R extends NavRouteLike>(routes: readonly R[], role:
       return [{ id: route.id, labelKey: item.labelKey, path: route.path, badge: item.badge, route }];
     }),
   })).filter((group) => group.items.length > 0);
-}
-
-/** The phone and tablet menu sections, with Profil as the last tile. */
-export function buildMenuSections<R extends NavRouteLike>(groups: readonly NavMenuGroup<R>[]): NavMenuSection<R>[] {
-  return NAV_MENU_SECTIONS.map((section) => ({
-    id: section.id,
-    labelKey: section.labelKey,
-    items: [
-      ...groups.filter((group) => section.groups.includes(group.id)).flatMap((group) => group.items),
-      ...(section.withProfile ? [NAV_PROFILE as NavProfileItem] : []),
-    ],
-  })).filter((section) => section.items.length > 0);
-}
-
-/**
- * Filter menu sections by the text typed in the phone menu search. Matches the
- * translated label, case-insensitive; empty sections are dropped.
- */
-export function filterMenuSections<R extends NavRouteLike>(
-  sections: readonly NavMenuSection<R>[],
-  query: string,
-  translate: (key: string) => string,
-): NavMenuSection<R>[] {
-  const needle = query.trim().toLocaleLowerCase();
-  if (!needle) return [...sections];
-  return sections
-    .map((section) => ({
-      ...section,
-      items: section.items.filter((item) => translate(item.labelKey).toLocaleLowerCase().includes(needle)),
-    }))
-    .filter((section) => section.items.length > 0);
 }
 
 /* -------------------------------------------------------------------------
@@ -242,14 +186,6 @@ export const NAV_QUICK_ACTIONS: readonly NavQuickActionConfig[] = [
     keywords: "laporan harian mingguan bulanan report analytics",
   },
   {
-    id: "forecast",
-    routeId: "predictions",
-    group: "actions",
-    labelKey: "cmd.action.forecast",
-    descriptionKey: "cmd.action.forecast_desc",
-    keywords: "prediksi stok ai forecast restock",
-  },
-  {
     id: "settings-profile",
     routeId: "profile",
     group: "settings",
@@ -283,24 +219,23 @@ export function buildQuickActions<R extends NavRouteLike>(routes: readonly R[], 
 }
 
 /* -------------------------------------------------------------------------
- * Phone menu state: the sheet closes whenever the page changes
+ * Phone drawer state: the drawer closes whenever the page changes
  * -----------------------------------------------------------------------*/
 
 export interface MenuSheetState {
   readonly open: boolean;
-  readonly query: string;
   /** The page the state belongs to. */
   readonly pathname: string;
 }
 
 /**
- * Keep the menu sheet state in step with the current page. On a new page the
- * sheet is closed and its search cleared; on the same page the state object is
- * returned unchanged (so React can skip the update).
+ * Keep the drawer state in step with the current page. On a new page the drawer
+ * is closed; on the same page the state object is returned unchanged (so React
+ * can skip the update).
  */
 export function syncMenuSheet(state: MenuSheetState, pathname: string): MenuSheetState {
   if (state.pathname === pathname) return state;
-  return { open: false, query: "", pathname };
+  return { open: false, pathname };
 }
 
 /* -------------------------------------------------------------------------

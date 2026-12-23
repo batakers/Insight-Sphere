@@ -19,9 +19,7 @@ interface AccountMenuProps {
   onToggleCollapsed?: () => void;
   side?: "top" | "right" | "bottom" | "left";
   align?: "start" | "center" | "end";
-  /** Override the trigger look (the phone menu uses the outlined round button). */
-  triggerClassName?: string;
-  /** Called when an item opens another page (the phone menu closes itself). */
+  /** Called when an item opens another page (the phone drawer closes itself). */
   onNavigate?: () => void;
 }
 
@@ -37,7 +35,6 @@ export function AccountMenu({
   onToggleCollapsed,
   side = "top",
   align = "end",
-  triggerClassName,
   onNavigate,
 }: AccountMenuProps) {
   const { t, lang, setLang } = useTranslation();
@@ -54,7 +51,7 @@ export function AccountMenu({
           type="button"
           aria-label={t("shell.account.menu")}
           title={t("shell.account.menu")}
-          className={triggerClassName ?? SHELL_MENU.trigger}
+          className={SHELL_MENU.trigger}
         >
           <Ellipsis className={SIZE.iconMd} aria-hidden="true" />
         </button>

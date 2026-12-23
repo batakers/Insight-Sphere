@@ -1,19 +1,12 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useCallback, useState, type ElementType } from "react";
-import {
-  ChevronRight,
-  Lock,
-  LogOut,
-  User,
-} from "lucide-react";
+import { useCallback, useState } from "react";
 import { useAuth } from "@/app/context/AuthContext";
 import { useTranslation } from "@/app/i18n";
-import { BTN } from "@/app/lib/buttons";
 import { cn } from "@/app/lib/utils";
-import { T } from "@/app/lib/typography";
-import { ICON } from "@/app/lib/spacing";
+import { PENGATURAN } from "@/app/lib/pengaturan-ui";
+import { PROFIL } from "@/app/lib/profil-ui";
 import { SettingsShellSkeleton } from "@/app/components/Skeletons";
 
 type SettingsTab = "profile" | "security" | "logout";
@@ -35,74 +28,52 @@ const LogoutSettingsPanel = dynamic(
 
 /**
  * Pengaturan hanya menampilkan yang sudah tersambung (SPEC 4.10): data diri dan
- * keamanan sebagai tautan ke Profil, cabang, dan keluar. Toko dan struk,
- * notifikasi, AI, dan WhatsApp menyusul setelah tabel dan API pengaturannya ada.
+ * keamanan sebagai tautan ke Profil, dan keluar. Toko dan struk, notifikasi,
+ * AI, dan WhatsApp menyusul setelah tabel dan API pengaturannya ada.
  */
 export function PengaturanPage() {
   const { t } = useTranslation();
   const { logout } = useAuth();
-  // Server menolak perubahan cabang dari peran lain.
   const [activeTab, setActiveTab] = useState<SettingsTab>("profile");
 
   const handleGoBack = useCallback(() => setActiveTab("profile"), []);
 
-  const tabs: { id: SettingsTab; label: string; icon: ElementType }[] = [
-    { id: "profile", label: t("set.tab.profile"), icon: User },
-    { id: "security", label: t("set.tab.security"), icon: Lock },
-    { id: "logout", label: t("set.tab.logout"), icon: LogOut },
+  const tabs: { id: SettingsTab; label: string }[] = [
+    { id: "profile", label: t("set.tab.profile") },
+    { id: "security", label: t("set.tab.security") },
+    { id: "logout", label: t("set.tab.logout") },
   ];
 
   return (
-    <div className="space-y-6 pb-6">
-      <h1 className={cn(T.h1, "text-slate-900 dark:text-slate-100")}>{t("set.header")}</h1>
+    <div className={PROFIL.page}>
+      <h1 className={PROFIL.title}>{t("set.header")}</h1>
 
-      <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
-        <div
-          role="tablist"
-          aria-orientation="vertical"
-          aria-label={t("set.aria.navigation")}
-          className="lg:col-span-1 space-y-1"
-        >
-          {tabs.map((tab) => (
-            <button
-              key={tab.id}
-              id={`tab-${tab.id}`}
-              role="tab"
-              aria-selected={activeTab === tab.id}
-              aria-controls={`panel-${tab.id}`}
-              onClick={() => setActiveTab(tab.id)}
-              className={cn(
-                BTN.base,
-                BTN.size.md,
-                "w-full flex items-center justify-between rounded-xl font-bold transition-all group",
-                activeTab === tab.id
-                  ? cn(BTN.variant.neutral, "translate-x-1 shadow-xl")
-                  : "text-slate-400 hover:text-slate-600 hover:bg-slate-50 dark:hover:bg-slate-800 bg-transparent"
-              )}
-            >
-              <div className="flex items-center gap-3">
-                <tab.icon className={cn(ICON.sm, activeTab === tab.id ? "text-indigo-400" : "text-slate-300 group-hover:text-slate-500")} />
-                {tab.label}
-              </div>
-              {activeTab === tab.id && <ChevronRight className={cn(ICON.xs, "text-white/50")} />}
-            </button>
-          ))}
-        </div>
+      <div role="tablist" aria-label={t("set.aria.navigation")} className={PENGATURAN.tabs}>
+        {tabs.map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            id={`tab-${tab.id}`}
+            role="tab"
+            aria-selected={activeTab === tab.id}
+            aria-controls={`panel-${tab.id}`}
+            onClick={() => setActiveTab(tab.id)}
+            className={cn(PENGATURAN.tab, activeTab === tab.id && PENGATURAN.tabActive)}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
 
-        <div className="lg:col-span-3">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm min-h-[500px] overflow-hidden flex flex-col">
-            <div
-              id={`panel-${activeTab}`}
-              role="tabpanel"
-              aria-labelledby={`tab-${activeTab}`}
-              className="flex-1"
-            >
-              {activeTab === "profile" && <ProfileSettingsPanel t={t} />}
-              {activeTab === "security" && <SecuritySettingsPanel t={t} />}
-              {activeTab === "logout" && <LogoutSettingsPanel t={t} onBack={handleGoBack} onLogout={logout} />}
-            </div>
-          </div>
-        </div>
+      <div
+        id={`panel-${activeTab}`}
+        role="tabpanel"
+        aria-labelledby={`tab-${activeTab}`}
+        className={PENGATURAN.card}
+      >
+        {activeTab === "profile" && <ProfileSettingsPanel t={t} />}
+        {activeTab === "security" && <SecuritySettingsPanel t={t} />}
+        {activeTab === "logout" && <LogoutSettingsPanel t={t} onBack={handleGoBack} onLogout={logout} />}
       </div>
     </div>
   );

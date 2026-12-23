@@ -1,20 +1,20 @@
 /**
  * Ritma Navigation Tokens
  * =======================
- * Single source of truth untuk sidebar, bar atas, menu layar penuh,
+ * Single source of truth untuk sidebar, bar atas, sidebar geser,
  * tabs, stepper, breadcrumbs, dan page header.
  *
  * Architecture:
  *   - `SIDEBAR.*`      — Ritma sidebar (R2): logo, cabang, menu, status, profil
  *   - `TOPBAR.*`       — Ritma bar atas (R2): pencarian, alat, "Buka kasir"
- *   - `MENU_SHEET.*`   — Ritma menu layar penuh di bawah 1024 px (R2)
+ *   - `MENU_DRAWER.*`  — Ritma sidebar geser di bawah 1024 px
  *   - `TABS.*`         — List + trigger (3 variants: pill/underline/segmented) + content
  *   - `STEPPER.*`      — Circle + connector + label per state
  *   - `BREADCRUMB.*`   — Nav + home + link + current + separator
  *   - `PAGE_HEADER.*`  — Wrapper + iconBox (7 semantic) + title + subtitle + actions
  *
  * Usage:
- *   import { SIDEBAR, TOPBAR, MENU_SHEET, TABS, STEPPER, BREADCRUMB, PAGE_HEADER }
+ *   import { SIDEBAR, TOPBAR, MENU_DRAWER, TABS, STEPPER, BREADCRUMB, PAGE_HEADER }
  *     from "@/app/lib/nav";
  */
 
@@ -120,7 +120,7 @@ export const SIDEBAR = {
 /* -------------------------------------------------------------------------
  * TOPBAR (Ritma, R2) — bar atas
  * Desktop: pencarian Ctrl K, mode gelap, bantuan, notifikasi, "Buka kasir".
- * Tablet dan HP: logo, (pencarian di tablet), Kasir, notifikasi, tombol menu.
+ * Tablet dan HP: tombol menu, logo, (pencarian di tablet), Kasir, notifikasi.
  * -----------------------------------------------------------------------*/
 export const TOPBAR = {
   /** Outer header. The safe-area top padding is added in Header.tsx. */
@@ -139,7 +139,7 @@ export const TOPBAR = {
   /** Right-hand tool cluster. */
   tools: "flex shrink-0 items-center gap-2",
 
-  /** Round 44 px outline button (dark mode, help, notifications). */
+  /** Round 44 px outline button (menu, dark mode, help, notifications). */
   iconButton:
     "pressable relative flex size-11 shrink-0 items-center justify-center rounded-full " +
     "border border-border-control bg-bg-panel text-action-ink hover:bg-bg-muted",
@@ -148,11 +148,6 @@ export const TOPBAR = {
   kasirPill:
     "pressable flex min-h-11 shrink-0 items-center gap-2 rounded-full bg-brand-lime " +
     "px-3.5 text-body font-medium whitespace-nowrap text-on-lime hover:brightness-95 lg:pr-4.5 lg:pl-4",
-
-  /** Dark menu button that opens the full-screen menu (below 1024 px). */
-  menuButton:
-    "pressable flex size-11 shrink-0 items-center justify-center rounded-full " +
-    "bg-action-ink text-on-ink hover:opacity-90 lg:hidden",
 
   /** Search field look for the Ctrl K trigger (tablet and desktop). */
   search:
@@ -171,57 +166,26 @@ export const TOPBAR = {
 } as const;
 
 /* -------------------------------------------------------------------------
- * MENU_SHEET (Ritma, R2) — menu layar penuh di bawah 1024 px
- * Papan "Menu semua halaman (HP)": kisi halaman per kelompok, status
- * koneksi, dan profil. Dialog sungguhan (Radix Dialog).
+ * MENU_DRAWER (Ritma) — sidebar geser di bawah 1024 px
+ * Isinya memakai token SIDEBAR; di sini hanya bingkai dan baris atasnya.
+ * Dialog sungguhan (Radix Dialog).
  * -----------------------------------------------------------------------*/
-export const MENU_SHEET = {
-  /** Full-screen page-coloured backdrop (Radix Overlay also locks scroll). */
-  overlay: "fixed inset-0 bg-bg-page",
-  /** Full-screen content. */
+export const MENU_DRAWER = {
+  /** Dimmed page behind the drawer (Radix Overlay also locks scroll). */
+  overlay:
+    "fixed inset-0 bg-on-lime/40 " +
+    "data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0",
+  /** Left panel. At least 56 px of the page stays visible beside it, to tap and close. */
   content:
-    "fixed inset-0 flex flex-col bg-bg-page text-text-primary outline-none " +
-    "data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:duration-200 data-[state=open]:ease-out " +
-    "data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:duration-120 data-[state=closed]:ease-in",
-  /** Centered column on tablets. */
-  column: "mx-auto w-full max-w-3xl",
-
-  /** Search field (16 px input, SPEC 4.11 "Di HP, input memakai 16 px"). */
-  search:
-    "flex min-h-12 items-center gap-2.5 rounded-full border border-border-input bg-bg-field px-3.5 " +
-    "text-text-strong focus-within:outline-2 focus-within:outline-focus-ring",
-  searchInput:
-    "min-w-0 flex-1 border-0 bg-transparent text-text-primary outline-none " +
-    "placeholder:text-text-secondary [&::-webkit-search-cancel-button]:hidden",
-
-  /** Section label above each tile grid. */
-  sectionLabel: "mt-4.5 mb-1.5 px-1 text-caption text-text-secondary",
-  /** Tile grid: 3 columns on phones, more on tablets. */
-  grid: "grid grid-cols-3 gap-1 sm:grid-cols-4 md:grid-cols-5",
-  /** Page tile. */
-  tile:
-    "pressable relative flex min-h-23 flex-col items-center gap-2 rounded-3xl " +
-    "px-1 pt-3 pb-2.5 text-center text-small text-text-primary",
-  tileActive: "bg-bg-panel shadow-e1",
-  tileInactive: "hover:bg-bg-muted",
-  /** 48 px icon square. */
-  tileIcon: "flex size-12 items-center justify-center rounded-2xl",
-  tileIconActive: "bg-brand-lime text-on-lime",
-  tileIconInactive: "bg-bg-muted text-action-ink",
-  /** Count on a tile. */
-  tileBadge:
-    "absolute top-1.5 right-3.5 flex h-5 min-w-5 items-center justify-center rounded-full " +
-    "px-1.5 text-micro tabular-nums",
-
-  /** Empty search result. */
-  empty: "px-1 py-8 text-center text-body text-text-secondary",
-
-  /** Footer: connection status and profile row (safe-area padding in MobileMenu.tsx). */
-  footer: "flex flex-col gap-2.5 border-t border-border-divider pt-3",
-  /** 40 px avatar. */
-  avatar:
-    "flex size-10 shrink-0 items-center justify-center rounded-full bg-brand-lime " +
-    "font-medium text-on-lime",
+    "fixed top-0 left-0 flex h-dvh w-[min(19rem,calc(100vw-3.5rem))] flex-col gap-3.5 " +
+    "border-r border-border-panel bg-bg-frame text-text-primary shadow-e3 outline-none " +
+    "pt-[calc(0.625rem_+_env(safe-area-inset-top,0px))] pb-[calc(1rem_+_env(safe-area-inset-bottom,0px))] " +
+    "pl-[max(1rem,env(safe-area-inset-left,0px))] pr-4 " +
+    "data-[state=open]:animate-in data-[state=open]:slide-in-from-left data-[state=open]:duration-200 data-[state=open]:ease-out " +
+    "data-[state=closed]:animate-out data-[state=closed]:slide-out-to-left data-[state=closed]:duration-120 data-[state=closed]:ease-in",
+  /** Logo, dark mode, help, and close. */
+  head: "flex shrink-0 items-center gap-2",
+  logoLink: "mr-auto flex min-h-11 shrink-0 items-center rounded-full",
 } as const;
 
 /* -------------------------------------------------------------------------

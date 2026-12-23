@@ -36,6 +36,14 @@ test("Pengaturan has no invented system or session details", () => {
   }
 });
 
+test("Pengaturan uses the Ritma look, not the old palette and button tokens", () => {
+  const sources = [page(), ...readdirSync(join(root, SETTINGS_DIR)).map((file) => read(`${SETTINGS_DIR}/${file}`))];
+  for (const source of sources) {
+    assert.doesNotMatch(source, /\b(?:slate|indigo|rose|white)(?:-\d+)?(?:\/\d+)?["' ]/);
+    assert.doesNotMatch(source, /lib\/buttons|\bdark:/);
+  }
+});
+
 test("the notification centre does not link to notification settings that do not exist", () => {
   assert.doesNotMatch(read("src/app/components/NotificationCenter.tsx"), /notif\.settings|\/pengaturan/);
 });

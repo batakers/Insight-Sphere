@@ -11,7 +11,7 @@ import { T } from "@/app/lib/typography";
 import { cn } from "@/app/lib/utils";
 
 /**
- * Tombol Bantuan di bar atas dan menu layar penuh. Belum ada halaman bantuan,
+ * Tombol Bantuan di bar atas dan sidebar geser HP. Belum ada halaman bantuan,
  * jadi isinya pintasan keyboard yang memang ada (Ctrl K, Esc) dan arahan ke
  * admin toko.
  */

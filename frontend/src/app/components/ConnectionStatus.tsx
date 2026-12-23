@@ -5,12 +5,12 @@ import { useOnlineStatus } from "@/app/hooks/useOnlineStatus";
 import { cn } from "@/app/lib/utils";
 
 interface ConnectionStatusProps {
-  /** card: sidebar; dot: collapsed sidebar; line: phone menu footer. */
-  variant: "card" | "dot" | "line";
+  /** card: sidebar and phone drawer; dot: collapsed sidebar. */
+  variant: "card" | "dot";
 }
 
 /**
- * Status koneksi di sidebar dan menu layar penuh (SPEC 4.11 "status sinkron").
+ * Status koneksi di sidebar desktop dan sidebar geser HP (SPEC 4.11 "status sinkron").
  * Belum ada data sinkron per cabang, jadi yang tampil hanya koneksi internet
  * perangkat ini, yang memang nyata. Status tidak hanya ditandai warna:
  * selalu ada teks.
@@ -37,18 +37,6 @@ export function ConnectionStatus({ variant }: ConnectionStatusProps) {
         {dot}
         <span className="sr-only">{title}</span>
       </span>
-    );
-  }
-
-  if (variant === "line") {
-    return (
-      <p role="status" className="flex items-center gap-2.5 text-small text-text-primary">
-        {dot}
-        <span>
-          <span className="font-medium">{title}</span>
-          {hint && <span className="text-text-secondary"> · {hint}</span>}
-        </span>
-      </p>
     );
   }
 

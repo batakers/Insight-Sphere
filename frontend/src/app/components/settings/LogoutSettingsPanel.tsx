@@ -1,10 +1,8 @@
 "use client";
 
 import { LogOut } from "lucide-react";
-import { cn } from "@/app/lib/utils";
-import { T } from "@/app/lib/typography";
-import { btn } from "@/app/lib/buttons";
-import { ICON } from "@/app/lib/spacing";
+import { PROFIL } from "@/app/lib/profil-ui";
+import { SIZE } from "@/app/lib/spacing";
 
 type SettingsPanelProps = {
   t: (key: string, params?: Record<string, string | number>) => string;
@@ -15,23 +13,25 @@ type LogoutSettingsPanelProps = SettingsPanelProps & {
   onLogout: () => Promise<void>;
 };
 
+/** Tab Keluar di Pengaturan, dengan susunan yang sama seperti dua tab lainnya. */
 export function LogoutSettingsPanel({ t, onBack, onLogout }: LogoutSettingsPanelProps) {
   return (
-    <div className="p-8 h-full flex flex-col items-center justify-center text-center space-y-8 py-12">
-      <div className="w-20 h-20 rounded-3xl bg-rose-50 dark:bg-rose-900/20 flex items-center justify-center border border-rose-100 dark:border-rose-800/30">
-        <LogOut className="w-10 h-10 text-rose-400" />
+    <div className="flex flex-1 flex-col gap-4 p-6 md:p-8">
+      <div className="flex items-start gap-3">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-bg-muted text-action-ink">
+          <LogOut className={SIZE.iconMd} aria-hidden="true" />
+        </span>
+        <div className="min-w-0">
+          <h3 className="m-0 text-title font-medium text-text-primary">{t("set.logout.title")}</h3>
+          <p className="mt-1 mb-0 text-body text-text-secondary">{t("set.logout.desc")}</p>
+        </div>
       </div>
-      <div className="space-y-2 max-w-sm">
-        <h3 className={cn(T.h3, "text-slate-900 dark:text-slate-100")}>{t("set.logout.title")}</h3>
-        <p className={cn(T.caption, "text-slate-400")}>{t("set.logout.desc")}</p>
-      </div>
-
-      <div className="flex items-center gap-3">
-        <button onClick={onBack} className={btn("neutralSoft", "md")}>
-          {t("set.logout.cancel")}
+      <div className="flex flex-wrap items-center gap-2.5">
+        <button type="button" onClick={() => void onLogout()} className={PROFIL.primaryButton}>
+          {t("set.logout.confirm")}
         </button>
-        <button onClick={() => onLogout()} className={cn(btn("destructive", "md"), "shadow-lg shadow-rose-100/50")}>
-          <LogOut className={ICON.sm} /> {t("set.logout.confirm")}
+        <button type="button" onClick={onBack} className={PROFIL.secondaryButton}>
+          {t("set.logout.cancel")}
         </button>
       </div>
     </div>

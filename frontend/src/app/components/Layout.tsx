@@ -23,7 +23,7 @@ interface LayoutProps {
  * - fullscreen: Kasir, layar penuh tanpa sidebar dan bar atas (SPEC 4.11),
  *   dari tepi ke tepi seperti papan "Kasir" (R4).
  * - app: sidebar 248 px di >= 1024 px; di bawahnya hanya bar atas dengan
- *   tombol menu layar penuh (MobileMenu).
+ *   tombol sidebar geser (MobileMenu).
  *
  * Tinggi memakai 100dvh (`h-dvh`) supaya mengikuti bar browser di HP.
  * Dengan `viewport-fit=cover`, sisi kiri dan kanan isi halaman memakai jarak

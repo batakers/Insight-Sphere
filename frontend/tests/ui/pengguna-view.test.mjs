@@ -285,7 +285,6 @@ test("halaman yang bisa dibuka tiap peran diambil dari routes.tsx, ditambah Prof
     "dashboard",
     "inventory",
     "stock_movement",
-    "predictions",
     "reports",
     "settings",
     "profile",

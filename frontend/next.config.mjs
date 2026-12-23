@@ -7,7 +7,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const nextConfig = {
     outputFileTracingRoot: __dirname,
     // Di versi Next.js 15+ dan 16, allowedDevOrigins bukan berada di dalam experimental
-    allowedDevOrigins: ["192.168.1.9", "localhost", "127.0.0.1"],
+    allowedDevOrigins: ["192.168.*.*", "localhost", "127.0.0.1"],
     devIndicators: false,
     // R3: satu halaman /login untuk semua peran. Alamat portal lama dialihkan
     // permanen (308) dengan query-nya, sebelum halaman dirender (app/loading.tsx

@@ -10,7 +10,8 @@ const read = (path) => readFileSync(join(root, path), "utf8");
 test("Sidebar group separator memilih border lebih solid saat collapsed", () => {
   // R2 (Ritma): saat lebar, kelompok menu dipisah label kecil tanpa garis.
   // Saat diciutkan, label hilang dan diganti garis border.panel yang solid.
-  const sidebar = read("src/app/components/Sidebar.tsx");
+  // Daftar menu pindah ke SidebarNav, yang dipakai desktop dan HP (23 Des 2026).
+  const sidebar = read("src/app/components/SidebarNav.tsx");
   const nav = read("src/app/lib/nav.ts");
   assert.match(
     sidebar,

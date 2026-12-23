@@ -22,10 +22,10 @@ import { RitmaLogo } from "./RitmaLogo";
  *
  * - >= 1024 px: pencarian Ctrl K, mode gelap, bantuan, notifikasi, dan
  *   tombol lime "Buka kasir". Logo ada di sidebar.
- * - 768–1023 px: logo, pencarian, "Buka kasir", notifikasi, tombol menu.
- * - < 768 px: logo, "Kasir", notifikasi, tombol menu.
+ * - 768–1023 px: tombol menu, logo, pencarian, "Buka kasir", notifikasi.
+ * - < 768 px: tombol menu, logo, "Kasir", notifikasi.
  *
- * Di bawah 1024 px mode gelap dan bantuan ada di menu layar penuh
+ * Di bawah 1024 px mode gelap dan bantuan ada di sidebar geser
  * (MobileMenu). Satu komponen untuk semua lebar, jadi CommandPalette dan
  * NotificationCenter hanya dipasang sekali (satu pintasan Ctrl K, satu
  * polling notifikasi).
@@ -47,6 +47,8 @@ export function Header() {
         className={cn(TOPBAR.bar, Z.header, "pt-[env(safe-area-inset-top)]")}
       >
         <div className={TOPBAR.row}>
+          <MobileMenu />
+
           <Link href="/" aria-label={t("shell.home_link")} className={TOPBAR.logoLink}>
             <RitmaLogo className={TOPBAR.logo} />
           </Link>
@@ -86,7 +88,6 @@ export function Header() {
               </Link>
             )}
 
-            <MobileMenu canOpenKasir={canOpenKasir} />
           </div>
         </div>
       </header>
