@@ -21,7 +21,7 @@ if str(BACKEND_ROOT) not in sys.path:
     sys.path.insert(0, str(BACKEND_ROOT))
 
 from core.database import SessionLocal  # noqa: E402
-from domains.dataset.models import HolidayEvent, OilPrice, SalesTransaction, Store  # noqa: E402
+from domains.dataset.models import HolidayEvent, SalesTransaction, Store  # noqa: E402
 from domains.settings import repository as settings_repo  # noqa: E402
 from scripts.demo import reset  # noqa: E402,F401  (memuat semua model tabel)
 
@@ -29,7 +29,7 @@ from scripts.demo import reset  # noqa: E402,F401  (memuat semua model tabel)
 STORES = (1, 2, 3)
 # Empat kali 28 hari sebelum hari pertama yang diputar batch, untuk grafik riwayatnya.
 FIRST_DAY = date(2016, 8, 15)
-FILES = ("train.csv", "stores.csv", "oil.csv", "holidays_events.csv")
+FILES = ("train.csv", "stores.csv", "holidays_events.csv")
 BATCH = 1000
 
 
@@ -53,11 +53,10 @@ def load(db: Session, folder: Path) -> dict[str, int]:
         # Cabang bisa merujuk ke tabel ini, jadi baris lamanya dibiarkan.
         Store: _records(stores[~stores["store_nbr"].isin([nbr for (nbr,) in db.query(Store.store_nbr)])]),
         SalesTransaction: _records(sales[sales["store_nbr"].isin(STORES)]),
-        OilPrice: _records(_read(folder, "oil.csv")),
         HolidayEvent: _records(_read(folder, "holidays_events.csv")),
     }
     try:
-        for table in (SalesTransaction, OilPrice, HolidayEvent):
+        for table in (SalesTransaction, HolidayEvent):
             db.query(table).delete()
         for table, records in rows.items():
             for start in range(0, len(records), BATCH):

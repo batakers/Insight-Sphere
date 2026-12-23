@@ -14,12 +14,12 @@ import pandas as pd
 from sqlalchemy.orm import Session
 
 from core import clock
-from domains.dataset.models import HolidayEvent, OilPrice, SalesTransaction, Store
+from domains.dataset.models import HolidayEvent, SalesTransaction
 from domains.intelligence import model_files
-from domains.intelligence.accuracy import USUAL_DAYS, measure
+from domains.intelligence.accuracy import measure
 from domains.intelligence.branch_mapping import map_predictions_to_branches
-from domains.intelligence.explanations import OTHER, SHOWN, explain
-from domains.intelligence.feature_engineering import FEATURES, SERIES, build_features
+from domains.intelligence.explanations import explain, shown
+from domains.intelligence.feature_engineering import SERIES, USUAL_DAYS, build_features
 from domains.intelligence.models import AIBatchRun, AIPredictionLog
 from domains.intelligence.schemas import HORIZONS
 
@@ -43,23 +43,15 @@ def favorita_features(db: Session) -> pd.DataFrame:
     """Fitur semua hari yang ada di database, atau tabel kosong kalau datanya belum dimuat."""
     sales = pd.DataFrame(
         db.query(
-            SalesTransaction.date, SalesTransaction.store_nbr, SalesTransaction.family, SalesTransaction.sales,
-            SalesTransaction.onpromotion,
+            SalesTransaction.date, SalesTransaction.store_nbr, SalesTransaction.family, SalesTransaction.sales
         ).all(),
-        columns=["date", "store_nbr", "family", "sales", "onpromotion"],
+        columns=["date", "store_nbr", "family", "sales"],
     )
-    if sales.empty:
-        return sales
-    stores = pd.DataFrame(
-        db.query(Store.store_nbr, Store.city, Store.state, Store.cluster, Store.type).all(),
-        columns=["store_nbr", "city", "state", "cluster", "store_type"],
+    national = db.query(HolidayEvent.date).filter(
+        HolidayEvent.locale == "National", HolidayEvent.transferred.is_(False)
     )
-    oil = pd.DataFrame(db.query(OilPrice.date, OilPrice.dcoilwtico).all(), columns=["date", "oil_price"])
-    oil["oil_price"] = oil["oil_price"].astype("float64")
-    holidays = [day for (day,) in db.query(HolidayEvent.date).filter(HolidayEvent.transferred.is_(False)).distinct()]
-    for frame in (sales, oil):
-        frame["date"] = pd.to_datetime(frame["date"])
-    return build_features(sales, stores, oil, pd.Series(pd.to_datetime(holidays)))
+    sales["date"] = pd.to_datetime(sales["date"])
+    return build_features(sales, pd.Series(pd.to_datetime([day for (day,) in national.distinct()])))
 
 
 def _daily_sales(past: pd.DataFrame, rows: pd.DataFrame, day: pd.Timestamp) -> np.ndarray:
@@ -74,18 +66,16 @@ def _number(value: float) -> float | None:
     return None if pd.isna(value) else round(float(value), 2)
 
 
-def _drivers(effects: pd.Series, now: pd.Series, usual: pd.Series) -> list[dict]:
-    """Faktor dengan pengaruh terbesar di atas; gabungan faktor lain selalu paling bawah."""
+def _drivers(effects: pd.Series, now: pd.Series, usual: pd.Series, columns: dict[str, str]) -> list[dict]:
+    """Faktor dengan pengaruh terbesar di atas."""
     drivers = [
         {
-            "factor": factor,
-            "effect": round(float(effect), 3),
-            "now": _number(now[SHOWN[factor]]) if factor in SHOWN else None,
-            "usual": _number(usual[SHOWN[factor]]) if factor in SHOWN else None,
+            "factor": factor, "effect": round(float(effect), 3),
+            "now": _number(now[columns[factor]]), "usual": _number(usual[columns[factor]]),
         }
         for factor, effect in effects.items()
     ]
-    return sorted(drivers, key=lambda driver: (driver["factor"] == OTHER, -abs(driver["effect"])))
+    return sorted(drivers, key=lambda driver: -abs(driver["effect"]))
 
 
 def predict_day(features: pd.DataFrame, today: date) -> list[dict]:
@@ -98,14 +88,15 @@ def predict_day(features: pd.DataFrame, today: date) -> list[dict]:
         return []
     before = past[(past["date"] < day) & (past["date"] >= day - timedelta(days=USUAL_DAYS))].reset_index(drop=True)
     sold = _daily_sales(past, rows, day)
-    shown = rows[list(SHOWN.values())]
-    usual_shown = before.groupby(SERIES)[list(shown)].mean().reindex(pd.MultiIndex.from_frame(rows[SERIES]))
+    order = pd.MultiIndex.from_frame(rows[SERIES])
     version = model_files.version()
     predictions = []
     for horizon in HORIZONS:
         model = model_files.load(horizon)
-        expected = model.predict(rows[FEATURES])
+        expected = model.predict(rows)
         usual, effects = explain(model, rows, before)
+        columns = shown(horizon)
+        usual_values = before.groupby(SERIES)[list(columns.values())].mean().reindex(order)
         windows = min(HISTORY_WINDOWS, sold.shape[1] // horizon)
         history = sold[:, sold.shape[1] - windows * horizon:].reshape(len(rows), windows, horizon).sum(axis=2)
         for index, (store_nbr, family) in enumerate(zip(rows["store_nbr"], rows["family"], strict=True)):
@@ -127,7 +118,7 @@ def predict_day(features: pd.DataFrame, today: date) -> list[dict]:
                     "favorita_store": int(store_nbr),
                     "history": sums,
                     "usual": round(float(usual[index]), 3),
-                    "drivers": _drivers(effects.iloc[index], shown.iloc[index], usual_shown.iloc[index]),
+                    "drivers": _drivers(effects.iloc[index], rows.iloc[index], usual_values.iloc[index], columns),
                 },
             })
     return predictions

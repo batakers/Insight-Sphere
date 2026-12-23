@@ -17,10 +17,10 @@ import {
 import { cn } from "@/app/lib/utils";
 
 /** The sentence of one factor in the chosen language. */
-export function useDriverText() {
+export function useDriverText(horizon: number) {
   const { t, lang } = useTranslation();
   return (driver: ForecastDriver) => {
-    const { key, params, weekday } = driverText(driver);
+    const { key, params, weekday } = driverText(driver, horizon);
     return t(key, weekday === undefined ? params : { day: weekdayName(weekday, lang) });
   };
 }
@@ -50,7 +50,7 @@ interface ForecastRowsProps {
 /** Table from 768 px, one list row per group on phones; the largest change first, in the order of the server. */
 export function ForecastRows({ items, horizon, selectedKey, onSelect, showBranch }: ForecastRowsProps) {
   const { t } = useTranslation();
-  const reason = useDriverText();
+  const reason = useDriverText(horizon);
   const previous = (item: Forecast) => (item.previous === null ? "—" : formatAmount(item.previous));
 
   return (

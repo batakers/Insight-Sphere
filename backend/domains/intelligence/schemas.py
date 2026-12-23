@@ -14,9 +14,9 @@ HORIZONS = (7, 14, 21, 28)
 class ForecastDriver(BaseModel):
     """Pengaruh satu faktor pada perkiraan per hari, dibanding perkiraan biasanya."""
 
-    factor: Literal["sales", "holiday", "payday", "weekday", "promo", "oil", "other"]
+    factor: Literal["sales", "holiday", "payday", "weekday"]
     effect: float
-    # Nilai faktor itu sekarang dan rata-rata 28 hari sebelumnya, misalnya hari menuju libur.
+    # Nilai faktor itu sekarang dan rata-rata 28 hari sebelumnya, misalnya jumlah hari libur di jangka itu.
     now: float | None
     usual: float | None
 

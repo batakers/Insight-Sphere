@@ -24,7 +24,7 @@ interface ForecastDetailProps {
 /** How the forecast compares with the weeks before, and what moved it. */
 export function ForecastDetail({ item, dateFrom, dates, horizon, onClose, inDialog, titleId }: ForecastDetailProps) {
   const { t, lang } = useTranslation();
-  const reason = useDriverText();
+  const reason = useDriverText(horizon);
   const heading = (
     <h2 {...(inDialog ? {} : { id: titleId })} className={AI.panelTitle}>
       {t(familyKey(item.family))}
