@@ -24,5 +24,4 @@ export const PROMO = {
   previewRow: "flex items-center justify-between gap-3 py-1 text-body",
   previewPrice: "shrink-0 font-medium tabular-nums",
   previewBefore: "mr-1.5 font-normal text-text-secondary",
-  confirm: "flex flex-col gap-2.5 rounded-2xl bg-warning-bg px-3.5 py-3 text-small text-warning-text",
 } as const;

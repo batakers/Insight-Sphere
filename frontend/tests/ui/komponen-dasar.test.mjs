@@ -56,7 +56,7 @@ test("kontrol dasar setinggi 44 px atau lebih, dan semuanya punya cincin fokus",
 });
 
 test("komponen dasar memakai token Ritma, bukan warna bawaan shadcn/ui", () => {
-  const files = ["badge", "button", "card", "chart", "checkbox", "input", "label", "native-select", "radio-group", "search-input", "sheet", "table", "tabs", "toggle-group"];
+  const files = ["alert", "alert-dialog", "badge", "button", "card", "chart", "checkbox", "empty", "field", "input", "item", "label", "native-select", "radio-group", "search-input", "sheet", "table", "tabs", "toggle-group"];
   for (const name of files) {
     assert.doesNotMatch(ui(name), /(?<![\w-])(?:bg|text|border|ring)-(?:primary|secondary|muted|accent|destructive|card|popover|input|ring|foreground|background)\b/, name);
     assert.doesNotMatch(ui(name), /#[0-9a-fA-F]{6}\b/, name);

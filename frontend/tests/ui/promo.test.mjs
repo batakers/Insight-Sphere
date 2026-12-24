@@ -153,6 +153,34 @@ test("Promo: halaman untuk admin dan pemilik, ada di menu Penjualan", () => {
   assert.match(read("src/app/lib/nav-menu.ts"), /routeId: "promo"/);
 });
 
+test("Promo: pesan, formulir, baris daftar, dan \"Yakin?\" memakai komponen shadcn/ui", () => {
+  const source = (name) => files.find((file) => file.name === name).source;
+  const parts = (name) => [...source(name).matchAll(/components\/ui\/([a-z-]+)"/g)].map((match) => match[1]);
+  const has = (name, ...wanted) => assert.deepEqual(wanted.filter((part) => !parts(name).includes(part)), [], name);
+  has("PromoForm.tsx", "field");
+  has("PromoRows.tsx", "item");
+  has("PromoDetail.tsx", "alert-dialog");
+  assert.doesNotMatch(source("PromoForm.tsx"), /<(?:label|fieldset|legend)\b/);
+  assert.doesNotMatch(source("PromoDetail.tsx"), /role="alertdialog"/);
+  const notes = read("src/app/components/Notes.tsx");
+  assert.match(notes, /<Alert\b/);
+  assert.match(notes, /<Empty\b/);
+});
+
+test("Promo: jendela \"Yakin?\" tetap terbuka selama menunggu server, dan fokus tidak hilang setelahnya", () => {
+  const detail = files.find((file) => file.name === "PromoDetail.tsx").source;
+  assert.match(detail, /<AlertDialogTitle>/);
+  assert.match(detail, /<AlertDialogDescription>/);
+  assert.match(detail, /if \(!busy\) setConfirming\(next\)/);
+  assert.match(detail, /onCloseAutoFocus/);
+});
+
+test("Promo: formulir tanpa cabang menandai pilihan cabangnya, jadi fokus sampai ke sana", () => {
+  const form = files.find((file) => file.name === "PromoForm.tsx").source;
+  assert.equal(form.match(/<CheckField\b/g)?.length, 2);
+  assert.equal(form.match(/\{\.\.\.branchState\}/g)?.length, 2);
+});
+
 test("Promo: token Ritma dan semua teks ada dalam dua bahasa", () => {
   const used = new Set();
   for (const { name, source } of files) {

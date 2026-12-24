@@ -152,6 +152,19 @@ Komponen buatan sendiri diganti shadcn/ui, Recharts, Motion, dan TanStack Table.
 
 **Selesai kalau:** semua layar memakai komponen di `src/app/components/ui/`, dan pemilik sudah melihatnya.
 
+## Tahap 9 — Sisa komponen buatan sendiri ke shadcn/ui
+
+Susunan yang masih buatan sendiri diganti shadcn/ui. Warna, ukuran, uang, hak akses, dan backend tidak berubah. Tetap seperti sekarang: sidebar, kolom PIN, pemilih tanggal, dan pindah halaman daftar.
+
+- [x] **T9-01** Contoh di Promo: `Alert`, `Empty`, `Field`, `Item`, dan `AlertDialog`. Pemilik menilai contohnya sebelum T9-02.
+- [ ] **T9-02** Pesan dan daftar kosong di semua halaman.
+- [ ] **T9-03** Semua formulir.
+- [ ] **T9-04** Semua baris daftar.
+- [ ] **T9-05** Pencarian Ctrl+K, pemilih barang, dan pemilih sasaran promo memakai `Command`.
+- [ ] **T9-06** "Yakin?" dan tooltip di halaman lain, lalu kode lama dihapus.
+
+**Selesai kalau:** tidak ada lagi kotak pesan, isian, baris daftar, atau jendela "Yakin?" yang ditulis sendiri di halaman.
+
 ## Kecil, belum dijadwalkan
 
 Diambil kalau halamannya sedang dikerjakan.

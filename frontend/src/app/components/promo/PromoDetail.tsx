@@ -1,7 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Pencil } from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/app/components/ui/alert-dialog";
 import { Button } from "@/app/components/ui/button";
 import type { PromoResult } from "@/app/hooks/usePromos";
 import { useTranslation } from "@/app/i18n";
@@ -27,6 +36,7 @@ export interface PromoDetailProps extends PanelFrame {
 export function PromoDetail({ promo, justSaved, branchText, stop, onEdit, onClose, inDialog, titleId }: PromoDetailProps) {
   const { t, lang } = useTranslation();
   const cutText = useCutText();
+  const stopRef = useRef<HTMLButtonElement>(null);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<PromoFailure | null>(null);
@@ -57,7 +67,12 @@ export function PromoDetail({ promo, justSaved, branchText, stop, onEdit, onClos
   ];
 
   return (
-    <>
+    <AlertDialog
+      open={confirming}
+      onOpenChange={(next) => {
+        if (!busy) setConfirming(next);
+      }}
+    >
       <PanelHead title={promo.name} onClose={onClose} inDialog={inDialog} titleId={titleId}>
         <PromoStatus status={promo.status} />
       </PanelHead>
@@ -75,29 +90,40 @@ export function PromoDetail({ promo, justSaved, branchText, stop, onEdit, onClos
         <ErrorNote>{t(`promo.error.${failure}`)}</ErrorNote>
       ) : null}
 
-      {promo.status === "finished" ? null : confirming ? (
-        <div role="alertdialog" aria-label={t(running ? "promo.stop" : "promo.cancel")} className={PROMO.confirm}>
-          <p className="m-0">{t(running ? "promo.stop_confirm" : "promo.cancel_confirm")}</p>
-          <div className={PROMO.formActions}>
-            <Button variant="outline" size="lg" disabled={busy} onClick={() => setConfirming(false)}>
-              {t("promo.keep")}
-            </Button>
-            <Button size="lg" disabled={busy} onClick={() => void handleStop()}>
+      {promo.status === "finished" ? null : (
+        <div className={PROMO.formActions}>
+          <AlertDialogTrigger asChild>
+            <Button ref={stopRef} variant="outline" size="lg">
               {t(running ? "promo.stop" : "promo.cancel")}
             </Button>
-          </div>
-        </div>
-      ) : (
-        <div className={PROMO.formActions}>
-          <Button variant="outline" size="lg" onClick={() => setConfirming(true)}>
-            {t(running ? "promo.stop" : "promo.cancel")}
-          </Button>
+          </AlertDialogTrigger>
           <Button variant="outline" size="lg" onClick={onEdit}>
             <Pencil aria-hidden="true" />
             {t("promo.edit")}
           </Button>
         </div>
       )}
-    </>
+      <AlertDialogContent
+        onCloseAutoFocus={(event) => {
+          // Once the promo has ended, the button that opened this is gone.
+          if (stopRef.current) return;
+          event.preventDefault();
+          document.getElementById(titleId)?.focus();
+        }}
+      >
+        <AlertDialogTitle>{t(running ? "promo.stop_title" : "promo.cancel_title", { name: promo.name })}</AlertDialogTitle>
+        <AlertDialogDescription>{t(running ? "promo.stop_confirm" : "promo.cancel_confirm")}</AlertDialogDescription>
+        <AlertDialogFooter>
+          <AlertDialogCancel asChild>
+            <Button variant="outline" size="lg" disabled={busy}>
+              {t("promo.keep")}
+            </Button>
+          </AlertDialogCancel>
+          <Button size="lg" disabled={busy} onClick={() => void handleStop()}>
+            {t(running ? "promo.stop" : "promo.cancel")}
+          </Button>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }

@@ -2,9 +2,7 @@
 
 import { useMemo, useState, type FormEvent } from "react";
 import { Button } from "@/app/components/ui/button";
-import { Checkbox } from "@/app/components/ui/checkbox";
-import { Input } from "@/app/components/ui/input";
-import { Label } from "@/app/components/ui/label";
+import { CheckField, FieldLegend, FieldNote, FieldSet, TextField } from "@/app/components/ui/field";
 import { ToggleGroup, ToggleGroupItem } from "@/app/components/ui/toggle-group";
 import type { PromoOption } from "@/app/hooks/usePromoChoices";
 import type { PromoResult } from "@/app/hooks/usePromos";
@@ -102,16 +100,9 @@ export function PromoForm({
     if (error === "amount") return t("promo.form.amount_invalid");
     return t(error === "order" ? "promo.form.end_order" : "promo.form.required");
   };
-  const note = (field: PromoField) => {
-    const text = errorText(field);
-    return text ? (
-      <p id={id(`${field}-error`)} className={PROMO.fieldError}>
-        {text}
-      </p>
-    ) : null;
-  };
-  const invalid = (field: PromoField) =>
-    errors[field] ? { "aria-invalid": true, "aria-describedby": id(`${field}-error`) } : {};
+  const branchState = errors.branches
+    ? { "aria-invalid": true, "aria-describedby": `${id("branches")}-note` }
+    : {};
 
   return (
     <>
@@ -128,22 +119,17 @@ export function PromoForm({
       {failure ? <ErrorNote>{t(`promo.error.${failure}`)}</ErrorNote> : null}
 
       <form ref={formRef} noValidate onSubmit={handleSubmit} className={PROMO.form} aria-labelledby={titleId}>
-        <div>
-          <Label htmlFor={id("name")}>{t("promo.form.name")}</Label>
-          <Input
-            id={id("name")}
-            type="text"
-            autoComplete="off"
-            maxLength={120}
-            value={form.name}
-            onChange={(event) => edit({ name: event.target.value })}
-            {...invalid("name")}
-          />
-          {note("name")}
-        </div>
+        <TextField
+          id={id("name")}
+          label={t("promo.form.name")}
+          maxLength={120}
+          value={form.name}
+          onChange={(name) => edit({ name })}
+          error={errorText("name")}
+        />
 
-        <div className="flex flex-col gap-2">
-          <span className={PROMO.sectionLabel}>{t("promo.form.value")}</span>
+        <FieldSet>
+          <FieldLegend>{t("promo.form.value")}</FieldLegend>
           <ToggleGroup
             aria-label={t("promo.form.kind")}
             value={form.kind}
@@ -152,26 +138,19 @@ export function PromoForm({
             <ToggleGroupItem value="amount">{t("promo.form.kind_amount")}</ToggleGroupItem>
             <ToggleGroupItem value="percent">{t("promo.form.kind_percent")}</ToggleGroupItem>
           </ToggleGroup>
-          <div>
-            <Label htmlFor={id("value")}>
-              {t(form.kind === "amount" ? "promo.form.amount" : "promo.form.percent")}
-            </Label>
-            <Input
-              id={id("value")}
-              type="text"
-              inputMode={form.kind === "amount" ? "numeric" : "decimal"}
-              autoComplete="off"
-              maxLength={13}
-              value={form.value}
-              onChange={(event) => edit({ value: event.target.value })}
-              {...invalid("value")}
-            />
-            {note("value")}
-          </div>
-        </div>
+          <TextField
+            id={id("value")}
+            label={t(form.kind === "amount" ? "promo.form.amount" : "promo.form.percent")}
+            inputMode={form.kind === "amount" ? "numeric" : "decimal"}
+            maxLength={13}
+            value={form.value}
+            onChange={(value) => edit({ value })}
+            error={errorText("value")}
+          />
+        </FieldSet>
 
-        <div className="flex flex-col gap-2">
-          <span className={PROMO.sectionLabel}>{t("promo.form.target")}</span>
+        <FieldSet>
+          <FieldLegend>{t("promo.form.target")}</FieldLegend>
           <ToggleGroup
             aria-label={t("promo.form.target")}
             value={form.target}
@@ -190,48 +169,46 @@ export function PromoForm({
             onChange={(chosen) => edit({ chosen })}
             error={errorText("chosen")}
           />
-        </div>
+        </FieldSet>
 
-        <fieldset className="m-0 flex min-w-0 flex-col gap-1 border-0 p-0">
-          <legend className={PROMO.sectionLabel}>{t("promo.form.branches")}</legend>
-          <label className={PROMO.check}>
-            {t("promo.everywhere")}
-            <Checkbox checked={form.everywhere} onCheckedChange={(checked) => edit({ everywhere: checked === true })} />
-          </label>
+        <FieldSet className="gap-1">
+          <FieldLegend className="mb-0">{t("promo.form.branches")}</FieldLegend>
+          <CheckField
+            label={t("promo.everywhere")}
+            checked={form.everywhere}
+            onChange={(everywhere) => edit({ everywhere })}
+            {...branchState}
+          />
           {form.everywhere
             ? null
             : (branches ?? []).map((branch) => (
-                <label key={branch.store_nbr} className={PROMO.check}>
-                  {branch.name}
-                  <Checkbox
-                    checked={form.storeNbrs.includes(branch.store_nbr)}
-                    onCheckedChange={(checked) =>
-                      edit({
-                        storeNbrs: checked
-                          ? [...form.storeNbrs, branch.store_nbr]
-                          : form.storeNbrs.filter((storeNbr) => storeNbr !== branch.store_nbr),
-                      })
-                    }
-                  />
-                </label>
+                <CheckField
+                  key={branch.store_nbr}
+                  label={branch.name}
+                  checked={form.storeNbrs.includes(branch.store_nbr)}
+                  onChange={(checked) =>
+                    edit({
+                      storeNbrs: checked
+                        ? [...form.storeNbrs, branch.store_nbr]
+                        : form.storeNbrs.filter((storeNbr) => storeNbr !== branch.store_nbr),
+                    })
+                  }
+                  {...branchState}
+                />
               ))}
-          {note("branches")}
-        </fieldset>
+          <FieldNote id={id("branches")} error={errorText("branches")} />
+        </FieldSet>
 
         {(["startsAt", "endsAt"] as const).map((field) => (
-          <div key={field}>
-            <Label htmlFor={id(field)}>
-              {t("promo.wib", { time: t(field === "startsAt" ? "promo.form.starts" : "promo.form.ends") })}
-            </Label>
-            <Input
-              id={id(field)}
-              type="datetime-local"
-              value={form[field]}
-              onChange={(event) => edit({ [field]: event.target.value })}
-              {...invalid(field)}
-            />
-            {note(field)}
-          </div>
+          <TextField
+            key={field}
+            id={id(field)}
+            type="datetime-local"
+            label={t("promo.wib", { time: t(field === "startsAt" ? "promo.form.starts" : "promo.form.ends") })}
+            value={form[field]}
+            onChange={(value) => edit({ [field]: value })}
+            error={errorText(field)}
+          />
         ))}
 
         {cut !== null && preview.length > 0 ? (

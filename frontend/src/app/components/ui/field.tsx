@@ -4,6 +4,7 @@ import * as React from "react";
 import { ChevronDown, Lock } from "lucide-react";
 
 import { cn } from "@/app/lib/utils";
+import { Checkbox } from "./checkbox";
 import { Input } from "./input";
 import { Label } from "./label";
 
@@ -17,17 +18,47 @@ interface FieldTexts {
 
 const describedBy = ({ id, error, help }: Omit<FieldTexts, "label">) => (error || help ? `${id}-note` : undefined);
 
+/** Label, control, and the line under it. */
+function Field({ className, ...props }: React.ComponentProps<"div">) {
+  return <div data-slot="field" className={cn("min-w-0", className)} {...props} />;
+}
+
+const FIELD_TEXT = "mt-1.5 mb-0 text-caption leading-snug";
+
+function FieldDescription({ className, ...props }: React.ComponentProps<"p">) {
+  return <p data-slot="field-description" className={cn(FIELD_TEXT, "text-text-secondary", className)} {...props} />;
+}
+
+/** Not an alert: `useRefusedForm` moves to the first wrong field, which reads its own line. */
+function FieldError({ className, ...props }: React.ComponentProps<"p">) {
+  return <p data-slot="field-error" className={cn(FIELD_TEXT, "text-danger-text", className)} {...props} />;
+}
+
+/** Fields that belong together, under one legend. */
+function FieldSet({ className, ...props }: React.ComponentProps<"fieldset">) {
+  return (
+    <fieldset
+      data-slot="field-set"
+      className={cn("m-0 flex min-w-0 flex-col gap-2 border-0 p-0", className)}
+      {...props}
+    />
+  );
+}
+
+function FieldLegend({ className, ...props }: React.ComponentProps<"legend">) {
+  return (
+    <legend
+      data-slot="field-legend"
+      className={cn("mb-2 p-0 text-caption text-text-secondary", className)}
+      {...props}
+    />
+  );
+}
+
 /** The line under a field: what is wrong, or how to fill it in. */
 function FieldNote({ id, error, help }: Omit<FieldTexts, "label">) {
-  if (!error && !help) return null;
-  return (
-    <p
-      id={`${id}-note`}
-      className={cn("mt-1.5 mb-0 text-caption leading-snug", error ? "text-danger-text" : "text-text-secondary")}
-    >
-      {error || help}
-    </p>
-  );
+  if (error) return <FieldError id={`${id}-note`}>{error}</FieldError>;
+  return help ? <FieldDescription id={`${id}-note`}>{help}</FieldDescription> : null;
 }
 
 type TextFieldProps = Omit<React.ComponentProps<typeof Input>, "onChange" | "id"> &
@@ -36,7 +67,7 @@ type TextFieldProps = Omit<React.ComponentProps<typeof Input>, "onChange" | "id"
 /** Label, text field, and one line of help or error. */
 function TextField({ id, label, error, help, onChange, className, ...props }: TextFieldProps) {
   return (
-    <div className="min-w-0">
+    <Field>
       <Label htmlFor={id}>{label}</Label>
       <Input
         id={id}
@@ -49,7 +80,7 @@ function TextField({ id, label, error, help, onChange, className, ...props }: Te
         {...props}
       />
       <FieldNote id={id} error={error} help={help} />
-    </div>
+    </Field>
   );
 }
 
@@ -59,7 +90,7 @@ type SelectFieldProps = Omit<React.ComponentProps<"select">, "onChange" | "id"> 
 /** The same around the browser's own select, so a phone opens its own picker. */
 function SelectField({ id, label, error, help, onChange, className, ...props }: SelectFieldProps) {
   return (
-    <div className="min-w-0">
+    <Field>
       <Label htmlFor={id}>{label}</Label>
       <div className="relative">
         <select
@@ -78,7 +109,23 @@ function SelectField({ id, label, error, help, onChange, className, ...props }: 
         <ChevronDown aria-hidden="true" className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-text-strong" />
       </div>
       <FieldNote id={id} error={error} help={help} />
-    </div>
+    </Field>
+  );
+}
+
+interface CheckFieldProps extends Omit<React.ComponentProps<typeof Checkbox>, "onChange" | "onCheckedChange"> {
+  label: React.ReactNode;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}
+
+/** A line with a checkbox at its end; the whole line can be pressed. */
+function CheckField({ label, checked, onChange, ...props }: CheckFieldProps) {
+  return (
+    <Label className="mb-0 flex min-h-11 cursor-pointer items-center justify-between gap-3 text-body text-text-primary">
+      {label}
+      <Checkbox checked={checked} onCheckedChange={(next) => onChange(next === true)} {...props} />
+    </Label>
   );
 }
 
@@ -104,4 +151,4 @@ function ReadonlyField({ label, help, locked = false, children }: ReadonlyFieldP
   );
 }
 
-export { FieldNote, ReadonlyField, TextField, SelectField };
+export { FieldNote, FieldSet, FieldLegend, CheckField, ReadonlyField, TextField, SelectField };
