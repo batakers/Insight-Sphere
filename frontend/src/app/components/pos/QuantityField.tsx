@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { Input } from "@/app/components/ui/input";
 import { useTranslation } from "@/app/i18n";
-import { KASIR } from "@/app/lib/kasir-ui";
 
 /** Sama dengan batas server untuk satu baris penjualan. */
 const MAX_QUANTITY = 1_000_000;
@@ -21,7 +21,7 @@ export function QuantityField({ name, quantity, onChange }: QuantityFieldProps) 
   const { t } = useTranslation();
   const [empty, setEmpty] = useState(false);
   return (
-    <input
+    <Input
       type="text"
       inputMode="numeric"
       autoComplete="off"
@@ -38,7 +38,7 @@ export function QuantityField({ name, quantity, onChange }: QuantityFieldProps) 
         if (event.key === "Enter") event.currentTarget.blur();
       }}
       aria-label={t("kasir.product.quantity", { name })}
-      className={KASIR.card.quantityInput}
+      className="w-16 px-1 text-center font-medium tabular-nums"
     />
   );
 }

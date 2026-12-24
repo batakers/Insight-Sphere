@@ -1,10 +1,13 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { Dialog } from "radix-ui";
-import { Loader2, X } from "lucide-react";
+import { Loader2 } from "lucide-react";
+import { Button } from "@/app/components/ui/button";
+import { InputGroup, InputGroupInput } from "@/app/components/ui/input-group";
+import { Label } from "@/app/components/ui/label";
+import { Toggle } from "@/app/components/ui/toggle";
+import { ToggleGroup, ToggleGroupItem } from "@/app/components/ui/toggle-group";
 import { useTranslation } from "@/app/i18n";
-import { Z } from "@/app/lib/elevation";
 import { formatRupiah } from "@/app/lib/format";
 import { KASIR } from "@/app/lib/kasir-ui";
 import {
@@ -19,9 +22,10 @@ import {
   type DiscountScope,
 } from "@/app/lib/pos-discount";
 import { isValidPin } from "@/app/lib/sign-in";
-import { SIZE } from "@/app/lib/spacing";
 import { cn } from "@/app/lib/utils";
 import type { CartItem } from "@/app/types/pos";
+import { ErrorNote } from "../Notes";
+import { TaskBody, TaskDialog, TaskFoot } from "../TaskDialog";
 import { ApproverFields } from "./ApproverFields";
 
 interface DiscountDialogProps {
@@ -64,15 +68,8 @@ export function DiscountDialog({
   const [pin, setPin] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<{ kind: ApprovalError } | null>(null);
-  const contentRef = useRef<HTMLDivElement>(null);
-  const percentRef = useRef<HTMLInputElement>(null);
   const usernameRef = useRef<HTMLInputElement>(null);
   const pinRef = useRef<HTMLInputElement>(null);
-  // Tidak ada Dialog.Trigger (dialog dipasang hanya selama terbuka), jadi tombol pembukanya diingat di sini.
-  const [opener] = useState<HTMLElement | null>(() =>
-    typeof document !== "undefined" && document.activeElement instanceof HTMLElement ? document.activeElement : null,
-  );
-
   const pcts = draftPcts(draft, items);
   const price = pcts ? priceDiscount(items, pcts) : null;
   const ready =
@@ -110,196 +107,139 @@ export function DiscountDialog({
   });
 
   return (
-    <Dialog.Root open onOpenChange={(open) => { if (!open) onClose(); }}>
-      <Dialog.Portal>
-        <Dialog.Overlay className={cn(Z.overlay, KASIR.discount.overlay)} />
-        <Dialog.Content
-          ref={contentRef}
-          aria-describedby={undefined}
-          onOpenAutoFocus={(event) => {
-            event.preventDefault();
-            // Di layar sentuh keyboard tidak langsung menutupi pilihan persen.
-            const typing = window.matchMedia("(pointer: fine)").matches;
-            (typing && percentRef.current ? percentRef.current : contentRef.current)?.focus();
-          }}
-          onCloseAutoFocus={(event) => {
-            event.preventDefault();
-            if (opener?.isConnected) opener.focus();
-          }}
-          className={cn(Z.modal, KASIR.discount.dialog)}
-        >
-          <div className={KASIR.discount.head}>
-            <div className="min-w-0">
-              <Dialog.Title className={KASIR.discount.title}>
-                {needsApproval ? t("kasir.discount.title") : t("kasir.discount.title_own")}
-              </Dialog.Title>
-              <p className={KASIR.discount.meta}>
-                {orderText}
-                {cashierName && ` · ${t("kasir.discount.cashier", { name: cashierName })}`}
-              </p>
-            </div>
-            <Dialog.Close asChild>
-              <button type="button" aria-label={t("kasir.discount.close")} className={KASIR.discount.close}>
-                <X className={SIZE.iconMd} aria-hidden="true" />
-              </button>
-            </Dialog.Close>
-          </div>
+    <TaskDialog
+      title={needsApproval ? t("kasir.discount.title") : t("kasir.discount.title_own")}
+      meta={cashierName ? `${orderText} · ${t("kasir.discount.cashier", { name: cashierName })}` : orderText}
+      closeLabel={t("kasir.discount.close")}
+      onClose={onClose}
+    >
+      <TaskBody>
+        <div className="min-w-0">
+          <span className={KASIR.discount.label}>{t("kasir.discount.scope")}</span>
+          <ToggleGroup
+            aria-label={t("kasir.discount.scope")}
+            value={draft.scope}
+            onValueChange={(scope) => change({ ...draft, scope })}
+          >
+            {SCOPES.map((scope) => (
+              <ToggleGroupItem key={scope} value={scope}>
+                {t(SCOPE_LABEL[scope])}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
+        </div>
 
-          <div className={KASIR.discount.body}>
-            <fieldset className={KASIR.discount.group}>
-              <legend className={KASIR.discount.label}>{t("kasir.discount.scope")}</legend>
-              <div className={KASIR.discount.scopes}>
-                {SCOPES.map((scope) => {
-                  const checked = draft.scope === scope;
-                  return (
-                    <label
-                      key={scope}
-                      className={cn(KASIR.discount.scope, checked ? KASIR.discount.scopeActive : KASIR.discount.scopeInactive)}
-                    >
-                      <input
-                        type="radio"
-                        name={`${ids}-scope`}
-                        value={scope}
-                        checked={checked}
-                        onChange={() => change({ ...draft, scope })}
-                        className="sr-only"
-                      />
-                      {t(SCOPE_LABEL[scope])}
-                    </label>
-                  );
-                })}
+        {draft.scope === "order" ? (
+          <div>
+            <Label htmlFor={`${ids}-order`}>{t("kasir.discount.percent")}</Label>
+            <div className={KASIR.discount.percentRow}>
+              <InputGroup className={KASIR.discount.percentLarge}>
+                <InputGroupInput
+                  data-autofocus
+                  id={`${ids}-order`}
+                  inputMode="decimal"
+                  placeholder="0"
+                  value={draft.orderPct}
+                  onChange={(event) => change({ ...draft, orderPct: nextPctInput(draft.orderPct, event.target.value) })}
+                  className="font-display text-display-md font-extrabold"
+                />
+                <span aria-hidden="true">%</span>
+              </InputGroup>
+              <div role="group" aria-label={t("kasir.discount.quick")} className={KASIR.discount.quick}>
+                {QUICK_PCTS.map((pct) => (
+                  <Toggle
+                    key={pct}
+                    pressed={parseDiscountPct(draft.orderPct) === pct}
+                    onClick={() => change({ ...draft, orderPct: String(pct) })}
+                  >
+                    {pct}%
+                  </Toggle>
+                ))}
               </div>
-            </fieldset>
-
-            {draft.scope === "order" ? (
-              <div>
-                <label htmlFor={`${ids}-order`} className={KASIR.discount.label}>
-                  {t("kasir.discount.percent")}
-                </label>
-                <div className={KASIR.discount.percentRow}>
-                  <span className={cn(KASIR.discount.percentField, KASIR.discount.percentFieldLarge)}>
-                    <input
-                      ref={percentRef}
-                      id={`${ids}-order`}
-                      type="text"
+            </div>
+          </div>
+        ) : (
+          <ul aria-label={t("kasir.discount.items")} className={KASIR.discount.items}>
+            {items.map((item, index) => {
+              const amount = price?.itemAmounts[item.product_id] ?? 0;
+              return (
+                <li key={item.product_id} className={KASIR.discount.item}>
+                  <div className="min-w-0">
+                    <p className={KASIR.order.lineName}>{item.name}</p>
+                    <p className={KASIR.order.lineMeta}>
+                      {formatRupiah(item.price * item.quantity - linePromo(item))}
+                      {amount > 0 && ` · ${formatRupiah(-amount)}`}
+                    </p>
+                  </div>
+                  <InputGroup className="w-24 shrink-0 gap-1">
+                    <InputGroupInput
+                      data-autofocus={index === 0 ? true : undefined}
                       inputMode="decimal"
-                      autoComplete="off"
                       placeholder="0"
-                      value={draft.orderPct}
-                      onChange={(event) => change({ ...draft, orderPct: nextPctInput(draft.orderPct, event.target.value) })}
-                      className={KASIR.discount.percentInputLarge}
+                      aria-label={t("kasir.discount.item_percent", { name: item.name })}
+                      value={draft.itemPcts[item.product_id] ?? ""}
+                      onChange={(event) => setItemPct(item.product_id, event.target.value)}
+                      className="text-right"
                     />
                     <span aria-hidden="true">%</span>
-                  </span>
-                  <div role="group" aria-label={t("kasir.discount.quick")} className={KASIR.discount.quick}>
-                    {QUICK_PCTS.map((pct) => {
-                      const active = parseDiscountPct(draft.orderPct) === pct;
-                      return (
-                        <button
-                          key={pct}
-                          type="button"
-                          aria-pressed={active}
-                          onClick={() => change({ ...draft, orderPct: String(pct) })}
-                          className={cn(KASIR.search.chip, active ? KASIR.search.chipActive : KASIR.search.chipInactive)}
-                        >
-                          {pct}%
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <ul aria-label={t("kasir.discount.items")} className={KASIR.discount.items}>
-                {items.map((item, index) => {
-                  const amount = price?.itemAmounts[item.product_id] ?? 0;
-                  return (
-                    <li key={item.product_id} className={KASIR.discount.item}>
-                      <div className="min-w-0">
-                        <p className={KASIR.order.lineName}>{item.name}</p>
-                        <p className={KASIR.order.lineMeta}>
-                          {formatRupiah(item.price * item.quantity - linePromo(item))}
-                          {amount > 0 && ` · ${formatRupiah(-amount)}`}
-                        </p>
-                      </div>
-                      <span className={KASIR.discount.percentField}>
-                        <input
-                          ref={index === 0 ? percentRef : undefined}
-                          type="text"
-                          inputMode="decimal"
-                          autoComplete="off"
-                          placeholder="0"
-                          aria-label={t("kasir.discount.item_percent", { name: item.name })}
-                          value={draft.itemPcts[item.product_id] ?? ""}
-                          onChange={(event) => setItemPct(item.product_id, event.target.value)}
-                          className={KASIR.discount.percentInput}
-                        />
-                        <span aria-hidden="true">%</span>
-                      </span>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
+                  </InputGroup>
+                </li>
+              );
+            })}
+          </ul>
+        )}
 
-            <div className={KASIR.success.box} aria-live="polite">
-              <div className={KASIR.success.row}>
-                <span className={KASIR.success.rowLabel}>{t("kasir.discount.before")}</span>
-                <span className={KASIR.success.rowValue}>{price ? formatRupiah(price.subtotal - price.promo) : "—"}</span>
-              </div>
-              <div className={KASIR.success.row}>
-                <span className={KASIR.success.rowLabel}>{t("kasir.discount.amount")}</span>
-                <span className={KASIR.success.rowValue}>{price ? formatRupiah(-price.amount) : "—"}</span>
-              </div>
-              <div className={cn(KASIR.success.headline, KASIR.success.rowFirst)}>
-                <span className={KASIR.success.headlineLabel}>{t("kasir.discount.after")}</span>
-                <span className={KASIR.discount.total}>{price ? formatRupiah(price.total) : "—"}</span>
-              </div>
-            </div>
-
-            {needsApproval && (
-              <ApproverFields
-                ids={ids}
-                username={username}
-                onUsername={setUsername}
-                pin={pin}
-                onPin={setPin}
-                invalid={error?.kind === "not_allowed" ? "username" : error?.kind === "rejected" ? "pin" : null}
-                errorId={error ? errorId : undefined}
-                onSubmit={() => void submit()}
-                usernameRef={usernameRef}
-                pinRef={pinRef}
-              />
-            )}
+        <div className={KASIR.success.box} aria-live="polite">
+          <div className={KASIR.success.row}>
+            <span className={KASIR.success.rowLabel}>{t("kasir.discount.before")}</span>
+            <span className={KASIR.success.rowValue}>{price ? formatRupiah(price.subtotal - price.promo) : "—"}</span>
           </div>
-
-          {/* Di luar bagian yang menggulir, supaya pesannya selalu terlihat di atas tombol. */}
-          {error && (
-            <p id={errorId} role="alert" className={cn(KASIR.order.error, KASIR.discount.error)}>
-              {t(`kasir.discount.error.${error.kind}`)}
-            </p>
-          )}
-
-          <div className={KASIR.discount.foot}>
-            <button type="button" onClick={onClose} className={KASIR.success.next}>
-              {t("kasir.discount.cancel")}
-            </button>
-            <button
-              type="button"
-              onClick={() => void submit()}
-              disabled={!ready || submitting}
-              className={KASIR.discount.submit}
-            >
-              {submitting && <Loader2 className={cn(SIZE.iconMd, "animate-spin")} aria-hidden="true" />}
-              {submitting
-                ? t("kasir.discount.checking")
-                : needsApproval
-                  ? t("kasir.discount.approve")
-                  : t("kasir.discount.apply")}
-            </button>
+          <div className={KASIR.success.row}>
+            <span className={KASIR.success.rowLabel}>{t("kasir.discount.amount")}</span>
+            <span className={KASIR.success.rowValue}>{price ? formatRupiah(-price.amount) : "—"}</span>
           </div>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+          <div className={cn(KASIR.success.headline, KASIR.success.rowFirst)}>
+            <span className={KASIR.success.headlineLabel}>{t("kasir.discount.after")}</span>
+            <span className={KASIR.discount.total}>{price ? formatRupiah(price.total) : "—"}</span>
+          </div>
+        </div>
+
+        {needsApproval && (
+          <ApproverFields
+            ids={ids}
+            username={username}
+            onUsername={setUsername}
+            pin={pin}
+            onPin={setPin}
+            invalid={error?.kind === "not_allowed" ? "username" : error?.kind === "rejected" ? "pin" : null}
+            errorId={error ? errorId : undefined}
+            onSubmit={() => void submit()}
+            usernameRef={usernameRef}
+            pinRef={pinRef}
+          />
+        )}
+      </TaskBody>
+
+      {/* Di luar bagian yang menggulir, supaya pesannya selalu terlihat di atas tombol. */}
+      {error && (
+        <ErrorNote id={errorId} className="mt-3 shrink-0">
+          {t(`kasir.discount.error.${error.kind}`)}
+        </ErrorNote>
+      )}
+
+      <TaskFoot>
+        <Button variant="outline" size="xl" onClick={onClose}>
+          {t("kasir.discount.cancel")}
+        </Button>
+        <Button size="xl" onClick={() => void submit()} disabled={!ready || submitting}>
+          {submitting && <Loader2 className="animate-spin" aria-hidden="true" />}
+          {submitting
+            ? t("kasir.discount.checking")
+            : needsApproval
+              ? t("kasir.discount.approve")
+              : t("kasir.discount.apply")}
+        </Button>
+      </TaskFoot>
+    </TaskDialog>
   );
 }

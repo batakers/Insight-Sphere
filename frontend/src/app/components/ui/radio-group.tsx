@@ -30,4 +30,26 @@ function RadioGroupItem({ className, ...props }: React.ComponentProps<typeof Rad
   );
 }
 
-export { RadioGroup, RadioGroupItem };
+/** Two or three big choices beside each other; the current one is lime. */
+function RadioCards({ className, ...props }: React.ComponentProps<typeof RadioGroupPrimitive.Root>) {
+  return (
+    <RadioGroupPrimitive.Root data-slot="radio-cards" className={cn("grid auto-cols-fr grid-flow-col gap-2", className)} {...props} />
+  );
+}
+
+function RadioCard({ className, ...props }: React.ComponentProps<typeof RadioGroupPrimitive.Item>) {
+  return (
+    <RadioGroupPrimitive.Item
+      data-slot="radio-card"
+      className={cn(
+        "pressable flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-bg-panel text-body text-text-primary ring-1 ring-border-control outline-none ring-inset",
+        "hover:bg-bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring disabled:opacity-60",
+        "data-checked:bg-brand-lime data-checked:font-medium data-checked:text-on-lime data-checked:ring-transparent",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+export { RadioGroup, RadioGroupItem, RadioCards, RadioCard };

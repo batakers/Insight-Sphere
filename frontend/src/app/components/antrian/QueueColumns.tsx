@@ -1,5 +1,7 @@
 "use client";
 
+import { RevealCard, RevealGroup, RevealRow } from "@/app/components/motion/Reveal";
+import { Badge } from "@/app/components/ui/badge";
 import { useTranslation } from "@/app/i18n";
 import { ANTRIAN } from "@/app/lib/antrian-ui";
 import {
@@ -28,9 +30,9 @@ interface QueueColumnsProps {
 export function QueueColumns({ columns, now, selectedId, onSelect, showBranch }: QueueColumnsProps) {
   const { t } = useTranslation();
   return (
-    <div className={ANTRIAN.columns}>
+    <RevealGroup className={ANTRIAN.columns}>
       {columns.map(({ status, orders }) => (
-        <section key={status} aria-labelledby={`antrian-${status}`} className={ANTRIAN.column}>
+        <RevealCard key={status} aria-labelledby={`antrian-${status}`} className={ANTRIAN.column}>
           <h2 id={`antrian-${status}`} className={ANTRIAN.columnHead}>
             {t(`antrian.status.${status}`)}
             <span className={ANTRIAN.columnCount}>{formatNumber(orders.length)}</span>
@@ -40,7 +42,7 @@ export function QueueColumns({ columns, now, selectedId, onSelect, showBranch }:
           ) : (
             <ul className={ANTRIAN.cards}>
               {orders.map((order) => (
-                <li key={order.id}>
+                <RevealRow key={order.id}>
                   <QueueCard
                     order={order}
                     now={now}
@@ -48,13 +50,13 @@ export function QueueColumns({ columns, now, selectedId, onSelect, showBranch }:
                     onSelect={() => onSelect(order.id)}
                     showBranch={showBranch}
                   />
-                </li>
+                </RevealRow>
               ))}
             </ul>
           )}
-        </section>
+        </RevealCard>
       ))}
-    </div>
+    </RevealGroup>
   );
 }
 
@@ -82,9 +84,9 @@ function QueueCard({ order, now, selected, onSelect, showBranch }: QueueCardProp
       <span className={ANTRIAN.orderHead}>
         <span className={ANTRIAN.code}>{order.code}</span>
         {late !== null ? (
-          <span className={ANTRIAN.tagLate}>{t("antrian.late", { time: text.length(late) })}</span>
+          <Badge variant="danger">{t("antrian.late", { time: text.length(late) })}</Badge>
         ) : isForgotten(order, now) ? (
-          <span className={ANTRIAN.tagForgotten}>{t("antrian.forgotten")}</span>
+          <Badge variant="warning">{t("antrian.forgotten")}</Badge>
         ) : null}
       </span>
       <span className={ANTRIAN.jobs}>{text.jobs(order)}</span>

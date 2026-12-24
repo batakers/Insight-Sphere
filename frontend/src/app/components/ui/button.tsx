@@ -22,6 +22,8 @@ const buttonVariants = cva(
       size: {
         default: "min-h-11 px-4 text-small",
         lg: "min-h-11.5 px-4.5 text-body",
+        /** The last step at the till: pay, print, save the count. */
+        xl: "min-h-13 px-5 text-body-lg",
         icon: "size-11",
       },
     },

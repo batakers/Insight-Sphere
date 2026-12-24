@@ -2,10 +2,10 @@
 
 import { MessageCircle } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
+import { Button } from "@/app/components/ui/button";
 import { useTranslation } from "@/app/i18n";
 import { KASIR } from "@/app/lib/kasir-ui";
 import { receiptLink, whatsappReceiptUrl } from "@/app/lib/receipt-share";
-import { SIZE } from "@/app/lib/spacing";
 
 const QR_SIZE = 116;
 
@@ -27,15 +27,12 @@ export function ReceiptShare({ code, storeName, phone }: ReceiptShareProps) {
       <div className="flex min-w-0 flex-col items-start gap-2">
         <p className="m-0 font-medium">{t("struk.share_title")}</p>
         <p className="m-0 text-small text-text-secondary">{t("struk.share_hint")}</p>
-        <a
-          href={whatsappReceiptUrl({ store: storeName, link, phone })}
-          target="_blank"
-          rel="noreferrer"
-          className={KASIR.success.whatsapp}
-        >
-          <MessageCircle className={SIZE.iconSm} aria-hidden="true" />
-          {t("struk.send_wa")}
-        </a>
+        <Button asChild variant="outline">
+          <a href={whatsappReceiptUrl({ store: storeName, link, phone })} target="_blank" rel="noreferrer">
+            <MessageCircle aria-hidden="true" />
+            {t("struk.send_wa")}
+          </a>
+        </Button>
       </div>
     </div>
   );

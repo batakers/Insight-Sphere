@@ -1,15 +1,15 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { Dialog } from "radix-ui";
-import { EyeOff, Loader2, X } from "lucide-react";
+import { EyeOff, Loader2 } from "lucide-react";
+import { Button } from "@/app/components/ui/button";
+import { Label } from "@/app/components/ui/label";
+import { Textarea } from "@/app/components/ui/textarea";
 import type { ShiftActions } from "@/app/hooks/useShift";
 import { useTranslation } from "@/app/i18n";
 import { formatClock, wibMinutes } from "@/app/lib/beranda-view";
-import { Z } from "@/app/lib/elevation";
 import type { CashSessionResponse } from "@/app/lib/finance-client";
 import { formatRupiah } from "@/app/lib/format";
-import { KASIR } from "@/app/lib/kasir-ui";
 import {
   countTotal,
   EMPTY_COUNT,
@@ -23,6 +23,8 @@ import {
 import { SHIFT_DIALOG } from "@/app/lib/shift-ui";
 import { SIZE } from "@/app/lib/spacing";
 import { cn } from "@/app/lib/utils";
+import { ErrorNote } from "../Notes";
+import { TaskBody, TaskDialog, TaskFoot } from "../TaskDialog";
 import { CashCounter } from "./CashCounter";
 import { CountedTotal, DifferenceBox } from "./shift-money";
 
@@ -42,10 +44,6 @@ interface CloseShiftDialogProps {
 export function CloseShiftDialog({ shift: initial, actions, onDismiss, onClosed }: CloseShiftDialogProps) {
   const { t, lang } = useTranslation();
   const titleRef = useRef<HTMLHeadingElement>(null);
-  const firstRef = useRef<HTMLInputElement>(null);
-  const [opener] = useState<HTMLElement | null>(() =>
-    typeof document !== "undefined" && document.activeElement instanceof HTMLElement ? document.activeElement : null,
-  );
   /** Jawaban terakhir server; langkah 2 hanya memakai ini. */
   const [shift, setShift] = useState(initial);
   const [step, setStep] = useState(() => resumeStep(initial));
@@ -103,106 +101,73 @@ export function CloseShiftDialog({ shift: initial, actions, onDismiss, onClosed 
   ]
     .filter(Boolean)
     .join(" · ");
-  const alert = error && (
-    <p role="alert" className={cn(KASIR.order.error, SHIFT_DIALOG.error)}>
-      {t(`shift.error.${error}`)}
-    </p>
-  );
+  const alert = error && <ErrorNote className="mt-3 shrink-0">{t(`shift.error.${error}`)}</ErrorNote>;
 
   return (
-    <Dialog.Root open onOpenChange={(open) => { if (!open && !busy) onDismiss(); }}>
-      <Dialog.Portal>
-        <Dialog.Overlay className={cn(Z.overlay, SHIFT_DIALOG.overlay)} />
-        <Dialog.Content
-          aria-describedby={undefined}
-          onPointerDownOutside={(event) => event.preventDefault()}
-          onOpenAutoFocus={(event) => {
-            event.preventDefault();
-            const typing = window.matchMedia("(pointer: fine)").matches;
-            (typing && firstRef.current ? firstRef.current : titleRef.current)?.focus();
+    <TaskDialog
+      title={t(step === "count" ? "shift.close.count_title" : "shift.close.result_title")}
+      titleRef={titleRef}
+      above={t(step === "count" ? "shift.close.step_1" : "shift.close.step_2")}
+      meta={meta}
+      closeLabel={t("shift.close.dismiss")}
+      locked
+      onClose={() => {
+        if (!busy) onDismiss();
+      }}
+    >
+      {step === "count" ? (
+        <CountStep count={count} onChange={setCount} busy={busy} alert={alert} onSave={saveCount} />
+      ) : (
+        <ResultStep
+          shift={shift}
+          note={note}
+          noteMissing={noteMissing}
+          onNote={(next) => {
+            setNote(next);
+            setNoteMissing(false);
           }}
-          onCloseAutoFocus={(event) => {
-            event.preventDefault();
-            if (opener?.isConnected) opener.focus();
+          busy={busy}
+          alert={alert}
+          onCountAgain={() => {
+            setError(null);
+            setStep("count");
           }}
-          className={cn(Z.modal, SHIFT_DIALOG.dialog)}
-        >
-          <div className={SHIFT_DIALOG.head}>
-            <div className="min-w-0">
-              <p className={SHIFT_DIALOG.step}>{t(step === "count" ? "shift.close.step_1" : "shift.close.step_2")}</p>
-              <Dialog.Title ref={titleRef} tabIndex={-1} className={cn(SHIFT_DIALOG.title, "outline-none")}>
-                {t(step === "count" ? "shift.close.count_title" : "shift.close.result_title")}
-              </Dialog.Title>
-              <p className={SHIFT_DIALOG.meta}>{meta}</p>
-            </div>
-            <Dialog.Close asChild>
-              <button type="button" aria-label={t("shift.close.dismiss")} className={SHIFT_DIALOG.close}>
-                <X className={SIZE.iconMd} aria-hidden="true" />
-              </button>
-            </Dialog.Close>
-          </div>
-
-          {step === "count" ? (
-            <CountStep count={count} onChange={setCount} firstRef={firstRef} busy={busy} alert={alert} onSave={saveCount} />
-          ) : (
-            <ResultStep
-              shift={shift}
-              note={note}
-              noteMissing={noteMissing}
-              onNote={(next) => {
-                setNote(next);
-                setNoteMissing(false);
-              }}
-              busy={busy}
-              alert={alert}
-              onCountAgain={() => {
-                setError(null);
-                setStep("count");
-              }}
-              onClose={close}
-            />
-          )}
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+          onClose={close}
+        />
+      )}
+    </TaskDialog>
   );
 }
 
 interface CountStepProps {
   count: CashCount;
   onChange: (count: CashCount) => void;
-  firstRef: React.RefObject<HTMLInputElement | null>;
   busy: boolean;
   alert: React.ReactNode;
   onSave: () => Promise<void>;
 }
 
 /** Langkah 1. Sengaja tidak menerima angka shift apa pun. */
-function CountStep({ count, onChange, firstRef, busy, alert, onSave }: CountStepProps) {
+function CountStep({ count, onChange, busy, alert, onSave }: CountStepProps) {
   const { t } = useTranslation();
   const total = countTotal(count);
   return (
     <>
-      <div className={SHIFT_DIALOG.body}>
-        <CashCounter count={count} onChange={onChange} firstRef={firstRef} />
+      <TaskBody>
+        <CashCounter count={count} onChange={onChange} autoFocus />
         <CountedTotal total={total} />
         <p className={SHIFT_DIALOG.hint}>
           <EyeOff className={cn(SIZE.iconSm, "shrink-0")} aria-hidden="true" />
           {t("shift.close.blind")}
         </p>
-      </div>
+      </TaskBody>
       {alert}
-      <div className={SHIFT_DIALOG.footStack}>
-        <button
-          type="button"
-          onClick={() => void onSave()}
-          disabled={total == null || busy}
-          className={SHIFT_DIALOG.submit}
-        >
-          {busy && <Loader2 className={cn(SIZE.iconMd, "animate-spin")} aria-hidden="true" />}
+      <TaskFoot className="grid-cols-1">
+        <Button size="xl" onClick={() => void onSave()} disabled={total == null || busy}>
+          {busy && <Loader2 className="animate-spin" aria-hidden="true" />}
           {busy ? t("shift.close.saving") : t("shift.close.save_count")}
-        </button>
-      </div>
+        </Button>
+      </TaskFoot>
     </>
   );
 }
@@ -231,7 +196,7 @@ function ResultStep({ shift, note, noteMissing, onNote, busy, alert, onCountAgai
 
   return (
     <>
-      <div className={SHIFT_DIALOG.body}>
+      <TaskBody>
         {shift.difference != null && <DifferenceBox difference={Math.round(shift.difference) || 0} />}
 
         <dl className={SHIFT_DIALOG.lines}>
@@ -260,10 +225,10 @@ function ResultStep({ shift, note, noteMissing, onNote, busy, alert, onCountAgai
 
         {wantsNote && (
           <div>
-            <label htmlFor={`${ids}-note`} className={SHIFT_DIALOG.noteLabel}>
-              {t("shift.close.note")} <span className={SHIFT_DIALOG.required}>· {t("shift.close.required")}</span>
-            </label>
-            <textarea
+            <Label htmlFor={`${ids}-note`} className="text-small font-medium">
+              {t("shift.close.note")} <span className="text-danger-text">· {t("shift.close.required")}</span>
+            </Label>
+            <Textarea
               ref={noteRef}
               id={`${ids}-note`}
               rows={2}
@@ -273,7 +238,6 @@ function ResultStep({ shift, note, noteMissing, onNote, busy, alert, onCountAgai
               onChange={(event) => onNote(event.target.value)}
               aria-invalid={noteMissing || undefined}
               aria-describedby={noteMissing ? `${ids}-note-error` : undefined}
-              className={SHIFT_DIALOG.note}
             />
             {noteMissing && (
               <p id={`${ids}-note-error`} role="alert" className="mt-1.5 mb-0 text-small text-danger-text">
@@ -282,17 +246,17 @@ function ResultStep({ shift, note, noteMissing, onNote, busy, alert, onCountAgai
             )}
           </div>
         )}
-      </div>
+      </TaskBody>
       {alert}
-      <div className={SHIFT_DIALOG.footHalves}>
-        <button type="button" onClick={onCountAgain} disabled={busy} className={KASIR.success.next}>
+      <TaskFoot className="grid-cols-2">
+        <Button variant="outline" size="xl" onClick={onCountAgain} disabled={busy}>
           {t("shift.close.count_again")}
-        </button>
-        <button type="button" onClick={() => void onClose()} disabled={busy} className={SHIFT_DIALOG.submit}>
-          {busy && <Loader2 className={cn(SIZE.iconMd, "animate-spin")} aria-hidden="true" />}
+        </Button>
+        <Button size="xl" onClick={() => void onClose()} disabled={busy}>
+          {busy && <Loader2 className="animate-spin" aria-hidden="true" />}
           {busy ? t("shift.close.closing") : t("shift.close.submit")}
-        </button>
-      </div>
+        </Button>
+      </TaskFoot>
     </>
   );
 }

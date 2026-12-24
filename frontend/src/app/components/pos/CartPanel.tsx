@@ -3,6 +3,11 @@
 import { useEffect, useId, useRef } from "react";
 import Link from "next/link";
 import { Banknote, Loader2, LockKeyhole, Minus, PauseCircle, Plus, QrCode, RotateCcw, Trash2 } from "lucide-react";
+import { Button } from "@/app/components/ui/button";
+import { InputGroup, InputGroupInput } from "@/app/components/ui/input-group";
+import { Kbd } from "@/app/components/ui/kbd";
+import { RadioCard, RadioCards } from "@/app/components/ui/radio-group";
+import { Toggle } from "@/app/components/ui/toggle";
 import type { CheckoutFailure } from "@/app/hooks/useCheckout";
 import { useTranslation } from "@/app/i18n";
 import { formatRupiah } from "@/app/lib/format";
@@ -19,10 +24,10 @@ import {
   quickCashAmounts,
   type PaymentMethod,
 } from "@/app/lib/pos-payment";
-import { SIZE } from "@/app/lib/spacing";
 import { cn } from "@/app/lib/utils";
 import type { CartItem, CartSummary, Product } from "@/app/types/pos";
 import type { QueueDraft, QueueErrors } from "@/app/lib/antrian-view";
+import { ErrorNote, Note } from "../Notes";
 import { QuantityField } from "./QuantityField";
 import { QueueFields } from "./QueueFields";
 
@@ -177,13 +182,13 @@ export function CartPanel({
           <p className={KASIR.order.count}>{t("kasir.order.items", { count: summary.itemCount })}</p>
         </div>
         <div className="flex shrink-0 items-center">
-          <button type="button" onClick={cart.holdCart} disabled={isEmpty} className={KASIR.order.chip}>
-            <PauseCircle className={SIZE.iconSm} aria-hidden="true" />
+          <Button variant="ghost" onClick={cart.holdCart} disabled={isEmpty} className="px-3">
+            <PauseCircle aria-hidden="true" />
             {t("kasir.order.hold")}
-          </button>
-          <button type="button" onClick={cart.clearCart} disabled={isEmpty} className={KASIR.order.chip}>
+          </Button>
+          <Button variant="ghost" onClick={cart.clearCart} disabled={isEmpty} className="px-3">
             {t("kasir.order.clear")}
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -194,24 +199,24 @@ export function CartPanel({
               <span className={KASIR.order.heldText}>
                 {t("kasir.order.held", { time: held.time, count: held.itemCount })}
               </span>
-              <button
-                type="button"
+              <Button
+                variant="ghost"
                 onClick={() => cart.restoreCart(index, products)}
                 disabled={!canRestoreHeld(summary.itemCount)}
                 aria-describedby={canRestore ? undefined : `${ids}-held-hint`}
-                className={KASIR.order.heldAction}
+                className="px-3 text-text-primary"
               >
-                <RotateCcw className={cn(SIZE.iconSm, "mr-1.5")} aria-hidden="true" />
+                <RotateCcw aria-hidden="true" />
                 {t("kasir.order.restore")}
-              </button>
-              <button
-                type="button"
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
                 onClick={() => cart.deleteHeldCart(index)}
                 aria-label={t("kasir.order.delete_held", { time: held.time })}
-                className={KASIR.order.heldAction}
               >
-                <Trash2 className={SIZE.iconSm} aria-hidden="true" />
-              </button>
+                <Trash2 aria-hidden="true" />
+              </Button>
             </li>
           ))}
           {!canRestore && (
@@ -223,9 +228,9 @@ export function CartPanel({
       )}
 
       {cart.restoreRemoved.length > 0 && (
-        <p role="status" className={KASIR.order.restoreNote}>
+        <Note className="text-small">
           {t("kasir.order.restore_removed", { names: cart.restoreRemoved.join(", ") })}
-        </p>
+        </Note>
       )}
 
       {isEmpty ? (
@@ -265,37 +270,36 @@ export function CartPanel({
                     </span>
                   )}
                   {item.is_service && (
-                    <button
-                      type="button"
-                      aria-pressed={item.waiting === true}
+                    <Toggle
+                      pressed={item.waiting === true}
                       aria-label={t("kasir.queue.toggle", { name: item.name })}
                       onClick={() => cart.setWaiting(item.product_id, !item.waiting)}
-                      className={cn(KASIR.order.waitChip, item.waiting && KASIR.order.waitChipOn)}
+                      className={KASIR.order.waitChip}
                     >
                       {t(item.waiting ? "kasir.queue.waiting" : "kasir.queue.direct")}
-                    </button>
+                    </Toggle>
                   )}
                 </span>
                 <span className={KASIR.order.lineStepper}>
                   {item.is_service && (
-                    <button
-                      type="button"
+                    <Button
+                      variant="ghost"
+                      size="icon"
                       onClick={() => cart.deleteItem(item.product_id)}
                       aria-label={t("kasir.order.delete_line", { name: item.name })}
-                      className={KASIR.order.lineDelete}
                     >
-                      <Trash2 className={SIZE.iconSm} aria-hidden="true" />
-                    </button>
+                      <Trash2 aria-hidden="true" />
+                    </Button>
                   )}
-                  <button
-                    type="button"
+                  <Button
+                    variant="outline"
+                    size="icon"
                     onClick={() => cart.removeItem(item.product_id)}
                     disabled={!state.canDecrement}
                     aria-label={t("kasir.product.remove_one", { name: item.name })}
-                    className={KASIR.card.stepMinus}
                   >
-                    <Minus className={SIZE.iconSm} aria-hidden="true" />
-                  </button>
+                    <Minus aria-hidden="true" />
+                  </Button>
                   {item.is_service ? (
                     <QuantityField
                       name={item.name}
@@ -305,15 +309,14 @@ export function CartPanel({
                   ) : (
                     <span className={KASIR.order.lineQty}>{item.quantity}</span>
                   )}
-                  <button
-                    type="button"
+                  <Button
+                    size="icon"
                     onClick={() => product && cart.addItem(product)}
                     disabled={!product || !state.canIncrement}
                     aria-label={t("kasir.product.add_one", { name: item.name })}
-                    className={product && state.canIncrement ? KASIR.card.add : KASIR.card.addDisabled}
                   >
-                    <Plus className={SIZE.iconSm} strokeWidth={2.25} aria-hidden="true" />
-                  </button>
+                    <Plus strokeWidth={2.25} aria-hidden="true" />
+                  </Button>
                 </span>
               </li>
             );
@@ -325,9 +328,7 @@ export function CartPanel({
 
       <div className={KASIR.order.totals}>
         {discountState.status === "dropped" && discountState.reason !== "rejected" && (
-          <p role="status" className={KASIR.order.restoreNote}>
-            {t(`kasir.discount.dropped.${discountState.reason}`)}
-          </p>
+          <Note className="text-small">{t(`kasir.discount.dropped.${discountState.reason}`)}</Note>
         )}
         {(discount || summary.promo > 0) && (
           <div className={KASIR.order.sumRow}>
@@ -363,24 +364,24 @@ export function CartPanel({
           {discount && <span className={KASIR.order.sumValue}>{formatRupiah(-discount.amount)}</span>}
           {/* Tombol yang sama sebelum dan sesudah disetujui, supaya fokus kembali ke sini setelah dialog ditutup. */}
           <div className={cn(KASIR.order.discountActions, discount && KASIR.order.discountActionsApplied)}>
-            <button
-              type="button"
+            <Button
+              variant={discount ? "ghost" : "outline"}
               onClick={onOpenDiscount}
               disabled={isEmpty || !online || isSubmitting}
               aria-haspopup="dialog"
-              className={discount ? KASIR.order.chip : KASIR.order.discountButton}
+              className="px-3"
             >
-              {!discount && discountNeedsApproval && <LockKeyhole className={SIZE.iconSm} aria-hidden="true" />}
+              {!discount && discountNeedsApproval && <LockKeyhole className="size-3.5" aria-hidden="true" />}
               {discount
                 ? t("kasir.discount.edit")
                 : discountNeedsApproval
                   ? t("kasir.discount.ask")
                   : t("kasir.discount.give")}
-            </button>
+            </Button>
             {discount && (
-              <button type="button" onClick={onRemoveDiscount} disabled={isSubmitting} className={KASIR.order.chip}>
+              <Button variant="ghost" onClick={onRemoveDiscount} disabled={isSubmitting} className="px-3">
                 {t("kasir.discount.remove")}
-              </button>
+              </Button>
             )}
           </div>
         </div>
@@ -390,53 +391,40 @@ export function CartPanel({
         </div>
       </div>
 
-      <fieldset className={KASIR.order.methods}>
-        <legend className="sr-only">{t("kasir.pay.method")}</legend>
+      <RadioCards
+        aria-label={t("kasir.pay.method")}
+        value={payment.method}
+        onValueChange={(method) => setMethod(method as PaymentMethod)}
+      >
         {PAYMENT_METHODS.map((method) => {
           const Icon = METHOD_ICON[method];
-          const checked = payment.method === method;
           return (
-            <label
-              key={method}
-              className={cn(KASIR.order.method, checked ? KASIR.order.methodActive : KASIR.order.methodInactive)}
-            >
-              <input
-                type="radio"
-                name={`${ids}-method`}
-                value={method}
-                checked={checked}
-                onChange={() => setMethod(method)}
-                className="sr-only"
-              />
-              <Icon className={SIZE.iconMd} aria-hidden="true" />
+            <RadioCard key={method} value={method}>
+              <Icon className="size-4.5" aria-hidden="true" />
               {t(METHOD_LABEL[method])}
-            </label>
+            </RadioCard>
           );
         })}
-      </fieldset>
+      </RadioCards>
 
       {payment.method === "CASH" ? (
         <>
           <div className={KASIR.order.cashRow}>
             <label htmlFor={cashInputId} className={KASIR.order.label}>
               {t("kasir.pay.cash_received")}
-              <span className={KASIR.order.field}>
-                <span className={KASIR.order.fieldPrefix} aria-hidden="true">
-                  {t("common.currency.rupiah")}
-                </span>
-                <input
+              <InputGroup>
+                <span aria-hidden="true">{t("common.currency.rupiah")}</span>
+                <InputGroupInput
                   ref={cashInputRef}
                   id={cashInputId}
-                  type="text"
                   inputMode="numeric"
-                  autoComplete="off"
                   value={payment.cashReceived > 0 ? formatRupiah(payment.cashReceived, { noPrefix: true }) : ""}
                   onChange={(event) => setCash(nextCashInput(payment.cashReceived, event.target.value, total))}
                   placeholder="0"
                   aria-describedby={failure ? errorId : undefined}
-                  className={KASIR.order.fieldInput}
+                  className="text-body-lg"
                 />
-              </span>
+              </InputGroup>
             </label>
             <div className={KASIR.order.change} aria-live="polite">
               <span className={KASIR.order.changeLabel}>
@@ -448,13 +436,18 @@ export function CartPanel({
             </div>
           </div>
           <div className={KASIR.order.quick} role="group" aria-label={t("kasir.pay.quick")}>
-            <button type="button" onClick={() => setCash(total)} disabled={isEmpty} className={KASIR.order.quickChip}>
+            <Button variant="secondary" onClick={() => setCash(total)} disabled={isEmpty} className="px-3.5 font-normal">
               {t("kasir.pay.exact")}
-            </button>
+            </Button>
             {quickCashAmounts(total).map((amount) => (
-              <button key={amount} type="button" onClick={() => setCash(amount)} className={KASIR.order.quickChip}>
+              <Button
+                key={amount}
+                variant="secondary"
+                onClick={() => setCash(amount)}
+                className="px-3.5 font-normal tabular-nums"
+              >
                 {formatRupiah(amount)}
-              </button>
+              </Button>
             ))}
           </div>
         </>
@@ -463,17 +456,17 @@ export function CartPanel({
       )}
 
       {failure && (
-        <div id={errorId} role="alert" className={KASIR.order.error}>
-          <p className={KASIR.order.errorTitle}>{failure.title}</p>
-          <p>{failure.description}</p>
-        </div>
+        <ErrorNote id={errorId} className="text-small">
+          <span className="block font-medium">{failure.title}</span>
+          {failure.description}
+        </ErrorNote>
       )}
 
       {notice?.kind === "unclear" && (
-        <div role="status" className={cn(KASIR.order.notice, KASIR.order.noticeWarning)}>
-          <p className={KASIR.order.errorTitle}>{t("kasir.pending.unclear.title")}</p>
-          <p>{notice.changed ? t("kasir.pending.unclear.changed") : t("kasir.pending.unclear.desc")}</p>
-          <p className={KASIR.order.noticeMeta}>
+        <Note className="text-small">
+          <span className="block font-medium">{t("kasir.pending.unclear.title")}</span>
+          {notice.changed ? t("kasir.pending.unclear.changed") : t("kasir.pending.unclear.desc")}
+          <span className="block text-caption tabular-nums">
             {t("kasir.pending.unclear.since", {
               time: new Date(notice.startedAt).toLocaleString(lang === "ID" ? "id-ID" : "en-US", {
                 day: "numeric",
@@ -482,52 +475,46 @@ export function CartPanel({
                 minute: "2-digit",
               }),
             })}
-          </p>
-        </div>
+          </span>
+        </Note>
       )}
       {notice?.kind === "recorded" && (
-        <div role="alert" className={cn(KASIR.order.notice, KASIR.order.noticeDanger)}>
-          <p className={KASIR.order.errorTitle}>
+        <Note tone="danger" role="alert" className="text-small">
+          <span className="block font-medium">
             {notice.total !== null && notice.transactionId
               ? t("kasir.pending.recorded.title", {
                   amount: formatRupiah(notice.total),
                   code: shortTransactionCode(notice.transactionId),
                 })
               : t("kasir.pending.recorded.title_other")}
-          </p>
-          <p>{t("kasir.pending.recorded.desc")}</p>
-          <div className={KASIR.order.noticeActions}>
+          </span>
+          {t("kasir.pending.recorded.desc")}
+          <span className="mt-2 flex flex-wrap gap-2">
             {historyHref && (
-              <Link href={historyHref} className={KASIR.order.noticeAction}>
-                {t("kasir.pending.view_history")}
-              </Link>
+              <Button asChild variant="outline">
+                <Link href={historyHref}>{t("kasir.pending.view_history")}</Link>
+              </Button>
             )}
-            <button type="button" onClick={onStartNewTransaction} className={KASIR.order.noticeAction}>
+            <Button variant="outline" onClick={onStartNewTransaction}>
               {t("kasir.pending.new")}
-            </button>
-          </div>
-        </div>
+            </Button>
+          </span>
+        </Note>
       )}
 
-      <button
-        type="button"
-        onClick={onPay}
-        disabled={blocked !== null}
-        aria-keyshortcuts="F2"
-        className={KASIR.order.pay}
-      >
+      <Button size="xl" onClick={onPay} disabled={blocked !== null} aria-keyshortcuts="F2" className={KASIR.order.pay}>
         {isSubmitting ? (
           <>
-            <Loader2 className={cn(SIZE.iconMd, "animate-spin")} aria-hidden="true" />
+            <Loader2 className="animate-spin" aria-hidden="true" />
             {t("kasir.pay.saving")}
           </>
         ) : (
           <>
             <span className="tabular-nums">{t("kasir.pay.button", { amount: formatRupiah(total) })}</span>
-            <kbd className={KASIR.order.payKbd}>F2</kbd>
+            <Kbd className={KASIR.order.payKbd}>F2</Kbd>
           </>
         )}
-      </button>
+      </Button>
     </div>
   );
 }

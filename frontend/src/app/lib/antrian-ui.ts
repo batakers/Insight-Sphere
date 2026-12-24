@@ -8,8 +8,6 @@ import { LAYANAN } from "./layanan-ui";
 import { RIWAYAT } from "./riwayat-ui";
 import { SHIFT_KAS } from "./shift-kas-ui";
 
-const TAG = "rounded-full px-2 py-0.5 text-caption whitespace-nowrap";
-
 export const ANTRIAN = {
   ...LAYANAN,
   timeline: SHIFT_KAS.timeline,
@@ -38,17 +36,14 @@ export const ANTRIAN = {
     "outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring",
   orderSelected: "ring-2 ring-action-ink",
   orderLate: "ring-danger-text",
-  orderHead: "flex items-center justify-between gap-2",
-  code: "font-display text-title font-extrabold tabular-nums",
+  orderHead: "flex flex-wrap items-center justify-between gap-x-2 gap-y-1",
+  code: "font-display text-title font-extrabold whitespace-nowrap tabular-nums",
   codeLarge: "font-display text-display-md font-extrabold tabular-nums",
   jobs: "text-body break-words",
   customer: "text-body text-text-strong break-words",
   times: "text-caption text-text-secondary tabular-nums",
   message: "text-caption text-text-secondary",
   messageFailed: "text-caption font-medium text-danger-text",
-  tagLate: `${TAG} bg-danger-bg text-danger-text`,
-  tagForgotten: `${TAG} bg-warning-bg text-warning-text`,
-  tagPlain: `${TAG} bg-bg-muted text-text-strong`,
   tags: "flex flex-wrap items-center gap-1.5",
   jobList: "m-0 flex list-none flex-col gap-1.5 p-0 text-body",
 } as const;

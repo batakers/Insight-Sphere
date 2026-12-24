@@ -1,17 +1,16 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type RefObject, type SyntheticEvent } from "react";
-import { Dialog } from "radix-ui";
 import { Check, Printer } from "lucide-react";
+import { Button } from "@/app/components/ui/button";
+import { Dialog, DialogTitle, SceneDialogContent } from "@/app/components/ui/dialog";
 import { useTranslation } from "@/app/i18n";
-import { Z } from "@/app/lib/elevation";
 import { formatDue } from "@/app/lib/antrian-view";
 import { formatRupiah } from "@/app/lib/format";
 import { KASIR } from "@/app/lib/kasir-ui";
 import { saleHeadline, shortTransactionCode, type CompletedSale } from "@/app/lib/pos-completed-sale";
 import type { ReceiptStore } from "@/app/lib/pos-receipt";
 import { printReceipt, receiptHtml } from "@/app/lib/print-receipt";
-import { SIZE } from "@/app/lib/spacing";
 import { cn } from "@/app/lib/utils";
 import { ReceiptShare } from "./ReceiptShare";
 
@@ -75,129 +74,130 @@ export function PaymentModal({ sale, store, autoPrint, onClose, returnFocusRef }
         : t("kasir.success.total");
 
   return (
-    <Dialog.Root open onOpenChange={(open) => { if (!open) onClose(); }}>
-      <Dialog.Portal>
-        <Dialog.Overlay className={cn(Z.overlay, KASIR.success.overlay)} />
-        <Dialog.Content
-          aria-describedby={undefined}
-          onOpenAutoFocus={(event) => {
-            event.preventDefault();
-            printRef.current?.focus();
-          }}
-          onCloseAutoFocus={(event) => {
-            if (!returnFocusRef?.current) return;
-            event.preventDefault();
-            returnFocusRef.current.focus();
-          }}
-          className={cn(Z.modal, KASIR.success.content)}
-        >
-          <div className={KASIR.success.layout}>
-            <section className={KASIR.success.card}>
-              <div className={KASIR.success.head}>
-                <span className={KASIR.success.check} aria-hidden="true">
-                  <Check className="size-6.5" strokeWidth={2.25} />
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <SceneDialogContent
+        aria-describedby={undefined}
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          printRef.current?.focus();
+        }}
+        onCloseAutoFocus={(event) => {
+          if (!returnFocusRef?.current) return;
+          event.preventDefault();
+          returnFocusRef.current.focus();
+        }}
+      >
+        <div className={KASIR.success.layout}>
+          <section className={KASIR.success.card}>
+            <div className={KASIR.success.head}>
+              <span className={KASIR.success.check} aria-hidden="true">
+                <Check className="size-6.5" strokeWidth={2.25} />
+              </span>
+              <div className="min-w-0">
+                <DialogTitle className={KASIR.success.title}>{t("kasir.success.title")}</DialogTitle>
+                <p className={KASIR.success.saved}>
+                  {savedAt && <>{t("kasir.success.saved", { time: savedAt })} · </>}
+                  <span className={KASIR.success.code}>{code}</span>
+                </p>
+              </div>
+            </div>
+
+            <div className={KASIR.success.box}>
+              <div className={KASIR.success.headline}>
+                <span className={KASIR.success.headlineLabel}>{headlineLabel}</span>
+                <span
+                  className={cn(
+                    KASIR.success.headlineValue,
+                    headline.kind === "amount_due" && KASIR.success.headlineDanger,
+                  )}
+                >
+                  {formatRupiah(headline.amount)}
                 </span>
-                <div className="min-w-0">
-                  <Dialog.Title className={KASIR.success.title}>{t("kasir.success.title")}</Dialog.Title>
-                  <p className={KASIR.success.saved}>
-                    {savedAt && <>{t("kasir.success.saved", { time: savedAt })} · </>}
-                    <span className={KASIR.success.code}>{code}</span>
-                  </p>
-                </div>
               </div>
-
-              <div className={KASIR.success.box}>
-                <div className={KASIR.success.headline}>
-                  <span className={KASIR.success.headlineLabel}>{headlineLabel}</span>
-                  <span
-                    className={cn(
-                      KASIR.success.headlineValue,
-                      headline.kind === "amount_due" && KASIR.success.headlineDanger,
-                    )}
-                  >
-                    {formatRupiah(headline.amount)}
-                  </span>
-                </div>
-                {headline.kind === "amount_due" && <p className={KASIR.success.hint}>{t("kasir.success.amount_due_hint")}</p>}
-                {promo > 0 && (
-                  <div className={cn(KASIR.success.row, KASIR.success.rowFirst)}>
-                    <span className={KASIR.success.rowLabel}>{t("kasir.promo.label")}</span>
-                    <span className={KASIR.success.rowValue}>{formatRupiah(-promo)}</span>
-                  </div>
-                )}
-                {sale.discount && (
-                  <div className={cn(KASIR.success.row, promo <= 0 && KASIR.success.rowFirst)}>
-                    <span className={KASIR.success.rowLabel}>
-                      {sale.discount.approvedBy
-                        ? t("kasir.success.discount_by", { name: sale.discount.approvedBy })
-                        : t("kasir.discount.label")}
-                    </span>
-                    <span className={KASIR.success.rowValue}>{formatRupiah(-sale.discount.amount)}</span>
-                  </div>
-                )}
-                {headline.kind !== "total" && (
-                  <div className={cn(KASIR.success.row, !reduced && KASIR.success.rowFirst)}>
-                    <span className={KASIR.success.rowLabel}>{t("kasir.success.total")}</span>
-                    <span className={KASIR.success.rowValue}>{formatRupiah(sale.total)}</span>
-                  </div>
-                )}
-                {sale.cash ? (
-                  <div className={KASIR.success.row}>
-                    <span className={KASIR.success.rowLabel}>{t("kasir.success.cash_received")}</span>
-                    <span className={KASIR.success.rowValue}>{formatRupiah(sale.cash.received)}</span>
-                  </div>
-                ) : (
-                  <div className={cn(KASIR.success.row, !reduced && KASIR.success.rowFirst)}>
-                    <span className={KASIR.success.rowLabel}>{t("kasir.success.method")}</span>
-                    <span>{t("kasir.success.qris_paid")}</span>
-                  </div>
-                )}
-              </div>
-
-              {sale.queue && (
-                <div className={KASIR.success.queue}>
-                  <span className={KASIR.success.queueCode}>{sale.queue.code}</span>
-                  <span className="min-w-0">
-                    <span className="block font-medium">{sale.queue.customerName}</span>
-                    {t("kasir.success.queue_due", { time: formatDue(sale.queue.dueAt, printedAt.getTime(), lang) })}
-                  </span>
+              {headline.kind === "amount_due" && <p className={KASIR.success.hint}>{t("kasir.success.amount_due_hint")}</p>}
+              {promo > 0 && (
+                <div className={cn(KASIR.success.row, KASIR.success.rowFirst)}>
+                  <span className={KASIR.success.rowLabel}>{t("kasir.promo.label")}</span>
+                  <span className={KASIR.success.rowValue}>{formatRupiah(-promo)}</span>
                 </div>
               )}
-
-              {sale.receiptCode && (
-                <ReceiptShare
-                  code={sale.receiptCode}
-                  storeName={store.storeName ?? ""}
-                  phone={sale.queue?.customerPhone ?? null}
-                />
+              {sale.discount && (
+                <div className={cn(KASIR.success.row, promo <= 0 && KASIR.success.rowFirst)}>
+                  <span className={KASIR.success.rowLabel}>
+                    {sale.discount.approvedBy
+                      ? t("kasir.success.discount_by", { name: sale.discount.approvedBy })
+                      : t("kasir.discount.label")}
+                  </span>
+                  <span className={KASIR.success.rowValue}>{formatRupiah(-sale.discount.amount)}</span>
+                </div>
               )}
+              {headline.kind !== "total" && (
+                <div className={cn(KASIR.success.row, !reduced && KASIR.success.rowFirst)}>
+                  <span className={KASIR.success.rowLabel}>{t("kasir.success.total")}</span>
+                  <span className={KASIR.success.rowValue}>{formatRupiah(sale.total)}</span>
+                </div>
+              )}
+              {sale.cash ? (
+                <div className={KASIR.success.row}>
+                  <span className={KASIR.success.rowLabel}>{t("kasir.success.cash_received")}</span>
+                  <span className={KASIR.success.rowValue}>{formatRupiah(sale.cash.received)}</span>
+                </div>
+              ) : (
+                <div className={cn(KASIR.success.row, !reduced && KASIR.success.rowFirst)}>
+                  <span className={KASIR.success.rowLabel}>{t("kasir.success.method")}</span>
+                  <span>{t("kasir.success.qris_paid")}</span>
+                </div>
+              )}
+            </div>
 
-              <div className={KASIR.success.actions}>
-                <button ref={printRef} type="button" onClick={() => printReceipt(html)} className={KASIR.success.print}>
-                  <Printer className={SIZE.iconMd} aria-hidden="true" />
-                  {t("kasir.success.print")}
-                </button>
-                <button type="button" onClick={onClose} className={KASIR.success.next}>
-                  {t("kasir.success.new")}
-                </button>
+            {sale.queue && (
+              <div className={KASIR.success.queue}>
+                <span className={KASIR.success.queueCode}>{sale.queue.code}</span>
+                <span className="min-w-0">
+                  <span className="block font-medium">{sale.queue.customerName}</span>
+                  {t("kasir.success.queue_due", { time: formatDue(sale.queue.dueAt, printedAt.getTime(), lang) })}
+                </span>
               </div>
-            </section>
+            )}
 
-            <figure className={KASIR.success.figure}>
-              <iframe
-                title={t("kasir.success.preview")}
-                tabIndex={-1}
-                srcDoc={html}
-                sandbox="allow-same-origin"
-                onLoad={fitPreview}
-                style={{ height: previewHeight }}
-                className={KASIR.success.paper}
+            {sale.receiptCode && (
+              <ReceiptShare
+                code={sale.receiptCode}
+                storeName={store.storeName ?? ""}
+                phone={sale.queue?.customerPhone ?? null}
               />
-              <figcaption className={KASIR.success.caption}>{t("kasir.success.preview_caption")}</figcaption>
-            </figure>
-          </div>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+            )}
+
+            <div className={KASIR.success.actions}>
+              <Button ref={printRef} size="xl" onClick={() => printReceipt(html)}>
+                <Printer aria-hidden="true" />
+                {t("kasir.success.print")}
+              </Button>
+              <Button variant="outline" size="xl" onClick={onClose}>
+                {t("kasir.success.new")}
+              </Button>
+            </div>
+          </section>
+
+          <figure className={KASIR.success.figure}>
+            <iframe
+              title={t("kasir.success.preview")}
+              tabIndex={-1}
+              srcDoc={html}
+              sandbox="allow-same-origin"
+              onLoad={fitPreview}
+              style={{ height: previewHeight }}
+              className={KASIR.success.paper}
+            />
+            <figcaption className={KASIR.success.caption}>{t("kasir.success.preview_caption")}</figcaption>
+          </figure>
+        </div>
+      </SceneDialogContent>
+    </Dialog>
   );
 }

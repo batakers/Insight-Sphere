@@ -145,7 +145,7 @@ Komponen buatan sendiri diganti shadcn/ui, Recharts, Motion, dan TanStack Table.
 - [x] **T8-02** Sidebar, header, menu, notifikasi, dan pergantian halaman.
 - [x] **T8-03** Beranda, Penjelasan AI, dan MLOps.
 - [x] **T8-04** Inventaris, Pergerakan stok, Opname, Impor, Saran restok, dan Layanan.
-- [ ] **T8-05** Kasir, buka dan tutup shift, dan Antrian.
+- [x] **T8-05** Kasir, buka dan tutup shift, dan Antrian.
 - [ ] **T8-06** Riwayat, refund, dan Shift & kas.
 - [ ] **T8-07** Pengguna, Cabang, Pengaturan, Profil, halaman masuk, dan struk digital.
 - [ ] **T8-08** Komponen dan token lama dihapus.

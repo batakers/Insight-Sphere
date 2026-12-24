@@ -3,10 +3,17 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
-import { Dialog } from "radix-ui";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, ScanBarcode, Search, WifiOff, X } from "lucide-react";
-import { Toaster } from "sonner";
+import { ChevronLeft, ScanBarcode, WifiOff, X } from "lucide-react";
+import { Badge } from "@/app/components/ui/badge";
+import { Button } from "@/app/components/ui/button";
+import { Kbd } from "@/app/components/ui/kbd";
+import { SearchInput } from "@/app/components/ui/search-input";
+import { Sheet, SheetClose, SheetContent, SheetTitle } from "@/app/components/ui/sheet";
+import { Skeleton } from "@/app/components/ui/skeleton";
+import { Toaster } from "@/app/components/ui/sonner";
+import { Toggle } from "@/app/components/ui/toggle";
+import { ToggleGroup, ToggleGroupItem } from "@/app/components/ui/toggle-group";
 import { useTranslation } from "@/app/i18n";
 import { useAuth } from "@/app/context/AuthContext";
 import { useBranchScope } from "@/app/hooks/useBranchScope";
@@ -23,6 +30,7 @@ import { useNow } from "@/app/hooks/useNow";
 import { useOnlineStatus } from "@/app/hooks/useOnlineStatus";
 import { useStoreSettings } from "@/app/hooks/useStoreSettings";
 import { useCurrentShift, useShiftActions } from "@/app/hooks/useShift";
+import { EmptyNote, Note } from "@/app/components/Notes";
 import { RitmaLogo } from "@/app/components/RitmaLogo";
 import { ProductCard } from "@/app/components/pos/ProductCard";
 import { QueueStrip } from "@/app/components/pos/QueueStrip";
@@ -33,7 +41,6 @@ import { Z } from "@/app/lib/elevation";
 import { formatRupiah } from "@/app/lib/format";
 import { KASIR } from "@/app/lib/kasir-ui";
 import { MEDIA } from "@/app/lib/responsive";
-import { SIZE } from "@/app/lib/spacing";
 import { cn } from "@/app/lib/utils";
 import { getMobileCartBarState } from "@/app/lib/pos-mobile-cart";
 import type { ScanResult } from "@/app/lib/camera-scan";
@@ -63,20 +70,20 @@ import { transactionService } from "@/app/services/transactionService";
 function PosPanelSkeleton() {
   return (
     <div className={KASIR.order.skeleton} aria-hidden="true">
-      <div className={cn(KASIR.card.skeletonBlock, "h-7 w-36")} />
-      <div className={cn(KASIR.card.skeletonBlock, "h-12 w-full")} />
-      <div className={cn(KASIR.card.skeletonBlock, "h-12 w-full")} />
+      <Skeleton className="h-7 w-36" />
+      <Skeleton className="h-12 w-full" />
+      <Skeleton className="h-12 w-full" />
       <div className="flex-1" />
-      <div className={cn(KASIR.card.skeletonBlock, "h-9 w-1/2 self-end")} />
-      <div className={cn(KASIR.card.skeletonBlock, "h-12 w-full")} />
-      <div className={cn(KASIR.card.skeletonBlock, "h-14 w-full rounded-full")} />
+      <Skeleton className="h-9 w-1/2 self-end" />
+      <Skeleton className="h-12 w-full" />
+      <Skeleton className="h-14 w-full rounded-full" />
     </div>
   );
 }
 
-/** Lapisan kosong selama layar sukses bayar dimuat. */
+/** Lapisan gelap selama jendelanya dimuat. */
 function PosModalSkeleton() {
-  return <div className={cn(Z.overlay, KASIR.success.overlay)} aria-hidden="true" />;
+  return <div className={cn(Z.overlay, "fixed inset-0 bg-on-lime/50")} aria-hidden="true" />;
 }
 
 /** Keadaan layar "Memuat": kartu abu seukuran kartu produk, tanpa angka nol. */
@@ -85,29 +92,15 @@ function CatalogSkeleton({ label }: { label: string }) {
     <div className={KASIR.card.grid} role="status" aria-label={label}>
       {Array.from({ length: 8 }, (_, index) => (
         <div key={index} className={KASIR.card.skeleton} aria-hidden="true">
-          <div className={cn(KASIR.card.skeletonBlock, "aspect-[4/3] w-full rounded-xl")} />
-          <div className={cn(KASIR.card.skeletonBlock, "h-4 w-4/5")} />
-          <div className={cn(KASIR.card.skeletonBlock, "h-3.5 w-1/2")} />
+          <Skeleton className="aspect-[4/3] w-full rounded-xl" />
+          <Skeleton className="h-4 w-4/5" />
+          <Skeleton className="h-3.5 w-1/2" />
           <div className="mt-auto flex items-center justify-between">
-            <div className={cn(KASIR.card.skeletonBlock, "h-4 w-16")} />
-            <div className={cn(KASIR.card.skeletonBlock, "size-11 rounded-full")} />
+            <Skeleton className="h-4 w-16" />
+            <Skeleton className="size-11 rounded-full" />
           </div>
         </div>
       ))}
-    </div>
-  );
-}
-
-/** Daftar kosong: satu kalimat pendek dan satu tombol (papan "Keadaan layar"). */
-function CatalogEmpty({ text, action, onAction }: { text: string; action?: string; onAction?: () => void }) {
-  return (
-    <div className={KASIR.empty.box}>
-      <p className={KASIR.empty.text}>{text}</p>
-      {action && (
-        <button type="button" onClick={onAction} className={KASIR.empty.action}>
-          {action}
-        </button>
-      )}
     </div>
   );
 }
@@ -482,24 +475,29 @@ export function KasirPage() {
 
   let catalogBody;
   if (storeNbr === null && (shift !== undefined || currentShift.isError)) {
-    catalogBody = <CatalogEmpty text={t("kasir.catalog.no_branch")} />;
+    catalogBody = <EmptyNote title={t("kasir.catalog.no_branch")} />;
   } else if (catalog.failed && catalog.items.length === 0) {
     catalogBody = (
-      <CatalogEmpty text={t("kasir.catalog.error")} action={t("kasir.catalog.retry")} onAction={catalog.retry} />
+      <EmptyNote
+        title={t("kasir.catalog.error")}
+        action={{ label: t("kasir.catalog.retry"), onClick: catalog.retry }}
+      />
     );
   } else if (catalog.loading) {
     catalogBody = <CatalogSkeleton label={t("kasir.catalog.loading")} />;
   } else if (catalog.items.length === 0) {
     catalogBody = (
-      <CatalogEmpty
-        text={t(mode === "goods" ? "kasir.catalog.empty" : "kasir.catalog.empty_services")}
-        action={t("kasir.catalog.reload")}
-        onAction={catalog.retry}
+      <EmptyNote
+        title={t(mode === "goods" ? "kasir.catalog.empty" : "kasir.catalog.empty_services")}
+        action={{ label: t("kasir.catalog.reload"), onClick: catalog.retry }}
       />
     );
   } else if (displayProducts.length === 0) {
     catalogBody = (
-      <CatalogEmpty text={t("kasir.catalog.no_result")} action={t("kasir.catalog.clear_filter")} onAction={clearFilters} />
+      <EmptyNote
+        title={t("kasir.catalog.no_result")}
+        action={{ label: t("kasir.catalog.clear_filter"), onClick: clearFilters }}
+      />
     );
   } else {
     catalogBody = (
@@ -522,9 +520,11 @@ export function KasirPage() {
   return (
     <div className={KASIR.shell.page}>
       <header className={KASIR.shell.header}>
-        <Link href="/" aria-label={t("kasir.back")} className={KASIR.shell.backButton}>
-          <ChevronLeft className={SIZE.iconMd} aria-hidden="true" />
-        </Link>
+        <Button asChild variant="outline" size="icon">
+          <Link href="/" aria-label={t("kasir.back")}>
+            <ChevronLeft aria-hidden="true" />
+          </Link>
+        </Button>
         <RitmaLogo variant="symbol" className={KASIR.shell.symbol} />
         <div className="min-w-0">
           <h1 className={KASIR.shell.title}>{t("kasir.title")}</h1>
@@ -532,14 +532,14 @@ export function KasirPage() {
         </div>
         <div className={KASIR.shell.headerEnd}>
           {!online && (
-            <span className={cn(KASIR.shell.statusChip, KASIR.shell.statusOffline)}>
-              <WifiOff className={SIZE.iconSm} aria-hidden="true" />
+            <Badge variant="danger" className="min-h-9 gap-2 px-3 text-small font-normal">
+              <WifiOff className="size-3.5" aria-hidden="true" />
               {t("kasir.offline_chip")}
-            </span>
+            </Badge>
           )}
           {online && shift && (
-            <button
-              type="button"
+            <Button
+              variant="outline"
               onClick={() => setClosingShift(true)}
               aria-haspopup="dialog"
               className={cn(KASIR.shell.shiftChip, shift.counted_at && KASIR.shell.shiftChipPending)}
@@ -555,103 +555,90 @@ export function KasirPage() {
                   {t("kasir.shift.close")}
                 </>
               )}
-            </button>
+            </Button>
           )}
         </div>
       </header>
 
       <div className={KASIR.shell.body}>
         <section aria-label={t("kasir.catalog.label")} className={KASIR.shell.catalog}>
-          {!online && (
-            <p role="status" className={cn(KASIR.note.base, KASIR.note.danger)}>
-              {t("kasir.offline")}
-            </p>
-          )}
+          {!online && <Note tone="danger">{t("kasir.offline")}</Note>}
           {online && currentShift.isError && shift === undefined && (
-            <div role="status" className={cn(KASIR.note.base, KASIR.note.warning)}>
-              <span>{t("kasir.shift.error")}</span>
-              <button
-                type="button"
-                onClick={() => void currentShift.refresh()}
-                disabled={currentShift.isFetching}
-                className={KASIR.note.action}
-              >
-                {t("kasir.catalog.retry")}
-              </button>
-            </div>
+            <Note
+              action={
+                <Button variant="outline" onClick={() => void currentShift.refresh()} disabled={currentShift.isFetching}>
+                  {t("kasir.catalog.retry")}
+                </Button>
+              }
+            >
+              {t("kasir.shift.error")}
+            </Note>
           )}
           {online && isError && products.length > 0 && (
-            <div role="status" className={cn(KASIR.note.base, KASIR.note.warning)}>
-              <span>{t("kasir.catalog.stale", { time: catalogTime })}</span>
-              <button type="button" onClick={() => void refetch()} className={KASIR.note.action}>
-                {t("kasir.catalog.retry")}
-              </button>
-            </div>
+            <Note
+              action={
+                <Button variant="outline" onClick={() => void refetch()}>
+                  {t("kasir.catalog.retry")}
+                </Button>
+              }
+            >
+              {t("kasir.catalog.stale", { time: catalogTime })}
+            </Note>
           )}
 
           <div className={KASIR.search.row}>
-            <label className={KASIR.search.field}>
-              <Search className={SIZE.iconMd} aria-hidden="true" />
-              <span className="sr-only">{t("kasir.search.label")}</span>
-              <input
-                ref={searchInputRef}
-                type="search"
-                enterKeyHint="search"
-                autoComplete="off"
-                value={searchQuery}
-                onChange={(event) => setSearchQuery(event.target.value)}
-                onKeyDown={handleSearchKey}
-                placeholder={t("kasir.search.label")}
-                aria-keyshortcuts="F1"
-                className={KASIR.search.input}
-              />
-              <kbd className={KASIR.search.kbd}>F1</kbd>
-            </label>
-            <button
-              type="button"
+            <SearchInput
+              ref={searchInputRef}
+              label={t("kasir.search.label")}
+              value={searchQuery}
+              onChange={(event) => setSearchQuery(event.target.value)}
+              onKeyDown={handleSearchKey}
+              aria-keyshortcuts="F1"
+              className="h-12 shrink px-4"
+            >
+              <Kbd className="hidden md:inline">F1</Kbd>
+            </SearchInput>
+            <Button
+              variant="outline"
+              size="icon"
               onClick={() => setCameraOpen(true)}
               aria-label={t("kasir.camera.open")}
-              className={KASIR.search.camera}
+              className="size-12 lg:hidden"
             >
-              <ScanBarcode className={SIZE.iconMd} aria-hidden="true" />
-            </button>
+              <ScanBarcode className="size-4.5" aria-hidden="true" />
+            </Button>
           </div>
 
           {storeNbr !== null && <QueueStrip storeNbr={storeNbr} />}
 
-          <div role="group" aria-label={t("kasir.mode.label")} className={KASIR.search.modes}>
-            {(["goods", "services"] as const).map((value) => (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={mode === value}
-                onClick={() => {
-                  setMode(value);
-                  setSelectedCategory("all");
-                }}
-                className={cn(KASIR.search.mode, mode === value && KASIR.search.modeActive)}
-              >
-                {t(value === "goods" ? "kasir.mode.goods" : "kasir.mode.services")}
-              </button>
-            ))}
-          </div>
+          <ToggleGroup
+            aria-label={t("kasir.mode.label")}
+            value={mode}
+            onValueChange={(value) => {
+              setMode(value);
+              setSelectedCategory("all");
+            }}
+            className="w-fit shrink-0"
+          >
+            <ToggleGroupItem value="goods" className="px-5 text-body">
+              {t("kasir.mode.goods")}
+            </ToggleGroupItem>
+            <ToggleGroupItem value="services" className="px-5 text-body">
+              {t("kasir.mode.services")}
+            </ToggleGroupItem>
+          </ToggleGroup>
 
           {categories.length > 0 && (
             <div role="group" aria-label={t("kasir.categories")} className={KASIR.search.chips}>
-              {["all", ...categories].map((category) => {
-                const active = selectedCategory === category;
-                return (
-                  <button
-                    key={category}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => setSelectedCategory(category)}
-                    className={cn(KASIR.search.chip, active ? KASIR.search.chipActive : KASIR.search.chipInactive)}
-                  >
-                    {category === "all" ? t("kasir.category.all") : category}
-                  </button>
-                );
-              })}
+              {["all", ...categories].map((category) => (
+                <Toggle
+                  key={category}
+                  pressed={selectedCategory === category}
+                  onClick={() => setSelectedCategory(category)}
+                >
+                  {category === "all" ? t("kasir.category.all") : category}
+                </Toggle>
+              ))}
             </div>
           )}
 
@@ -672,37 +659,34 @@ export function KasirPage() {
             </p>
             <p className={KASIR.mobile.barTotal}>{formatRupiah(mobileCartState.total)}</p>
           </div>
-          <button
-            type="button"
+          <Button
+            size="xl"
             disabled={mobileCartState.disabled}
             onClick={() => setSheetOpen(true)}
             aria-haspopup="dialog"
             className={KASIR.mobile.barButton}
           >
             {mobileCartState.disabled ? t("kasir.bar.empty") : t("kasir.bar.open")}
-          </button>
+          </Button>
         </div>
       </div>
 
-      <Dialog.Root open={sheetOpen} onOpenChange={setSheetOpen}>
-        <Dialog.Portal>
-          <Dialog.Overlay className={cn(Z.overlay, KASIR.mobile.overlay)} />
-          <Dialog.Content aria-describedby={undefined} className={cn(Z.modal, KASIR.mobile.sheet)}>
-            <div className={KASIR.mobile.sheetTop}>
-              <span className={KASIR.mobile.sheetHandle} aria-hidden="true" />
-              <Dialog.Close asChild>
-                <button type="button" aria-label={t("kasir.sheet.close")} className={KASIR.mobile.sheetClose}>
-                  <X className={SIZE.iconMd} aria-hidden="true" />
-                </button>
-              </Dialog.Close>
-            </div>
-            <Dialog.Title className="sr-only">{t("kasir.order.title")}</Dialog.Title>
-            <div className={KASIR.mobile.sheetBody}>
-              <CartPanel {...panelProps} variant="sheet" />
-            </div>
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
+      <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
+        <SheetContent side="order" aria-describedby={undefined}>
+          <div className={KASIR.mobile.sheetTop}>
+            <span className={KASIR.mobile.sheetHandle} aria-hidden="true" />
+            <SheetClose asChild>
+              <Button variant="ghost" size="icon" aria-label={t("kasir.sheet.close")} className="absolute top-0.5 right-0">
+                <X aria-hidden="true" />
+              </Button>
+            </SheetClose>
+          </div>
+          <SheetTitle className="sr-only">{t("kasir.order.title")}</SheetTitle>
+          <div className={KASIR.mobile.sheetBody}>
+            <CartPanel {...panelProps} variant="sheet" />
+          </div>
+        </SheetContent>
+      </Sheet>
 
       {cameraOpen && <CameraScanDialog onCode={addScanned} onClose={() => setCameraOpen(false)} />}
       {discountOpen && (

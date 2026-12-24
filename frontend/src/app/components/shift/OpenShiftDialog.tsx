@@ -1,13 +1,15 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
-import { Dialog } from "radix-ui";
-import { ChevronDown, ChevronLeft, Loader2 } from "lucide-react";
+import { useEffect, useId, useState } from "react";
+import { Loader2 } from "lucide-react";
+import { Button } from "@/app/components/ui/button";
+import { InputGroup, InputGroupInput } from "@/app/components/ui/input-group";
+import { Label } from "@/app/components/ui/label";
+import { NativeSelect } from "@/app/components/ui/native-select";
+import { Toggle } from "@/app/components/ui/toggle";
 import { useTranslation } from "@/app/i18n";
 import { formatClock, formatFactsDate, wibMinutes } from "@/app/lib/beranda-view";
-import { Z } from "@/app/lib/elevation";
 import { formatRupiah } from "@/app/lib/format";
-import { KASIR } from "@/app/lib/kasir-ui";
 import {
   countTotal,
   EMPTY_COUNT,
@@ -17,8 +19,8 @@ import {
   type ShiftFailure,
 } from "@/app/lib/shift-cash";
 import { SHIFT_DIALOG } from "@/app/lib/shift-ui";
-import { SIZE } from "@/app/lib/spacing";
-import { cn } from "@/app/lib/utils";
+import { ErrorNote } from "../Notes";
+import { TaskBody, TaskDialog, TaskFoot } from "../TaskDialog";
 import { CashCounter } from "./CashCounter";
 import { CountedTotal } from "./shift-money";
 
@@ -77,8 +79,6 @@ export function OpenShiftDialog({
   const { t, lang } = useTranslation();
   const ids = useId();
   const now = useNowIso();
-  const contentRef = useRef<HTMLDivElement>(null);
-  const amountRef = useRef<HTMLInputElement>(null);
   const [picked, setPicked] = useState(ownBranch);
   const [amount, setAmount] = useState("");
   const [counting, setCounting] = useState(false);
@@ -108,186 +108,120 @@ export function OpenShiftDialog({
   };
 
   return (
-    <Dialog.Root open onOpenChange={(open) => { if (!open) onBack(); }}>
-      <Dialog.Portal>
-        <Dialog.Overlay className={cn(Z.overlay, SHIFT_DIALOG.overlay)} />
-        <Dialog.Content
-          ref={contentRef}
-          aria-describedby={undefined}
-          // Ketukan di luar kartu tidak boleh melempar kasir ke Beranda.
-          onPointerDownOutside={(event) => event.preventDefault()}
-          onOpenAutoFocus={(event) => {
-            event.preventDefault();
-            const typing = window.matchMedia("(pointer: fine)").matches;
-            (typing && amountRef.current ? amountRef.current : contentRef.current)?.focus();
-          }}
-          className={cn(Z.modal, SHIFT_DIALOG.dialog)}
-        >
-          <div className={SHIFT_DIALOG.head}>
-            <div className={SHIFT_DIALOG.greeting}>
-              <span aria-hidden="true" className={SHIFT_DIALOG.avatar}>
-                {cashierName?.charAt(0).toUpperCase() ?? "?"}
-              </span>
-              <div className="min-w-0">
-                {cashierName && <p className={SHIFT_DIALOG.hello}>{t("shift.open.hello", { name: cashierName })}</p>}
-                <Dialog.Title className={SHIFT_DIALOG.title}>{t("shift.open.title")}</Dialog.Title>
-              </div>
+    <TaskDialog
+      title={t("shift.open.title")}
+      above={cashierName ? t("shift.open.hello", { name: cashierName }) : null}
+      avatar={
+        <span aria-hidden="true" className={SHIFT_DIALOG.avatar}>
+          {cashierName?.charAt(0).toUpperCase() ?? "?"}
+        </span>
+      }
+      closeLabel={t("shift.open.back")}
+      back
+      // Ketukan di luar kartu tidak boleh melempar kasir ke Beranda.
+      locked
+      onClose={onBack}
+    >
+      <TaskBody>
+        {justClosed && (
+          <p role="status" className={SHIFT_DIALOG.done}>
+            {t("shift.open.closed")}
+          </p>
+        )}
+
+        <dl className={SHIFT_DIALOG.facts}>
+          <div className={SHIFT_DIALOG.factRow}>
+            <dt className={SHIFT_DIALOG.factLabel}>{t("shift.open.branch")}</dt>
+            <dd className={SHIFT_DIALOG.factValue}>
+              {canPickBranch ? (
+                <NativeSelect
+                  label={t("shift.open.branch")}
+                  labelHidden
+                  value={storeNbr ?? ""}
+                  disabled={branches == null}
+                  onChange={(event) => setPicked(event.target.value ? Number(event.target.value) : null)}
+                >
+                  <option value="">{t("shift.open.choose_branch")}</option>
+                  {branches?.map((branch) => (
+                    <option key={branch.storeNbr} value={branch.storeNbr}>
+                      {branch.name}
+                    </option>
+                  ))}
+                </NativeSelect>
+              ) : (
+                (branchName ?? (ownBranch == null ? "—" : t("shell.branch.own", { nbr: ownBranch })))
+              )}
+            </dd>
+          </div>
+          <div className={SHIFT_DIALOG.factRow}>
+            <dt className={SHIFT_DIALOG.factLabel}>{t("shift.open.starts")}</dt>
+            <dd className={SHIFT_DIALOG.factValue}>
+              {formatFactsDate(now, lang)} · {formatClock(wibMinutes(now), lang)}
+            </dd>
+          </div>
+        </dl>
+
+        {canPickBranch && branches == null && branchesFailed && (
+          <ErrorNote onRetry={onRetryBranches}>{t("shift.open.branches_error")}</ErrorNote>
+        )}
+
+        {noBranch ? (
+          <ErrorNote>{t("shift.open.no_branch")}</ErrorNote>
+        ) : counting ? (
+          <div>
+            <p className={SHIFT_DIALOG.label}>{t("shift.open.amount")}</p>
+            <CashCounter count={count} onChange={setCount} />
+            <div className="mt-3">
+              <CountedTotal total={opening} />
             </div>
-            <Dialog.Close asChild>
-              <button type="button" aria-label={t("shift.open.back")} className={SHIFT_DIALOG.close}>
-                <ChevronLeft className={SIZE.iconMd} aria-hidden="true" />
-              </button>
-            </Dialog.Close>
+            <div className={SHIFT_DIALOG.amountChips}>
+              <Button variant="outline" onClick={toggleCounting}>
+                {t("shift.open.type_total")}
+              </Button>
+            </div>
           </div>
-
-          <div className={SHIFT_DIALOG.body}>
-            {justClosed && (
-              <p role="status" className={SHIFT_DIALOG.done}>
-                {t("shift.open.closed")}
-              </p>
-            )}
-
-            <dl className={SHIFT_DIALOG.facts}>
-              <div className={SHIFT_DIALOG.factRow}>
-                <dt className={SHIFT_DIALOG.factLabel}>
-                  {canPickBranch ? (
-                    <label htmlFor={`${ids}-branch`}>{t("shift.open.branch")}</label>
-                  ) : (
-                    t("shift.open.branch")
-                  )}
-                </dt>
-                <dd className={SHIFT_DIALOG.factValue}>
-                  {canPickBranch ? (
-                    <span className={SHIFT_DIALOG.selectField}>
-                      <select
-                        id={`${ids}-branch`}
-                        value={storeNbr ?? ""}
-                        disabled={branches == null}
-                        onChange={(event) => setPicked(event.target.value ? Number(event.target.value) : null)}
-                        className={SHIFT_DIALOG.select}
-                      >
-                        <option value="">{t("shift.open.choose_branch")}</option>
-                        {branches?.map((branch) => (
-                          <option key={branch.storeNbr} value={branch.storeNbr}>
-                            {branch.name}
-                          </option>
-                        ))}
-                      </select>
-                      <ChevronDown className={SHIFT_DIALOG.selectIcon} aria-hidden="true" />
-                    </span>
-                  ) : (
-                    (branchName ?? (ownBranch == null ? "—" : t("shell.branch.own", { nbr: ownBranch })))
-                  )}
-                </dd>
-              </div>
-              <div className={SHIFT_DIALOG.factRow}>
-                <dt className={SHIFT_DIALOG.factLabel}>{t("shift.open.starts")}</dt>
-                <dd className={SHIFT_DIALOG.factValue}>
-                  {formatFactsDate(now, lang)} · {formatClock(wibMinutes(now), lang)}
-                </dd>
-              </div>
-            </dl>
-
-            {canPickBranch && branches == null && branchesFailed && (
-              <div role="alert" className={cn(KASIR.note.base, KASIR.note.danger)}>
-                <span>{t("shift.open.branches_error")}</span>
-                <button type="button" onClick={onRetryBranches} className={KASIR.note.action}>
-                  {t("shift.open.retry")}
-                </button>
-              </div>
-            )}
-
-            {noBranch ? (
-              <p role="alert" className={cn(KASIR.order.error, "m-0")}>
-                {t("shift.open.no_branch")}
-              </p>
-            ) : counting ? (
-              <div>
-                <p className={SHIFT_DIALOG.label}>{t("shift.open.amount")}</p>
-                <CashCounter count={count} onChange={setCount} />
-                <div className="mt-3">
-                  <CountedTotal total={opening} />
-                </div>
-                <div className={SHIFT_DIALOG.amountChips}>
-                  <button
-                    type="button"
-                    onClick={toggleCounting}
-                    className={cn(KASIR.search.chip, SHIFT_DIALOG.outlineChip)}
-                  >
-                    {t("shift.open.type_total")}
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <div>
-                <label htmlFor={`${ids}-amount`} className={SHIFT_DIALOG.label}>
-                  {t("shift.open.amount")}
-                </label>
-                <span className={SHIFT_DIALOG.amountField}>
-                  <span aria-hidden="true" className={SHIFT_DIALOG.amountPrefix}>
-                    Rp
-                  </span>
-                  <input
-                    ref={amountRef}
-                    id={`${ids}-amount`}
-                    type="text"
-                    inputMode="numeric"
-                    autoComplete="off"
-                    placeholder="0"
-                    value={opening == null ? "" : formatRupiah(opening, { noPrefix: true })}
-                    onChange={(event) => setAmount(nextRupiah(amount, event.target.value))}
-                    className={SHIFT_DIALOG.amountInput}
-                  />
-                </span>
-                <div role="group" aria-label={t("shift.open.quick")} className={SHIFT_DIALOG.amountChips}>
-                  {OPENING_QUICK.map((value) => {
-                    const active = opening === value;
-                    return (
-                      <button
-                        key={value}
-                        type="button"
-                        aria-pressed={active}
-                        onClick={() => setAmount(String(value))}
-                        className={cn(KASIR.search.chip, active ? KASIR.search.chipActive : KASIR.search.chipInactive)}
-                      >
-                        {formatRupiah(value)}
-                      </button>
-                    );
-                  })}
-                  <button
-                    type="button"
-                    onClick={toggleCounting}
-                    className={cn(KASIR.search.chip, SHIFT_DIALOG.outlineChip)}
-                  >
-                    {t("shift.open.count_sheets")}
-                  </button>
-                </div>
-              </div>
-            )}
+        ) : (
+          <div>
+            <Label htmlFor={`${ids}-amount`}>{t("shift.open.amount")}</Label>
+            <InputGroup className={SHIFT_DIALOG.amountField}>
+              <span aria-hidden="true" className="text-title">
+                Rp
+              </span>
+              <InputGroupInput
+                data-autofocus
+                id={`${ids}-amount`}
+                inputMode="numeric"
+                placeholder="0"
+                value={opening == null ? "" : formatRupiah(opening, { noPrefix: true })}
+                onChange={(event) => setAmount(nextRupiah(amount, event.target.value))}
+                className="font-display text-display-lg font-extrabold"
+              />
+            </InputGroup>
+            <div role="group" aria-label={t("shift.open.quick")} className={SHIFT_DIALOG.amountChips}>
+              {OPENING_QUICK.map((value) => (
+                <Toggle key={value} pressed={opening === value} onClick={() => setAmount(String(value))}>
+                  {formatRupiah(value)}
+                </Toggle>
+              ))}
+              <Button variant="outline" onClick={toggleCounting}>
+                {t("shift.open.count_sheets")}
+              </Button>
+            </div>
           </div>
+        )}
+      </TaskBody>
 
-          {error && (
-            <p role="alert" className={cn(KASIR.order.error, SHIFT_DIALOG.error)}>
-              {t(`shift.error.${error}`)}
-            </p>
-          )}
+      {error && <ErrorNote className="mt-3 shrink-0">{t(`shift.error.${error}`)}</ErrorNote>}
 
-          <div className={SHIFT_DIALOG.footStack}>
-            <button
-              type="button"
-              onClick={() => void submit()}
-              disabled={!ready || submitting}
-              className={SHIFT_DIALOG.submit}
-            >
-              {submitting && <Loader2 className={cn(SIZE.iconMd, "animate-spin")} aria-hidden="true" />}
-              {submitting ? t("shift.open.submitting") : t("shift.open.submit")}
-            </button>
-            <button type="button" onClick={onLogout} className={SHIFT_DIALOG.textButton}>
-              {cashierName ? t("shift.open.logout_name", { name: cashierName }) : t("shift.open.logout")}
-            </button>
-          </div>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+      <TaskFoot className="grid-cols-1 gap-1.5">
+        <Button size="xl" onClick={() => void submit()} disabled={!ready || submitting}>
+          {submitting && <Loader2 className="animate-spin" aria-hidden="true" />}
+          {submitting ? t("shift.open.submitting") : t("shift.open.submit")}
+        </Button>
+        <Button variant="ghost" onClick={onLogout}>
+          {cashierName ? t("shift.open.logout_name", { name: cashierName }) : t("shift.open.logout")}
+        </Button>
+      </TaskFoot>
+    </TaskDialog>
   );
 }

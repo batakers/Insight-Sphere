@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Dialog } from "radix-ui";
-import { MessageCircle, Undo2, X } from "lucide-react";
+import { MessageCircle, Undo2 } from "lucide-react";
+import { Badge } from "@/app/components/ui/badge";
+import { Button } from "@/app/components/ui/button";
 import { useTranslation } from "@/app/i18n";
 import { ANTRIAN } from "@/app/lib/antrian-ui";
 import {
@@ -18,19 +19,18 @@ import {
 import { formatNumber, formatPhoneID, formatRupiah } from "@/app/lib/format";
 import { shortTransactionCode } from "@/app/lib/pos-completed-sale";
 import type { QueueMessageKind, QueueOrder, QueueStatus } from "@/app/lib/queue-client";
-import { SIZE } from "@/app/lib/spacing";
+import { ErrorNote } from "../Notes";
+import { PanelHead, PanelMeta, type PanelFrame } from "../PanelHead";
 import { QueueTimeline } from "./QueueTimeline";
 import { useQueueText } from "./useQueueText";
 
-export interface QueueDetailProps {
+export interface QueueDetailProps extends PanelFrame {
   order: QueueOrder;
   now: number;
   move: (order: QueueOrder, status: QueueStatus) => Promise<QueueFailure | null>;
   /** Called when the employee opens WhatsApp with the ready text. */
   onManualMessage: (id: string, kind: QueueMessageKind) => void;
   onClose: () => void;
-  inDialog: boolean;
-  titleId: string;
 }
 
 /** One order: where it is, what has to be done, and one button for the next step. */
@@ -52,33 +52,28 @@ export function QueueDetail({ order, now, move, onManualMessage, onClose, inDial
     setFailure(failed);
   };
 
-  const heading = (
-    <h2 {...(inDialog ? {} : { id: titleId })} className={`${ANTRIAN.codeLarge} m-0`}>
-      {order.code}
-    </h2>
-  );
   return (
     <>
-      <div className={ANTRIAN.panelHead}>
-        <div className="min-w-0">
-          {inDialog ? <Dialog.Title asChild>{heading}</Dialog.Title> : heading}
-          <p className={ANTRIAN.panelMeta}>
-            {order.customer_name} · {order.branch_name}
-          </p>
-          {order.customer_phone ? <p className={ANTRIAN.panelMeta}>{formatPhoneID(order.customer_phone)}</p> : null}
-        </div>
-        <button type="button" onClick={onClose} aria-label={t("antrian.close")} className={ANTRIAN.close}>
-          <X className={SIZE.iconMd} aria-hidden="true" />
-        </button>
-      </div>
+      <PanelHead
+        title={order.code}
+        titleClassName={ANTRIAN.codeLarge}
+        onClose={onClose}
+        inDialog={inDialog}
+        titleId={titleId}
+      >
+        <PanelMeta>
+          {order.customer_name} · {order.branch_name}
+        </PanelMeta>
+        {order.customer_phone ? <PanelMeta>{formatPhoneID(order.customer_phone)}</PanelMeta> : null}
+      </PanelHead>
 
       <div className={ANTRIAN.tags}>
-        {late === null ? null : <span className={ANTRIAN.tagLate}>{t("antrian.late", { time: text.length(late) })}</span>}
-        {isForgotten(order, now) ? <span className={ANTRIAN.tagForgotten}>{t("antrian.forgotten")}</span> : null}
-        <span className={ANTRIAN.tagPlain}>{t(`antrian.status.${order.status}`)}</span>
-        <span className={ANTRIAN.tagPlain}>
+        {late === null ? null : <Badge variant="danger">{t("antrian.late", { time: text.length(late) })}</Badge>}
+        {isForgotten(order, now) ? <Badge variant="warning">{t("antrian.forgotten")}</Badge> : null}
+        <Badge>{t(`antrian.status.${order.status}`)}</Badge>
+        <Badge>
           {t("antrian.paid", { method: order.payment_method === "CASH" ? t("antrian.cash") : order.payment_method })}
-        </span>
+        </Badge>
       </div>
 
       <QueueTimeline ticket={order} now={now} />
@@ -104,38 +99,32 @@ export function QueueDetail({ order, now, move, onManualMessage, onClose, inDial
       </dl>
 
       {failure ? (
-        <p role="alert" className={`${ANTRIAN.formError} m-0`}>
-          {t(`antrian.error.${failure}`)}
-        </p>
+        <ErrorNote>{t(`antrian.error.${failure}`)}</ErrorNote>
       ) : null}
       {manual && order.customer_phone ? (
-        <a
-          href={whatsappUrl(order.customer_phone, manual.text)}
-          target="_blank"
-          rel="noreferrer"
-          onClick={() => onManualMessage(order.id, manual.kind)}
-          className={ANTRIAN.outlineButton}
-        >
-          <MessageCircle className="size-4" aria-hidden="true" />
-          {t(messageState(order) === "manual" ? "antrian.wa.again" : "antrian.wa.tell", { name: order.customer_name })}
-        </a>
+        <Button asChild variant="outline">
+          <a
+            href={whatsappUrl(order.customer_phone, manual.text)}
+            target="_blank"
+            rel="noreferrer"
+            onClick={() => onManualMessage(order.id, manual.kind)}
+          >
+            <MessageCircle aria-hidden="true" />
+            {t(messageState(order) === "manual" ? "antrian.wa.again" : "antrian.wa.tell", { name: order.customer_name })}
+          </a>
+        </Button>
       ) : null}
       <div className={ANTRIAN.formActions}>
         {previous ? (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => void handleMove(previous)}
-            className={ANTRIAN.actionButton}
-          >
-            <Undo2 className="size-4" aria-hidden="true" />
+          <Button variant="outline" size="lg" disabled={busy} onClick={() => void handleMove(previous)}>
+            <Undo2 aria-hidden="true" />
             {t("antrian.back")}
-          </button>
+          </Button>
         ) : null}
         {next ? (
-          <button type="button" disabled={busy} onClick={() => void handleMove(next)} className={ANTRIAN.primaryButton}>
+          <Button size="lg" disabled={busy} onClick={() => void handleMove(next)}>
             {t(`antrian.next.${next}`)}
-          </button>
+          </Button>
         ) : null}
       </div>
     </>
