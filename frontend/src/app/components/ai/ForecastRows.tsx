@@ -1,6 +1,10 @@
 "use client";
 
+import type { ComponentProps } from "react";
 import { ArrowDownRight, ArrowUpRight } from "lucide-react";
+import { RevealItem, RevealRow } from "@/app/components/motion/Reveal";
+import { Badge } from "@/app/components/ui/badge";
+import { DataTable, type DataColumn } from "@/app/components/ui/data-table";
 import { useTranslation } from "@/app/i18n";
 import type { Forecast, ForecastDriver } from "@/app/lib/ai-client";
 import { AI } from "@/app/lib/ai-ui";
@@ -28,83 +32,93 @@ export function useDriverText(horizon: number) {
 export function ChangeTag({ item }: { item: Forecast }) {
   const { t } = useTranslation();
   const trend = trendOf(item);
-  if (item.change === null) return <span className={AI.change.flat}>{t("ai.too_few")}</span>;
+  const quiet = "bg-transparent text-text-secondary";
+  if (item.change === null) return <Badge className={quiet}>{t("ai.too_few")}</Badge>;
+  // Up or down is neither good nor bad here, so only the arrow and the sign differ.
   return (
-    <span className={AI.change[trend]}>
+    <Badge variant={trend === "up" ? "lime" : "muted"} className={cn(trend === "flat" && quiet)}>
       {trend === "up" ? <ArrowUpRight className="size-3.5" aria-hidden="true" /> : null}
       {trend === "down" ? <ArrowDownRight className="size-3.5" aria-hidden="true" /> : null}
       {formatChange(item.change)}
-    </span>
+    </Badge>
   );
 }
 
+const amountBefore = (item: Forecast) => (item.previous === null ? "—" : formatAmount(item.previous));
+
+/** The columns from 768 px; without a click the largest change comes first, in the order of the server. */
+export function useForecastColumns(horizon: number, showBranch: boolean): DataColumn<Forecast>[] {
+  const { t } = useTranslation();
+  const reason = useDriverText(horizon);
+  const family = (item: Forecast) => t(familyKey(item.family));
+  return [
+    { id: "family", title: t("ai.col.family"), sortBy: family, cell: family },
+    ...(showBranch
+      ? [{ id: "branch", title: t("ai.col.branch"), sortBy: (item: Forecast) => item.branch_name, cell: (item: Forecast) => item.branch_name }]
+      : []),
+    {
+      id: "previous",
+      title: t("ai.col.previous", { count: horizon }),
+      numeric: true,
+      sortBy: (item) => item.previous ?? undefined,
+      cell: amountBefore,
+    },
+    {
+      id: "forecast",
+      title: t("ai.col.forecast"),
+      numeric: true,
+      sortBy: (item) => item.total,
+      cell: (item) => <span className={AI.strong}>{formatAmount(item.total)}</span>,
+    },
+    {
+      id: "change",
+      title: t("ai.col.change"),
+      numeric: true,
+      sortBy: (item) => item.change ?? undefined,
+      cell: (item) => <ChangeTag item={item} />,
+    },
+    {
+      id: "reason",
+      title: t("ai.col.reason"),
+      cell: ({ drivers: [first] }) => (first ? `${reason(first)} (${formatEffect(first.effect)})` : "—"),
+    },
+  ];
+}
+
 interface ForecastRowsProps {
-  items: readonly Forecast[];
-  horizon: number;
+  headers: ComponentProps<typeof DataTable<Forecast>>["headers"];
+  items: Forecast[];
   selectedKey: string | null;
   onSelect: (key: string) => void;
+  onSort: () => void;
   /** False while the page shows one branch. */
   showBranch: boolean;
 }
 
-/** Table from 768 px, one list row per group on phones; the largest change first, in the order of the server. */
-export function ForecastRows({ items, horizon, selectedKey, onSelect, showBranch }: ForecastRowsProps) {
+/** Table from 768 px, one list row per group on phones. */
+export function ForecastRows({ headers, items, selectedKey, onSelect, onSort, showBranch }: ForecastRowsProps) {
   const { t } = useTranslation();
-  const reason = useDriverText(horizon);
-  const previous = (item: Forecast) => (item.previous === null ? "—" : formatAmount(item.previous));
 
   return (
     <>
-      <div className={cn(AI.scroller, "hidden md:block")}>
-        <table className={AI.table}>
-          <thead>
-            <tr>
-              <th scope="col" className={AI.th}>{t("ai.col.family")}</th>
-              {showBranch ? <th scope="col" className={AI.th}>{t("ai.col.branch")}</th> : null}
-              <th scope="col" className={cn(AI.th, AI.thEnd)}>{t("ai.col.previous", { count: horizon })}</th>
-              <th scope="col" className={cn(AI.th, AI.thEnd)}>{t("ai.col.forecast")}</th>
-              <th scope="col" className={cn(AI.th, AI.thEnd)}>{t("ai.col.change")}</th>
-              <th scope="col" className={AI.th}>{t("ai.col.reason")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {items.map((item, index) => {
-              const key = forecastKey(item);
-              const selected = key === selectedKey;
-              const cell = cn(AI.td, selected && AI.cellSelected);
-              const [first] = item.drivers;
-              return (
-                <tr
-                  key={key}
-                  onClick={() => onSelect(key)}
-                  className={cn(AI.row, index === items.length - 1 && AI.lastRow)}
-                >
-                  <td className={cell}>
-                    <button type="button" aria-pressed={selected} className={AI.rowButton}>
-                      {t(familyKey(item.family))}
-                    </button>
-                  </td>
-                  {showBranch ? <td className={cell}>{item.branch_name}</td> : null}
-                  <td className={cn(cell, AI.number)}>{previous(item)}</td>
-                  <td className={cn(cell, AI.number, AI.strong)}>{formatAmount(item.total)}</td>
-                  <td className={cn(cell, AI.number)}>
-                    <ChangeTag item={item} />
-                  </td>
-                  <td className={cell}>
-                    {first ? `${reason(first)} (${formatEffect(first.effect)})` : "—"}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+      <RevealItem className="hidden md:block">
+        <DataTable
+          label={t("ai.title")}
+          headers={headers}
+          rows={items}
+          rowKey={forecastKey}
+          selectedKey={selectedKey}
+          onSelect={onSelect}
+          onSort={onSort}
+          className="min-w-150"
+        />
+      </RevealItem>
 
       <ul className={cn(AI.list, "md:hidden")}>
         {items.map((item) => {
           const key = forecastKey(item);
           return (
-            <li key={key}>
+            <RevealRow key={key}>
               <button
                 type="button"
                 aria-pressed={key === selectedKey}
@@ -115,7 +129,7 @@ export function ForecastRows({ items, horizon, selectedKey, onSelect, showBranch
                   {t(familyKey(item.family))}
                   <span className={AI.meta}>
                     {showBranch ? `${item.branch_name} · ` : ""}
-                    {t("ai.previous", { amount: previous(item) })}
+                    {t("ai.previous", { amount: amountBefore(item) })}
                   </span>
                 </span>
                 <span className={AI.listEnd}>
@@ -123,7 +137,7 @@ export function ForecastRows({ items, horizon, selectedKey, onSelect, showBranch
                   <ChangeTag item={item} />
                 </span>
               </button>
-            </li>
+            </RevealRow>
           );
         })}
       </ul>

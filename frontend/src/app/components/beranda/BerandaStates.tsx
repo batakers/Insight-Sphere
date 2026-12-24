@@ -1,5 +1,7 @@
 "use client";
 
+import { Button } from "@/app/components/ui/button";
+import { Skeleton } from "@/app/components/ui/skeleton";
 import { useTranslation } from "@/app/i18n";
 import { BERANDA } from "@/app/lib/beranda-ui";
 import { cn } from "@/app/lib/utils";
@@ -24,9 +26,9 @@ export function BerandaErrorNote({ lastUpdated, partial, onRetry, retrying }: Be
         {lastUpdated ? <> {t("beranda.error.since", { time: lastUpdated })}</> : null}
         {!lastUpdated && partial ? <> {t("beranda.error.partial")}</> : null}
       </span>
-      <button type="button" onClick={onRetry} disabled={retrying} className={cn(BERANDA.outlineButton, "disabled:opacity-60")}>
+      <Button variant="outline" onClick={onRetry} disabled={retrying}>
         {t("beranda.error.retry")}
-      </button>
+      </Button>
     </div>
   );
 }
@@ -35,23 +37,23 @@ export function BerandaErrorNote({ lastUpdated, partial, onRetry, retrying }: Be
 export function BerandaSkeleton({ kpiCount }: { kpiCount: number }) {
   const { t } = useTranslation();
   return (
-    <div role="status" aria-label={t("beranda.loading")} className="flex flex-col gap-3 md:gap-3.5">
+    <div role="status" aria-label={t("beranda.loading")} className="appear-late flex flex-col gap-3 md:gap-3.5">
       <div className={BERANDA.kpiGrid}>
         {Array.from({ length: kpiCount }, (_, index) => (
-          <div key={index} className={BERANDA.kpi}>
-            <span aria-hidden="true" className={cn(BERANDA.skeletonBlock, "h-3 w-1/2")} />
-            <span aria-hidden="true" className={cn(BERANDA.skeletonBlock, "h-7 w-4/5")} />
-            <span aria-hidden="true" className={cn(BERANDA.skeletonBlock, "h-3 w-2/3")} />
+          <div key={index} className={cn(BERANDA.blank, BERANDA.kpi)}>
+            <Skeleton aria-hidden="true" className="h-3 w-1/2" />
+            <Skeleton aria-hidden="true" className="h-7 w-4/5" />
+            <Skeleton aria-hidden="true" className="h-3 w-2/3" />
           </div>
         ))}
       </div>
-      <div className={cn(BERANDA.card, BERANDA.cardPad, "flex flex-col gap-3")}>
-        <span aria-hidden="true" className={cn(BERANDA.skeletonBlock, "h-5 w-40")} />
+      <div className={cn(BERANDA.blank, "flex flex-col gap-3 p-4 md:p-5")}>
+        <Skeleton aria-hidden="true" className="h-5 w-40" />
         {Array.from({ length: 6 }, (_, row) => (
           <div key={row} className="flex items-center gap-2">
-            <span aria-hidden="true" className={cn(BERANDA.skeletonBlock, "h-5 w-1/5")} />
+            <Skeleton aria-hidden="true" className="h-5 w-1/5" />
             {Array.from({ length: 7 }, (_, cell) => (
-              <span key={cell} aria-hidden="true" className={cn(BERANDA.skeletonBlock, "h-6 flex-1 rounded-full")} />
+              <Skeleton key={cell} aria-hidden="true" className="h-6 flex-1 rounded-full" />
             ))}
           </div>
         ))}

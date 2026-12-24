@@ -69,7 +69,7 @@ test("semua gerak mati kalau pengguna memilih kurangi gerak", () => {
     const source = read(`${folder}/${file}`);
     if (/\banimate\(|initial/.test(source)) assert.match(source, /useReducedMotion\(\)/, file);
   }
-  assert.match(read("src/app/components/laporan/OmzetBars.tsx"), /useMotionValue\(calm \? GROW_MS : 0\)/);
+  assert.match(read("src/app/components/ui/chart-bar.tsx"), /useMotionValue\(calm \? GROW_MS : 0\)/);
   assert.match(read("src/app/hooks/useThemeSwitch.ts"), /prefers-reduced-motion: reduce/);
 });
 
@@ -77,4 +77,15 @@ test("pembaca layar mendapat angka yang benar, bukan angka yang sedang menghitun
   const source = read("src/app/components/motion/CountUp.tsx");
   assert.match(source, /<span className="sr-only">\{format\(value\)\}<\/span>/);
   assert.match(source, /aria-hidden="true">\{text\}/);
+});
+
+test("tabel yang bisa diurutkan: diurutkan dulu baru dibagi per halaman, dan arahnya terbaca pembaca layar", () => {
+  const table = read("src/app/components/ui/data-table.tsx");
+  assert.match(table, /aria-sort=\{toggle \? ariaSort\(sorted\) : undefined\}/);
+  assert.match(table, /sortUndefined: "last"/);
+  for (const page of ["PenjelasanAiPage", "MlopsPage"]) {
+    const source = read(`src/app/components/pages/${page}.tsx`);
+    assert.match(source, /paginate\(sorted\.rows, page\)/, page);
+    assert.match(source, /onSort=\{\(\) => setPage\(1\)\}/, page);
+  }
 });

@@ -1,22 +1,16 @@
 "use client";
 
-import { useLayoutEffect } from "react";
 import { Bar, BarChart, ReferenceLine, XAxis, YAxis, type BarShapeProps, type XAxisTickContentProps } from "recharts";
-import { animate, cubicBezier, useMotionValue, useReducedMotion, useTransform, type MotionValue } from "motion/react";
-import * as m from "motion/react-m";
+import type { MotionValue } from "motion/react";
 import { ChartContainer } from "@/app/components/ui/chart";
+import { ChartBar, useGrowClock, useGrown } from "@/app/components/ui/chart-bar";
 import { CHART_AXIS_PX } from "@/app/lib/charts";
 import type { BarChartModel, BarLabel } from "@/app/lib/laporan-view";
-import { EASE_OUT, MOTION_MS } from "@/app/lib/motion";
 import { cn } from "@/app/lib/utils";
 
 const BAR_MAX_PX = 26;
-const CAP_PX = 3;
-const STUB_PX = 4;
-/** All bars have started growing after this time, however many there are. */
-const SWEEP_MS = 700;
-const GROW_MS = MOTION_MS.base + SWEEP_MS + MOTION_MS.reveal;
-const easeOut = cubicBezier(...EASE_OUT);
+/** Least height of the unfinished bar (px). */
+const RUNNING_MIN_PX = 4;
 
 interface OmzetBarsProps {
   chart: BarChartModel;
@@ -26,23 +20,6 @@ interface OmzetBarsProps {
   active: number | null;
   onSelect: (index: number) => void;
   barText: (index: number) => string;
-}
-
-/** A bar with rounded top corners. */
-function barPath(x: number, y: number, width: number, height: number, corner: number) {
-  const r = Math.min(corner, width / 2, height);
-  return `M${x},${y + height}V${y + r}Q${x},${y} ${x + r},${y}H${x + width - r}Q${x + width},${y} ${x + width},${y + r}V${y + height}Z`;
-}
-
-/** The charcoal cap: the bar's top edge, drawn twice, `CAP_PX` apart. */
-function capPath(x: number, y: number, width: number, height: number, corner: number) {
-  const r = Math.min(corner, width / 2, height);
-  const right = x + width;
-  const under = y + CAP_PX;
-  return (
-    `M${x},${y + r}Q${x},${y} ${x + r},${y}H${right - r}Q${right},${y} ${right},${y + r}V${under + r}` +
-    `Q${right},${under} ${right - r},${under}H${x + r}Q${x},${under} ${x},${under + r}Z`
-  );
 }
 
 interface ColumnProps extends Omit<OmzetBarsProps, "labels" | "topPx" | "onSelect"> {
@@ -55,8 +32,7 @@ interface ColumnProps extends Omit<OmzetBarsProps, "labels" | "topPx" | "onSelec
 function Column({ chart, active, onChoose, barText, clock, ...shape }: ColumnProps & Partial<BarShapeProps>) {
   const { index = 0, background } = shape;
   const count = chart.buckets.length;
-  const start = MOTION_MS.base + index * Math.min(MOTION_MS.stagger, SWEEP_MS / count);
-  const grown = useTransform(clock, (now) => easeOut(Math.min(1, Math.max(0, (now - start) / MOTION_MS.reveal))));
+  const grown = useGrown(clock, index, count);
 
   const bucket = chart.buckets[index];
   if (!bucket || !background) return null;
@@ -67,11 +43,8 @@ function Column({ chart, active, onChoose, barText, clock, ...shape }: ColumnPro
   const wide = Number(background.width);
   const top = Number(background.y);
   const tall = Number(background.height);
-  const base = top + tall;
-  const least = bucket.isPartial ? Math.max(bucket.minHeightPx, STUB_PX) : bucket.minHeightPx;
+  const least = bucket.isPartial ? Math.max(bucket.minHeightPx, RUNNING_MIN_PX) : bucket.minHeightPx;
   const size = Math.max(Number(shape.height), least);
-  const barLeft = Number(shape.x);
-  const barWidth = Number(shape.width);
 
   return (
     <g onPointerDown={() => onChoose(index)} className="cursor-pointer">
@@ -80,36 +53,15 @@ function Column({ chart, active, onChoose, barText, clock, ...shape }: ColumnPro
       {index === active && (
         <rect x={left - 1} y={top} width={wide + 2} height={tall + 1} rx={6} className="fill-none stroke-border-input" />
       )}
-      <m.g style={{ scaleY: grown, originY: 1 }}>
-        {bucket.isEmpty ? (
-          <rect
-            x={barLeft}
-            y={base - STUB_PX}
-            width={barWidth}
-            height={STUB_PX}
-            rx={2}
-            strokeDasharray="3 2"
-            className="fill-none stroke-chart-compare"
-          />
-        ) : bucket.isPartial ? (
-          <path
-            d={barPath(barLeft + 0.75, base - size + 0.75, Math.max(0, barWidth - 1.5), size - 1.5, corner)}
-            strokeWidth={1.5}
-            strokeDasharray="4 3"
-            className="fill-bg-page stroke-text-secondary"
-          />
-        ) : size > 0 ? (
-          <>
-            <path
-              d={barPath(barLeft, base - size, barWidth, size, corner)}
-              className={size > CAP_PX ? "fill-bg-muted" : "fill-chart-series"}
-            />
-            {size > CAP_PX && (
-              <path d={capPath(barLeft, base - size, barWidth, size - CAP_PX, corner)} className="fill-chart-series" />
-            )}
-          </>
-        ) : null}
-      </m.g>
+      <ChartBar
+        x={Number(shape.x)}
+        width={Number(shape.width)}
+        base={top + tall}
+        height={size}
+        look={bucket.isEmpty ? "none" : bucket.isPartial ? "running" : "cap"}
+        corner={corner}
+        grown={grown}
+      />
     </g>
   );
 }
@@ -140,19 +92,7 @@ export function OmzetBars({ chart, labels, topPx, active, onSelect, barText }: O
   /** Another period starts over; the refresh every minute does not. */
   const series = `${chart.unit}-${chart.buckets[0]?.key}-${count}`;
 
-  // Recharts mounts every bar again whenever something changes, so the bars
-  // read one shared clock instead of each starting its own animation.
-  const calm = useReducedMotion();
-  const clock = useMotionValue(calm ? GROW_MS : 0);
-  useLayoutEffect(() => {
-    if (calm) {
-      clock.set(GROW_MS);
-      return;
-    }
-    clock.set(0);
-    const run = animate(clock, GROW_MS, { duration: GROW_MS / 1000, ease: "linear" });
-    return () => run.stop();
-  }, [calm, clock, series]);
+  const clock = useGrowClock(series);
 
   return (
     <ChartContainer>

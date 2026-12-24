@@ -83,13 +83,14 @@ test("R6 every Beranda string exists in Indonesian and English", () => {
 });
 
 test("R6 touch targets: every action on Beranda is at least 44 px", () => {
-  const ui = read("src/app/lib/beranda-ui.ts");
-  assert.match(ui, /outlineButton:\s*\n?\s*"pressable inline-flex min-h-11/);
-  assert.match(read("src/app/lib/restok-ui.ts"), /heroLink:\s*\n?\s*"pressable flex size-11/);
+  // `Button` is the shared one, 44 px in every size (komponen-dasar.test.mjs).
   for (const { name, source } of components) {
-    for (const match of source.matchAll(/<(?:Link|a|button)\b[^>]*className=\{([^}]+)\}/g)) {
-      assert.match(match[1], /BERANDA\.outlineButton|RESTOK\.heroLink/, `${name}: action without a 44 px button`);
-    }
+    assert.doesNotMatch(source, /<button\b/, `${name}: use the shared Button`);
+    const links = source.match(/<(?:Link|a)\b/g)?.length ?? 0;
+    const inButton = source.match(/<Button asChild[^>]*>\s*(?:<Link|\{action\.kind === "tel" \? \(\s*<a)\b/g)?.length ?? 0;
+    // The attention action is one button around either a phone link or a page link.
+    const either = source.includes('action.kind === "tel" ? (') ? 1 : 0;
+    assert.equal(inButton + either, links, `${name}: action without a 44 px button`);
   }
 });
 

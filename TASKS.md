@@ -143,7 +143,7 @@ Komponen buatan sendiri diganti shadcn/ui, Recharts, Motion, dan TanStack Table.
 
 - [x] **T8-01** Komponen dasar dan gerak halaman, dengan contoh di Laporan dan Promo. Pemilik menilai contohnya sebelum T8-02.
 - [x] **T8-02** Sidebar, header, menu, notifikasi, dan pergantian halaman.
-- [ ] **T8-03** Beranda, Penjelasan AI, dan MLOps.
+- [x] **T8-03** Beranda, Penjelasan AI, dan MLOps.
 - [ ] **T8-04** Inventaris, Pergerakan stok, Opname, Impor, Saran restok, dan Layanan.
 - [ ] **T8-05** Kasir, buka dan tutup shift, dan Antrian.
 - [ ] **T8-06** Riwayat, refund, dan Shift & kas.

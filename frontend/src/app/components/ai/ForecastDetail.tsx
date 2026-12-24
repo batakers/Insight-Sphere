@@ -1,12 +1,14 @@
 "use client";
 
-import { Dialog } from "radix-ui";
 import { X } from "lucide-react";
+import { Badge } from "@/app/components/ui/badge";
+import { Button } from "@/app/components/ui/button";
+import { SheetTitle } from "@/app/components/ui/sheet";
+import { WindowBars } from "@/app/components/ui/window-bars";
 import { useTranslation } from "@/app/i18n";
 import type { Forecast } from "@/app/lib/ai-client";
 import { AI } from "@/app/lib/ai-ui";
 import { familyKey, forecastBars, formatAmount, formatEffect } from "@/app/lib/ai-view";
-import { SIZE } from "@/app/lib/spacing";
 import { ChangeTag, useDriverText } from "./ForecastRows";
 
 interface ForecastDetailProps {
@@ -35,18 +37,18 @@ export function ForecastDetail({ item, dateFrom, dates, horizon, onClose, inDial
     <>
       <div className={AI.panelHead}>
         <div className="min-w-0">
-          {inDialog ? <Dialog.Title asChild>{heading}</Dialog.Title> : heading}
+          {inDialog ? <SheetTitle asChild>{heading}</SheetTitle> : heading}
           <p className={AI.panelMeta}>
             {item.branch_name} · {dates}
           </p>
           <p className={AI.chips}>
             <ChangeTag item={item} />
-            <span className={AI.demo}>{t("ai.demo")}</span>
+            <Badge variant="warning">{t("ai.demo")}</Badge>
           </p>
         </div>
-        <button type="button" onClick={onClose} aria-label={t("ai.close")} className={AI.close}>
-          <X className={SIZE.iconMd} aria-hidden="true" />
-        </button>
+        <Button variant="secondary" size="icon" onClick={onClose} aria-label={t("ai.close")}>
+          <X aria-hidden="true" />
+        </Button>
       </div>
 
       <dl className={AI.facts3}>
@@ -64,21 +66,14 @@ export function ForecastDetail({ item, dateFrom, dates, horizon, onClose, inDial
 
       <div className={AI.box}>
         <h3 className={AI.boxTitle}>{t("ai.chart", { count: horizon })}</h3>
-        <ol className={AI.windows}>
-          {forecastBars(item, { date_from: dateFrom, horizon_days: horizon }, lang).map((bar) => (
-            <li key={bar.label} className={AI.barColumn}>
-              <span className={AI.barSold}>{formatAmount(bar.amount)}</span>
-              <span aria-hidden="true" className={AI.barTrack}>
-                <span
-                  className={bar.percent === 0 ? AI.barEmpty : bar.isForecast ? AI.barForecast : AI.bar}
-                  style={{ height: `${bar.percent}%` }}
-                />
-              </span>
-              <span>{bar.label}</span>
-              {bar.isForecast ? <span className="sr-only">{t("ai.col.forecast")}</span> : null}
-            </li>
-          ))}
-        </ol>
+        <WindowBars
+          bars={forecastBars(item, { date_from: dateFrom, horizon_days: horizon }, lang).map((bar) => ({
+            label: bar.label,
+            value: formatAmount(bar.amount),
+            percent: bar.percent,
+            forecast: bar.isForecast ? t("ai.col.forecast") : undefined,
+          }))}
+        />
       </div>
 
       <div>

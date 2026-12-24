@@ -1,5 +1,8 @@
 "use client";
 
+import { RevealRow } from "@/app/components/motion/Reveal";
+import { Card, CardContent, CardTitle } from "@/app/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/app/components/ui/table";
 import { useTranslation } from "@/app/i18n";
 import { BERANDA, HEAT_CHIP, HEAT_DOT, HEAT_TODAY } from "@/app/lib/beranda-ui";
 import { formatDayLabel, type BerandaView, type HeatCell } from "@/app/lib/beranda-view";
@@ -80,14 +83,13 @@ export function BranchHeatmapCard({ heatmap, lang }: BranchHeatmapCardProps) {
   const showTotal = heatmap.rows.length > 1;
 
   return (
-    <section className={cn(BERANDA.card, BERANDA.cardPad)} aria-labelledby="beranda-heat-title">
-      <div className={BERANDA.cardHead}>
+    <Card aria-labelledby="beranda-heat-title">
+      <CardContent className={BERANDA.cardHead}>
         <div>
-          <h2 id="beranda-heat-title" className={BERANDA.cardTitle}>
-            <span aria-hidden="true" className={BERANDA.titleMark} />
+          <CardTitle id="beranda-heat-title" className={BERANDA.cardTitle}>
             <span className="md:hidden">{t("beranda.heat.title_today")}</span>
             <span className="hidden md:inline">{t("beranda.heat.title")}</span>
-          </h2>
+          </CardTitle>
           <p className={BERANDA.cardNote}>{t("beranda.heat.subtitle")}</p>
         </div>
         <div className={BERANDA.legend} aria-label={t("beranda.heat.legend")} role="group">
@@ -115,58 +117,58 @@ export function BranchHeatmapCard({ heatmap, lang }: BranchHeatmapCardProps) {
           </span>
           {rangeLabel ? <span className="md:hidden">{rangeLabel}</span> : null}
         </div>
-      </div>
+      </CardContent>
 
       {/* Tablet and desktop: branch × 7 days table. */}
-      <div className="mt-3 hidden overflow-x-auto md:block">
-        <table className={BERANDA.heatTable}>
-          <thead>
-            <tr>
-              <th scope="col" className={cn(BERANDA.heatTh, "w-[20%] text-left font-medium")}>
-                {t("beranda.heat.col_branch")}
-              </th>
+      <CardContent className="mt-3 hidden md:block">
+        <Table aria-labelledby="beranda-heat-title" className="min-w-160 text-small">
+          <TableHeader>
+            <TableRow>
+              <TableHead className={cn(BERANDA.heatTh, "w-[20%] font-medium")}>{t("beranda.heat.col_branch")}</TableHead>
               {heatmap.days.map((day) => (
-                <th key={day.date} scope="col" className={cn(BERANDA.heatTh, day.isToday ? "w-[11%]" : "w-[9%]")}>
+                <TableHead key={day.date} className={cn(BERANDA.heatTh, "text-center", day.isToday ? "w-[11%]" : "w-[9%]")}>
                   {day.isToday ? (
                     <span className={BERANDA.heatTodayPill}>{t("beranda.heat.col_today")}</span>
                   ) : (
                     formatDayLabel(day.date, lang)
                   )}
-                </th>
+                </TableHead>
               ))}
-              <th scope="col" className={cn(BERANDA.heatTh, "w-[15%] text-right font-medium")}>
+              <TableHead className={cn(BERANDA.heatTh, "w-[15%] text-right font-medium")}>
                 {t("beranda.heat.col_revenue")}
-              </th>
-            </tr>
-          </thead>
-          <tbody>
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {heatmap.rows.map((row) => (
-              <tr key={row.storeNbr}>
-                <th scope="row" className={cn(BERANDA.heatCell, "text-left text-small font-medium")}>
+              <TableRow key={row.storeNbr}>
+                <th scope="row" className={cn(BERANDA.heatCell, "border-b border-border-divider text-left font-medium")}>
                   {row.name}
                 </th>
                 {row.cells.map((cell) => (
-                  <td key={cell.date} className={BERANDA.heatCell}>
+                  <TableCell key={cell.date} className={BERANDA.heatCell}>
                     {chip(cell)}
-                  </td>
+                  </TableCell>
                 ))}
-                <td className={cn(BERANDA.heatCell, "text-right tabular-nums")}>{formatRupiahJuta(row.todayRevenue)}</td>
-              </tr>
+                <TableCell className={cn(BERANDA.heatCell, "text-right tabular-nums")}>
+                  {formatRupiahJuta(row.todayRevenue)}
+                </TableCell>
+              </TableRow>
             ))}
-          </tbody>
+          </TableBody>
           {showTotal ? (
             <tfoot>
-              <tr>
-                <th scope="row" className="pt-2.5 pl-1 text-left text-small font-medium">
+              <TableRow>
+                <th scope="row" className={cn(BERANDA.heatTotal, "text-left")}>
                   {t("beranda.heat.total")}
                 </th>
-                <td colSpan={heatmap.days.length} />
-                <td className="pt-2.5 pr-1 text-right font-medium tabular-nums">{formatRupiahJuta(heatmap.total)}</td>
-              </tr>
+                <td colSpan={heatmap.days.length} className="border-t border-border-divider" />
+                <td className={cn(BERANDA.heatTotal, "text-right tabular-nums")}>{formatRupiahJuta(heatmap.total)}</td>
+              </TableRow>
             </tfoot>
           ) : null}
-        </table>
-      </div>
+        </Table>
+      </CardContent>
 
       {/* Phone: six tier squares and today's chip per branch. */}
       <ul className="mt-1.5 md:hidden">
@@ -175,22 +177,22 @@ export function BranchHeatmapCard({ heatmap, lang }: BranchHeatmapCardProps) {
           const today = row.cells[row.cells.length - 1];
           const values = days.map((cell) => `${formatDayLabel(cell.date, lang)} ${cellContent(cell).label}`).join(", ");
           return (
-            <li key={row.storeNbr} className="flex min-h-11 items-center gap-2.5 border-b border-border-divider py-2.5 last:border-b-0">
+            <RevealRow key={row.storeNbr} className="flex min-h-11 items-center gap-2.5 border-b border-border-divider py-2.5 last:border-b-0">
               <span className="min-w-0 flex-1 truncate text-body font-medium">{row.name}</span>
               <span role="img" aria-label={t("beranda.heat.dots_label", { values })} className="flex gap-1">
                 {days.map((cell) => dot(cell.tier, undefined, cell.date))}
               </span>
               {today ? chip(today, "inline-block min-w-12 px-2") : null}
-            </li>
+            </RevealRow>
           );
         })}
       </ul>
       {showTotal ? (
-        <div className="flex justify-between border-t border-border-divider pt-3 text-body font-medium md:hidden">
+        <CardContent className="flex justify-between border-t border-border-divider pt-3 text-body font-medium md:hidden">
           <span>{t("beranda.heat.total")}</span>
           <span className="tabular-nums">{formatRupiahJuta(heatmap.total)}</span>
-        </div>
+        </CardContent>
       ) : null}
-    </section>
+    </Card>
   );
 }

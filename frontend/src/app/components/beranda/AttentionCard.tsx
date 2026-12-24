@@ -4,6 +4,9 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { Check, Clock, ListTodo, TrendingDown, Wallet } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import { RevealRow } from "@/app/components/motion/Reveal";
+import { Button } from "@/app/components/ui/button";
+import { Card, CardContent, CardTitle } from "@/app/components/ui/card";
 import { useTranslation } from "@/app/i18n";
 import { BERANDA } from "@/app/lib/beranda-ui";
 import {
@@ -39,17 +42,18 @@ const ROW_ICON: Record<AttentionRow["kind"], { icon: LucideIcon; tile: string }>
 };
 
 function ActionButton({ action, label, ariaLabel }: { action: AttentionAction; label: string; ariaLabel: string }) {
-  if (action.kind === "tel") {
-    return (
-      <a href={action.href} aria-label={ariaLabel} className={BERANDA.outlineButton}>
-        {label}
-      </a>
-    );
-  }
   return (
-    <Link href={action.href} aria-label={ariaLabel} className={BERANDA.outlineButton}>
-      {label}
-    </Link>
+    <Button asChild variant="outline">
+      {action.kind === "tel" ? (
+        <a href={action.href} aria-label={ariaLabel}>
+          {label}
+        </a>
+      ) : (
+        <Link href={action.href} aria-label={ariaLabel}>
+          {label}
+        </Link>
+      )}
+    </Button>
   );
 }
 
@@ -65,14 +69,14 @@ function ItemLayout({
   action?: ReactNode;
 }) {
   return (
-    <li className="flex min-h-11 items-center gap-3 border-b border-border-divider py-2.5 last:border-b-0">
+    <RevealRow className="flex min-h-11 items-center gap-3 border-b border-border-divider py-2.5 last:border-b-0">
       {icon}
       <span className="min-w-0 flex-1">
         <span className="block text-body font-medium">{title}</span>
         <span className="block text-small text-text-secondary tabular-nums">{detail}</span>
       </span>
       {action}
-    </li>
+    </RevealRow>
   );
 }
 
@@ -175,11 +179,12 @@ export function AttentionCard({ attention, lang }: AttentionCardProps) {
   const isSetup = attention.kind === "setup";
 
   return (
-    <section className={cn(BERANDA.card, "px-4 pt-4 pb-1.5 md:px-5 md:pt-4.5 md:pb-2")} aria-labelledby="beranda-attention-title">
-      <h2 id="beranda-attention-title" className={BERANDA.cardTitle}>
-        <span aria-hidden="true" className={BERANDA.titleMark} />
-        {t(isSetup ? "beranda.setup.title" : "beranda.attention.title")}
-      </h2>
+    <Card aria-labelledby="beranda-attention-title" className="pb-1.5 sm:pb-2">
+      <CardContent>
+        <CardTitle id="beranda-attention-title" className={BERANDA.cardTitle}>
+          {t(isSetup ? "beranda.setup.title" : "beranda.attention.title")}
+        </CardTitle>
+      </CardContent>
 
       {attention.kind === "rows" ? (
         <ul className="mt-1.5">
@@ -230,9 +235,9 @@ export function AttentionCard({ attention, lang }: AttentionCardProps) {
                 detail={content.detail}
                 action={
                   !step.done && step.href ? (
-                    <Link href={step.href} className={BERANDA.outlineButton}>
-                      {content.label}
-                    </Link>
+                    <Button asChild variant="outline">
+                      <Link href={step.href}>{content.label}</Link>
+                    </Button>
                   ) : undefined
                 }
               />
@@ -257,6 +262,6 @@ export function AttentionCard({ attention, lang }: AttentionCardProps) {
           ))}
         </ul>
       ) : null}
-    </section>
+    </Card>
   );
 }
