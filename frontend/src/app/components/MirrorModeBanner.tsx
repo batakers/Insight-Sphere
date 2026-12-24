@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { Eye, X } from "lucide-react";
+import { Button } from "@/app/components/ui/button";
 import { useAuth } from "@/app/context/AuthContext";
 import { useTranslation } from "@/app/i18n";
 import { ROLE_CODES } from "@/app/domain/constants";
@@ -76,19 +77,10 @@ export function MirrorModeBanner() {
 
           <div className="flex shrink-0 items-center gap-2">
             <MirrorCountdown expiresAt={expiresAt} />
-            <button
-              type="button"
-              onClick={() => switchView(ROLE_CODES.admin)}
-              title={t("mirror.banner.exit_hint")}
-              className={cn(
-                T.buttonSm,
-                "pressable inline-flex min-h-11 items-center gap-2 rounded-full border border-border-control bg-bg-panel px-4 font-medium text-text-primary transition-colors hover:bg-bg-muted",
-                "outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
-              )}
-            >
-              <X className="size-3.5" aria-hidden="true" />
-              <span>{t("mirror.banner.exit")}</span>
-            </button>
+            <Button variant="outline" onClick={() => switchView(ROLE_CODES.admin)} title={t("mirror.banner.exit_hint")}>
+              <X aria-hidden="true" />
+              {t("mirror.banner.exit")}
+            </Button>
           </div>
         </div>
       </div>

@@ -766,7 +766,7 @@ export function KasirPage() {
         />
       )}
       {/* The app's notices live in the header, which this full-screen page does not have. */}
-      <Toaster position="top-right" richColors />
+      <Toaster />
     </div>
   );
 }

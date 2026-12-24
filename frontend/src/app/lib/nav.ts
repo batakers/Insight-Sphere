@@ -7,14 +7,13 @@
  * Architecture:
  *   - `SIDEBAR.*`      — Ritma sidebar (R2): logo, cabang, menu, status, profil
  *   - `TOPBAR.*`       — Ritma bar atas (R2): pencarian, alat, "Buka kasir"
- *   - `MENU_DRAWER.*`  — Ritma sidebar geser di bawah 1024 px
  *   - `TABS.*`         — List + trigger (3 variants: pill/underline/segmented) + content
  *   - `STEPPER.*`      — Circle + connector + label per state
  *   - `BREADCRUMB.*`   — Nav + home + link + current + separator
  *   - `PAGE_HEADER.*`  — Wrapper + iconBox (7 semantic) + title + subtitle + actions
  *
  * Usage:
- *   import { SIDEBAR, TOPBAR, MENU_DRAWER, TABS, STEPPER, BREADCRUMB, PAGE_HEADER }
+ *   import { SIDEBAR, TOPBAR, TABS, STEPPER, BREADCRUMB, PAGE_HEADER }
  *     from "@/app/lib/nav";
  */
 
@@ -141,85 +140,16 @@ export const TOPBAR = {
   /** Right-hand tool cluster. */
   tools: "flex shrink-0 items-center gap-2",
 
-  /** Round 44 px outline button (menu, dark mode, help, notifications). */
-  iconButton:
-    "pressable relative flex size-11 shrink-0 items-center justify-center rounded-full " +
-    "border border-border-control bg-bg-panel text-action-ink hover:bg-bg-muted",
-
-  /** Lime "Buka kasir" pill (SPEC 4.11, 19 Des 2026). */
-  kasirPill:
-    "pressable flex min-h-11 shrink-0 items-center gap-2 rounded-full bg-brand-lime " +
-    "px-3.5 text-body font-medium whitespace-nowrap text-on-lime hover:brightness-95 lg:pr-4.5 lg:pl-4",
-
   /** Search field look for the Ctrl K trigger (tablet and desktop). */
   search:
     "pressable hidden h-11 min-w-0 items-center gap-2.5 rounded-full border bg-bg-field " +
     "pr-2 pl-3.5 text-left text-body text-text-secondary " +
     "md:mx-2 md:flex md:flex-1 md:border-border-input " +
     "lg:mx-0 lg:max-w-95 lg:min-w-55 lg:border-border-control lg:hover:border-border-input",
-  /** "Ctrl K" key cap. */
-  kbd:
-    "ml-auto shrink-0 rounded-lg bg-bg-muted px-2 py-0.75 font-sans text-caption whitespace-nowrap text-text-strong",
-
   /** Red count on the bell (white on red; dark text on the dark-mode red). */
   badge:
     "absolute top-0.5 right-0.5 flex h-4.5 min-w-4.5 items-center justify-center rounded-full " +
     "bg-danger-text px-1 text-micro text-on-ink tabular-nums",
-} as const;
-
-/* -------------------------------------------------------------------------
- * MENU_DRAWER (Ritma) — sidebar geser di bawah 1024 px
- * Isinya memakai token SIDEBAR; di sini hanya bingkai dan baris atasnya.
- * Dialog sungguhan (Radix Dialog).
- * -----------------------------------------------------------------------*/
-export const MENU_DRAWER = {
-  /** Dimmed page behind the drawer (Radix Overlay also locks scroll). */
-  overlay:
-    "fixed inset-0 bg-on-lime/40 " +
-    "data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0",
-  /** Left panel. At least 56 px of the page stays visible beside it, to tap and close. */
-  content:
-    "fixed top-0 left-0 flex h-dvh w-[min(19rem,calc(100vw-3.5rem))] flex-col gap-3.5 " +
-    "border-r border-border-panel bg-bg-frame text-text-primary shadow-e3 outline-none " +
-    "pt-[calc(0.625rem_+_env(safe-area-inset-top,0px))] pb-[calc(1rem_+_env(safe-area-inset-bottom,0px))] " +
-    "pl-[max(1rem,env(safe-area-inset-left,0px))] pr-4 " +
-    "data-[state=open]:animate-in data-[state=open]:slide-in-from-left data-[state=open]:duration-200 data-[state=open]:ease-out " +
-    "data-[state=closed]:animate-out data-[state=closed]:slide-out-to-left data-[state=closed]:duration-120 data-[state=closed]:ease-in",
-  /** Logo, dark mode, help, and close. */
-  head: "flex shrink-0 items-center gap-2",
-  logoLink: "mr-auto flex min-h-11 shrink-0 items-center rounded-full",
-} as const;
-
-/* -------------------------------------------------------------------------
- * SHELL_MENU (Ritma, R2) — menu akun "…" dan popover bantuan
- * Radix DropdownMenu / Popover. Di mode gelap e.2 menjadi garis, jadi
- * latarnya bg.nested (elevation.ts).
- * -----------------------------------------------------------------------*/
-export const SHELL_MENU = {
-  /** Plain "…" button in the sidebar profile row. */
-  trigger:
-    "pressable flex size-11 shrink-0 items-center justify-center rounded-full " +
-    "text-text-strong hover:bg-bg-muted",
-  /** Floating panel. */
-  content:
-    "min-w-60 rounded-2xl border border-border-panel bg-bg-panel p-1.5 text-text-primary " +
-    "shadow-e2 outline-none dark:bg-bg-nested",
-  /** Help popover panel. */
-  popover:
-    "w-72 rounded-2xl border border-border-panel bg-bg-panel p-4 text-text-primary " +
-    "shadow-e2 outline-none dark:bg-bg-nested",
-  /** Menu row: 44 px touch target. */
-  item:
-    "flex min-h-11 cursor-default items-center gap-2.5 rounded-xl px-3 text-body text-text-primary " +
-    "outline-none select-none data-[highlighted]:bg-bg-muted data-[disabled]:opacity-50",
-  /** Small heading above a radio group. */
-  label: "px-3 pt-2 pb-1 text-caption text-text-secondary",
-  /** Thin line between blocks. */
-  separator: "my-1 h-px bg-border-divider",
-  /** Check mark at the end of the selected radio row. */
-  indicator: "ml-auto flex items-center text-text-primary",
-  /** Key cap inside the help popover. */
-  kbd: "rounded-lg bg-bg-muted px-2 py-0.75 font-sans text-caption whitespace-nowrap text-text-strong",
 } as const;
 
 /* -------------------------------------------------------------------------

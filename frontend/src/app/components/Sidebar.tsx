@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { RevealGroup, RevealItem } from "@/app/components/motion/Reveal";
 import { useTranslation } from "@/app/i18n";
 import { useAuth } from "@/app/context/AuthContext";
 import { NAV_PROFILE } from "@/app/lib/nav-menu";
@@ -48,54 +49,62 @@ export function Sidebar() {
         collapsed ? SIDEBAR.padCollapsed : SIDEBAR.padExpanded,
       )}
     >
-      <Link
-        href="/"
-        aria-label={t("shell.home_link")}
-        className={cn(SIDEBAR.logoLink, collapsed && "self-center px-0")}
-      >
-        {collapsed ? (
-          <RitmaLogo variant="symbol" className={SIDEBAR.logoSymbol} />
-        ) : (
-          <RitmaLogo className={SIDEBAR.logo} />
-        )}
-      </Link>
+      <RevealGroup once="sidebar" className="contents">
+        <RevealItem className="flex shrink-0">
+          <Link
+            href="/"
+            aria-label={t("shell.home_link")}
+            className={cn(SIDEBAR.logoLink, collapsed && "mx-auto px-0")}
+          >
+            {collapsed ? (
+              <RitmaLogo variant="symbol" className={SIDEBAR.logoSymbol} />
+            ) : (
+              <RitmaLogo className={SIDEBAR.logo} />
+            )}
+          </Link>
+        </RevealItem>
 
-      <BranchLabel collapsed={collapsed} />
+        <RevealItem className="shrink-0">
+          <BranchLabel collapsed={collapsed} />
+        </RevealItem>
 
-      <SidebarNav collapsed={collapsed} />
+        <RevealItem className="flex min-h-0 flex-1 flex-col">
+          <SidebarNav collapsed={collapsed} />
+        </RevealItem>
 
-      <div className={SIDEBAR.footer}>
-        <ConnectionStatus variant={collapsed ? "dot" : "card"} />
+        <RevealItem className={SIDEBAR.footer}>
+          <ConnectionStatus variant={collapsed ? "dot" : "card"} />
 
-        {collapsed ? (
-          <div className={SIDEBAR.profileCollapsed}>
-            <Link href={NAV_PROFILE.path} aria-label={profileLabel} title={profileLabel} className={SIDEBAR.avatarLink}>
+          {collapsed ? (
+            <div className={SIDEBAR.profileCollapsed}>
+              <Link href={NAV_PROFILE.path} aria-label={profileLabel} title={profileLabel} className={SIDEBAR.avatarLink}>
+                <span className={SIDEBAR.avatar} aria-hidden="true">
+                  {initial}
+                </span>
+              </Link>
+              <AccountMenu
+                collapsed
+                side="right"
+                align="end"
+                onToggleCollapsed={() => setCollapsed(false)}
+              />
+            </div>
+          ) : (
+            <div className={SIDEBAR.profile}>
               <span className={SIDEBAR.avatar} aria-hidden="true">
                 {initial}
               </span>
-            </Link>
-            <AccountMenu
-              collapsed
-              side="right"
-              align="end"
-              onToggleCollapsed={() => setCollapsed(false)}
-            />
-          </div>
-        ) : (
-          <div className={SIDEBAR.profile}>
-            <span className={SIDEBAR.avatar} aria-hidden="true">
-              {initial}
-            </span>
-            <Link href={NAV_PROFILE.path} className={SIDEBAR.profileLink}>
-              <span className={SIDEBAR.profileName}>{name}</span>
-              <span className={SIDEBAR.profileMeta}>
-                {t("shell.account.view_profile", { role: roleLabel })}
-              </span>
-            </Link>
-            <AccountMenu onToggleCollapsed={() => setCollapsed(true)} />
-          </div>
-        )}
-      </div>
+              <Link href={NAV_PROFILE.path} className={SIDEBAR.profileLink}>
+                <span className={SIDEBAR.profileName}>{name}</span>
+                <span className={SIDEBAR.profileMeta}>
+                  {t("shell.account.view_profile", { role: roleLabel })}
+                </span>
+              </Link>
+              <AccountMenu onToggleCollapsed={() => setCollapsed(true)} />
+            </div>
+          )}
+        </RevealItem>
+      </RevealGroup>
     </aside>
   );
 }

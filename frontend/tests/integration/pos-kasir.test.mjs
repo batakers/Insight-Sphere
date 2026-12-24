@@ -395,7 +395,7 @@ test("the success screen shows the change from the server and a 58 mm receipt pr
 
 test("notices of a sale are visible in the Kasir, which has no header", () => {
   assert.match(read("src/app/hooks/useCheckout.ts"), /toast\.warning\(/);
-  assert.match(read(KASIR_FILES.page), /<Toaster position="top-right" richColors \/>/);
+  assert.match(read(KASIR_FILES.page), /<Toaster \/>/);
 });
 
 test("F5 stays the browser reload: no F5 shortcut anywhere in the Kasir", () => {

@@ -54,7 +54,7 @@ export function RouteGuard({ children }: { children: React.ReactNode }) {
   if (isLoading || signedOut) {
     return (
       <div className="h-dvh w-full flex items-center justify-center bg-bg-page" role="status" aria-live="polite">
-        <div className="flex flex-col items-center gap-4">
+        <div className="appear-late flex flex-col items-center gap-4">
           <div className="size-10 rounded-full border-4 border-text-muted border-t-transparent motion-safe:animate-spin" />
           <p className={cn(T.caption, "text-text-secondary")}>{t("common.loading")}</p>
         </div>

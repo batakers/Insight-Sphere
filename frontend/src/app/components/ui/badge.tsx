@@ -13,6 +13,7 @@ const badgeVariants = cva(
         muted: "bg-bg-muted text-text-strong",
         outline: "border border-border-divider text-text-secondary",
         danger: "bg-danger-bg font-medium text-danger-text",
+        warning: "bg-warning-bg text-warning-text",
         /** On a lime card, where lime and grey would not read. */
         onLime: "bg-on-lime text-brand-lime",
         onLimeQuiet: "bg-on-lime/10 text-on-lime",

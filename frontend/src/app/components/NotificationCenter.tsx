@@ -12,19 +12,17 @@ import {
   BarChart3,
   Lightbulb,
   Settings,
-  ChevronRight,
   Info
 } from "lucide-react";
+import { Badge } from "@/app/components/ui/badge";
+import { Button } from "@/app/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/app/components/ui/popover";
+import { ToggleGroup, ToggleGroupItem } from "@/app/components/ui/toggle-group";
 import { cn } from "@/app/lib/utils";
 import { T } from "@/app/lib/typography";
-import { R } from "@/app/lib/radii";
-import { Z } from "@/app/lib/elevation";
-import { M } from "@/app/lib/motion";
 import { TOPBAR } from "@/app/lib/nav";
-import { DROPDOWN } from "@/app/lib/overlays";
 import Link from "next/link";
 import { useTranslation } from "@/app/i18n";
-import { useEscapeClose } from "@/app/hooks/useEscapeClose";
 import { isDemoDataEnabled } from "@/app/lib/demo-mode";
 import {
   fetchNotifications,
@@ -100,14 +98,6 @@ export function NotificationCenter() {
   const [notificationPollTemplates, setNotificationPollTemplates] = useState<Notification[]>([]);
   const [activeFilter, setActiveFilter] = useState("Semua");
   const [newNotifPing, setNewNotifPing] = useState(false);
-  const dropdownRef = useRef<HTMLDivElement>(null);
-  const bellRef = useRef<HTMLButtonElement>(null);
-
-  useEscapeClose({
-    isOpen,
-    onClose: () => setIsOpen(false),
-    triggerRef: bellRef,
-  });
 
   const unreadCount = notifications.filter(n => !n.isRead).length;
 
@@ -198,16 +188,6 @@ export function NotificationCenter() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  useEffect(() => {
-    const handler = (e: MouseEvent) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
-        setIsOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
-  }, []);
-
   const markAllRead = () => {
     setNotifications(prev => prev.map(n => ({ ...n, isRead: true })));
     if (!isDemoDataEnabled()) {
@@ -248,11 +228,7 @@ export function NotificationCenter() {
   });
 
   // Status pairs from the Ritma palette (text on its own tinted background).
-  const getUrgencyColor = (u: Urgency) => {
-    if (u === "tinggi") return "bg-danger-bg text-danger-text";
-    if (u === "sedang") return "bg-warning-bg text-warning-text";
-    return "bg-neutral-bg text-neutral-text";
-  };
+  const urgencyBadge = { tinggi: "danger", sedang: "warning", rendah: "muted" } as const;
 
   const getIcon = (type: NotifType) => {
     switch (type) {
@@ -266,162 +242,136 @@ export function NotificationCenter() {
   };
 
   return (
-    <div className="relative" ref={dropdownRef}>
-      {/* Bell Button */}
-      <button 
-        ref={bellRef}
-        onClick={() => setIsOpen(!isOpen)}
-        aria-haspopup="dialog"
-        aria-expanded={isOpen}
-        aria-label={`${t("notif.title")}${unreadCount > 0 ? `, ${unreadCount} ${t("notif.filter.unread").toLowerCase()}` : ""}`}
-        className={cn(TOPBAR.iconButton, isOpen && "bg-bg-muted")}
-      >
-        <Bell className={cn("size-4.5", newNotifPing && "animate-bounce")} aria-hidden="true" />
-
-        {/* Fix #6: show the count up to 9, then "9+". Red badge from the Topbar board. */}
-        {unreadCount > 0 && (
-          <span aria-hidden="true" className={TOPBAR.badge}>
-            {unreadCount <= 9 ? unreadCount : "9+"}
-          </span>
-        )}
-      </button>
-
-      {/* Dropdown Panel */}
-      {isOpen && (
-        <div 
-          className={cn(DROPDOWN.size.notificationPanel, "flex flex-col overflow-hidden rounded-3xl border border-border-panel bg-bg-panel text-text-primary shadow-e2 dark:bg-bg-nested", Z.dropdown, M.dropdownEnter)}
+    <Popover open={isOpen} onOpenChange={setIsOpen}>
+      <PopoverTrigger asChild>
+        <Button
+          variant="outline"
+          size="icon"
+          aria-label={`${t("notif.title")}${unreadCount > 0 ? `, ${unreadCount} ${t("notif.filter.unread").toLowerCase()}` : ""}`}
+          className="relative data-open:bg-bg-muted"
         >
-            {/* Header */}
-            <div className={cn("sticky top-0 border-b border-border-divider bg-inherit px-5 py-4", Z.raised)}>
-               <div className="flex items-center justify-between mb-3">
-                  <div className="flex items-center gap-3">
-                     <h3 className={cn(T.h4, "text-text-primary")}>{t("notif.header")}</h3>
-                     <span className={cn(T.micro, "rounded-full bg-bg-muted px-2 py-0.5 text-text-strong tabular-nums")}>{unreadCount} {t("notif.new")}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                     <button 
-                       onClick={() => setIsMuted(!isMuted)}
-                       aria-label={isMuted ? t("notif.unmute") : t("notif.mute")}
-                       aria-pressed={isMuted}
-                       className="pressable flex size-11 items-center justify-center rounded-full text-text-strong hover:bg-bg-muted"
-                     >
-                        {isMuted
-                          ? <VolumeX className="w-5 h-5" aria-hidden="true" />
-                          : <Volume2 className="w-5 h-5" aria-hidden="true" />}
-                     </button>
-                     <button 
-                       onClick={markAllRead}
-                       aria-label={t("notif.mark.all")}
-                       title={t("notif.mark.all")}
-                       className="pressable flex size-11 items-center justify-center rounded-full text-text-strong hover:bg-bg-muted"
-                     >
-                        <CheckCheck className="w-5 h-5" aria-hidden="true" />
-                     </button>
-                  </div>
-               </div>
+          <Bell className={cn("size-4.5", newNotifPing && "animate-bounce")} aria-hidden="true" />
 
-               {/* Filters */}
-               <div className="flex gap-1 rounded-full bg-bg-muted p-1">
-                  {filters.map(f => (
-                    <button 
-                      key={f.id}
-                      onClick={() => setActiveFilter(f.id)}
-                      className={cn(
-                        T.buttonSm,
-                        "min-h-11 flex-1 rounded-full",
-                        activeFilter === f.id ? "bg-bg-panel text-text-primary shadow-e1" : "text-text-strong hover:text-text-primary"
-                      )}
-                    >
-                      {f.label}
-                    </button>
-                  ))}
-               </div>
+          {/* Fix #6: show the count up to 9, then "9+". Red badge from the Topbar board. */}
+          {unreadCount > 0 && (
+            <span aria-hidden="true" className={TOPBAR.badge}>
+              {unreadCount <= 9 ? unreadCount : "9+"}
+            </span>
+          )}
+        </Button>
+      </PopoverTrigger>
+
+      <PopoverContent
+        aria-label={t("notif.title")}
+        className="flex max-h-[min(43.75rem,var(--radix-popover-content-available-height))] w-110 flex-col overflow-hidden rounded-3xl p-0"
+      >
+        <div className="shrink-0 border-b border-border-divider px-4 py-4 sm:px-5">
+          <div className="mb-3 flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <h2 className={cn(T.title, "m-0 text-text-primary")}>{t("notif.header")}</h2>
+              <Badge>
+                {unreadCount} {t("notif.new")}
+              </Badge>
             </div>
-
-            {/* Content List */}
-            <div className="no-scrollbar flex-1 overflow-y-auto overscroll-contain">
-               {filteredNotifs.length > 0 ? (
-                 <div className="divide-y divide-border-divider">
-                    {filteredNotifs.map((n) => (
-                      <div 
-                        key={n.id} 
-                        className={cn(
-                          "px-5 py-4 transition-colors group relative flex gap-3",
-                          !n.isRead && "bg-bg-muted/40"
-                        )}
-                      >
-                         {/* Icon Box */}
-                         <div className="flex size-11 shrink-0 items-center justify-center rounded-full bg-bg-muted">
-                            {getIcon(n.type)}
-                         </div>
-
-                         {/* Text Content */}
-                         <div className="flex-1 space-y-2">
-                            <div className="flex items-center justify-between">
-                               <div className="flex items-center gap-2">
-                                  <h4 className={cn(T.bodyEmphasis, "leading-tight text-text-primary")}>{n.title}</h4>
-                                  {!n.isRead && <span className="size-2 rounded-full bg-action-ink" aria-hidden="true" />}
-                               </div>
-                               <button 
-                                 onClick={() => removeNotif(n.id)}
-                                 aria-label={t("notif.delete")}
-                                 className="pressable -my-2 -mr-2 flex size-11 shrink-0 items-center justify-center rounded-full text-text-secondary hover:text-danger-text [@media(hover:hover)]:opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
-                               >
-                                  <Trash2 className="size-4" aria-hidden="true" />
-                               </button>
-                            </div>
-                            <p className={cn("line-clamp-2 text-text-secondary", T.caption)}>{n.message}</p>
-                            
-                            <div className="flex items-center justify-between pt-2">
-                               <div className="flex items-center gap-3">
-                                  <span className={cn("text-text-secondary", T.label)}>
-                                    {n.time === "__just_now__" ? t("notif.just_now") : n.time}
-                                  </span>
-                                  <span className={cn(
-                                    T.micro, "px-2 py-0.5",
-                                    R.full,
-                                    getUrgencyColor(n.urgency)
-                                  )}>
-                                     {t(`notif.urgency.${n.urgency}`)}
-                                  </span>
-                               </div>
-                               
-                               <div className="flex items-center gap-2">
-                                  {n.link && (
-                                    <Link 
-                                      href={n.link}
-                                      onClick={() => { toggleRead(n.id); setIsOpen(false); }}
-                                      className={cn(T.buttonSm, "flex min-h-11 items-center gap-1.5 rounded-full border border-border-control bg-bg-field px-3.5 text-text-primary hover:bg-bg-muted")}
-                                    >
-                                       {n.linkText || t("notif.view")} <ChevronRight className="size-3" aria-hidden="true" />
-                                    </Link>
-                                  )}
-                               </div>
-                            </div>
-                         </div>
-                      </div>
-                    ))}
-                 </div>
-               ) : (
-                 <div className="flex flex-col items-center px-8 py-16 text-center">
-                    <div className="mb-5 flex size-16 items-center justify-center rounded-full bg-bg-muted">
-                       <Bell className="size-7 text-text-secondary" aria-hidden="true" />
-                    </div>
-                    <p className={cn(T.bodyEmphasis, "text-text-primary")}>{t("notif.empty")}</p>
-                    <p className={cn("mt-2 text-text-secondary", T.label)}>{t("notif.empty.desc")}</p>
-                 </div>
-               )}
+            <div className="flex items-center gap-1">
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => setIsMuted(!isMuted)}
+                aria-label={isMuted ? t("notif.unmute") : t("notif.mute")}
+                aria-pressed={isMuted}
+                className="hover:bg-bg-muted"
+              >
+                {isMuted ? <VolumeX className="size-5" aria-hidden="true" /> : <Volume2 className="size-5" aria-hidden="true" />}
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={markAllRead}
+                aria-label={t("notif.mark.all")}
+                title={t("notif.mark.all")}
+                className="hover:bg-bg-muted"
+              >
+                <CheckCheck className="size-5" aria-hidden="true" />
+              </Button>
             </div>
+          </div>
 
-            {/* Footer */}
-            <div className={cn("sticky bottom-0 flex items-center justify-between border-t border-border-divider bg-inherit px-5 py-3", Z.raised)}>
-               <p className={cn(T.caption, "flex items-center gap-2 text-text-secondary")}>
-                  <span className="size-1.5 rounded-full bg-action-ink" aria-hidden="true" />
-                  {isDemoDataEnabled() ? t("notif.polling") : t("notif.live")} · {lastPolled.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
-               </p>
-            </div>
+          <ToggleGroup aria-label={t("notif.header")} value={activeFilter} onValueChange={setActiveFilter}>
+            {filters.map((f) => (
+              <ToggleGroupItem key={f.id} value={f.id} className="px-2">
+                {f.label}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
         </div>
-      )}
-    </div>
+
+        <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain">
+          {filteredNotifs.length > 0 ? (
+            <ul className="m-0 list-none divide-y divide-border-divider p-0">
+              {filteredNotifs.map((n) => (
+                <li key={n.id} className={cn("group flex gap-3 px-4 py-4 sm:px-5", !n.isRead && "bg-bg-muted/40")}>
+                  <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-bg-muted">
+                    {getIcon(n.type)}
+                  </span>
+                  <div className="min-w-0 flex-1 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className={cn(T.bodyEmphasis, "m-0 flex min-w-0 items-center gap-2 leading-tight text-text-primary")}>
+                        {n.title}
+                        {!n.isRead && <span className="size-2 shrink-0 rounded-full bg-action-ink" aria-hidden="true" />}
+                      </h3>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => removeNotif(n.id)}
+                        aria-label={t("notif.delete")}
+                        className="-my-2 -mr-2 group-hover:opacity-100 hover:text-danger-text focus-visible:opacity-100 [@media(hover:hover)]:opacity-0"
+                      >
+                        <Trash2 aria-hidden="true" />
+                      </Button>
+                    </div>
+                    <p className={cn(T.caption, "m-0 line-clamp-2 text-text-secondary")}>{n.message}</p>
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                      <div className="flex items-center gap-3">
+                        <span className={cn(T.caption, "text-text-secondary")}>
+                          {n.time === "__just_now__" ? t("notif.just_now") : n.time}
+                        </span>
+                        <Badge variant={urgencyBadge[n.urgency]}>{t(`notif.urgency.${n.urgency}`)}</Badge>
+                      </div>
+                      {n.link && (
+                        <Button asChild variant="outline">
+                          <Link
+                            href={n.link}
+                            onClick={() => {
+                              toggleRead(n.id);
+                              setIsOpen(false);
+                            }}
+                          >
+                            {n.linkText || t("notif.view")}
+                          </Link>
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <div className="flex flex-col items-center px-8 py-16 text-center">
+              <span className="mb-5 flex size-16 items-center justify-center rounded-full bg-bg-muted">
+                <Bell className="size-7 text-text-secondary" aria-hidden="true" />
+              </span>
+              <p className={cn(T.bodyEmphasis, "m-0 text-text-primary")}>{t("notif.empty")}</p>
+              <p className={cn(T.caption, "m-0 mt-2 text-text-secondary")}>{t("notif.empty.desc")}</p>
+            </div>
+          )}
+        </div>
+
+        <p className={cn(T.caption, "m-0 flex shrink-0 items-center gap-2 border-t border-border-divider px-4 py-3 text-text-secondary sm:px-5")}>
+          <span className="size-1.5 rounded-full bg-action-ink" aria-hidden="true" />
+          {isDemoDataEnabled() ? t("notif.polling") : t("notif.live")} · {lastPolled.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
+        </p>
+      </PopoverContent>
+    </Popover>
   );
 }

@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { Monitor, Moon, Sun } from "lucide-react";
-import { Toaster } from "sonner";
+import { RevealGroup, RevealItem } from "@/app/components/motion/Reveal";
+import { Button } from "@/app/components/ui/button";
+import { Toaster } from "@/app/components/ui/sonner";
 import { routes } from "@/app/routes";
 import { useTranslation } from "@/app/i18n";
 import { useAuth } from "@/app/context/AuthContext";
@@ -45,53 +47,59 @@ export function Header() {
         data-mirroring={actualRole === ROLE_CODES.admin && role !== ROLE_CODES.admin ? role : undefined}
         className={cn(TOPBAR.bar, Z.header, "pt-[env(safe-area-inset-top)]")}
       >
-        <div className={TOPBAR.row}>
-          <MobileMenu />
+        <RevealGroup once="header">
+          <RevealItem className={TOPBAR.row}>
+            <MobileMenu />
 
-          <Link href="/" aria-label={t("shell.home_link")} className={TOPBAR.logoLink}>
-            <RitmaLogo className={TOPBAR.logo} />
-          </Link>
+            <Link href="/" aria-label={t("shell.home_link")} className={TOPBAR.logoLink}>
+              <RitmaLogo className={TOPBAR.logo} />
+            </Link>
 
-          {/* Ctrl K. The trigger looks like a search field from 768 px up. */}
-          <CommandPalette triggerClassName={TOPBAR.search} />
+            {/* Ctrl K. The trigger looks like a search field from 768 px up. */}
+            <CommandPalette triggerClassName={TOPBAR.search} />
 
-          <div className={TOPBAR.tools}>
-            <button
-              type="button"
-              aria-label={t("common.toggle_dark_mode")}
-              aria-pressed={isDark}
-              title={t("common.toggle_dark_mode")}
-              onClick={(event) => toggle(event.currentTarget)}
-              className={cn(TOPBAR.iconButton, "hidden lg:flex")}
-            >
-              {isDark ? <Sun className="size-4.5" aria-hidden="true" /> : <Moon className="size-4.5" aria-hidden="true" />}
-            </button>
-            <HelpButton className="hidden lg:flex" />
+            <div className={TOPBAR.tools}>
+              <Button
+                variant="outline"
+                size="icon"
+                aria-label={t("common.toggle_dark_mode")}
+                aria-pressed={isDark}
+                title={t("common.toggle_dark_mode")}
+                onClick={(event) => toggle(event.currentTarget)}
+                className="hidden lg:inline-flex"
+              >
+                {isDark ? <Sun className="size-4.5" aria-hidden="true" /> : <Moon className="size-4.5" aria-hidden="true" />}
+              </Button>
+              <HelpButton className="hidden lg:inline-flex" />
 
-            {/* Phones and tablets: Kasir sits before the bell (HP and tablet boards). */}
-            {canOpenKasir && (
-              <Link href="/kasir" className={cn(TOPBAR.kasirPill, "lg:hidden")}>
-                <Monitor className="size-4" aria-hidden="true" />
-                <span className="md:hidden">{t("shell.kasir_short")}</span>
-                <span className="hidden md:inline">{t("shell.open_kasir")}</span>
-              </Link>
-            )}
+              {/* Phones and tablets: Kasir sits before the bell (HP and tablet boards). */}
+              {canOpenKasir && (
+                <Button asChild variant="lime" className="px-3.5 text-body lg:hidden">
+                  <Link href="/kasir">
+                    <Monitor aria-hidden="true" />
+                    <span className="md:hidden">{t("shell.kasir_short")}</span>
+                    <span className="hidden md:inline">{t("shell.open_kasir")}</span>
+                  </Link>
+                </Button>
+              )}
 
-            <NotificationCenter />
+              <NotificationCenter />
 
-            {/* Desktop: "Buka kasir" is the last item (Topbar board). */}
-            {canOpenKasir && (
-              <Link href="/kasir" className={cn(TOPBAR.kasirPill, "hidden lg:flex")}>
-                <Monitor className="size-4.5" aria-hidden="true" />
-                {t("shell.open_kasir")}
-              </Link>
-            )}
-
-          </div>
-        </div>
+              {/* Desktop: "Buka kasir" is the last item (Topbar board). */}
+              {canOpenKasir && (
+                <Button asChild variant="lime" className="hidden pr-4.5 text-body lg:inline-flex">
+                  <Link href="/kasir">
+                    <Monitor className="size-4.5" aria-hidden="true" />
+                    {t("shell.open_kasir")}
+                  </Link>
+                </Button>
+              )}
+            </div>
+          </RevealItem>
+        </RevealGroup>
       </header>
 
-      <Toaster position="top-right" richColors />
+      <Toaster />
     </>
   );
 }

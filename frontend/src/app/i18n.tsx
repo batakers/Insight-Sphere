@@ -906,20 +906,6 @@ const translations: Record<string, Record<string, string>> = {
     "err.forbidden.back": "Kembali",
     "err.forbidden.home": "Beranda",
 
-    // ErrorBoundary
-    "eb.widget_failed": "Widget gagal dimuat",
-    "eb.section_failed": "{name} gagal dimuat",
-    "eb.unknown_error": "Kesalahan tidak diketahui",
-    "eb.retry": "Coba Lagi",
-    "eb.title": "Pusat Keamanan Aktif",
-    "eb.desc": "Sistem InsightSphere mendeteksi anomali pada visualisasi data. Jangan khawatir, operasional gudang Anda tetap aman. Kami menyarankan untuk memuat ulang halaman.",
-    "eb.refresh": "Refresh Smart Hub",
-    "eb.home": "Kembali ke Dashboard",
-    "eb.hide_log": "Sembunyikan Log",
-    "eb.show_log": "Lihat Detail Teknis",
-    "eb.diagnostic": "Error Diagnostic:",
-    "eb.stack": "Component Stack:",
-    "eb.status": "Engine Status: Protected Mode",
 
     // POS / Kasir Page
     "pos.nav_pos": "Transaksi",
@@ -3447,20 +3433,6 @@ const translations: Record<string, Record<string, string>> = {
     "err.forbidden.back": "Go Back",
     "err.forbidden.home": "Home",
 
-    // ErrorBoundary
-    "eb.widget_failed": "Widget failed to load",
-    "eb.section_failed": "{name} failed to load",
-    "eb.unknown_error": "Unknown error",
-    "eb.retry": "Retry",
-    "eb.title": "Security Center Active",
-    "eb.desc": "InsightSphere detected an anomaly in data visualization. Don't worry, your warehouse operations are safe. We recommend reloading the page.",
-    "eb.refresh": "Refresh Smart Hub",
-    "eb.home": "Back to Dashboard",
-    "eb.hide_log": "Hide Log",
-    "eb.show_log": "View Technical Details",
-    "eb.diagnostic": "Error Diagnostic:",
-    "eb.stack": "Component Stack:",
-    "eb.status": "Engine Status: Protected Mode",
 
     // POS / Kasir Page
     "pos.nav_pos": "Transactions",

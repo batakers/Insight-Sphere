@@ -61,11 +61,13 @@ export function ActivePill({ selector, activeKey, className }: ActivePillProps) 
     };
 
     place(true);
-    let first = true;
+    let size = `${box.clientWidth}x${box.clientHeight}`;
     const observer = new ResizeObserver(() => {
-      // The observer also reports once when it starts; that must not cut off the slide.
-      if (!first) place(false);
-      first = false;
+      // The observer also reports once when it starts. Without a new size, that must not cut off the slide.
+      const now = `${box.clientWidth}x${box.clientHeight}`;
+      if (now === size) return;
+      size = now;
+      place(false);
     });
     observer.observe(box);
     return () => observer.disconnect();

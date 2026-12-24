@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import Link from "next/link";
 import { House, RefreshCcw, ShieldAlert } from "lucide-react";
+import { Button } from "@/app/components/ui/button";
 import { useTranslation } from "@/app/i18n";
 import { STATUS_PAGE } from "@/app/lib/status-page-ui";
 
@@ -32,14 +33,16 @@ export default function ErrorPage({ error, reset }: ErrorPageProps) {
           </p>
         )}
         <div className={STATUS_PAGE.actions}>
-          <Link href="/" className={STATUS_PAGE.secondary}>
-            <House aria-hidden="true" />
-            {t("err.error.home")}
-          </Link>
-          <button type="button" onClick={reset} className={STATUS_PAGE.primary}>
+          <Button asChild variant="outline" size="lg">
+            <Link href="/">
+              <House aria-hidden="true" />
+              {t("err.error.home")}
+            </Link>
+          </Button>
+          <Button size="lg" onClick={reset}>
             <RefreshCcw aria-hidden="true" />
             {t("err.error.retry")}
-          </button>
+          </Button>
         </div>
       </div>
     </div>

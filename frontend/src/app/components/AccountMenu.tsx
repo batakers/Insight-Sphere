@@ -1,17 +1,22 @@
 "use client";
 
 import Link from "next/link";
-import { DropdownMenu } from "radix-ui";
-import { Check, Ellipsis, LogOut, PanelLeftClose, PanelLeftOpen, User } from "lucide-react";
+import { Ellipsis, LogOut, PanelLeftClose, PanelLeftOpen, User } from "lucide-react";
+import { Button } from "@/app/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/app/components/ui/dropdown-menu";
 import { useTranslation } from "@/app/i18n";
 import { useAuth } from "@/app/context/AuthContext";
 import { ROLE_CODES, ROLE_SETS, isRoleCode } from "@/app/domain/constants";
 import { NAV_PROFILE } from "@/app/lib/nav-menu";
-import { SHELL_MENU } from "@/app/lib/nav";
-import { Z } from "@/app/lib/elevation";
-import { M } from "@/app/lib/motion";
-import { SIZE } from "@/app/lib/spacing";
-import { cn } from "@/app/lib/utils";
 
 interface AccountMenuProps {
   /** Sidebar only: whether it is collapsed, and how to toggle it. */
@@ -45,96 +50,80 @@ export function AccountMenu({
   const viewAsOptions = [ROLE_CODES.admin, ...ROLE_SETS.mirrorTargets];
 
   return (
-    <DropdownMenu.Root>
-      <DropdownMenu.Trigger asChild>
-        <button
-          type="button"
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon"
           aria-label={t("shell.account.menu")}
           title={t("shell.account.menu")}
-          className={SHELL_MENU.trigger}
+          className="hover:bg-bg-muted"
         >
-          <Ellipsis className={SIZE.iconMd} aria-hidden="true" />
-        </button>
-      </DropdownMenu.Trigger>
+          <Ellipsis className="size-4.5" aria-hidden="true" />
+        </Button>
+      </DropdownMenuTrigger>
 
-      <DropdownMenu.Portal>
-        <DropdownMenu.Content
-          side={side}
-          align={align}
-          sideOffset={8}
-          collisionPadding={12}
-          className={cn(Z.popover, SHELL_MENU.content, M.dropdownEnter)}
+      <DropdownMenuContent side={side} align={align}>
+        <DropdownMenuItem asChild onSelect={onNavigate}>
+          <Link href={NAV_PROFILE.path}>
+            <User aria-hidden="true" />
+            {t(NAV_PROFILE.labelKey)}
+          </Link>
+        </DropdownMenuItem>
+
+        <DropdownMenuSeparator />
+        <DropdownMenuLabel>{t("common.language")}</DropdownMenuLabel>
+        <DropdownMenuRadioGroup
+          value={lang}
+          onValueChange={(value) => setLang(value === "EN" ? "EN" : "ID")}
         >
-          <DropdownMenu.Item asChild className={SHELL_MENU.item} onSelect={onNavigate}>
-            <Link href={NAV_PROFILE.path}>
-              <User className={SIZE.iconMd} aria-hidden="true" />
-              {t(NAV_PROFILE.labelKey)}
-            </Link>
-          </DropdownMenu.Item>
+          <DropdownMenuRadioItem value="ID">
+            {t("common.indonesian")}
+          </DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="EN">
+            {t("common.english")}
+          </DropdownMenuRadioItem>
+        </DropdownMenuRadioGroup>
 
-          <DropdownMenu.Separator className={SHELL_MENU.separator} />
-          <DropdownMenu.Label className={SHELL_MENU.label}>{t("common.language")}</DropdownMenu.Label>
-          <DropdownMenu.RadioGroup
-            value={lang}
-            onValueChange={(value) => setLang(value === "EN" ? "EN" : "ID")}
-          >
-            <DropdownMenu.RadioItem value="ID" className={SHELL_MENU.item}>
-              {t("common.indonesian")}
-              <DropdownMenu.ItemIndicator className={SHELL_MENU.indicator}>
-                <Check className={SIZE.iconSm} aria-hidden="true" />
-              </DropdownMenu.ItemIndicator>
-            </DropdownMenu.RadioItem>
-            <DropdownMenu.RadioItem value="EN" className={SHELL_MENU.item}>
-              {t("common.english")}
-              <DropdownMenu.ItemIndicator className={SHELL_MENU.indicator}>
-                <Check className={SIZE.iconSm} aria-hidden="true" />
-              </DropdownMenu.ItemIndicator>
-            </DropdownMenu.RadioItem>
-          </DropdownMenu.RadioGroup>
+        {canMirror && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuLabel>{t("shell.account.mirror")}</DropdownMenuLabel>
+            <DropdownMenuRadioGroup
+              value={role}
+              onValueChange={(value) => {
+                if (isRoleCode(value)) switchView(value);
+              }}
+            >
+              {viewAsOptions.map((option) => (
+                <DropdownMenuRadioItem key={option} value={option}>
+                  {option === ROLE_CODES.admin ? t("shell.account.mirror_self") : t(`um.role.${option}`)}
+                </DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
+          </>
+        )}
 
-          {canMirror && (
-            <>
-              <DropdownMenu.Separator className={SHELL_MENU.separator} />
-              <DropdownMenu.Label className={SHELL_MENU.label}>{t("shell.account.mirror")}</DropdownMenu.Label>
-              <DropdownMenu.RadioGroup
-                value={role}
-                onValueChange={(value) => {
-                  if (isRoleCode(value)) switchView(value);
-                }}
-              >
-                {viewAsOptions.map((option) => (
-                  <DropdownMenu.RadioItem key={option} value={option} className={SHELL_MENU.item}>
-                    {option === ROLE_CODES.admin ? t("shell.account.mirror_self") : t(`um.role.${option}`)}
-                    <DropdownMenu.ItemIndicator className={SHELL_MENU.indicator}>
-                      <Check className={SIZE.iconSm} aria-hidden="true" />
-                    </DropdownMenu.ItemIndicator>
-                  </DropdownMenu.RadioItem>
-                ))}
-              </DropdownMenu.RadioGroup>
-            </>
-          )}
+        {onToggleCollapsed && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={onToggleCollapsed}>
+              {collapsed ? (
+                <PanelLeftOpen aria-hidden="true" />
+              ) : (
+                <PanelLeftClose aria-hidden="true" />
+              )}
+              {collapsed ? t("shell.account.expand") : t("shell.account.collapse")}
+            </DropdownMenuItem>
+          </>
+        )}
 
-          {onToggleCollapsed && (
-            <>
-              <DropdownMenu.Separator className={SHELL_MENU.separator} />
-              <DropdownMenu.Item className={SHELL_MENU.item} onSelect={onToggleCollapsed}>
-                {collapsed ? (
-                  <PanelLeftOpen className={SIZE.iconMd} aria-hidden="true" />
-                ) : (
-                  <PanelLeftClose className={SIZE.iconMd} aria-hidden="true" />
-                )}
-                {collapsed ? t("shell.account.expand") : t("shell.account.collapse")}
-              </DropdownMenu.Item>
-            </>
-          )}
-
-          <DropdownMenu.Separator className={SHELL_MENU.separator} />
-          <DropdownMenu.Item className={SHELL_MENU.item} onSelect={() => void logout()}>
-            <LogOut className={SIZE.iconMd} aria-hidden="true" />
-            {t("shell.account.logout")}
-          </DropdownMenu.Item>
-        </DropdownMenu.Content>
-      </DropdownMenu.Portal>
-    </DropdownMenu.Root>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={() => void logout()}>
+          <LogOut aria-hidden="true" />
+          {t("shell.account.logout")}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
