@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { Check, ChevronDown, Loader2, Minus, Plus, Printer, X } from "lucide-react";
-import { Dialog } from "radix-ui";
+import { Check, Loader2, Minus, Plus, Printer } from "lucide-react";
+import { Button } from "@/app/components/ui/button";
+import { Checkbox } from "@/app/components/ui/checkbox";
+import { SelectField, TextField } from "@/app/components/ui/field";
+import { Input } from "@/app/components/ui/input";
 import { ApproverFields } from "@/app/components/pos/ApproverFields";
 import { useTranslation } from "@/app/i18n";
 import { formatClock, formatFactsDate } from "@/app/lib/beranda-view";
-import { Z } from "@/app/lib/elevation";
 import { formatNumber, formatRupiah } from "@/app/lib/format";
 import { KASIR } from "@/app/lib/kasir-ui";
 import {
@@ -28,10 +30,11 @@ import {
 import { RIWAYAT } from "@/app/lib/riwayat-ui";
 import { buildTransactionRows } from "@/app/lib/riwayat-view";
 import { isValidPin } from "@/app/lib/sign-in";
-import { SIZE } from "@/app/lib/spacing";
 import { cn } from "@/app/lib/utils";
 import type { RefundRequest, RefundResponse, TransactionDetail } from "@/app/types/pos";
+import { ErrorNote } from "../Notes";
 import { branchLabel, cashierLabel } from "../shift-kas/shift-text";
+import { TaskBody, TaskDialog, TaskFoot } from "../TaskDialog";
 
 interface RefundDialogProps {
   /** Penjualan dari panel; null berarti nomor struknya diketik dulu. */
@@ -59,57 +62,27 @@ export function RefundDialog({ sale: given, needsApproval, onFind, onSubmit, onP
   const { t } = useTranslation();
   const [sale, setSale] = useState(given);
   const [done, setDone] = useState<RefundResponse | null>(null);
-  // Tidak ada Dialog.Trigger (dialog dipasang hanya selama terbuka), jadi tombol pembukanya diingat di sini.
-  const [opener] = useState<HTMLElement | null>(() =>
-    typeof document !== "undefined" && document.activeElement instanceof HTMLElement ? document.activeElement : null,
-  );
-  const contentRef = useRef<HTMLDivElement>(null);
 
   return (
-    <Dialog.Root open onOpenChange={(open) => { if (!open) onClose(); }}>
-      <Dialog.Portal>
-        <Dialog.Overlay className={cn(Z.overlay, KASIR.discount.overlay)} />
-        <Dialog.Content
-          ref={contentRef}
-          aria-describedby={undefined}
-          onOpenAutoFocus={(event) => {
-            event.preventDefault();
-            // Kolom nomor langsung bisa diisi atau di-scan; tanpa kolom itu, fokus ke dialognya.
-            (contentRef.current?.querySelector<HTMLElement>("[data-autofocus]") ?? contentRef.current)?.focus();
-          }}
-          onCloseAutoFocus={(event) => {
-            event.preventDefault();
-            if (opener?.isConnected) opener.focus();
-          }}
-          className={cn(Z.modal, KASIR.discount.dialog)}
-        >
-          <div className={KASIR.discount.head}>
-            <div className="min-w-0">
-              <Dialog.Title className={KASIR.discount.title}>{t(done ? "refund.done.title" : "refund.title")}</Dialog.Title>
-              {sale ? <SaleFacts sale={sale} /> : null}
-            </div>
-            <Dialog.Close asChild>
-              <button type="button" aria-label={t("refund.close")} className={KASIR.discount.close}>
-                <X className={SIZE.iconMd} aria-hidden="true" />
-              </button>
-            </Dialog.Close>
-          </div>
-
-          {sale && done ? (
-            <RefundDone done={done} onPrint={() => onPrint(sale, done)} onClose={onClose} />
-          ) : sale ? (
-            <RefundForm
-              sale={sale}
-              needsApproval={needsApproval}
-              onSubmit={async (request) => setDone(await onSubmit(sale, request))}
-              onClose={onClose}
-            />
-          ) : (
-            <FindSale onFind={async (number) => setSale(await onFind(number))} onClose={onClose} />
-          )}
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+    <TaskDialog
+      title={t(done ? "refund.done.title" : "refund.title")}
+      meta={sale ? <SaleFacts sale={sale} /> : null}
+      closeLabel={t("refund.close")}
+      onClose={onClose}
+    >
+      {sale && done ? (
+        <RefundDone done={done} onPrint={() => onPrint(sale, done)} onClose={onClose} />
+      ) : sale ? (
+        <RefundForm
+          sale={sale}
+          needsApproval={needsApproval}
+          onSubmit={async (request) => setDone(await onSubmit(sale, request))}
+          onClose={onClose}
+        />
+      ) : (
+        <FindSale onFind={async (number) => setSale(await onFind(number))} onClose={onClose} />
+      )}
+    </TaskDialog>
   );
 }
 
@@ -118,20 +91,20 @@ function SaleFacts({ sale }: { sale: TransactionDetail }) {
   const { t, lang } = useTranslation();
   const [row] = buildTransactionRows([sale]);
   return (
-    <p className={KASIR.discount.meta}>
+    <>
       <span className={RIWAYAT.code}>{row.code}</span>
       {` · ${formatFactsDate(`${row.day}T12:00:00+07:00`, lang)} ${formatClock(row.minutes, lang)}`}
       {` · ${branchLabel(t, { storeNbr: row.storeNbr, name: row.branch })} · ${cashierLabel(t, row)}`}
-    </p>
+    </>
   );
 }
 
-function ErrorNote({ id, kind }: { id: string; kind: RefundError }) {
+function RefundProblem({ id, kind }: { id: string; kind: RefundError }) {
   const { t } = useTranslation();
   return (
-    <p id={id} role="alert" className={cn(KASIR.order.error, KASIR.discount.error)}>
+    <ErrorNote id={id} className="mt-3 shrink-0">
       {t(`refund.error.${kind}`)}
-    </p>
+    </ErrorNote>
   );
 }
 
@@ -161,47 +134,39 @@ function FindSale({ onFind, onClose }: { onFind: (number: string) => Promise<voi
 
   return (
     <>
-      <div className={KASIR.discount.body}>
-        <div>
-          <label htmlFor={`${ids}-number`} className={RIWAYAT.label}>
-            {t("refund.number.label")}
-          </label>
-          <input
-            data-autofocus
-            id={`${ids}-number`}
-            type="text"
-            value={raw}
-            onChange={(event) => {
-              setRaw(event.target.value);
-              setError(null);
-            }}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") void find();
-            }}
-            autoComplete="off"
-            autoCapitalize="characters"
-            autoCorrect="off"
-            spellCheck={false}
-            enterKeyHint="search"
-            maxLength={40}
-            aria-describedby={error ? `${ids}-error` : `${ids}-help`}
-            className={cn(RIWAYAT.input, RIWAYAT.code, "uppercase")}
-          />
-          <p id={`${ids}-help`} className={RIWAYAT.fieldHelp}>
-            {t("refund.number.help")}
-          </p>
-        </div>
-      </div>
-      {error ? <ErrorNote id={`${ids}-error`} kind={error} /> : null}
-      <div className={KASIR.discount.foot}>
-        <button type="button" onClick={onClose} className={KASIR.success.next}>
+      <TaskBody>
+        <TextField
+          data-autofocus="always"
+          id={`${ids}-number`}
+          label={t("refund.number.label")}
+          help={t("refund.number.help")}
+          value={raw}
+          onChange={(value) => {
+            setRaw(value);
+            setError(null);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") void find();
+          }}
+          autoCapitalize="characters"
+          autoCorrect="off"
+          spellCheck={false}
+          enterKeyHint="search"
+          maxLength={40}
+          aria-describedby={error ? `${ids}-error` : `${ids}-number-note`}
+          className={cn(RIWAYAT.code, "uppercase")}
+        />
+      </TaskBody>
+      {error ? <RefundProblem id={`${ids}-error`} kind={error} /> : null}
+      <TaskFoot>
+        <Button variant="outline" size="xl" onClick={onClose}>
           {t("refund.cancel")}
-        </button>
-        <button type="button" onClick={() => void find()} disabled={!number || searching} className={KASIR.discount.submit}>
-          {searching ? <Loader2 className={cn(SIZE.iconMd, "animate-spin")} aria-hidden="true" /> : null}
+        </Button>
+        <Button size="xl" onClick={() => void find()} disabled={!number || searching}>
+          {searching ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
           {t(searching ? "refund.number.searching" : "refund.number.find")}
-        </button>
-      </div>
+        </Button>
+      </TaskFoot>
     </>
   );
 }
@@ -270,19 +235,19 @@ function RefundForm({ sale, needsApproval, onSubmit, onClose }: RefundFormProps)
   if (sale.refund_state !== "open") {
     return (
       <>
-        <ErrorNote id={errorId} kind={sale.refund_state} />
-        <div className={cn(KASIR.discount.foot, "grid-cols-1")}>
-          <button type="button" onClick={onClose} className={KASIR.success.next}>
+        <RefundProblem id={errorId} kind={sale.refund_state} />
+        <TaskFoot className="grid-cols-1">
+          <Button variant="outline" size="xl" onClick={onClose}>
             {t("refund.done.close")}
-          </button>
-        </div>
+          </Button>
+        </TaskFoot>
       </>
     );
   }
 
   return (
     <>
-      <div className={KASIR.discount.body}>
+      <TaskBody>
         <ul aria-label={t("refund.items")} className={KASIR.discount.items}>
           {lines.map((line) => {
             const quantity = draft.quantities[line.id] ?? 0;
@@ -300,16 +265,16 @@ function RefundForm({ sale, needsApproval, onSubmit, onClose }: RefundFormProps)
                     </p>
                   </div>
                   <span className={KASIR.order.lineStepper}>
-                    <button
-                      type="button"
+                    <Button
+                      variant="outline"
+                      size="icon"
                       onClick={() => setQuantity(line, quantity - 1)}
                       disabled={quantity === 0}
                       aria-label={t("refund.less", { name: line.name })}
-                      className={KASIR.card.stepMinus}
                     >
-                      <Minus className={SIZE.iconSm} aria-hidden="true" />
-                    </button>
-                    <input
+                      <Minus aria-hidden="true" />
+                    </Button>
+                    <Input
                       type="text"
                       inputMode="numeric"
                       autoComplete="off"
@@ -317,26 +282,25 @@ function RefundForm({ sale, needsApproval, onSubmit, onClose }: RefundFormProps)
                       onFocus={(event) => event.target.select()}
                       onChange={(event) => setQuantity(line, Number(event.target.value.replace(/\D/g, "")))}
                       aria-label={t("refund.quantity", { name: line.name })}
-                      className={RIWAYAT.quantityInput}
+                      className="w-13 px-1 text-center font-medium tabular-nums"
                     />
-                    <button
-                      type="button"
+                    <Button
+                      size="icon"
                       onClick={() => setQuantity(line, quantity + 1)}
                       disabled={quantity === line.left}
                       aria-label={t("refund.more", { name: line.name })}
-                      className={quantity === line.left ? KASIR.card.addDisabled : KASIR.card.add}
                     >
-                      <Plus className={SIZE.iconSm} strokeWidth={2.25} aria-hidden="true" />
-                    </button>
+                      <Plus strokeWidth={2.25} aria-hidden="true" />
+                    </Button>
                   </span>
                 </div>
                 {quantity > 0 && !line.isService ? (
                   <label className={RIWAYAT.checkRow}>
-                    <input
-                      type="checkbox"
+                    <Checkbox
                       checked={isDamaged(draft, line.id)}
-                      onChange={(event) => change({ damaged: { ...draft.damaged, [line.id]: event.target.checked } })}
-                      className={RIWAYAT.checkbox}
+                      onCheckedChange={(checked) =>
+                        change({ damaged: { ...draft.damaged, [line.id]: checked === true } })
+                      }
                     />
                     {t("refund.damaged")}
                   </label>
@@ -346,45 +310,28 @@ function RefundForm({ sale, needsApproval, onSubmit, onClose }: RefundFormProps)
           })}
         </ul>
 
-        <div>
-          <label htmlFor={`${ids}-reason`} className={RIWAYAT.label}>
-            {t("refund.reason")}
-          </label>
-          <div className={RIWAYAT.selectField}>
-            <select
-              id={`${ids}-reason`}
-              value={draft.reason ?? ""}
-              onChange={(event) =>
-                change({ reason: REFUND_REASONS.find((reason) => reason === event.target.value) ?? null })
-              }
-              className={RIWAYAT.selectInput}
-            >
-              <option value="" disabled>
-                {t("refund.reason.choose")}
-              </option>
-              {REFUND_REASONS.map((reason) => (
-                <option key={reason} value={reason}>
-                  {t(`refund.reason.${reason}`)}
-                </option>
-              ))}
-            </select>
-            <ChevronDown className={RIWAYAT.selectInputIcon} aria-hidden="true" />
-          </div>
-        </div>
-        <div>
-          <label htmlFor={`${ids}-note`} className={RIWAYAT.label}>
-            {t(draft.reason === "other" ? "refund.note_required" : "refund.note")}
-          </label>
-          <input
-            id={`${ids}-note`}
-            type="text"
-            value={draft.note}
-            maxLength={MAX_REFUND_NOTE}
-            onChange={(event) => change({ note: event.target.value })}
-            autoComplete="off"
-            className={RIWAYAT.input}
-          />
-        </div>
+        <SelectField
+          id={`${ids}-reason`}
+          label={t("refund.reason")}
+          value={draft.reason ?? ""}
+          onChange={(value) => change({ reason: REFUND_REASONS.find((reason) => reason === value) ?? null })}
+        >
+          <option value="" disabled>
+            {t("refund.reason.choose")}
+          </option>
+          {REFUND_REASONS.map((reason) => (
+            <option key={reason} value={reason}>
+              {t(`refund.reason.${reason}`)}
+            </option>
+          ))}
+        </SelectField>
+        <TextField
+          id={`${ids}-note`}
+          label={t(draft.reason === "other" ? "refund.note_required" : "refund.note")}
+          value={draft.note}
+          maxLength={MAX_REFUND_NOTE}
+          onChange={(note) => change({ note })}
+        />
 
         <div className={KASIR.success.box} aria-live="polite">
           <div className={KASIR.success.headline}>
@@ -410,19 +357,19 @@ function RefundForm({ sale, needsApproval, onSubmit, onClose }: RefundFormProps)
             pinRef={pinRef}
           />
         ) : null}
-      </div>
+      </TaskBody>
 
       {/* Di luar bagian yang menggulir, supaya pesannya selalu terlihat di atas tombol. */}
-      {error ? <ErrorNote id={errorId} kind={error.kind} /> : null}
-      <div className={KASIR.discount.foot}>
-        <button type="button" onClick={onClose} className={KASIR.success.next}>
+      {error ? <RefundProblem id={errorId} kind={error.kind} /> : null}
+      <TaskFoot>
+        <Button variant="outline" size="xl" onClick={onClose}>
           {t("refund.cancel")}
-        </button>
-        <button type="button" onClick={() => void submit()} disabled={!ready || submitting} className={KASIR.discount.submit}>
-          {submitting ? <Loader2 className={cn(SIZE.iconMd, "animate-spin")} aria-hidden="true" /> : null}
+        </Button>
+        <Button size="xl" onClick={() => void submit()} disabled={!ready || submitting}>
+          {submitting ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
           {t(submitting ? "refund.saving" : needsApproval ? "refund.approve" : "refund.submit")}
-        </button>
-      </div>
+        </Button>
+      </TaskFoot>
     </>
   );
 }
@@ -450,19 +397,17 @@ function RefundDone({ done, onPrint, onClose }: { done: RefundResponse; onPrint:
         </div>
       </div>
       {printBlocked ? (
-        <p role="alert" className={cn(KASIR.order.error, KASIR.discount.error)}>
-          {t("riwayat.panel.print_blocked")}
-        </p>
+        <ErrorNote className="mt-3 shrink-0">{t("riwayat.panel.print_blocked")}</ErrorNote>
       ) : null}
-      <div className={KASIR.discount.foot}>
-        <button type="button" onClick={() => setPrintBlocked(!onPrint())} className={KASIR.success.next}>
-          <Printer className={SIZE.iconMd} aria-hidden="true" />
+      <TaskFoot>
+        <Button variant="outline" size="xl" onClick={() => setPrintBlocked(!onPrint())}>
+          <Printer aria-hidden="true" />
           {t("refund.done.print")}
-        </button>
-        <button type="button" onClick={onClose} className={KASIR.discount.submit}>
+        </Button>
+        <Button size="xl" onClick={onClose}>
           {t("refund.done.close")}
-        </button>
-      </div>
+        </Button>
+      </TaskFoot>
     </>
   );
 }

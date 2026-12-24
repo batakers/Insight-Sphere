@@ -1,5 +1,7 @@
 "use client";
 
+import { RevealRow } from "@/app/components/motion/Reveal";
+import { Badge } from "@/app/components/ui/badge";
 import { useTranslation } from "@/app/i18n";
 import { formatRupiah } from "@/app/lib/format";
 import { SHIFT_KAS } from "@/app/lib/shift-kas-ui";
@@ -22,7 +24,7 @@ export function ShiftList({ rows, day, selectedId, onSelect }: ShiftRowsProps) {
         const { time, dayNote } = shiftTimes(t, lang, row, day);
         const difference = differenceLabel(t, row.difference);
         return (
-          <li key={row.id} className="last:[&>button]:border-b-0">
+          <RevealRow key={row.id} className="last:[&>button]:border-b-0">
             <button
               type="button"
               onClick={() => onSelect(row.id)}
@@ -44,15 +46,15 @@ export function ShiftList({ rows, day, selectedId, onSelect }: ShiftRowsProps) {
               <span className={SHIFT_KAS.listEnd}>
                 {row.counted != null ? <span className="whitespace-nowrap">{formatRupiah(row.counted)}</span> : null}
                 {difference ? (
-                  <span className={SHIFT_KAS.differenceTag}>{difference}</span>
+                  <Badge variant="danger" className="font-normal">
+                    {difference}
+                  </Badge>
                 ) : (
-                  <span className={cn(SHIFT_KAS.statusTag, row.open ? SHIFT_KAS.statusActive : SHIFT_KAS.statusInactive)}>
-                    {statusLabel(t, row)}
-                  </span>
+                  <Badge variant={row.open ? "muted" : "outline"}>{statusLabel(t, row)}</Badge>
                 )}
               </span>
             </button>
-          </li>
+          </RevealRow>
         );
       })}
     </ul>

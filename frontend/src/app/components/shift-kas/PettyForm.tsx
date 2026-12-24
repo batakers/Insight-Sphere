@@ -1,12 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Dialog } from "radix-ui";
-import { Check, ChevronDown, X } from "lucide-react";
+import { useState, type FormEvent } from "react";
+import { Button } from "@/app/components/ui/button";
+import { SelectField, TextField } from "@/app/components/ui/field";
+import { Label } from "@/app/components/ui/label";
+import { ToggleGroup, ToggleGroupItem } from "@/app/components/ui/toggle-group";
+import { SHIFT_KAS } from "@/app/lib/shift-kas-ui";
 import type { ShiftActions } from "@/app/hooks/useShift";
 import { useTranslation } from "@/app/i18n";
 import { formatNumber } from "@/app/lib/format";
-import { GERAK } from "@/app/lib/pergerakan-ui";
 import {
   emptyPettyForm,
   nextRupiah,
@@ -19,8 +21,9 @@ import {
   type ShiftFailure,
 } from "@/app/lib/shift-cash";
 import type { ShiftRow } from "@/app/lib/shift-kas-view";
-import { SIZE } from "@/app/lib/spacing";
 import { cn } from "@/app/lib/utils";
+import { ErrorNote, SavedNote } from "../Notes";
+import { PanelHead, PanelMeta, type PanelFrame } from "../PanelHead";
 import { branchLabel, cashierLabel } from "./shift-text";
 
 export interface PettyFormProps {
@@ -30,11 +33,8 @@ export interface PettyFormProps {
   onClose: () => void;
 }
 
-interface PettyFormInternalProps extends PettyFormProps {
+interface PettyFormInternalProps extends PettyFormProps, PanelFrame {
   draft: PettyDraft;
-  /** Inside the sheet the heading is the dialog title. */
-  inDialog: boolean;
-  titleId: string;
 }
 
 /**
@@ -57,12 +57,6 @@ export type PettyDraft = ReturnType<typeof usePettyDraft>;
 export function PettyForm({ shifts, record, onClose, draft, inDialog, titleId }: PettyFormInternalProps) {
   const { t } = useTranslation();
   const { form, setForm, clientId, setClientId, showErrors, setShowErrors, busy, setBusy, message, setMessage } = draft;
-  const headingRef = useRef<HTMLHeadingElement>(null);
-
-  // The sheet moves the focus itself; the docked panel starts at its title.
-  useEffect(() => {
-    if (!inDialog) headingRef.current?.focus();
-  }, [inDialog]);
 
   // The chosen shift can be closed while someone types: then it has to be chosen again.
   const shift = shifts.find((row) => row.id === form.sessionId) ?? null;
@@ -96,152 +90,81 @@ export function PettyForm({ shifts, record, onClose, draft, inDialog, titleId }:
     setForm((old) => ({ ...emptyPettyForm(old.sessionId), type: old.type }));
   };
 
-  const heading = (
-    <h2
-      ref={headingRef}
-      tabIndex={-1}
-      {...(inDialog ? {} : { id: titleId })}
-      className={cn(GERAK.panelTitle, "outline-none")}
-    >
-      {t("shiftkas.petty.add")}
-    </h2>
-  );
-
   return (
     <>
-      <div className={GERAK.panelHead}>
-        <div className="min-w-0">
-          {inDialog ? <Dialog.Title asChild>{heading}</Dialog.Title> : heading}
-          <p className={GERAK.panelMeta}>{t("shiftkas.petty.form.help")}</p>
-        </div>
-        <button type="button" onClick={onClose} aria-label={t("shiftkas.petty.form.close")} className={GERAK.close}>
-          <X className={SIZE.iconMd} aria-hidden="true" />
-        </button>
-      </div>
+      <PanelHead title={t("shiftkas.petty.add")} onClose={onClose} takesFocus inDialog={inDialog} titleId={titleId}>
+        <PanelMeta>{t("shiftkas.petty.form.help")}</PanelMeta>
+      </PanelHead>
 
       {message === "saved" ? (
-        <p role="status" className={cn(GERAK.saved, "m-0")}>
-          <span aria-hidden="true" className={GERAK.savedIcon}>
-            <Check className={SIZE.iconSm} />
-          </span>
-          {t("shiftkas.petty.form.saved")}
-        </p>
+        <SavedNote>{t("shiftkas.petty.form.saved")}</SavedNote>
       ) : message ? (
-        <p role="alert" className={cn(GERAK.formError, "m-0")}>
-          {t(`shift.error.${message}`)}
-        </p>
+        <ErrorNote>{t(`shift.error.${message}`)}</ErrorNote>
       ) : null}
 
-      <form noValidate onSubmit={handleSubmit} className={GERAK.form} aria-labelledby={titleId}>
-        <fieldset className="m-0 min-w-0 border-0 p-0">
-          <legend className={cn(GERAK.label, "p-0")}>{t("shiftkas.petty.form.type")}</legend>
-          <div className={GERAK.kinds}>
+      <form noValidate onSubmit={handleSubmit} className={SHIFT_KAS.form} aria-labelledby={titleId}>
+        <div className="min-w-0">
+          <span className={SHIFT_KAS.label}>{t("shiftkas.petty.form.type")}</span>
+          <ToggleGroup
+            aria-label={t("shiftkas.petty.form.type")}
+            value={form.type}
+            onValueChange={(type) => edit({ type })}
+          >
             {PETTY_TYPES.map((type) => (
-              <label key={type} className={GERAK.kind}>
-                <input
-                  type="radio"
-                  name={fieldId("type")}
-                  value={type}
-                  checked={form.type === type}
-                  onChange={() => edit({ type })}
-                  className="sr-only"
-                />
+              <ToggleGroupItem key={type} value={type}>
                 {t(`shiftkas.petty.type.${type}`)}
-              </label>
+              </ToggleGroupItem>
             ))}
+          </ToggleGroup>
+        </div>
+
+        {shifts.length === 1 && shift ? (
+          <div>
+            <Label>{t("shiftkas.petty.form.shift")}</Label>
+            <p className={cn(SHIFT_KAS.readonly, "m-0")}>{shiftLabel(shift)}</p>
           </div>
-        </fieldset>
+        ) : (
+          <SelectField
+            id={fieldId("shift")}
+            label={t("shiftkas.petty.form.shift")}
+            error={errors.sessionId ? t("shiftkas.petty.form.shift_required") : null}
+            value={shift?.id ?? ""}
+            onChange={(sessionId) => edit({ sessionId: sessionId || null })}
+          >
+            <option value="">{t("shiftkas.petty.form.choose_shift")}</option>
+            {shifts.map((row) => (
+              <option key={row.id} value={row.id}>
+                {shiftLabel(row)}
+              </option>
+            ))}
+          </SelectField>
+        )}
 
-        <div>
-          <label htmlFor={fieldId("shift")} className={GERAK.label}>
-            {t("shiftkas.petty.form.shift")}
-          </label>
-          {shifts.length === 1 && shift ? (
-            <p id={fieldId("shift")} className={cn(GERAK.readonly, "m-0")}>
-              {shiftLabel(shift)}
-            </p>
-          ) : (
-            <div className={GERAK.selectField}>
-              <select
-                id={fieldId("shift")}
-                value={shift?.id ?? ""}
-                onChange={(event) => edit({ sessionId: event.target.value || null })}
-                aria-invalid={errors.sessionId ? true : undefined}
-                aria-describedby={errors.sessionId ? fieldId("shift-error") : undefined}
-                className={GERAK.selectInput}
-              >
-                <option value="">{t("shiftkas.petty.form.choose_shift")}</option>
-                {shifts.map((row) => (
-                  <option key={row.id} value={row.id}>
-                    {shiftLabel(row)}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown className={GERAK.selectInputIcon} aria-hidden="true" />
-            </div>
-          )}
-          {errors.sessionId ? (
-            <p id={fieldId("shift-error")} className={GERAK.fieldError}>
-              {t("shiftkas.petty.form.shift_required")}
-            </p>
-          ) : null}
-        </div>
+        <TextField
+          id={fieldId("amount")}
+          label={t("shiftkas.petty.form.amount")}
+          error={errors.amount ? t("shiftkas.petty.form.amount_required") : null}
+          inputMode="numeric"
+          value={amount == null ? "" : formatNumber(amount)}
+          onChange={(value) => edit({ amount: nextRupiah(form.amount, value) })}
+        />
+        <TextField
+          id={fieldId("description")}
+          label={t("shiftkas.petty.purpose")}
+          error={errors.description ? t("shiftkas.petty.form.description_required") : null}
+          help={t("shiftkas.petty.form.description_help")}
+          maxLength={SHIFT_LIMITS.maxDescription}
+          value={form.description}
+          onChange={(description) => edit({ description })}
+        />
 
-        <div>
-          <label htmlFor={fieldId("amount")} className={GERAK.label}>
-            {t("shiftkas.petty.form.amount")}
-          </label>
-          <input
-            id={fieldId("amount")}
-            type="text"
-            inputMode="numeric"
-            autoComplete="off"
-            value={amount == null ? "" : formatNumber(amount)}
-            onChange={(event) => edit({ amount: nextRupiah(form.amount, event.target.value) })}
-            aria-invalid={errors.amount ? true : undefined}
-            aria-describedby={errors.amount ? fieldId("amount-error") : undefined}
-            className={cn(GERAK.input, "tabular-nums")}
-          />
-          {errors.amount ? (
-            <p id={fieldId("amount-error")} className={GERAK.fieldError}>
-              {t("shiftkas.petty.form.amount_required")}
-            </p>
-          ) : null}
-        </div>
-
-        <div>
-          <label htmlFor={fieldId("description")} className={GERAK.label}>
-            {t("shiftkas.petty.purpose")}
-          </label>
-          <input
-            id={fieldId("description")}
-            type="text"
-            autoComplete="off"
-            maxLength={SHIFT_LIMITS.maxDescription}
-            value={form.description}
-            onChange={(event) => edit({ description: event.target.value })}
-            aria-invalid={errors.description ? true : undefined}
-            aria-describedby={fieldId(errors.description ? "description-error" : "description-help")}
-            className={GERAK.input}
-          />
-          {errors.description ? (
-            <p id={fieldId("description-error")} className={GERAK.fieldError}>
-              {t("shiftkas.petty.form.description_required")}
-            </p>
-          ) : (
-            <p id={fieldId("description-help")} className={GERAK.fieldHelp}>
-              {t("shiftkas.petty.form.description_help")}
-            </p>
-          )}
-        </div>
-
-        <div className={GERAK.formActions}>
-          <button type="button" disabled={busy} onClick={onClose} className={GERAK.actionButton}>
+        <div className={SHIFT_KAS.formActions}>
+          <Button variant="outline" size="lg" disabled={busy} onClick={onClose}>
             {t("shiftkas.petty.form.cancel")}
-          </button>
-          <button type="submit" disabled={busy} className={GERAK.primaryButton}>
+          </Button>
+          <Button type="submit" size="lg" disabled={busy}>
             {busy ? t("shiftkas.petty.form.saving") : t("shiftkas.petty.form.save")}
-          </button>
+          </Button>
         </div>
       </form>
     </>

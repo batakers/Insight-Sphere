@@ -25,13 +25,6 @@ export const GERAK = {
   listStock: "text-caption text-text-secondary",
 
   /* ---------- Form ---------- */
-  /** Choices of the kas kecil form. */
-  kinds: "flex flex-wrap gap-2",
-  kind:
-    "pressable inline-flex min-h-11 cursor-pointer items-center rounded-full border border-border-control bg-bg-panel " +
-    "px-4 text-body text-text-primary hover:bg-bg-muted has-[:focus-visible]:outline-2 " +
-    "has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus-ring " +
-    "has-[:checked]:border-transparent has-[:checked]:bg-action-ink has-[:checked]:font-medium has-[:checked]:text-on-ink",
   /** "Dari" and "Ke" of a transfer, side by side (board). */
   pair: "grid grid-cols-2 gap-2.5",
   picked:

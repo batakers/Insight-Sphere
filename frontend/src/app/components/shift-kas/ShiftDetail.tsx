@@ -1,17 +1,19 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import Link from "next/link";
-import { X } from "lucide-react";
-import { Dialog } from "radix-ui";
+import { Badge } from "@/app/components/ui/badge";
+import { Button } from "@/app/components/ui/button";
 import { useTranslation } from "@/app/i18n";
 import { formatClock } from "@/app/lib/beranda-view";
 import { formatNumber, formatRupiah } from "@/app/lib/format";
 import { moneyLines, type ShiftFailure } from "@/app/lib/shift-cash";
 import { SHIFT_KAS } from "@/app/lib/shift-kas-ui";
 import type { PettyRow, ShiftRow } from "@/app/lib/shift-kas-view";
-import { SIZE } from "@/app/lib/spacing";
 import { cn } from "@/app/lib/utils";
+import { ErrorNote } from "../Notes";
+import { PanelHead, PanelMeta, type PanelFrame } from "../PanelHead";
+import { Timeline, TimelineStep } from "../Timeline";
 import { branchLabel, cashierLabel, shortDate } from "./shift-text";
 
 export interface ShiftDetailData {
@@ -29,12 +31,6 @@ export interface ShiftDetailData {
   salesHref: string | null;
 }
 
-interface ShiftDetailProps extends ShiftDetailData {
-  /** Inside the sheet the heading is the dialog's title. */
-  inDialog: boolean;
-  titleId: string;
-}
-
 /** One shift: who and where, what happened in order, and how the drawer adds up. */
 export function ShiftDetail({
   row,
@@ -46,7 +42,7 @@ export function ShiftDetail({
   salesHref,
   inDialog,
   titleId,
-}: ShiftDetailProps) {
+}: ShiftDetailData & PanelFrame) {
   const { t, lang } = useTranslation();
   const at = (stepDay: string, minutes: number) => {
     const clock = formatClock(minutes, lang);
@@ -55,90 +51,86 @@ export function ShiftDetail({
   const signed = (amount: number) => formatRupiah(amount, { signed: amount > 0 });
   const difference = row.difference;
 
-  const heading = (
-    <h2 {...(inDialog ? {} : { id: titleId })} className={SHIFT_KAS.panelTitle}>
-      {cashierLabel(t, row)}
-    </h2>
-  );
-
   return (
     <>
-      <div className={SHIFT_KAS.panelHead}>
-        <div className={SHIFT_KAS.identity}>
+      <PanelHead
+        title={cashierLabel(t, row)}
+        avatar={
           <span aria-hidden="true" className={SHIFT_KAS.avatarLg}>
             {row.initial}
           </span>
-          <div className="min-w-0">
-            {inDialog ? <Dialog.Title asChild>{heading}</Dialog.Title> : heading}
-            <p className={SHIFT_KAS.panelMeta}>{branchLabel(t, { storeNbr: row.storeNbr, name: row.branch })}</p>
-          </div>
-        </div>
-        <button type="button" onClick={onClose} aria-label={t("shiftkas.panel.close")} className={SHIFT_KAS.close}>
-          <X className={SIZE.iconMd} aria-hidden="true" />
-        </button>
-      </div>
+        }
+        onClose={onClose}
+        inDialog={inDialog}
+        titleId={titleId}
+      >
+        <PanelMeta>{branchLabel(t, { storeNbr: row.storeNbr, name: row.branch })}</PanelMeta>
+      </PanelHead>
 
       <div className={SHIFT_KAS.chips}>
-        <span className={cn(SHIFT_KAS.chipBase, row.open ? SHIFT_KAS.chipGood : SHIFT_KAS.chipPlain)}>
+        <Badge variant={row.open ? "lime" : "muted"}>
           {row.open ? t("shiftkas.status.open") : t("shiftkas.status.closed")}
-        </span>
+        </Badge>
         {difference != null && difference !== 0 ? (
-          <span className={cn(SHIFT_KAS.chipBase, SHIFT_KAS.chipBad)}>
-            {difference < 0 ? t("shiftkas.panel.short") : t("shiftkas.panel.over")}
-          </span>
+          <Badge variant="danger">{difference < 0 ? t("shiftkas.panel.short") : t("shiftkas.panel.over")}</Badge>
         ) : null}
-        {difference === 0 ? (
-          <span className={cn(SHIFT_KAS.chipBase, SHIFT_KAS.chipGood)}>{t("shiftkas.panel.match")}</span>
-        ) : null}
+        {difference === 0 ? <Badge variant="lime">{t("shiftkas.panel.match")}</Badge> : null}
       </div>
 
-      <ol aria-label={t("shiftkas.panel.steps")} className={SHIFT_KAS.timeline}>
-        <Step
+      <Timeline aria-label={t("shiftkas.panel.steps")}>
+        <TimelineStep
           title={t("shiftkas.panel.opened")}
           time={at(row.startDay, row.startMinutes)}
-          detail={t("shiftkas.panel.opened_with", { amount: formatRupiah(row.opening) })}
+          details={[t("shiftkas.panel.opened_with", { amount: formatRupiah(row.opening) })]}
         />
         {petty?.map((entry) => (
-          <Step
+          <TimelineStep
             key={entry.id}
             title={t(entry.amount < 0 ? "shiftkas.panel.petty_out" : "shiftkas.panel.petty_in")}
             time={at(entry.day, entry.minutes)}
-            detail={`${entry.description} · ${signed(entry.amount)}`}
+            details={[`${entry.description} · ${signed(entry.amount)}`]}
           />
         ))}
         {row.open ? (
-          <Step
+          <TimelineStep
             last
-            current
+            state="now"
             title={row.countPending ? t("shiftkas.panel.counted_open") : t("shiftkas.panel.running")}
-            detail={
+            details={[
               row.countPending
                 ? t("shiftkas.panel.counted_help")
                 : row.expected == null
                   ? t("shiftkas.panel.running_help")
-                  : null
-            }
+                  : null,
+            ]}
           />
         ) : (
           <>
-            <Step
+            <TimelineStep
               title={t("shiftkas.panel.closed")}
               time={row.endDay != null && row.endMinutes != null ? at(row.endDay, row.endMinutes) : null}
-              detail={row.counted != null ? t("shiftkas.panel.closed_with", { amount: formatRupiah(row.counted) }) : null}
+              details={[
+                row.counted != null ? t("shiftkas.panel.closed_with", { amount: formatRupiah(row.counted) }) : null,
+              ]}
             />
             {row.check ? (
-              <Step
+              <TimelineStep
                 last
                 title={t("shiftkas.status.checked")}
                 time={at(row.check.day, row.check.minutes)}
-                detail={row.check.by ? t("shiftkas.panel.checked_by", { name: row.check.by }) : null}
+                details={[row.check.by ? t("shiftkas.panel.checked_by", { name: row.check.by }) : null]}
               />
             ) : (
-              <Step last current title={t("shiftkas.panel.waiting")} detail={t("shiftkas.panel.waiting_help")} />
+              <TimelineStep
+                last
+                state="now"
+                title={t("shiftkas.panel.waiting")}
+                details={[t("shiftkas.panel.waiting_help")]}
+              />
             )}
           </>
         )}
-      </ol>
+      </Timeline>
 
       <div className={SHIFT_KAS.sums}>
         <dl aria-label={t("shiftkas.panel.sums")} className={SHIFT_KAS.sumList}>
@@ -194,31 +186,6 @@ export function ShiftDetail({
   );
 }
 
-interface StepProps {
-  title: string;
-  time?: string | null;
-  detail: ReactNode;
-  last?: boolean;
-  /** Not finished yet: a lime dot. */
-  current?: boolean;
-}
-
-function Step({ title, time, detail, last = false, current = false }: StepProps) {
-  return (
-    <li className={SHIFT_KAS.step}>
-      {last ? null : <span aria-hidden="true" className={SHIFT_KAS.stepLine} />}
-      <span aria-hidden="true" className={current ? SHIFT_KAS.stepDotNow : SHIFT_KAS.stepDot} />
-      <div className="min-w-0 flex-1">
-        <div className={SHIFT_KAS.stepHead}>
-          <span>{title}</span>
-          {time ? <span className={SHIFT_KAS.stepTime}>{time}</span> : null}
-        </div>
-        {detail ? <span className={SHIFT_KAS.stepDetail}>{detail}</span> : null}
-      </div>
-    </li>
-  );
-}
-
 /** An open shift can be closed, a closed one checked; the sales open for both. */
 function ShiftActionsBar({
   onCheck,
@@ -240,26 +207,24 @@ function ShiftActionsBar({
   return (
     <>
       {error ? (
-        <p role="alert" className={cn(SHIFT_KAS.formError, "m-0")}>
-          {t(`shift.error.${error}`)}
-        </p>
+        <ErrorNote>{t(`shift.error.${error}`)}</ErrorNote>
       ) : null}
       {onCheck || onCloseShift || salesHref ? (
         <div className={SHIFT_KAS.formActions}>
           {onCheck ? (
-            <button type="button" onClick={() => void check()} disabled={busy} className={SHIFT_KAS.primaryButton}>
+            <Button size="lg" onClick={() => void check()} disabled={busy}>
               {busy ? t("shiftkas.panel.checking") : t("shiftkas.panel.check")}
-            </button>
+            </Button>
           ) : null}
           {onCloseShift ? (
-            <button type="button" onClick={onCloseShift} aria-haspopup="dialog" className={SHIFT_KAS.actionButton}>
+            <Button variant="outline" size="lg" onClick={onCloseShift} aria-haspopup="dialog">
               {t("shift.close.submit")}
-            </button>
+            </Button>
           ) : null}
           {salesHref ? (
-            <Link href={salesHref} className={SHIFT_KAS.actionButton}>
-              {t("shiftkas.panel.sales")}
-            </Link>
+            <Button asChild variant="outline" size="lg">
+              <Link href={salesHref}>{t("shiftkas.panel.sales")}</Link>
+            </Button>
           ) : null}
         </div>
       ) : null}

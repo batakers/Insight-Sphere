@@ -1,23 +1,14 @@
 /**
  * Antrian class tokens (Ritma board "Antrian", SPEC 4.8)
  * ======================================================
- * The frame, tabs, and panel of Layanan with the timeline of Shift & kas. Only
- * the columns and the cards are added here.
+ * The frame, tabs, and panel of Layanan. Only the columns and the cards are
+ * added here.
  */
 import { LAYANAN } from "./layanan-ui";
 import { RIWAYAT } from "./riwayat-ui";
-import { SHIFT_KAS } from "./shift-kas-ui";
 
 export const ANTRIAN = {
   ...LAYANAN,
-  timeline: SHIFT_KAS.timeline,
-  step: SHIFT_KAS.step,
-  stepLine: SHIFT_KAS.stepLine,
-  stepDot: SHIFT_KAS.stepDot,
-  stepDotNow: SHIFT_KAS.stepDotNow,
-  stepHead: SHIFT_KAS.stepHead,
-  stepTime: SHIFT_KAS.stepTime,
-  stepDetail: SHIFT_KAS.stepDetail,
   sums: RIWAYAT.sums,
   sumRow: RIWAYAT.sumRow,
   sumLabel: RIWAYAT.sumLabel,

@@ -1,11 +1,6 @@
 "use client";
 
-import { useId } from "react";
-import { Dialog } from "radix-ui";
-import { MODAL } from "@/app/lib/containers";
-import { Z } from "@/app/lib/elevation";
-import { SHIFT_KAS } from "@/app/lib/shift-kas-ui";
-import { cn } from "@/app/lib/utils";
+import { DockedPanel } from "../DockedPanel";
 import { PettyForm, usePettyDraft, type PettyFormProps } from "./PettyForm";
 
 interface PettyPanelProps extends PettyFormProps {
@@ -15,36 +10,12 @@ interface PettyPanelProps extends PettyFormProps {
   docked: boolean;
 }
 
-/** Same frame as the shift detail: right panel on desktop, a sheet below 1280 px. */
+/** "Catat kas kecil". The page mounts it only while it is open. */
 export function PettyPanel({ docked, initialShift, ...form }: PettyPanelProps) {
-  const titleId = useId();
   const draft = usePettyDraft(initialShift);
-
-  if (docked) {
-    return (
-      <aside aria-labelledby={titleId} className={SHIFT_KAS.aside}>
-        <div className={SHIFT_KAS.panelScroll}>
-          <PettyForm {...form} draft={draft} inDialog={false} titleId={titleId} />
-        </div>
-      </aside>
-    );
-  }
-
   return (
-    <Dialog.Root
-      open
-      onOpenChange={(open) => {
-        if (!open) form.onClose();
-      }}
-    >
-      <Dialog.Portal>
-        <Dialog.Overlay className={cn(Z.overlay, SHIFT_KAS.overlay)} />
-        <Dialog.Content aria-describedby={undefined} className={cn(Z.modal, SHIFT_KAS.sheet, MODAL.maxHeight.md)}>
-          <div className={SHIFT_KAS.panelScroll}>
-            <PettyForm {...form} draft={draft} inDialog titleId={titleId} />
-          </div>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+    <DockedPanel open docked={docked} onClose={form.onClose}>
+      {(frame) => <PettyForm {...form} {...frame} draft={draft} />}
+    </DockedPanel>
   );
 }

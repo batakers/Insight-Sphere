@@ -26,8 +26,7 @@ import { OPNAME } from "@/app/lib/opname-ui";
 import { saveBlobAsFile } from "@/app/lib/reporting-client";
 import { cn } from "@/app/lib/utils";
 import { ImporRows } from "../impor/ImporRows";
-import { ErrorNote, SavedNote } from "../Notes";
-import { ShiftNote } from "../shift-kas/ShiftStates";
+import { ErrorNote, Note, SavedNote } from "../Notes";
 
 export function ImporPage() {
   const { t } = useTranslation();
@@ -163,7 +162,7 @@ export function ImporPage() {
           </ErrorNote>
         ) : null}
         {report && report.unknown_columns.length > 0 ? (
-          <ShiftNote text={t("impor.unknown", { columns: report.unknown_columns.join(", ") })} />
+          <Note>{t("impor.unknown", { columns: report.unknown_columns.join(", ") })}</Note>
         ) : null}
 
         {report && counts ? (

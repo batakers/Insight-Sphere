@@ -137,25 +137,21 @@ test("Shift & kas: semua teks ada dalam bahasa Indonesia dan Inggris", () => {
 });
 
 test("Shift & kas di HP dan tablet: daftar di bawah 768 px, lembar dari bawah, target 44 px", () => {
-  assert.match(page, /<div className="hidden md:block">\s*<ShiftTable/);
+  assert.match(page, /<RevealItem className="hidden md:block">\s*<ShiftTable/);
   assert.match(page, /<div className="md:hidden">\s*<ShiftList/);
   const petty = component("PettySection.tsx");
   assert.match(petty, /hidden md:block/);
   assert.match(petty, /md:hidden/);
-  assert.match(component("PettyPanel.tsx"), /MODAL\.maxHeight\.md/);
+  assert.match(component("PettyPanel.tsx"), /<DockedPanel /);
   assert.match(page, /useBreakpoint\("xl"\)/);
   // Di 1280-1366 px tabel lengkap tidak muat di samping panel.
-  assert.match(page, /compact=\{docked && \(selectedRow != null \|\| recording\)\}/);
-  const panel = component("ShiftPanel.tsx");
-  assert.match(panel, /MODAL\.maxHeight\.md/);
-  assert.match(panel, /Dialog\.Root/);
+  assert.match(page, /const compact = docked && \(selectedRow != null \|\| recording\)/);
+  assert.match(component("ShiftPanel.tsx"), /<DockedPanel /);
   const toolbar = component("ShiftToolbar.tsx");
-  assert.match(toolbar, /role="tablist"/);
-  assert.match(toolbar, /className=\{SHIFT_KAS\.tabSelect\}/);
-  assert.match(toolbar, /<select[^>]*\bid="branch-filter"/);
-  assert.match(toolbar, /type="date"/);
+  assert.match(toolbar, /<TabsList /);
+  assert.match(toolbar, /<NativeSelect\s+id="branch-filter"/);
+  assert.match(toolbar, /<DayPicker /);
   const ui = read("src/app/lib/shift-kas-ui.ts");
   assert.match(ui, /\.\.\.PENGGUNA/, "kerangka daftar dan panel sama dengan halaman Pengguna");
-  assert.match(ui, /datePill:[\s\S]*?h-11/);
   assert.doesNotMatch(allSources, /onMouseEnter|onMouseOver|:hover/);
 });

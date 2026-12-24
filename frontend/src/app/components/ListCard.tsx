@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import { RevealGroup, RevealItem } from "@/app/components/motion/Reveal";
 import { Card } from "@/app/components/ui/card";
 import { Skeleton } from "@/app/components/ui/skeleton";
@@ -27,8 +27,9 @@ interface ListCardProps {
   loading: string | null;
   /** Instead of the rows when there are none: one sentence, or an `EmptyNote`. */
   empty: ReactNode;
-  slice: PageSlice;
-  onPage: (page: number) => void;
+  slice: PageSlice | { total: number };
+  /** Absent for a list that always fits on one page. */
+  onPage?: (page: number) => void;
   /** The rows are from before; new ones are on their way. */
   stale?: boolean;
   children: ReactNode;
@@ -36,14 +37,15 @@ interface ListCardProps {
 
 /** The main list of a page: grey rows, then the rows with their pager, or one sentence. */
 export function ListCard({ label, loading, empty, slice, onPage, stale = false, children }: ListCardProps) {
+  const entrance = useId();
   return (
     <RevealGroup aria-busy={stale} className={cn("transition-opacity", stale && "pointer-events-none opacity-55")}>
       <Card aria-label={label} className={LIST_CARD}>
         {loading ? (
           <ListSkeleton label={loading} />
         ) : (
-          // The rows come after the card, so they have their own entrance.
-          <RevealGroup>
+          // The rows come after the card, so they have their own entrance: once, not again for another day or filter.
+          <RevealGroup once={entrance}>
             {slice.total === 0 ? (
               typeof empty === "string" ? (
                 <p role="status" className="m-0 px-2 py-8 text-center text-body text-text-secondary">
@@ -55,9 +57,11 @@ export function ListCard({ label, loading, empty, slice, onPage, stale = false, 
             ) : (
               <>
                 {children}
-                <RevealItem>
-                  <Pager label={label} slice={slice} onPage={onPage} />
-                </RevealItem>
+                {onPage && "page" in slice ? (
+                  <RevealItem>
+                    <Pager label={label} slice={slice} onPage={onPage} />
+                  </RevealItem>
+                ) : null}
               </>
             )}
           </RevealGroup>

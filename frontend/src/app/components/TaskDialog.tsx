@@ -29,7 +29,7 @@ interface TaskDialogProps {
  * One task at the till. The page mounts it only while it is open, so PINs and
  * counts are gone when it closes. With a mouse the focus starts at the field
  * marked `data-autofocus`; on a touch screen it does not, or the keyboard would
- * cover the choices.
+ * cover the choices, unless the field is all there is (`"always"`).
  */
 export function TaskDialog({
   title,
@@ -67,7 +67,8 @@ export function TaskDialog({
           event.preventDefault();
           const typing = window.matchMedia("(pointer: fine)").matches;
           const field = contentRef.current?.querySelector<HTMLElement>("[data-autofocus]");
-          (typing && field ? field : contentRef.current)?.focus();
+          const wanted = field && (typing || field.dataset.autofocus === "always");
+          (wanted ? field : contentRef.current)?.focus();
         }}
         onCloseAutoFocus={(event) => {
           event.preventDefault();

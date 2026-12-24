@@ -1,20 +1,23 @@
 "use client";
 
 import { useState } from "react";
+import { Badge } from "@/app/components/ui/badge";
+import { Button } from "@/app/components/ui/button";
+import { Skeleton } from "@/app/components/ui/skeleton";
 import { useNow } from "@/app/hooks/useNow";
-import { MessageCircle, Printer, Undo2, X } from "lucide-react";
-import { Dialog } from "radix-ui";
+import { MessageCircle, Printer, Undo2 } from "lucide-react";
 import { useTranslation } from "@/app/i18n";
 import { formatClock, formatFactsDate } from "@/app/lib/beranda-view";
 import { formatNumber, formatRupiah } from "@/app/lib/format";
 import { RIWAYAT } from "@/app/lib/riwayat-ui";
 import { cashLine, detailLines, discountTag, type RiwayatRow } from "@/app/lib/riwayat-view";
 import { canShareReceipt } from "@/app/lib/receipt-share";
-import { SIZE } from "@/app/lib/spacing";
 import { cn } from "@/app/lib/utils";
 import { branchLabel, cashierLabel, shortDate } from "../shift-kas/shift-text";
 import type { TransactionDetail } from "@/app/types/pos";
 import { QueueTimeline } from "../antrian/QueueTimeline";
+import { ErrorNote } from "../Notes";
+import { PanelHead, PanelMeta, type PanelFrame } from "../PanelHead";
 import { itemDiscountText, methodLabel, percentText } from "./riwayat-text";
 
 export interface RiwayatDetailData {
@@ -33,12 +36,6 @@ export interface RiwayatDetailData {
   onRefund: ((detail: TransactionDetail) => void) | null;
 }
 
-interface RiwayatDetailProps extends RiwayatDetailData {
-  /** Inside the sheet the heading is the dialog's title. */
-  inDialog: boolean;
-  titleId: string;
-}
-
 /** One sale: when and where, what was sold, how the total adds up, and who was involved. */
 export function RiwayatDetail({
   row,
@@ -52,7 +49,7 @@ export function RiwayatDetail({
   onRefund,
   inDialog,
   titleId,
-}: RiwayatDetailProps) {
+}: RiwayatDetailData & PanelFrame) {
   const { t, lang } = useTranslation();
   const [printBlocked, setPrintBlocked] = useState(false);
   const now = useNow();
@@ -74,34 +71,24 @@ export function RiwayatDetail({
       : []),
   ];
 
-  const heading = (
-    <h2 {...(inDialog ? {} : { id: titleId })} className={RIWAYAT.codeTitle}>
-      {row.code}
-    </h2>
-  );
-
   return (
     <>
-      <div className={RIWAYAT.panelHead}>
-        <div className="min-w-0">
-          {inDialog ? <Dialog.Title asChild>{heading}</Dialog.Title> : heading}
-          <p className={RIWAYAT.panelMeta}>
-            {formatFactsDate(`${row.day}T12:00:00+07:00`, lang)} {formatClock(row.minutes, lang)} · {branch}
-          </p>
-        </div>
-        <button type="button" onClick={onClose} aria-label={t("riwayat.panel.close")} className={RIWAYAT.close}>
-          <X className={SIZE.iconMd} aria-hidden="true" />
-        </button>
-      </div>
+      <PanelHead
+        title={row.code}
+        titleClassName="font-mono break-all"
+        onClose={onClose}
+        inDialog={inDialog}
+        titleId={titleId}
+      >
+        <PanelMeta>
+          {formatFactsDate(`${row.day}T12:00:00+07:00`, lang)} {formatClock(row.minutes, lang)} · {branch}
+        </PanelMeta>
+      </PanelHead>
 
       <div className={RIWAYAT.chips}>
-        <span className={cn(RIWAYAT.chipBase, RIWAYAT.chipGood)}>
-          {t("riwayat.panel.paid", { method: methodLabel(t, row) })}
-        </span>
+        <Badge variant="lime">{t("riwayat.panel.paid", { method: methodLabel(t, row) })}</Badge>
         {refunded > 0 ? (
-          <span className={cn(RIWAYAT.chipBase, RIWAYAT.chipRefund)}>
-            {t("riwayat.tag.refund", { amount: formatRupiah(refunded) })}
-          </span>
+          <Badge variant="danger">{t("riwayat.tag.refund", { amount: formatRupiah(refunded) })}</Badge>
         ) : null}
       </div>
 
@@ -182,34 +169,34 @@ export function RiwayatDetail({
         <p className={RIWAYAT.fieldHelp}>{t("refund.error.expired")}</p>
       ) : null}
       {printBlocked ? (
-        <p role="alert" className={cn(RIWAYAT.formError, "m-0")}>
-          {t("riwayat.panel.print_blocked")}
-        </p>
+        <ErrorNote>{t("riwayat.panel.print_blocked")}</ErrorNote>
       ) : null}
       <div className={RIWAYAT.formActions}>
         {onRefund && detail?.refund_state === "open" ? (
-          <button type="button" onClick={() => onRefund(detail)} className={RIWAYAT.actionButton}>
-            <Undo2 className="size-4" aria-hidden="true" />
+          <Button variant="outline" size="lg" onClick={() => onRefund(detail)}>
+            <Undo2 aria-hidden="true" />
             {t("riwayat.refund")}
-          </button>
+          </Button>
         ) : null}
         {detail && canShareReceipt(detail, now) ? (
-          <a href={shareUrl(detail)} target="_blank" rel="noreferrer" className={RIWAYAT.actionButton}>
-            <MessageCircle className="size-4" aria-hidden="true" />
-            {t("riwayat.panel.send_wa")}
-          </a>
+          <Button asChild variant="outline" size="lg">
+            <a href={shareUrl(detail)} target="_blank" rel="noreferrer">
+              <MessageCircle aria-hidden="true" />
+              {t("riwayat.panel.send_wa")}
+            </a>
+          </Button>
         ) : null}
-        <button
-          type="button"
+        <Button
+          variant="outline"
+          size="lg"
           disabled={detail == null}
           onClick={() => {
             if (detail) setPrintBlocked(!onPrint(detail));
           }}
-          className={RIWAYAT.actionButton}
         >
-          <Printer className="size-4" aria-hidden="true" />
+          <Printer aria-hidden="true" />
           {t("riwayat.panel.print")}
-        </button>
+        </Button>
       </div>
     </>
   );
@@ -269,18 +256,13 @@ function SoldItems({ detail, failed, retrying, onRetry }: SoldItemsProps) {
       <div className="flex flex-col gap-2">
         <p className={RIWAYAT.boxLabel}>{label}</p>
         {failed ? (
-          <>
-            <p role="alert" className={RIWAYAT.itemMeta}>
-              {t("riwayat.panel.items_failed")}
-            </p>
-            <button type="button" onClick={onRetry} disabled={retrying} className={cn(RIWAYAT.outlineButton, "self-start")}>
-              {t("riwayat.panel.items_retry")}
-            </button>
-          </>
+          <ErrorNote onRetry={onRetry} retrying={retrying}>
+            {t("riwayat.panel.items_failed")}
+          </ErrorNote>
         ) : (
           <div role="status" aria-label={t("riwayat.panel.items_loading")} className={RIWAYAT.items}>
-            <span aria-hidden="true" className={RIWAYAT.itemSkeleton} />
-            <span aria-hidden="true" className={RIWAYAT.itemSkeleton} />
+            <Skeleton aria-hidden="true" className="h-9 w-full" />
+            <Skeleton aria-hidden="true" className="h-9 w-full" />
           </div>
         )}
       </div>

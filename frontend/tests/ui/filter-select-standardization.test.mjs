@@ -34,10 +34,9 @@ test("cash management page: status as tabs, Cabang as a Ritma select pill, a nat
   assert.match(page, /<ShiftToolbar/);
   assert.doesNotMatch(page + toolbar, /FilterSelect/);
   assert.doesNotMatch(page + toolbar, /id="(?:type|category|status)-filter"|id="date-period"/);
-  assert.match(toolbar, /role="tablist"/);
-  assert.match(toolbar, /<select[^>]*\bid="branch-filter"/);
-  assert.match(toolbar, /className=\{SHIFT_KAS\.selectPill\}/);
-  assert.match(toolbar, /type="date"/);
+  assert.match(toolbar, /<TabsList /);
+  assert.match(toolbar, /<NativeSelect\s+id="branch-filter"/);
+  assert.match(toolbar, /<DayPicker /);
 });
 
 // Pergerakan stok (Tahap 2) was rebuilt in the Ritma design: the type became tabs
@@ -51,5 +50,9 @@ test("stock movement page: type as tabs, Cabang as a Ritma select pill, a native
   assert.doesNotMatch(page + toolbar, /id="(?:type|category)-filter"|id="date-period"/);
   assert.match(toolbar, /<TabsList /);
   assert.match(toolbar, /<NativeSelect\s+id="branch-filter"/);
-  assert.match(toolbar, /type="date"/);
+  assert.match(toolbar, /<DayPicker /);
+});
+
+test("the shared day picker is a native date field", () => {
+  assert.match(read("src/app/components/DayPicker.tsx"), /type="date"/);
 });
