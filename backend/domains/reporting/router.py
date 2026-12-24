@@ -19,7 +19,7 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
 from core.database import get_db
-from core.security import get_current_user, get_current_user_payload, resolve_store_scope
+from core.security import get_current_user, get_current_user_payload, require_roles, resolve_store_scope
 from domains.branches import repository as branch_repo
 from domains.identity.constants import ADMIN_OWNER_ROLES, STOCK_ROLES
 from domains.identity.models import User
@@ -30,7 +30,10 @@ from domains.reporting.schemas import (
 )
 from domains.reporting.service import ReportingService, get_sales_overview, media_type_for
 
-router = APIRouter(prefix="/reporting", tags=["Reporting"])
+# Laporan bukan untuk kasir, yang hanya melihat transaksinya sendiri (SPEC 2).
+router = APIRouter(
+    prefix="/reporting", tags=["Reporting"], dependencies=[Depends(require_roles(STOCK_ROLES))]
+)
 
 
 # DI factory — kelola Session per-request, hindari circular import.
@@ -63,11 +66,7 @@ def dashboard_stats(
 ):
     """Role cabang hanya melihat tokonya sendiri (lihat `resolve_store_scope`)."""
     store_nbr = resolve_store_scope(store_nbr, user_payload)
-    stats = service.get_dashboard_stats(period=period, store_nbr=store_nbr)
-    if user_payload.get("role") not in STOCK_ROLES:
-        # Margin dihitung dari harga modal, jadi ikut disembunyikan.
-        stats.inventory_value = stats.gross_margin = None
-    return stats
+    return service.get_dashboard_stats(period=period, store_nbr=store_nbr)
 
 
 @router.get(
@@ -121,7 +120,7 @@ def generate_export(
 
     **Aturan akses store_nbr** (lihat `resolve_store_scope`, dari JWT):
     - admin / owner: boleh kosongkan (semua cabang) atau pilih spesifik.
-    - cashier / inventory_manager: kosong = tokonya sendiri; toko lain atau
+    - inventory_manager: kosong = tokonya sendiri; toko lain atau
       tanpa toko di token ditolak 403.
     """
     effective_store_nbr: Optional[int] = resolve_store_scope(payload.store_nbr, user_payload)

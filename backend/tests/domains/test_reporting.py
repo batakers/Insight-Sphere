@@ -67,7 +67,6 @@ from domains.inventory.models import Product  # noqa: E402
 from domains.sales.models import Transaction, TransactionItem  # noqa: E402
 from tests.factories import add_branch, add_sale_today  # noqa: E402
 
-STORE_SCOPED_ROLE_CASES = ["cashier", "inventory_manager"]
 
 
 @pytest.fixture
@@ -142,18 +141,30 @@ def _column_total(response, column):
     return sum(float(row[column]) for row in csv.DictReader(io.StringIO(response.text)))
 
 
-@pytest.mark.parametrize("role", STORE_SCOPED_ROLE_CASES)
-def test_dashboard_stats_defaults_to_own_store(login_as, two_stores_with_sales_and_expenses, role):
-    response = login_as(role, store_nbr=1).get("/reporting/dashboard-stats")
+@pytest.mark.parametrize(
+    "path",
+    ["/reporting/templates", "/reporting/dashboard-stats", "/reporting/sales-overview", "/reporting/history"],
+)
+def test_a_cashier_cannot_open_reports(login_as, path):
+    """Laporan bukan halaman kasir, dan kasir hanya melihat transaksinya sendiri (SPEC 2)."""
+    assert login_as("cashier", store_nbr=1).get(path).status_code == 403
+
+
+@pytest.mark.parametrize("export_type", ["SALES", "PROFIT_LOSS", "WASTAGE"])
+def test_a_cashier_cannot_download_reports(login_as, two_stores_with_sales_and_expenses, export_type):
+    assert _export(login_as("cashier", store_nbr=1), export_type).status_code == 403
+
+
+def test_dashboard_stats_defaults_to_own_store(login_as, two_stores_with_sales_and_expenses):
+    response = login_as("inventory_manager", store_nbr=1).get("/reporting/dashboard-stats")
 
     assert response.status_code == 200, response.text
     assert response.json()["revenue"] == 10000.0
     assert response.json()["transactions"] == 1
 
 
-@pytest.mark.parametrize("role", STORE_SCOPED_ROLE_CASES)
-def test_dashboard_stats_rejects_other_store(login_as, two_stores_with_sales_and_expenses, role):
-    response = login_as(role, store_nbr=1).get("/reporting/dashboard-stats", params={"store_nbr": 2})
+def test_dashboard_stats_rejects_other_store(login_as, two_stores_with_sales_and_expenses):
+    response = login_as("inventory_manager", store_nbr=1).get("/reporting/dashboard-stats", params={"store_nbr": 2})
 
     assert response.status_code == 403
 
@@ -165,22 +176,20 @@ def test_dashboard_stats_admin_sees_all_stores(login_as, two_stores_with_sales_a
     assert response.json()["revenue"] == 80000.0
 
 
-@pytest.mark.parametrize("role", STORE_SCOPED_ROLE_CASES)
-def test_export_rejects_other_store(login_as, two_stores_with_sales_and_expenses, role):
-    response = _export(login_as(role, store_nbr=1), "SALES", store_nbr=2)
+def test_export_rejects_other_store(login_as, two_stores_with_sales_and_expenses):
+    response = _export(login_as("inventory_manager", store_nbr=1), "SALES", store_nbr=2)
 
     assert response.status_code == 403
 
 
 def test_export_rejects_store_role_without_store(login_as, two_stores_with_sales_and_expenses):
-    response = _export(login_as("cashier", store_nbr=None), "SALES")
+    response = _export(login_as("inventory_manager", store_nbr=None), "SALES")
 
     assert response.status_code == 403
 
 
-@pytest.mark.parametrize("role", STORE_SCOPED_ROLE_CASES)
-def test_sales_export_defaults_to_own_store(login_as, two_stores_with_sales_and_expenses, role):
-    response = _export(login_as(role, store_nbr=1), "SALES")
+def test_sales_export_defaults_to_own_store(login_as, two_stores_with_sales_and_expenses):
+    response = _export(login_as("inventory_manager", store_nbr=1), "SALES")
 
     assert response.status_code == 200, response.text
     assert response.headers["X-Row-Count"] == "1"
@@ -194,9 +203,8 @@ def test_sales_export_admin_filters_by_store(login_as, two_stores_with_sales_and
     assert _column_total(response, "subtotal") == 70000.0
 
 
-@pytest.mark.parametrize("role", STORE_SCOPED_ROLE_CASES)
-def test_profit_loss_export_defaults_to_own_store(login_as, two_stores_with_sales_and_expenses, role):
-    response = _export(login_as(role, store_nbr=1), "PROFIT_LOSS")
+def test_profit_loss_export_defaults_to_own_store(login_as, two_stores_with_sales_and_expenses):
+    response = _export(login_as("inventory_manager", store_nbr=1), "PROFIT_LOSS")
 
     assert response.status_code == 200, response.text
     assert _column_total(response, "revenue") == 10000.0

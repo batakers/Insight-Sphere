@@ -393,6 +393,7 @@ def invite_user(
     inviter = service.get_user_by_username(db, auth_payload.get("sub"))
     if not inviter:
         raise HTTPException(status_code=404, detail="Inviter user not found")
+    service.require_admin_for_admin_role(inviter.role, payload.role.value)
 
     invite = service.create_invite(
         db,
@@ -419,9 +420,10 @@ def invite_user(
 def list_invitations(
     limit: int = Query(100, ge=1, le=500),
     db: Session = Depends(get_db),
-    _auth: dict = Depends(require_owner_or_admin),
+    auth_payload: dict = Depends(require_owner_or_admin),
 ):
-    return [service.invite_details(invite) for invite in service.list_pending_invites(db, limit=limit)]
+    invites = service.list_pending_invites(db, limit=limit, viewer_role=auth_payload["role"])
+    return [service.invite_details(invite) for invite in invites]
 
 
 @router.delete(
@@ -433,9 +435,9 @@ def list_invitations(
 def revoke_invitation(
     invite_id: UUID = Path(...),
     db: Session = Depends(get_db),
-    _auth: dict = Depends(require_owner_or_admin),
+    auth_payload: dict = Depends(require_owner_or_admin),
 ):
-    service.revoke_invite(db, invite_id)
+    service.revoke_invite(db, invite_id, actor_role=auth_payload["role"])
     return None
 
 
@@ -703,8 +705,9 @@ def update_user_endpoint(
     - User tidak boleh deactivate akun-nya sendiri.
     - Role `cashier` / `inventory_manager` wajib punya `store_nbr`.
     - Email yang di-update harus unik.
+    - Pemilik tidak bisa memberi peran admin atau mengubah akun admin (403 `ADMIN_ONLY`).
     """
-    return service.update_user(db, user_id=user_id, payload=payload, acting_user_id=actor.id)
+    return service.update_user(db, user_id=user_id, payload=payload, actor=actor)
 
 
 @router.delete(
@@ -726,9 +729,10 @@ def soft_delete_user_endpoint(
 
     Guardrails:
     - Tidak boleh soft-delete diri sendiri.
+    - Pemilik tidak bisa menonaktifkan akun admin (403 `ADMIN_ONLY`).
     - Idempotent: user yang sudah inactive → no-op, return user apa adanya.
     """
-    return service.soft_delete_user(db, user_id=user_id, acting_user_id=actor.id)
+    return service.soft_delete_user(db, user_id=user_id, actor=actor)
 
 
 @router.post(

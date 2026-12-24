@@ -271,18 +271,22 @@ def test_list_transactions_admin_owner_see_all_stores(login_as, two_stores_with_
     assert len(response.json()) == 2
 
 
-@pytest.mark.parametrize("role", STORE_SCOPED_ROLE_CASES)
-def test_summary_defaults_to_own_store(login_as, two_stores_with_sales, role):
-    response = login_as(role, store_nbr=1).get(_summary_url(two_stores_with_sales["today"]))
+def test_summary_is_not_for_cashiers(login_as, two_stores_with_sales):
+    """Omzet cabang per rentang tanggal adalah laporan; kasir hanya melihat transaksinya sendiri (SPEC 2)."""
+    response = login_as("cashier", store_nbr=1).get(_summary_url(two_stores_with_sales["today"]))
+    assert response.status_code == 403
+
+
+def test_summary_defaults_to_own_store(login_as, two_stores_with_sales):
+    response = login_as("inventory_manager", store_nbr=1).get(_summary_url(two_stores_with_sales["today"]))
     assert response.status_code == 200, response.text
     data = response.json()
     assert data["total_transactions"] == 1
     assert data["total_revenue"] == 10000.0
 
 
-@pytest.mark.parametrize("role", STORE_SCOPED_ROLE_CASES)
-def test_summary_rejects_other_store(login_as, two_stores_with_sales, role):
-    response = login_as(role, store_nbr=1).get(_summary_url(two_stores_with_sales["today"], store_nbr=2))
+def test_summary_rejects_other_store(login_as, two_stores_with_sales):
+    response = login_as("inventory_manager", store_nbr=1).get(_summary_url(two_stores_with_sales["today"], store_nbr=2))
     assert response.status_code == 403
 
 

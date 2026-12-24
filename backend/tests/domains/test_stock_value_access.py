@@ -19,18 +19,20 @@ def _values(client):
     return [
         client.get("/inventory/stock/summary").json()["total_inventory_value"],
         client.get("/dashboard/overview").json()["inventory"]["total_inventory_value"],
-        client.get("/reporting/dashboard-stats").json()["inventory_value"],
     ]
 
 
 def test_a_cashier_receives_counts_but_no_stock_value(login_as, stocked):
     client = login_as("cashier", 1)
 
-    assert _values(client) == [None, None, None]
-    assert client.get("/reporting/dashboard-stats").json()["gross_margin"] is None
+    assert _values(client) == [None, None]
+    assert client.get("/reporting/dashboard-stats").status_code == 403
     assert client.get("/inventory/stock/summary").json()["total_products"] == 1
 
 
 @pytest.mark.parametrize(("role", "store_nbr"), [("admin", None), ("owner", None), ("inventory_manager", 1)])
 def test_stock_roles_still_receive_it(login_as, stocked, role, store_nbr):
-    assert _values(login_as(role, store_nbr)) == [6_000.0] * 3
+    client = login_as(role, store_nbr)
+
+    assert _values(client) == [6_000.0] * 2
+    assert client.get("/reporting/dashboard-stats").json()["inventory_value"] == 6_000.0

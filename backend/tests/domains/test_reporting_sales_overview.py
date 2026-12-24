@@ -27,7 +27,6 @@ from tests.factories import add_branch
 URL = "/reporting/sales-overview"
 AS_OF = datetime(2026, 12, 18, 14, 30, tzinfo=WIB)  # Jumat, 14.30 WIB
 AS_OF_PARAMS = {"as_of": AS_OF.isoformat()}
-STORE_SCOPED_ROLE_CASES = ["cashier", "inventory_manager"]
 
 
 @pytest.fixture(autouse=True)
@@ -455,9 +454,8 @@ def test_one_second_before_midnight_wib_is_still_last_month(admin_client, report
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("role", STORE_SCOPED_ROLE_CASES)
-def test_store_role_sees_only_own_branch(login_as, report_data, role):
-    data = _get(login_as(role, store_nbr=1), period="month")
+def test_store_role_sees_only_own_branch(login_as, report_data):
+    data = _get(login_as("inventory_manager", store_nbr=1), period="month")
 
     assert list(_rows(data)) == [1]
     assert _figures(data["totals"]["current"]) == (210_000.0, 3)
@@ -470,14 +468,13 @@ def test_store_role_sees_only_own_branch(login_as, report_data, role):
     ]
 
 
-@pytest.mark.parametrize("role", STORE_SCOPED_ROLE_CASES)
-def test_store_role_rejects_other_branch(login_as, report_data, role):
-    response = login_as(role, store_nbr=1).get(URL, params={**AS_OF_PARAMS, "store_nbr": 2})
+def test_store_role_rejects_other_branch(login_as, report_data):
+    response = login_as("inventory_manager", store_nbr=1).get(URL, params={**AS_OF_PARAMS, "store_nbr": 2})
     assert response.status_code == 403
 
 
 def test_store_role_without_branch_is_rejected(login_as, report_data):
-    response = login_as("cashier", store_nbr=None).get(URL, params=AS_OF_PARAMS)
+    response = login_as("inventory_manager", store_nbr=None).get(URL, params=AS_OF_PARAMS)
     assert response.status_code == 403
 
 

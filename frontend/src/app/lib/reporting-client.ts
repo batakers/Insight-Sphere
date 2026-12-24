@@ -147,8 +147,8 @@ export interface ReportingDashboardStatsResponse {
   revenue: number;
   transactions: number;
   average_order_value: number;
-  gross_margin: number | null;
-  inventory_value: number | null;
+  gross_margin: number;
+  inventory_value: number;
   low_stock_count: number;
 }
 
