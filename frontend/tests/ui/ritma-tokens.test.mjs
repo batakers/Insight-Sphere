@@ -220,7 +220,7 @@ test("R1 radius, spacing, elevation, and motion tokens use the Ritma scales", ()
   assert.equal(E_COMPONENT.modal, "shadow-e3");
   assert.doesNotMatch(JSON.stringify(E), /indigo|emerald|amber|rose|violet|blue-/);
 
-  assert.deepEqual(MOTION_MS, { fast: 120, base: 200, slow: 320, pillFront: 360, pillBack: 550, stagger: 45, count: 950 });
+  assert.deepEqual(MOTION_MS, { fast: 120, base: 200, slow: 320, pillFront: 360, pillBack: 550, stagger: 70, reveal: 560, count: 950, theme: 1000 });
   assert.equal(M.duration.quick, "duration-120");
   assert.match(M.modalEnter, /\bduration-320\b/);
 });

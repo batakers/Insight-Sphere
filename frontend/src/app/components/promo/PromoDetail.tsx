@@ -1,15 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { Dialog } from "radix-ui";
 import { Pencil, X } from "lucide-react";
+import { Button } from "@/app/components/ui/button";
+import { SheetTitle } from "@/app/components/ui/sheet";
 import type { PromoResult } from "@/app/hooks/usePromos";
 import { useTranslation } from "@/app/i18n";
 import { formatNumber, formatRupiah } from "@/app/lib/format";
 import { formatWib, type PromoFailure } from "@/app/lib/promo-view";
 import { PROMO } from "@/app/lib/promo-ui";
 import type { PromoItem } from "@/app/lib/promos-client";
-import { SIZE } from "@/app/lib/spacing";
 import { PromoStatus, useCutText } from "./PromoStatus";
 
 export interface PromoDetailProps {
@@ -64,12 +64,12 @@ export function PromoDetail({ promo, branchText, stop, onEdit, onClose, inDialog
     <>
       <div className={PROMO.panelHead}>
         <div className="flex min-w-0 flex-col items-start gap-1.5">
-          {inDialog ? <Dialog.Title asChild>{heading}</Dialog.Title> : heading}
+          {inDialog ? <SheetTitle asChild>{heading}</SheetTitle> : heading}
           <PromoStatus status={promo.status} />
         </div>
-        <button type="button" onClick={onClose} aria-label={t("promo.close")} className={PROMO.close}>
-          <X className={SIZE.iconMd} aria-hidden="true" />
-        </button>
+        <Button variant="secondary" size="icon" onClick={onClose} aria-label={t("promo.close")}>
+          <X aria-hidden="true" />
+        </Button>
       </div>
 
       <dl className="m-0 flex flex-col">
@@ -90,23 +90,23 @@ export function PromoDetail({ promo, branchText, stop, onEdit, onClose, inDialog
         <div role="alertdialog" aria-label={t(running ? "promo.stop" : "promo.cancel")} className={PROMO.confirm}>
           <p className="m-0">{t(running ? "promo.stop_confirm" : "promo.cancel_confirm")}</p>
           <div className={PROMO.formActions}>
-            <button type="button" disabled={busy} onClick={() => setConfirming(false)} className={PROMO.actionButton}>
+            <Button variant="outline" size="lg" disabled={busy} onClick={() => setConfirming(false)}>
               {t("promo.keep")}
-            </button>
-            <button type="button" disabled={busy} onClick={() => void handleStop()} className={PROMO.primaryButton}>
+            </Button>
+            <Button size="lg" disabled={busy} onClick={() => void handleStop()}>
               {t(running ? "promo.stop" : "promo.cancel")}
-            </button>
+            </Button>
           </div>
         </div>
       ) : (
         <div className={PROMO.formActions}>
-          <button type="button" onClick={() => setConfirming(true)} className={PROMO.actionButton}>
+          <Button variant="outline" size="lg" onClick={() => setConfirming(true)}>
             {t(running ? "promo.stop" : "promo.cancel")}
-          </button>
-          <button type="button" onClick={onEdit} className={PROMO.actionButton}>
-            <Pencil className="size-4" aria-hidden="true" />
+          </Button>
+          <Button variant="outline" size="lg" onClick={onEdit}>
+            <Pencil aria-hidden="true" />
             {t("promo.edit")}
-          </button>
+          </Button>
         </div>
       )}
     </>

@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useTheme } from "next-themes";
 import { Monitor, Moon, Sun } from "lucide-react";
 import { Toaster } from "sonner";
 import { routes } from "@/app/routes";
@@ -10,6 +9,7 @@ import { useAuth } from "@/app/context/AuthContext";
 import { ROLE_CODES, hasRole } from "@/app/domain/constants";
 import { TOPBAR } from "@/app/lib/nav";
 import { Z } from "@/app/lib/elevation";
+import { useThemeSwitch } from "@/app/hooks/useThemeSwitch";
 import { cn } from "@/app/lib/utils";
 import { CommandPalette } from "./CommandPalette";
 import { HelpButton } from "./HelpButton";
@@ -33,8 +33,7 @@ import { RitmaLogo } from "./RitmaLogo";
 export function Header() {
   const { t } = useTranslation();
   const { role, actualRole } = useAuth();
-  const { resolvedTheme, setTheme } = useTheme();
-  const isDark = resolvedTheme === "dark";
+  const { isDark, toggle } = useThemeSwitch();
 
   // "Buka kasir" follows the kasir route rules in routes.tsx.
   const kasirRoute = routes.find((route) => route.id === "kasir");
@@ -62,7 +61,7 @@ export function Header() {
               aria-label={t("common.toggle_dark_mode")}
               aria-pressed={isDark}
               title={t("common.toggle_dark_mode")}
-              onClick={() => setTheme(isDark ? "light" : "dark")}
+              onClick={(event) => toggle(event.currentTarget)}
               className={cn(TOPBAR.iconButton, "hidden lg:flex")}
             >
               {isDark ? <Sun className="size-4.5" aria-hidden="true" /> : <Moon className="size-4.5" aria-hidden="true" />}

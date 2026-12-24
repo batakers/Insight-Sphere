@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useTheme } from "next-themes";
 import { Dialog } from "radix-ui";
 import { Menu, Moon, Sun, X } from "lucide-react";
 import { useTranslation } from "@/app/i18n";
@@ -13,6 +12,7 @@ import { MEDIA } from "@/app/lib/responsive";
 import { MENU_DRAWER, SIDEBAR, TOPBAR } from "@/app/lib/nav";
 import { Z } from "@/app/lib/elevation";
 import { SIZE } from "@/app/lib/spacing";
+import { useThemeSwitch } from "@/app/hooks/useThemeSwitch";
 import { cn } from "@/app/lib/utils";
 import { AccountMenu } from "./AccountMenu";
 import { BranchLabel } from "./BranchLabel";
@@ -45,7 +45,7 @@ export function MobileMenu() {
   const { open } = current;
   const { t } = useTranslation();
   const { user, role, actualRole } = useAuth();
-  const { resolvedTheme, setTheme } = useTheme();
+  const { isDark, toggle } = useThemeSwitch();
 
   // At 1024 px and up the sidebar takes over; close the drawer when the
   // window grows past that width.
@@ -61,7 +61,6 @@ export function MobileMenu() {
   const name = user?.name || user?.username || "";
   const initial = name.trim().charAt(0).toUpperCase() || "?";
   const roleLabel = t(`um.role.${actualRole ?? role}`);
-  const isDark = resolvedTheme === "dark";
 
   const handleOpenChange = (next: boolean) => setSheet({ open: next, pathname });
   const close = () => handleOpenChange(false);
@@ -100,7 +99,7 @@ export function MobileMenu() {
               type="button"
               aria-label={t("common.toggle_dark_mode")}
               aria-pressed={isDark}
-              onClick={() => setTheme(isDark ? "light" : "dark")}
+              onClick={(event) => toggle(event.currentTarget)}
               className={TOPBAR.iconButton}
             >
               {isDark ? (

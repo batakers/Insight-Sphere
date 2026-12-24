@@ -4,6 +4,7 @@ import { ReactNode, useState } from "react";
 import { QueryClientProvider, useIsFetching } from "@tanstack/react-query";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import { I18nProvider } from "./i18n";
+import { MotionRoot } from "./components/motion/MotionRoot";
 import { ThemeProvider } from "./components/theme-provider";
 import { AuthProvider } from "./context/AuthContext";
 import { createQueryClient } from "./lib/query-client";
@@ -22,6 +23,7 @@ interface AppProps {
  *   AuthProvider         — session state (will consume api.ts 401 events)
  *   I18nProvider         — locale
  *   ThemeProvider        — dark/light mode
+ *   MotionRoot           — animation features of Motion
  */
 export function App({ children }: AppProps) {
   // Lazy init memastikan QueryClient singleton stabil antar render.
@@ -53,7 +55,7 @@ function AppContent({ children }: { children: ReactNode }) {
           disableTransitionOnChange
         >
           <LoadingBar isLoading={isFetching > 0} />
-          {children}
+          <MotionRoot>{children}</MotionRoot>
         </ThemeProvider>
       </AuthProvider>
     </I18nProvider>

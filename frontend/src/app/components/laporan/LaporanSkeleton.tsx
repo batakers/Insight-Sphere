@@ -12,7 +12,7 @@ const card = "rounded-3xl border border-border-panel bg-bg-panel p-4 sm:p-5";
  */
 export function LaporanSkeleton({ label }: { label: string }) {
   return (
-    <div role="status" aria-label={label} className="flex flex-col gap-4">
+    <div role="status" aria-label={label} className="appear-late flex flex-col gap-4">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
         {[0, 1, 2].map((index) => (
           <div key={index} className={cn(card, "flex flex-col gap-3", index === 0 && "col-span-2 md:col-span-1")}>

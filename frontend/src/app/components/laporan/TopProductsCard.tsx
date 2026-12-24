@@ -1,9 +1,10 @@
 "use client";
 
+import { RevealBar, RevealRow } from "@/app/components/motion/Reveal";
+import { Card, CardContent, CardTitle } from "@/app/components/ui/card";
 import { cn } from "@/app/lib/utils";
 import { T } from "@/app/lib/typography";
 import type { TopProductView } from "@/app/lib/laporan-view";
-import { CardTitle, ReportCard } from "./ReportCard";
 
 export interface TopProductsCardProps {
   rows: TopProductView[];
@@ -17,14 +18,16 @@ export interface TopProductsCardProps {
 /** Terlaris: rank, name, omzet, and a 3 px bar relative to number 1. */
 export function TopProductsCard({ rows, title, formatMoney, soldText, emptyText }: TopProductsCardProps) {
   return (
-    <ReportCard labelledBy="lap-top-title">
-      <CardTitle id="lap-top-title">{title}</CardTitle>
+    <Card aria-labelledby="lap-top-title">
+      <CardContent>
+        <CardTitle id="lap-top-title">{title}</CardTitle>
+      </CardContent>
       {rows.length === 0 ? (
         <p className={cn(T.body, "m-0 mt-3.5 text-text-secondary")}>{emptyText}</p>
       ) : (
         <ol className="m-0 mt-1.5 list-none p-0">
           {rows.map((row) => (
-            <li
+            <RevealRow
               key={row.productId}
               title={soldText(row.quantity)}
               className="flex flex-col gap-1.5 border-b border-border-divider py-2.5 last:border-b-0"
@@ -37,12 +40,12 @@ export function TopProductsCard({ rows, title, formatMoney, soldText, emptyText 
                 <span className="shrink-0 tabular-nums text-text-primary">{formatMoney(row.revenue)}</span>
               </span>
               <span aria-hidden="true" className="block h-[3px] rounded-full bg-chart-track">
-                <span className="block h-[3px] rounded-full bg-chart-series" style={{ width: `${row.widthPct}%` }} />
+                <RevealBar className="h-[3px] rounded-full bg-chart-series" style={{ width: `${row.widthPct}%` }} />
               </span>
-            </li>
+            </RevealRow>
           ))}
         </ol>
       )}
-    </ReportCard>
+    </Card>
   );
 }

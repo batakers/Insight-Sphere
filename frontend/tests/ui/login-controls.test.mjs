@@ -12,8 +12,8 @@ test("login surfaces expose theme and language controls", () => {
   assert.equal(existsSync(controlsPath), true, "missing shared LoginControls component");
 
   const controls = read("src/app/components/LoginControls.tsx");
-  assert.match(controls, /useTheme/);
-  assert.match(controls, /setTheme/);
+  assert.match(controls, /useThemeSwitch\(\)/);
+  assert.match(controls, /theme\.toggle\(event\.currentTarget\)/);
   assert.match(controls, /useTranslation/);
   assert.match(controls, /setLang/);
   assert.match(controls, /common\.toggle_dark_mode/);
@@ -37,7 +37,7 @@ test("theme toggle does not cause a hydration mismatch", () => {
   // pressed state are only decided after hydration.
   const controls = read("src/app/components/LoginControls.tsx");
   assert.match(controls, /useHydrated\(\)/);
-  assert.match(controls, /const isDark = hydrated && resolvedTheme === "dark"/);
+  assert.match(controls, /const isDark = hydrated && theme\.isDark/);
   assert.match(controls, /hydrated \?/);
 
   const hook = read("src/app/hooks/useHydrated.ts");

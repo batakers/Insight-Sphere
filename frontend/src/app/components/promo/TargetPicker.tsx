@@ -1,13 +1,13 @@
 "use client";
 
 import { useId, useState } from "react";
-import { Search, X } from "lucide-react";
+import { X } from "lucide-react";
+import { Button } from "@/app/components/ui/button";
+import { SearchInput } from "@/app/components/ui/search-input";
 import { useTranslation } from "@/app/i18n";
 import { formatRupiah } from "@/app/lib/format";
 import type { PromoChoice } from "@/app/lib/promo-view";
 import { PROMO } from "@/app/lib/promo-ui";
-import { SIZE } from "@/app/lib/spacing";
-import { cn } from "@/app/lib/utils";
 
 const MAX_SHOWN = 8;
 
@@ -35,37 +35,29 @@ export function TargetPicker({ options, chosen, onChange, error }: TargetPickerP
           {chosen.map((choice) => (
             <li key={choice.id} className={PROMO.chip}>
               <span className="truncate">{choice.label}</span>
-              <button
-                type="button"
+              <Button
+                variant="ghost"
+                size="icon"
                 onClick={() => onChange(chosen.filter((other) => other.id !== choice.id))}
                 aria-label={t("promo.form.remove", { name: choice.label })}
-                className={PROMO.chipRemove}
               >
-                <X className={SIZE.iconSm} aria-hidden="true" />
-              </button>
+                <X className="size-3.5" aria-hidden="true" />
+              </Button>
             </li>
           ))}
         </ul>
       ) : null}
-      <div className={PROMO.filters}>
-        <label className={cn(PROMO.pickerSearch)}>
-          <Search className="size-4 shrink-0" aria-hidden="true" />
-          <span className="sr-only">{t("promo.form.search")}</span>
-          <input
-            type="search"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") event.preventDefault();
-            }}
-            placeholder={options ? t("promo.form.search") : t("promo.loading")}
-            autoComplete="off"
-            aria-invalid={error ? true : undefined}
-            aria-describedby={error ? errorId : undefined}
-            className={PROMO.searchInput}
-          />
-        </label>
-      </div>
+      <SearchInput
+        label={t("promo.form.search")}
+        placeholder={options ? t("promo.form.search") : t("promo.loading")}
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") event.preventDefault();
+        }}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? errorId : undefined}
+      />
       {options && matches.length === 0 && q ? <p className={PROMO.fieldHelp}>{t("promo.form.no_match")}</p> : null}
       {matches.length > 0 && (q || chosen.length === 0) ? (
         <ul className={PROMO.options}>

@@ -329,7 +329,7 @@ Pindah ke [`DESIGN.md`](DESIGN.md).
 
 | Bagian | Teknologi | Lokasi |
 |---|---|---|
-| Tampilan | Next.js, TypeScript, Tailwind | `frontend/` |
+| Tampilan | Next.js, TypeScript, Tailwind, shadcn/ui, TanStack Query dan Table, Recharts, Motion | `frontend/` |
 | API | Python 3.12, FastAPI, SQLAlchemy | `backend/domains/<domain>/` |
 | Database | PostgreSQL, migrasi dengan Alembic | `backend/alembic/versions/` |
 | Model AI | XGBoost | `backend/domains/intelligence/` |
@@ -409,6 +409,8 @@ Daftar endpoint tidak ditulis di sini supaya tidak usang. Lihat `http://localhos
 | Toko mulai dari satu cabang (23 Des 2026) | Angkanya dicocokkan sekitar 2 minggu dengan cara lama sebelum cabang lain ikut |
 | Semua layanan berharga tetap, dan hanya admin dan pemilik yang mengatur harganya (23 Des 2026) | Harga yang diketik kasir bisa lebih rendah dari uang yang diterima. Daftar harga situs Lisna juga tetap |
 | Layar antrian untuk pelanggan ditunda ke Tahap 7 (23 Des 2026) | Pelanggan sudah dikabari lewat WhatsApp |
+| Komponen buatan sendiri diganti shadcn/ui, Recharts, Motion, dan TanStack Table, dengan tampilan tetap Ritma (24 Des 2026) | Keputusan pemilik project. Library yang umum lebih mudah dirawat, dan gerak halaman yang sudah lama direncanakan akhirnya dibuat |
+| Riwayat dan Pergerakan stok tetap urut dari yang terbaru (24 Des 2026) | Keduanya dimuat per halaman dari server, jadi mengurutkan di browser hanya mengurutkan halaman itu |
 
 ## 7. Urutan kerja
 
@@ -425,6 +427,7 @@ Daftar tugas ada di [`TASKS.md`](TASKS.md). Satu tahap dikerjakan setelah tahap 
 | 5 | Rapikan repo dan staging | Langkah 1–9 di staging | Berjalan |
 | 6 | Saran restok dan AI | Langkah 10 | Berjalan |
 | 7 | Siap dipakai toko | Diputuskan saat persiapan toko | |
+| 8 | Komponen shadcn/ui dan gerak | Semua layar memakai komponen baru dan sudah dilihat pemilik | Berjalan, sebelum Tahap 7 |
 
 ## 8. Cara membuktikan pekerjaan selesai
 

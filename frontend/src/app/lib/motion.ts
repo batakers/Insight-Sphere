@@ -32,8 +32,8 @@
  *   1. Three durations: 120 ms (press, hover, switch), 200 ms (tab change,
  *      tag appears), 320 ms (right panel and modal enter).
  *   2. From the reference video: the sidebar menu pill slides (leading edge
- *      360 ms, trailing edge 550 ms), cards enter one after another 45 ms
- *      apart with a little blur, and KPI numbers count up in 950 ms.
+ *      360 ms, trailing edge 550 ms), cards enter one after another 70 ms
+ *      apart and their content turns sharp, and KPI numbers count up in 950 ms.
  *   3. Enter with ease.out cubic-bezier(0.22, 1, 0.36, 1); leave with ease.in
  *      cubic-bezier(0.4, 0, 1, 1) at 60–70% of the enter duration.
  *   4. Reduced motion turns everything off: no blur, slide, or count-up.
@@ -55,11 +55,18 @@ export const MOTION_MS = {
   pillFront: 360,
   /** dur.pill — sidebar menu pill, trailing edge. */
   pillBack: 550,
-  /** stagger — cards entering one after another. */
-  stagger: 45,
+  /** stagger — cards, words, and card content entering one after another. */
+  stagger: 70,
+  /** reveal — one word, card, or piece of content coming in. */
+  reveal: 560,
   /** count — KPI number counting up. */
   count: 950,
+  /** theme — the new theme spreading from its button. */
+  theme: 1000,
 } as const;
+
+/** ease.out for Motion (same curve as `ease-out`). */
+export const EASE_OUT: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
 /* -------------------------------------------------------------------------
  * Duration tiers

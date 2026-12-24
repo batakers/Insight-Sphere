@@ -127,7 +127,12 @@ Satu-satunya acuan tampilan: merek, warna, huruf, navigasi, pola halaman, dan ke
 - Bentuk mengikuti referensi dashboard dan POS yang dikirim pemilik project: sudut kartu besar; tombol, menu, input, dan chip berbentuk pil; tombol ikon bulat; ikon garis tipis (Lucide).
 - Sudut: 4, 8, 12, 16, 24, 28 px, dan bulat penuh. Jarak memakai kelipatan 4, ditambah 2 dan 6 untuk dalam komponen.
 - Pembeda utama adalah garis, bukan bayangan. Tiga tingkat bayangan hanya untuk menu aktif, popover, dan modal.
-- Gerak: 120, 200, dan 320 ms, pil menu 360/550 ms, kartu bergantian 45 ms, dan angka naik 950 ms. Semua gerak mati saat pengguna memilih kurangi gerak.
+- Gerak: 120, 200, dan 320 ms, pil menu 360/550 ms, dan angka naik 950 ms. Semua gerak mati saat pengguna memilih kurangi gerak.
+- Halaman membentuk dirinya sendiri: judul menajam kata demi kata, kartu kosong naik bergantian 70 ms, lalu isinya menajam. Ini hanya terjadi saat halaman dibuka, tidak saat ganti filter, tab, atau halaman daftar.
+- Paling banyak satu kartu lime per layar, yaitu angka utamanya. Limenya menyapu dari sudut kiri atas.
+- Batang grafik tumbuh dari kiri ke kanan. Tema baru menyebar dari tombolnya seperti cairan dalam 1 detik.
+- Kasir, refund, dan tutup shift memakai gerak yang singkat saja, supaya pekerjaan tidak menunggu animasi.
+- Kerangka "memuat" baru muncul setelah 400 ms, jadi data yang datang cepat tidak didahului kedipan abu.
 
 ## 9. Angka dan grafik
 
@@ -184,6 +189,8 @@ Hasil audit dengan skill dashboard-design, disetujui 20 Des 2026.
 
 - Warna dipakai lewat kelas token (`bg-bg-panel`, `text-text-secondary`, `text-danger-text`), yang berganti sendiri di mode gelap tanpa `dark:`. Untuk grafik pakai `COLOR_TOKENS`. Test `ritma-tokens` menjaga keduanya sama.
 - Ukuran huruf memakai kelas `text-display-lg`, `text-body`, `text-caption`, dan seterusnya. Judul halaman memakai `T.pageTitle`.
+- Kontrol dasar (tombol, isian, pilihan, tab, tabel, kartu, panel) memakai komponen di `src/app/components/ui/`, dan gerak halaman memakai `src/app/components/motion/`. Jangan menulis tombol atau isian sendiri di halaman yang sudah dipindahkan (TASKS Tahap 8).
+- Komponen shadcn/ui baru diambil kodenya saja (`npx shadcn view <nama>`), lalu warna dan ukurannya diganti ke token Ritma.
 - Kode baru memakai `C.ink`, `C.lime`, `C.danger`, dan `RITMA`. Bayangan hanya `shadow-e1`, `shadow-e2`, dan `shadow-e3`.
 - Semua halaman sudah memakai desain Ritma. Token lama jangan dipakai di komponen baru: `data.ts` (`TABLE`, `BADGE`), `containers.ts`, `feedback.ts`, `TABS` di `nav.ts`, dan cincin fokus di `a11y.ts`.
 

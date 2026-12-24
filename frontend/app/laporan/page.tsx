@@ -8,7 +8,7 @@ const LaporanPage = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="space-y-6 pb-8">
+      <div className="appear-late space-y-6 pb-8">
         <StatsSkeleton variant="kpi" />
         <ChartSkeleton />
       </div>

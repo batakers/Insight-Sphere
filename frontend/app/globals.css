@@ -4,6 +4,12 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* Varian yang dipakai komponen shadcn/ui, disalin dari `shadcn/tailwind.css`
+   supaya paketnya tidak perlu dipasang. */
+@custom-variant data-open (&:where([data-state="open"]));
+@custom-variant data-closed (&:where([data-state="closed"]));
+@custom-variant data-checked (&:where([data-state="checked"]));
+
 @layer base {
   /* Token Ritma (src/styles/theme.css): garis border.panel, cincin fokus
      focus.ring, dan gerak dur.fast. Warnanya berganti sendiri di `.dark`. */
@@ -41,6 +47,20 @@
   [role="menuitem"],
   [role="menuitemradio"] {
     touch-action: manipulation;
+  }
+
+  /* Semua kontrol yang bisa dipakai memakai kursor tangan. */
+  button,
+  select,
+  summary,
+  label:has(input, select, button),
+  [role="button"],
+  [role="tab"] {
+    cursor: pointer;
+  }
+
+  :disabled {
+    cursor: not-allowed;
   }
 
   /* Di layar sentuh, isian minimal 16 px supaya Safari tidak memperbesar
@@ -86,6 +106,30 @@
   &:active {
     transform: scale(0.97);
   }
+}
+
+/* Kerangka "memuat" baru muncul setelah 400 ms. Data yang datang cepat
+   langsung membentuk halamannya, tanpa kedipan kerangka abu. */
+@utility appear-late {
+  animation: appear-late 200ms ease-out 400ms backwards;
+}
+
+@keyframes appear-late {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Ganti tema: layar baru menyebar dari tombolnya (useThemeSwitch), jadi
+   pudar bawaan browser dimatikan dan klik tetap diteruskan ke halaman. */
+html[data-theme-switch]::view-transition {
+  pointer-events: none;
+}
+
+html[data-theme-switch]::view-transition-old(root),
+html[data-theme-switch]::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
 }
 
 /* Custom Scrollbar */
