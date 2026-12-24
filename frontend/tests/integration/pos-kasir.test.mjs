@@ -426,11 +426,11 @@ test("held orders restore only into an empty cart, and capped lines say so", () 
 });
 
 test("held-order buttons are at least 44 px", () => {
-  const tokens = read("src/app/lib/kasir-ui.ts");
-  const heldAction = tokens.match(/heldAction:\s*([\s\S]*?),\n/)?.[1] ?? "";
-
-  assert.match(heldAction, /min-h-11/);
-  assert.match(heldAction, /min-w-11/);
+  const panel = read("src/app/components/pos/CartPanel.tsx");
+  // Every button here is the shared one, 44 px in every size.
+  assert.doesNotMatch(panel, /<button\b/);
+  assert.match(panel, /<Button[^>]*?onClick=\{\(\) => cart\.restoreCart\(/);
+  assert.match(panel, /size="icon"\s+onClick=\{\(\) => cart\.deleteHeldCart\(/);
 });
 
 test("every kasir text exists in Indonesian and English", () => {
@@ -460,9 +460,9 @@ test("rewritten Kasir files use Ritma tokens, not the old palette", () => {
 
 test("search and category chips keep their height above a long product list", () => {
   const tokens = read("src/app/lib/kasir-ui.ts");
-  const search = tokens.match(/const search = \{([\s\S]*?)\n\} as const;/)?.[1] ?? "";
+  const search = tokens.match(/const search = \{([\s\S]*?\n)\} as const;/)?.[1] ?? "";
   const row = search.match(/ {2}row:\s*(.*?),\n/)?.[1] ?? "";
-  const field = search.match(/ {2}field:\s*([\s\S]*?),\n/)?.[1] ?? "";
+  const field = read("src/app/components/pages/KasirPage.tsx").match(/<SearchInput[\s\S]*?className="([^"]*)"/)?.[1] ?? "";
   const chips = search.match(/ {2}chips:\s*(.*?),\n/)?.[1] ?? "";
 
   // Baris cari (kolom dan tombol kamera) dan chip adalah anak kolom katalog yang menggulir: tanpa shrink-0, daftar barang yang panjang menekannya.

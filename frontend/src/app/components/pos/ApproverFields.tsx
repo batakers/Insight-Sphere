@@ -2,6 +2,8 @@
 
 import type { KeyboardEvent, RefObject } from "react";
 import { LockKeyhole } from "lucide-react";
+import { Input } from "@/app/components/ui/input";
+import { Label } from "@/app/components/ui/label";
 import { PinField } from "@/app/components/auth/PinField";
 import { useAuth } from "@/app/context/AuthContext";
 import { useTranslation } from "@/app/i18n";
@@ -61,10 +63,8 @@ export function ApproverFields({
         {t("kasir.discount.approver")}
       </h3>
       <div>
-        <label htmlFor={`${ids}-username`} className={AUTH.label}>
-          {t("kasir.discount.username")}
-        </label>
-        <input
+        <Label htmlFor={`${ids}-username`}>{t("kasir.discount.username")}</Label>
+        <Input
           ref={usernameRef}
           id={`${ids}-username`}
           type="text"
@@ -77,7 +77,7 @@ export function ApproverFields({
           onChange={(event) => onUsername(event.target.value)}
           aria-invalid={invalid === "username" || undefined}
           aria-describedby={errorId}
-          className={AUTH.input}
+          className="h-12"
         />
       </div>
       <PinField

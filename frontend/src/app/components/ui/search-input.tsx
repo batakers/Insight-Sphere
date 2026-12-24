@@ -3,8 +3,8 @@ import { Search } from "lucide-react";
 
 import { cn } from "@/app/lib/utils";
 
-/** Search pill: icon, a label for the screen reader, and the field. */
-function SearchInput({ label, className, ...props }: Omit<React.ComponentProps<"input">, "type"> & { label: string }) {
+/** Search pill: icon, a label for the screen reader, and the field. `children` stand behind the field (a key cap). */
+function SearchInput({ label, className, children, ...props }: Omit<React.ComponentProps<"input">, "type"> & { label: string }) {
   return (
     <label
       data-slot="search-input"
@@ -27,6 +27,7 @@ function SearchInput({ label, className, ...props }: Omit<React.ComponentProps<"
         className="min-w-0 flex-1 border-0 bg-transparent text-body text-text-primary outline-none placeholder:text-text-secondary [&::-webkit-search-cancel-button]:hidden"
         {...props}
       />
+      {children}
     </label>
   );
 }

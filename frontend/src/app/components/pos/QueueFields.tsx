@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import { Button } from "@/app/components/ui/button";
+import { TextField } from "@/app/components/ui/field";
 import { useNow } from "@/app/hooks/useNow";
 import { useTranslation } from "@/app/i18n";
 import { dueInput, formatDue, type QueueDraft, type QueueErrors } from "@/app/lib/antrian-view";
@@ -34,64 +36,41 @@ export function QueueFields({ draft, onChange, minutes, errors, focusSignal }: Q
   }, [focusSignal]);
 
   const field = (name: "name" | "phone", error: string | undefined) => (
-    <div className="min-w-0">
-      <label htmlFor={`${ids}-${name}`} className={KASIR.queue.label}>
-        {t(`kasir.queue.${name}`)}
-      </label>
-      <input
-        id={`${ids}-${name}`}
-        type={name === "phone" ? "tel" : "text"}
-        autoComplete="off"
-        maxLength={name === "phone" ? 30 : 100}
-        value={draft[name]}
-        onChange={(event) => onChange({ ...draft, [name]: event.target.value })}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? `${ids}-${name}-error` : undefined}
-        className={KASIR.queue.input}
-      />
-      {error ? (
-        <p id={`${ids}-${name}-error`} className={KASIR.queue.error}>
-          {error}
-        </p>
-      ) : null}
-    </div>
+    <TextField
+      id={`${ids}-${name}`}
+      type={name === "phone" ? "tel" : "text"}
+      label={t(`kasir.queue.${name}`)}
+      error={error}
+      maxLength={name === "phone" ? 30 : 100}
+      value={draft[name]}
+      onChange={(value) => onChange({ ...draft, [name]: value })}
+    />
   );
 
   return (
     <div ref={boxRef} role="group" aria-label={t("kasir.queue.title")} className={KASIR.queue.box}>
       <div className={KASIR.queue.head}>
         <span>{t("kasir.queue.due", { time: formatDue(`${due}:00+07:00`, now, lang) })}</span>
-        <button
-          type="button"
+        <Button
+          variant="ghost"
           onClick={() => {
             onChange({ ...draft, dueAt: changingTime ? null : due });
             setChangingTime(!changingTime);
           }}
-          className={KASIR.order.chip}
+          className="px-3"
         >
           {t(changingTime ? "kasir.queue.automatic" : "kasir.queue.change")}
-        </button>
+        </Button>
       </div>
       {changingTime ? (
-        <div>
-          <label htmlFor={`${ids}-due`} className={KASIR.queue.label}>
-            {t("kasir.queue.due_label")}
-          </label>
-          <input
-            id={`${ids}-due`}
-            type="datetime-local"
-            value={due}
-            onChange={(event) => onChange({ ...draft, dueAt: event.target.value || null })}
-            aria-invalid={errors.dueAt ? true : undefined}
-            aria-describedby={errors.dueAt ? `${ids}-due-error` : undefined}
-            className={KASIR.queue.input}
-          />
-          {errors.dueAt ? (
-            <p id={`${ids}-due-error`} className={KASIR.queue.error}>
-              {t("kasir.queue.due_past")}
-            </p>
-          ) : null}
-        </div>
+        <TextField
+          id={`${ids}-due`}
+          type="datetime-local"
+          label={t("kasir.queue.due_label")}
+          error={errors.dueAt ? t("kasir.queue.due_past") : null}
+          value={due}
+          onChange={(dueAt) => onChange({ ...draft, dueAt: dueAt || null })}
+        />
       ) : null}
       <div className={KASIR.queue.fields}>
         {field("name", errors.name && t("kasir.queue.name_required"))}

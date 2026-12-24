@@ -38,7 +38,7 @@ test("ada penjualan setelah hitungan: kembali menghitung, bukan menutup diam-dia
 });
 
 test("buka shift: kembali ke Beranda atau keluar, dan cabang dipilih hanya oleh admin dan pemilik", () => {
-  assert.match(opening, /onOpenChange=\{\(open\) => \{ if \(!open\) onBack\(\); \}\}/);
+  assert.match(opening, /<TaskDialog[\s\S]*?\blocked\s+onClose=\{onBack\}/);
   assert.match(opening, /onLogout/);
   assert.match(opening, /canPickBranch/);
   assert.match(read("src/app/components/pages/KasirPage.tsx"), /canPickBranch=\{hasRole\(ROLE_SETS\.adminOwner, role\)\}/);
@@ -48,7 +48,7 @@ test("kolom uang: keyboard angka, ukuran jari, dan nama untuk pembaca layar", ()
   assert.match(counter, /inputMode="numeric"/);
   assert.match(counter, /aria-label=\{t\("shift\.count\.sheets"/);
   assert.match(opening, /inputMode="numeric"/);
-  assert.match(read("src/app/lib/shift-ui.ts"), /countInput:[\s\S]*?h-11/);
+  assert.match(counter, /<Input\b/); // 44 px, komponen-dasar.test.mjs
 });
 
 test("shift: jawaban server dulu, lalu cache; semua daftar shift dimuat ulang", () => {

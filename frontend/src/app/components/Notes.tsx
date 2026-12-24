@@ -7,27 +7,52 @@ import { Button } from "@/app/components/ui/button";
 import { useTranslation } from "@/app/i18n";
 import { cn } from "@/app/lib/utils";
 
-interface ErrorNoteProps extends ComponentProps<"div"> {
+interface NoteProps extends ComponentProps<"div"> {
+  /** Red: it did not work. Yellow: something to know first. */
+  tone?: "danger" | "warning";
+  /** Buttons at the end of the line. */
+  action?: ReactNode;
+}
+
+/** One line in a colored box. */
+export function Note({ tone = "warning", action, className, children, ...props }: NoteProps) {
+  return (
+    <div
+      role="status"
+      className={cn(
+        "flex items-center gap-3 rounded-2xl px-4 py-2.5 text-body text-text-primary outline-none",
+        tone === "danger" ? "bg-danger-bg" : "bg-warning-bg",
+        className,
+      )}
+      {...props}
+    >
+      <span className="min-w-0 flex-1">{children}</span>
+      {action}
+    </div>
+  );
+}
+
+interface ErrorNoteProps extends Omit<NoteProps, "tone" | "action"> {
   onRetry?: () => void;
   retrying?: boolean;
 }
 
 /** Something went wrong; with `onRetry` it can be tried again. */
-export function ErrorNote({ children, onRetry, retrying = false, className, ...props }: ErrorNoteProps) {
+export function ErrorNote({ onRetry, retrying = false, ...props }: ErrorNoteProps) {
   const { t } = useTranslation();
   return (
-    <div
+    <Note
+      tone="danger"
       role="alert"
-      className={cn("flex items-center gap-3 rounded-2xl bg-danger-bg px-4 py-2.5 text-body text-text-primary outline-none", className)}
+      action={
+        onRetry ? (
+          <Button variant="outline" onClick={onRetry} disabled={retrying}>
+            {t("common.retry")}
+          </Button>
+        ) : null
+      }
       {...props}
-    >
-      <span className="min-w-0 flex-1">{children}</span>
-      {onRetry ? (
-        <Button variant="outline" onClick={onRetry} disabled={retrying}>
-          {t("common.retry")}
-        </Button>
-      ) : null}
-    </div>
+    />
   );
 }
 

@@ -6,7 +6,11 @@
  * every branch at once.
  */
 import { useState } from "react";
-import { Search } from "lucide-react";
+import { RevealGroup, RevealTitle } from "@/app/components/motion/Reveal";
+import { Card } from "@/app/components/ui/card";
+import { SearchInput } from "@/app/components/ui/search-input";
+import { Skeleton } from "@/app/components/ui/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/app/components/ui/tabs";
 import { useAuth } from "@/app/context/AuthContext";
 import { useBranchScope } from "@/app/hooks/useBranchScope";
 import { useNow } from "@/app/hooks/useNow";
@@ -18,6 +22,7 @@ import { formatNumber } from "@/app/lib/format";
 import { useBreakpoint } from "@/app/lib/responsive";
 import { cn } from "@/app/lib/utils";
 import { DockedPanel } from "../DockedPanel";
+import { EmptyNote, ErrorNote } from "../Notes";
 import { QueueColumns } from "../antrian/QueueColumns";
 import { QueueDetail } from "../antrian/QueueDetail";
 import { useQueueText } from "../antrian/useQueueText";
@@ -55,75 +60,56 @@ export function AntrianPage() {
         <div className={ANTRIAN.main}>
           <div className={ANTRIAN.header}>
             <div className="min-w-0">
-              <h1 className={ANTRIAN.title}>{t("antrian.title")}</h1>
+              <RevealTitle text={t("antrian.title")} className={ANTRIAN.title} />
               {board ? <p className={ANTRIAN.facts}>{facts.join(" · ")}</p> : null}
             </div>
           </div>
 
           {isError ? (
-            <div role="alert" className={ANTRIAN.formError}>
-              <span className="min-w-0 flex-1">{t("antrian.load_error")}</span>
-              <button type="button" onClick={retry} disabled={isRetrying} className={ANTRIAN.outlineButton}>
-                {t("antrian.retry")}
-              </button>
-            </div>
-          ) : null}
-
-          {orders.length > 0 ? (
-            <>
-              <div role="group" aria-label={t("antrian.tabs")} className={ANTRIAN.tabs}>
-                {QUEUE_TABS.map((value) => (
-                  <button
-                    key={value}
-                    type="button"
-                    aria-pressed={tab === value}
-                    onClick={() => setTab(value)}
-                    className={cn(ANTRIAN.tab, tab === value && ANTRIAN.tabActive)}
-                  >
-                    {t(`antrian.tab.${value}`)} <span className={ANTRIAN.tabCount}>{formatNumber(counts[value])}</span>
-                  </button>
-                ))}
-              </div>
-              <div className={ANTRIAN.filters}>
-                <label className={ANTRIAN.search}>
-                  <Search className="size-4 shrink-0" aria-hidden="true" />
-                  <span className="sr-only">{t("antrian.search")}</span>
-                  <input
-                    type="search"
-                    value={query}
-                    onChange={(event) => setQuery(event.target.value)}
-                    placeholder={t("antrian.search")}
-                    enterKeyHint="search"
-                    autoComplete="off"
-                    className={ANTRIAN.searchInput}
-                  />
-                </label>
-              </div>
-            </>
+            <ErrorNote onRetry={retry} retrying={isRetrying}>
+              {t("antrian.load_error")}
+            </ErrorNote>
           ) : null}
 
           {!board ? (
             isError ? null : (
-              <div role="status" aria-label={t("antrian.loading")} className={ANTRIAN.columns}>
+              <div role="status" aria-label={t("antrian.loading")} className={cn(ANTRIAN.columns, "appear-late")}>
                 {[0, 1, 2].map((column) => (
-                  <span key={column} aria-hidden="true" className={cn(ANTRIAN.skeletonBlock, "h-48 w-full")} />
+                  <Skeleton key={column} aria-hidden="true" className="h-48 w-full rounded-3xl" />
                 ))}
               </div>
             )
           ) : orders.length === 0 ? (
-            <section aria-label={t("antrian.title")} className={ANTRIAN.card}>
-              <p role="status" className="m-0 px-2 py-8 text-center text-body text-text-secondary">
-                {t("antrian.empty")}
-              </p>
-            </section>
+            <RevealGroup>
+              <Card aria-label={t("antrian.title")}>
+                <EmptyNote title={t("antrian.empty")} />
+              </Card>
+            </RevealGroup>
           ) : (
-            <QueueColumns
-              columns={queueColumns(orders, { tab, query }, now)}
-              now={now}
-              selectedId={selectedId}
-              onSelect={setSelectedId}
-              showBranch={storeNbr === null}
-            />
+            <Tabs value={tab} onValueChange={(value) => setTab(value as QueueTab)} className={ANTRIAN.main}>
+              <TabsList value={tab} aria-label={t("antrian.tabs")}>
+                {QUEUE_TABS.map((value) => (
+                  <TabsTrigger key={value} value={value}>
+                    {t(`antrian.tab.${value}`)} <span className={ANTRIAN.tabCount}>{formatNumber(counts[value])}</span>
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+              <SearchInput
+                label={t("antrian.search")}
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                className="md:max-w-72"
+              />
+              <TabsContent value={tab} tabIndex={-1}>
+                <QueueColumns
+                  columns={queueColumns(orders, { tab, query }, now)}
+                  now={now}
+                  selectedId={selectedId}
+                  onSelect={setSelectedId}
+                  showBranch={storeNbr === null}
+                />
+              </TabsContent>
+            </Tabs>
           )}
         </div>
 

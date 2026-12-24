@@ -1,12 +1,13 @@
 "use client";
 
 import { Minus, Package, Plus } from "lucide-react";
+import { Badge } from "@/app/components/ui/badge";
+import { Button } from "@/app/components/ui/button";
 import type { CartPromo, Product } from "@/app/types/pos";
 import { useTranslation } from "@/app/i18n";
 import { formatNumber, formatRupiah } from "@/app/lib/format";
 import { KASIR } from "@/app/lib/kasir-ui";
 import { productCardState } from "@/app/lib/pos-catalog";
-import { SIZE } from "@/app/lib/spacing";
 import { cn } from "@/app/lib/utils";
 import { QuantityField } from "./QuantityField";
 
@@ -55,13 +56,17 @@ export function ProductCard({ product, quantityInCart, promo, onAdd, onRemove, o
             <Package className="size-8" strokeWidth={1.5} aria-hidden="true" />
           )}
           {soldOut ? (
-            <span className={cn(KASIR.card.tag, KASIR.card.tagNeutral)}>{t("kasir.product.out_of_stock")}</span>
+            <Badge className={cn(KASIR.card.tag, "bg-bg-panel")}>{t("kasir.product.out_of_stock")}</Badge>
           ) : state.lowStock ? (
-            <span className={cn(KASIR.card.tag, KASIR.card.tagWarning)}>
+            <Badge variant="warning" className={KASIR.card.tag}>
               {t("kasir.product.low_stock", { count: product.current_stock })}
-            </span>
+            </Badge>
           ) : null}
-          {promoText && <span className={cn(KASIR.card.tag, KASIR.card.tagPromo)}>{promoText}</span>}
+          {promoText && (
+            <Badge variant="lime" className={cn(KASIR.card.tag, KASIR.card.tagPromo)}>
+              {promoText}
+            </Badge>
+          )}
         </div>
       )}
 
@@ -77,21 +82,25 @@ export function ProductCard({ product, quantityInCart, promo, onAdd, onRemove, o
         ))}
       </p>
 
-      {product.is_service && promoText && <span className={KASIR.card.promoPill}>{promoText}</span>}
+      {product.is_service && promoText && (
+        <Badge variant="lime" className="mt-auto text-micro">
+          {promoText}
+        </Badge>
+      )}
 
       {state.inCart ? (
         <>
           <p className={cn(KASIR.card.price, "mt-auto", soldOut && KASIR.card.priceMuted)}>{price}</p>
           <div className={KASIR.card.stepper}>
-            <button
-              type="button"
+            <Button
+              variant="outline"
+              size="icon"
               onClick={onRemove}
               disabled={!state.canDecrement}
               aria-label={t("kasir.product.remove_one", { name })}
-              className={KASIR.card.stepMinus}
             >
-              <Minus className={SIZE.iconMd} aria-hidden="true" />
-            </button>
+              <Minus aria-hidden="true" />
+            </Button>
             {product.is_service ? (
               <QuantityField name={name} quantity={state.quantity} onChange={onQuantity} />
             ) : (
@@ -99,29 +108,27 @@ export function ProductCard({ product, quantityInCart, promo, onAdd, onRemove, o
                 {state.quantity}
               </span>
             )}
-            <button
-              type="button"
+            <Button
+              size="icon"
               onClick={onAdd}
               disabled={!state.canIncrement}
               aria-label={t("kasir.product.add_one", { name })}
-              className={state.canIncrement ? KASIR.card.add : KASIR.card.addDisabled}
             >
-              <Plus className={SIZE.iconMd} strokeWidth={2.25} aria-hidden="true" />
-            </button>
+              <Plus strokeWidth={2.25} aria-hidden="true" />
+            </Button>
           </div>
         </>
       ) : (
         <div className={KASIR.card.footer}>
           <span className={cn(KASIR.card.price, soldOut && KASIR.card.priceMuted)}>{price}</span>
-          <button
-            type="button"
+          <Button
+            size="icon"
             onClick={onAdd}
             disabled={!state.canIncrement}
             aria-label={soldOut ? t("kasir.product.sold_out", { name }) : t("kasir.product.add", { name })}
-            className={state.canIncrement ? KASIR.card.add : KASIR.card.addDisabled}
           >
-            <Plus className={SIZE.iconMd} strokeWidth={2.25} aria-hidden="true" />
-          </button>
+            <Plus strokeWidth={2.25} aria-hidden="true" />
+          </Button>
         </div>
       )}
     </article>

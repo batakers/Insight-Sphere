@@ -3,12 +3,18 @@ import { ChevronDown } from "lucide-react";
 
 import { cn } from "@/app/lib/utils";
 
+interface NativeSelectProps extends React.ComponentProps<"select"> {
+  label: string;
+  /** Only for the screen reader, where the name already stands beside the pill. */
+  labelHidden?: boolean;
+}
+
 /**
  * Filter pill around the browser's own select, so a phone opens its own
  * picker. On phones two pills share a row when they fit; a long name is cut
  * off instead of widening the page.
  */
-function NativeSelect({ label, className, ...props }: React.ComponentProps<"select"> & { label: string }) {
+function NativeSelect({ label, labelHidden = false, className, ...props }: NativeSelectProps) {
   return (
     <label
       data-slot="native-select"
@@ -18,7 +24,7 @@ function NativeSelect({ label, className, ...props }: React.ComponentProps<"sele
         className,
       )}
     >
-      <span className="shrink-0 text-small text-text-secondary">{label}</span>
+      <span className={labelHidden ? "sr-only" : "shrink-0 text-small text-text-secondary"}>{label}</span>
       <select
         // Reaches under the arrow, so a tap there opens the picker too.
         className="-mr-8 min-h-11 min-w-0 flex-1 appearance-none truncate border-0 bg-transparent pr-8 text-text-primary outline-none md:-mr-9 md:max-w-56 md:pr-9"

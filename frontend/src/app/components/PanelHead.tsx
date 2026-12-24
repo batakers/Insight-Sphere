@@ -5,6 +5,7 @@ import { X } from "lucide-react";
 import { Button } from "@/app/components/ui/button";
 import { SheetTitle } from "@/app/components/ui/sheet";
 import { useTranslation } from "@/app/i18n";
+import { cn } from "@/app/lib/utils";
 
 /** What a panel gives its content (`DockedPanel`). */
 export interface PanelFrame {
@@ -15,6 +16,8 @@ export interface PanelFrame {
 
 interface PanelHeadProps extends PanelFrame {
   title: string;
+  /** A title in another size: the queue number. */
+  titleClassName?: string;
   onClose: () => void;
   /** A form beside the list takes the focus to its title; the sheet moves the focus itself. */
   takesFocus?: boolean;
@@ -23,7 +26,7 @@ interface PanelHeadProps extends PanelFrame {
 }
 
 /** Title of a detail or form panel, with its close button. */
-export function PanelHead({ title, onClose, takesFocus = false, inDialog, titleId, children }: PanelHeadProps) {
+export function PanelHead({ title, titleClassName, onClose, takesFocus = false, inDialog, titleId, children }: PanelHeadProps) {
   const { t } = useTranslation();
   const headingRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -36,7 +39,7 @@ export function PanelHead({ title, onClose, takesFocus = false, inDialog, titleI
       ref={headingRef}
       tabIndex={takesFocus ? -1 : undefined}
       {...(inDialog ? {} : { id: titleId })}
-      className="m-0 text-title font-medium break-words outline-none"
+      className={cn("m-0 text-title font-medium break-words outline-none", titleClassName)}
     >
       {title}
     </h2>
