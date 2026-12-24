@@ -48,15 +48,5 @@ export const RESTOK = {
   basketError: "block text-caption font-normal text-danger-text",
   basketButton: PROMO.primaryButton,
 
-  /* ---------- Beranda ---------- */
-  /** The one lime card on Beranda: charcoal text in both modes. */
-  hero: "flex flex-col gap-3 rounded-3xl bg-brand-lime px-5 py-4.5 text-on-lime",
-  heroTop: "flex flex-wrap items-center justify-between gap-2",
-  heroTitle: "m-0 flex items-center gap-2 text-small font-medium",
-  heroText: "m-0 font-display text-display-md font-extrabold leading-tight",
-  heroEnd: "flex items-center justify-between gap-3",
-  heroLink:
-    "pressable flex size-11 shrink-0 items-center justify-center rounded-full bg-on-lime text-brand-lime hover:opacity-90",
-
   total: "m-0 font-display text-display-md font-extrabold whitespace-nowrap tabular-nums",
 } as const;

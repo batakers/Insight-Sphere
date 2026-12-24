@@ -3,10 +3,14 @@
 import type { ReactNode } from "react";
 import { Banknote, Package, Receipt, Wallet } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import { CountUp } from "@/app/components/motion/CountUp";
+import { Badge } from "@/app/components/ui/badge";
+import { Card, CardContent } from "@/app/components/ui/card";
 import { useTranslation } from "@/app/i18n";
 import { BERANDA } from "@/app/lib/beranda-ui";
 import type { BerandaView, KpiDelta, StaleMarks } from "@/app/lib/beranda-view";
 import { formatNumber, formatPercentPoints, formatRupiah, formatRupiahKpi } from "@/app/lib/format";
+import { MOTION_MS } from "@/app/lib/motion";
 import { cn } from "@/app/lib/utils";
 
 interface BerandaKpiCardsProps {
@@ -45,18 +49,18 @@ function KpiCard({
   sub: ReactNode;
 }) {
   return (
-    <section className={BERANDA.kpi}>
-      <div className={BERANDA.kpiHead}>
+    <Card className={BERANDA.kpi}>
+      <CardContent className={BERANDA.kpiHead}>
         <h2 className={BERANDA.kpiTitle}>{title}</h2>
         <span aria-hidden="true" className={cn(BERANDA.kpiIcon, ICON_TILE[tone])}>
           <Icon className="size-3.5 md:size-4" strokeWidth={1.7} />
         </span>
-      </div>
-      <p title={valueTitle} className={cn(BERANDA.kpiValue, valueClassName)}>
+      </CardContent>
+      <CardContent title={valueTitle} className={cn(BERANDA.kpiValue, valueClassName)}>
         {value}
-      </p>
-      {sub ? <p className={BERANDA.kpiSub}>{sub}</p> : null}
-    </section>
+      </CardContent>
+      {sub ? <CardContent className={BERANDA.kpiSub}>{sub}</CardContent> : null}
+    </Card>
   );
 }
 
@@ -68,25 +72,29 @@ export function BerandaKpiCards({ kpis, stale }: BerandaKpiCardsProps) {
     if (stale.sales) return t("beranda.kpi.as_of", { time: stale.sales });
     if (delta.kind === "empty") return t("beranda.kpi.no_sales");
     if (delta.kind === "yesterday") {
-      return <span className={BERANDA.deltaMuted}>{t("beranda.kpi.yesterday", { value: formatValue(delta.value) })}</span>;
+      return <Badge>{t("beranda.kpi.yesterday", { value: formatValue(delta.value) })}</Badge>;
     }
     const arrow = delta.direction === "up" ? "↗ " : delta.direction === "down" ? "↘ " : "";
     const label = formatPercentPoints(Math.abs(delta.percent), 1);
     return (
       <>
-        <span className={delta.direction === "up" ? BERANDA.deltaUp : BERANDA.deltaMuted}>
+        <Badge variant={delta.direction === "up" ? "lime" : "muted"}>
           <span aria-hidden="true">{arrow}</span>
           {delta.direction !== "flat" ? (
             <span className="sr-only">{t(delta.direction === "up" ? "beranda.kpi.up" : "beranda.kpi.down")} </span>
           ) : null}
           {label}
-        </span>
+        </Badge>
         {t("beranda.kpi.vs_yesterday")}
       </>
     );
   };
 
   const emptyValue = "text-text-secondary";
+  /** The numbers count up once their card has appeared, from left to right. */
+  const count = (index: number, value: number, format: (value: number) => string) => (
+    <CountUp value={value} format={format} delay={MOTION_MS.base + (index + 1) * MOTION_MS.stagger} />
+  );
   const { revenue, transactions, cash, stock } = kpis;
 
   /** Signed split behind the cash headline, for the tooltip and screen readers. */
@@ -138,7 +146,7 @@ export function BerandaKpiCards({ kpis, stale }: BerandaKpiCardsProps) {
         title={t("beranda.kpi.revenue")}
         icon={Wallet}
         tone="neutral"
-        value={formatRupiahKpi(revenue.value)}
+        value={count(0, revenue.value, formatRupiahKpi)}
         valueClassName={revenue.delta.kind === "empty" ? emptyValue : undefined}
         sub={deltaSub(revenue.delta, formatRupiahKpi)}
       />
@@ -146,7 +154,7 @@ export function BerandaKpiCards({ kpis, stale }: BerandaKpiCardsProps) {
         title={t("beranda.kpi.transactions")}
         icon={Receipt}
         tone="neutral"
-        value={formatNumber(transactions.value)}
+        value={count(1, transactions.value, (value) => formatNumber(value))}
         valueClassName={transactions.delta.kind === "empty" ? emptyValue : undefined}
         sub={deltaSub(transactions.delta, (value) => formatNumber(value))}
       />
@@ -158,7 +166,7 @@ export function BerandaKpiCards({ kpis, stale }: BerandaKpiCardsProps) {
           value={
             cash.kind === "closed" ? (
               <>
-                {formatRupiah(cash.total)}
+                {count(2, cash.total, (value) => formatRupiah(value))}
                 {cashSplit ? <span className="sr-only"> ({cashSplit})</span> : null}
               </>
             ) : (
@@ -180,7 +188,7 @@ export function BerandaKpiCards({ kpis, stale }: BerandaKpiCardsProps) {
           value={
             stock.kind === "count" ? (
               <>
-                {formatNumber(stock.total)}{" "}
+                {count(cash ? 3 : 2, stock.total, (value) => formatNumber(value))}{" "}
                 <span className={BERANDA.kpiUnit}>
                   {t(stock.total === 1 ? "beranda.kpi.stock_unit_one" : "beranda.kpi.stock_unit")}
                 </span>

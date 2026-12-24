@@ -1,5 +1,9 @@
 "use client";
 
+import type { ComponentProps } from "react";
+import { RevealItem, RevealRow } from "@/app/components/motion/Reveal";
+import { Badge } from "@/app/components/ui/badge";
+import { DataTable, type DataColumn } from "@/app/components/ui/data-table";
 import { useTranslation } from "@/app/i18n";
 import { AI } from "@/app/lib/ai-ui";
 import { formatDuration, formatNumber } from "@/app/lib/format";
@@ -16,74 +20,76 @@ export function useRunLength() {
 export function RunStatus({ run }: { run: BatchRun }) {
   const { t } = useTranslation();
   return (
-    <span className={run.error === null ? AI.runStatus.ok : AI.runStatus.failed}>
+    <Badge variant={run.error === null ? "muted" : "danger"} className="font-normal">
       {t(run.error === null ? "mlops.status.ok" : "mlops.status.failed")}
-    </span>
+    </Badge>
   );
 }
 
-interface BatchRowsProps {
-  runs: readonly BatchRun[];
-  selectedId: string | null;
-  onSelect: (id: string) => void;
+/** The columns from 768 px; the newest run first until the user clicks a title. */
+export function useBatchColumns(): DataColumn<BatchRun>[] {
+  const { t, lang } = useTranslation();
+  const length = useRunLength();
+  const status = (run: BatchRun) => t(run.error === null ? "mlops.status.ok" : "mlops.status.failed");
+  const trigger = (run: BatchRun) => t(`mlops.trigger.${run.trigger}`);
+  return [
+    {
+      id: "day",
+      title: t("mlops.col.day"),
+      sortBy: (run) => run.started_at,
+      cell: (run) => runMoment(run.started_at, lang).day,
+    },
+    {
+      id: "start",
+      title: t("mlops.col.start"),
+      cell: (run) => <span className="tabular-nums">{runMoment(run.started_at, lang).time}</span>,
+    },
+    { id: "length", title: t("mlops.col.length"), numeric: true, sortBy: runSeconds, cell: length },
+    {
+      id: "forecasts",
+      title: t("mlops.col.forecasts"),
+      numeric: true,
+      sortBy: (run) => (run.error === null ? run.forecasts : undefined),
+      cell: (run) => (run.error === null ? formatNumber(run.forecasts) : <span className={AI.noValue}>—</span>),
+    },
+    { id: "status", title: t("mlops.col.status"), sortBy: status, cell: (run) => <RunStatus run={run} /> },
+    { id: "trigger", title: t("mlops.col.trigger"), sortBy: trigger, cell: trigger },
+  ];
 }
 
-/** Table from 768 px, one list row per run on phones; newest first. */
-export function BatchRows({ runs, selectedId, onSelect }: BatchRowsProps) {
+interface BatchRowsProps {
+  headers: ComponentProps<typeof DataTable<BatchRun>>["headers"];
+  runs: BatchRun[];
+  selectedId: string | null;
+  onSelect: (id: string) => void;
+  onSort: () => void;
+}
+
+/** Table from 768 px, one list row per run on phones. */
+export function BatchRows({ headers, runs, selectedId, onSelect, onSort }: BatchRowsProps) {
   const { t, lang } = useTranslation();
   const length = useRunLength();
 
   return (
     <>
-      <div className={cn(AI.scroller, "hidden md:block")}>
-        <table className={AI.table}>
-          <thead>
-            <tr>
-              <th scope="col" className={AI.th}>{t("mlops.col.day")}</th>
-              <th scope="col" className={AI.th}>{t("mlops.col.start")}</th>
-              <th scope="col" className={cn(AI.th, AI.thEnd)}>{t("mlops.col.length")}</th>
-              <th scope="col" className={cn(AI.th, AI.thEnd)}>{t("mlops.col.forecasts")}</th>
-              <th scope="col" className={AI.th}>{t("mlops.col.status")}</th>
-              <th scope="col" className={AI.th}>{t("mlops.col.trigger")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {runs.map((run, index) => {
-              const moment = runMoment(run.started_at, lang);
-              const selected = run.id === selectedId;
-              const cell = cn(AI.td, selected && AI.cellSelected);
-              return (
-                <tr
-                  key={run.id}
-                  onClick={() => onSelect(run.id)}
-                  className={cn(AI.row, index === runs.length - 1 && AI.lastRow)}
-                >
-                  <td className={cell}>
-                    <button type="button" aria-pressed={selected} className={AI.rowButton}>
-                      {moment.day}
-                    </button>
-                  </td>
-                  <td className={cn(cell, "tabular-nums")}>{moment.time}</td>
-                  <td className={cn(cell, AI.number)}>{length(run)}</td>
-                  <td className={cn(cell, AI.number)}>
-                    {run.error === null ? formatNumber(run.forecasts) : <span className={AI.noValue}>—</span>}
-                  </td>
-                  <td className={cell}>
-                    <RunStatus run={run} />
-                  </td>
-                  <td className={cell}>{t(`mlops.trigger.${run.trigger}`)}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+      <RevealItem className="hidden md:block">
+        <DataTable
+          label={t("mlops.runs")}
+          headers={headers}
+          rows={runs}
+          rowKey={(run) => run.id}
+          selectedKey={selectedId}
+          onSelect={onSelect}
+          onSort={onSort}
+          className="min-w-150"
+        />
+      </RevealItem>
 
       <ul className={cn(AI.list, "md:hidden")}>
         {runs.map((run) => {
           const moment = runMoment(run.started_at, lang);
           return (
-            <li key={run.id}>
+            <RevealRow key={run.id}>
               <button
                 type="button"
                 aria-pressed={run.id === selectedId}
@@ -100,7 +106,7 @@ export function BatchRows({ runs, selectedId, onSelect }: BatchRowsProps) {
                   <RunStatus run={run} />
                 </span>
               </button>
-            </li>
+            </RevealRow>
           );
         })}
       </ul>

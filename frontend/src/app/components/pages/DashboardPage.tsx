@@ -20,6 +20,7 @@ import {
 import { isDemoDataEnabled } from "@/app/lib/demo-mode";
 import { cn } from "@/app/lib/utils";
 import { routes } from "@/app/routes";
+import { RevealGroup } from "../motion/Reveal";
 import { AttentionCard } from "../beranda/AttentionCard";
 import { BerandaHeader } from "../beranda/BerandaHeader";
 import { BerandaKpiCards } from "../beranda/BerandaKpiCards";
@@ -133,7 +134,7 @@ export function DashboardPage() {
       ) : null}
 
       {view && !isLoading ? (
-        <div
+        <RevealGroup
           aria-busy={isRetrying}
           className={cn("flex flex-col gap-3 md:gap-3.5", isRetrying && BERANDA.stale)}
         >
@@ -153,7 +154,7 @@ export function DashboardPage() {
               <TopSellersCard rows={view.topProducts} />
             </div>
           </div>
-        </div>
+        </RevealGroup>
       ) : isError ? null : (
         <BerandaSkeleton kpiCount={kpiCount} />
       )}

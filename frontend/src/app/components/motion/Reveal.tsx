@@ -104,14 +104,26 @@ export function RevealGroup({ children, once, ...props }: RevealGroupProps) {
   );
 }
 
+type RevealTitleProps = Omit<ComponentProps<typeof m.h1>, "children"> & {
+  text: string;
+  /** Last words in the display color: the name in the greeting on Beranda. */
+  accent?: string;
+};
+
 /** Page title, word by word. */
-export function RevealTitle({ text, ...props }: Omit<ComponentProps<typeof m.h1>, "children"> & { text: string }) {
+export function RevealTitle({ text, accent, ...props }: RevealTitleProps) {
   const { group } = useGroup();
+  const words = text.split(" ");
+  const accented = accent ? accent.split(" ") : [];
   return (
     <m.h1 {...group} {...props}>
-      {text.split(" ").flatMap((word, index) => [
+      {[...words, ...accented].flatMap((word, index) => [
         index > 0 ? " " : null,
-        <m.span key={`${index}-${word}`} variants={WORD} className="inline-block">
+        <m.span
+          key={`${index}-${word}`}
+          variants={WORD}
+          className={cn("inline-block", index >= words.length && "text-text-display")}
+        >
           {word}
         </m.span>,
       ])}

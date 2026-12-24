@@ -2,10 +2,13 @@
 
 import Link from "next/link";
 import { Download } from "lucide-react";
+import { RevealTitle } from "@/app/components/motion/Reveal";
+import { Badge } from "@/app/components/ui/badge";
+import { Button } from "@/app/components/ui/button";
+import { Skeleton } from "@/app/components/ui/skeleton";
 import { useTranslation } from "@/app/i18n";
 import { BERANDA } from "@/app/lib/beranda-ui";
 import type { greetingPeriod } from "@/app/lib/beranda-view";
-import { cn } from "@/app/lib/utils";
 
 interface BerandaHeaderProps {
   /** First name of the signed-in user; empty = greeting without a name. */
@@ -51,36 +54,35 @@ export function BerandaHeader({
     <div className={BERANDA.header}>
       <div className="min-w-0">
         {period ? (
-          <h1 className={BERANDA.greeting}>
-            {t(`beranda.greeting.${period}`)}
-            {name ? (
-              <>
-                , <span className={BERANDA.greetingName}>{name}</span>
-              </>
-            ) : null}
-          </h1>
+          <RevealTitle
+            text={`${t(`beranda.greeting.${period}`)}${name ? "," : ""}`}
+            accent={name}
+            className={BERANDA.greeting}
+          />
         ) : (
-          <span aria-hidden="true" className={cn(BERANDA.skeletonBlock, "h-7 w-64")} />
+          <Skeleton aria-hidden="true" className="h-7 w-64" />
         )}
         {facts.length > 0 ? (
           <p className={BERANDA.facts}>{facts.join(" · ")}</p>
         ) : (
-          <span aria-hidden="true" className={cn(BERANDA.skeletonBlock, "mt-2 h-4 w-56")} />
+          <Skeleton aria-hidden="true" className="mt-2 h-4 w-56" />
         )}
       </div>
       <div className={BERANDA.headerTools}>
         {refreshing ? (
-          <span role="status" className={BERANDA.refreshing}>
-            <span aria-hidden="true" className={BERANDA.refreshingDot} />
+          <Badge role="status" className="gap-2 px-3 py-1.5 text-text-primary">
+            <span aria-hidden="true" className="size-2 rounded-full bg-action-ink ring-3 ring-brand-lime" />
             {t("beranda.refreshing")}
-          </span>
+          </Badge>
         ) : null}
-        {showDemoChip ? <span className={BERANDA.chip}>{t("beranda.demo_chip")}</span> : null}
+        {showDemoChip ? <Badge className="px-3 py-1.5 text-text-primary">{t("beranda.demo_chip")}</Badge> : null}
         {reportHref ? (
-          <Link href={reportHref} className={cn(BERANDA.outlineButton, "hidden text-body md:inline-flex")}>
-            <Download className="size-4" aria-hidden="true" />
-            {t("beranda.download")}
-          </Link>
+          <Button asChild variant="outline" className="hidden text-body md:inline-flex">
+            <Link href={reportHref}>
+              <Download aria-hidden="true" />
+              {t("beranda.download")}
+            </Link>
+          </Button>
         ) : null}
       </div>
     </div>

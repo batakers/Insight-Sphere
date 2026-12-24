@@ -1,13 +1,13 @@
 "use client";
 
-import { Dialog } from "radix-ui";
 import { ExternalLink, X } from "lucide-react";
+import { Button } from "@/app/components/ui/button";
+import { SheetTitle } from "@/app/components/ui/sheet";
 import { useTranslation } from "@/app/i18n";
 import { AI } from "@/app/lib/ai-ui";
 import { formatNumber } from "@/app/lib/format";
 import type { BatchRun } from "@/app/lib/mlops-client";
 import { formatDay, runMoment, trainedOn } from "@/app/lib/mlops-view";
-import { SIZE } from "@/app/lib/spacing";
 import { RunStatus, useRunLength } from "./BatchRows";
 
 interface BatchDetailProps {
@@ -45,7 +45,7 @@ export function BatchDetail({ run, onClose, inDialog, titleId }: BatchDetailProp
     <>
       <div className={AI.panelHead}>
         <div className="min-w-0">
-          {inDialog ? <Dialog.Title asChild>{heading}</Dialog.Title> : heading}
+          {inDialog ? <SheetTitle asChild>{heading}</SheetTitle> : heading}
           <p className={AI.panelMeta}>
             {start.time}–{runMoment(run.finished_at, lang).time} WIB
           </p>
@@ -53,9 +53,9 @@ export function BatchDetail({ run, onClose, inDialog, titleId }: BatchDetailProp
             <RunStatus run={run} />
           </p>
         </div>
-        <button type="button" onClick={onClose} aria-label={t("mlops.close")} className={AI.close}>
-          <X className={SIZE.iconMd} aria-hidden="true" />
-        </button>
+        <Button variant="secondary" size="icon" onClick={onClose} aria-label={t("mlops.close")}>
+          <X aria-hidden="true" />
+        </Button>
       </div>
 
       {run.error !== null ? (
@@ -76,10 +76,12 @@ export function BatchDetail({ run, onClose, inDialog, titleId }: BatchDetailProp
       </dl>
 
       {run.log_url ? (
-        <a href={run.log_url} target="_blank" rel="noreferrer" className={AI.outlineButton}>
-          <ExternalLink className="size-4" aria-hidden="true" />
-          {t("mlops.log")}
-        </a>
+        <Button asChild variant="outline">
+          <a href={run.log_url} target="_blank" rel="noreferrer">
+            <ExternalLink aria-hidden="true" />
+            {t("mlops.log")}
+          </a>
+        </Button>
       ) : null}
     </>
   );
