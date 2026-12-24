@@ -4,6 +4,7 @@ import * as React from "react";
 import { RadioGroup as RadioGroupPrimitive } from "radix-ui";
 
 import { cn } from "@/app/lib/utils";
+import { Label } from "./label";
 
 function RadioGroup({ className, ...props }: React.ComponentProps<typeof RadioGroupPrimitive.Root>) {
   return <RadioGroupPrimitive.Root data-slot="radio-group" className={cn("grid w-full gap-2", className)} {...props} />;
@@ -30,6 +31,29 @@ function RadioGroupItem({ className, ...props }: React.ComponentProps<typeof Rad
   );
 }
 
+interface RadioFieldProps extends React.ComponentProps<typeof RadioGroupPrimitive.Item> {
+  label: React.ReactNode;
+  help?: React.ReactNode;
+}
+
+/** One choice in its own frame, with a line that explains it. The whole frame can be pressed. */
+function RadioField({ label, help, ...props }: RadioFieldProps) {
+  return (
+    <Label
+      className={cn(
+        "pressable mb-0 flex min-h-14 items-center gap-3 rounded-2xl border border-border-control bg-bg-panel px-3.5 py-2 text-body text-text-primary",
+        "has-data-checked:border-action-ink has-data-checked:ring-1 has-data-checked:ring-action-ink",
+      )}
+    >
+      <RadioGroupItem {...props} />
+      <span className="min-w-0">
+        {label}
+        {help ? <span className="block text-caption text-text-secondary">{help}</span> : null}
+      </span>
+    </Label>
+  );
+}
+
 /** Two or three big choices beside each other; the current one is lime. */
 function RadioCards({ className, ...props }: React.ComponentProps<typeof RadioGroupPrimitive.Root>) {
   return (
@@ -52,4 +76,4 @@ function RadioCard({ className, ...props }: React.ComponentProps<typeof RadioGro
   );
 }
 
-export { RadioGroup, RadioGroupItem, RadioCards, RadioCard };
+export { RadioGroup, RadioField, RadioCards, RadioCard };

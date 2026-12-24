@@ -1,12 +1,11 @@
 "use client";
 
 import { useId, useState } from "react";
-import { Checkbox } from "@/app/components/ui/checkbox";
+import { CheckField, Field } from "@/app/components/ui/field";
 import { Label } from "@/app/components/ui/label";
 import { Stepper } from "@/app/components/ui/stepper";
 import { useTranslation } from "@/app/i18n";
 import { parseQuantity } from "@/app/lib/pergerakan-view";
-import { RESTOK } from "@/app/lib/restok-ui";
 import { nextAmount } from "@/app/lib/restok-view";
 import type { RestockItem } from "@/app/lib/restock-client";
 
@@ -29,7 +28,7 @@ export function RestokBuy({ item, onQuantity, chosen, onChoose }: RestokBuyProps
   };
 
   return (
-    <div>
+    <Field>
       <Label htmlFor={id}>{t("restok.buy.label")}</Label>
       <Stepper
         id={id}
@@ -46,10 +45,7 @@ export function RestokBuy({ item, onQuantity, chosen, onChoose }: RestokBuyProps
         lessLabel={t("restok.buy.less")}
         moreLabel={t("restok.buy.more")}
       />
-      <label className={RESTOK.check}>
-        {t("restok.buy.choose")}
-        <Checkbox checked={chosen} onCheckedChange={(checked) => onChoose(checked === true)} />
-      </label>
-    </div>
+      <CheckField label={t("restok.buy.choose")} checked={chosen} onChange={onChoose} />
+    </Field>
   );
 }

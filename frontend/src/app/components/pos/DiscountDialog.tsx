@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/app/components/ui/button";
+import { Field } from "@/app/components/ui/field";
 import { InputGroup, InputGroupInput } from "@/app/components/ui/input-group";
 import { Label } from "@/app/components/ui/label";
 import { Toggle } from "@/app/components/ui/toggle";
@@ -130,7 +131,7 @@ export function DiscountDialog({
         </div>
 
         {draft.scope === "order" ? (
-          <div>
+          <Field>
             <Label htmlFor={`${ids}-order`}>{t("kasir.discount.percent")}</Label>
             <div className={KASIR.discount.percentRow}>
               <InputGroup className={KASIR.discount.percentLarge}>
@@ -157,7 +158,7 @@ export function DiscountDialog({
                 ))}
               </div>
             </div>
-          </div>
+          </Field>
         ) : (
           <ul aria-label={t("kasir.discount.items")} className={KASIR.discount.items}>
             {items.map((item, index) => {

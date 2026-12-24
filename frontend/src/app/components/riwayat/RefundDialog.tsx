@@ -3,8 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Check, Loader2, Minus, Plus, Printer } from "lucide-react";
 import { Button } from "@/app/components/ui/button";
-import { Checkbox } from "@/app/components/ui/checkbox";
-import { SelectField, TextField } from "@/app/components/ui/field";
+import { CheckField, SelectField, TextField } from "@/app/components/ui/field";
 import { Input } from "@/app/components/ui/input";
 import { ApproverFields } from "@/app/components/pos/ApproverFields";
 import { useTranslation } from "@/app/i18n";
@@ -295,15 +294,12 @@ function RefundForm({ sale, needsApproval, onSubmit, onClose }: RefundFormProps)
                   </span>
                 </div>
                 {quantity > 0 && !line.isService ? (
-                  <label className={RIWAYAT.checkRow}>
-                    <Checkbox
-                      checked={isDamaged(draft, line.id)}
-                      onCheckedChange={(checked) =>
-                        change({ damaged: { ...draft.damaged, [line.id]: checked === true } })
-                      }
-                    />
-                    {t("refund.damaged")}
-                  </label>
+                  <CheckField
+                    label={t("refund.damaged")}
+                    checked={isDamaged(draft, line.id)}
+                    onChange={(damaged) => change({ damaged: { ...draft.damaged, [line.id]: damaged } })}
+                    className="flex-row-reverse gap-2.5 self-start pr-2 text-small text-text-strong"
+                  />
                 ) : null}
               </li>
             );

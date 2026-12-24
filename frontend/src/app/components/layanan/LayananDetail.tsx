@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Pencil } from "lucide-react";
 import { Button } from "@/app/components/ui/button";
-import { Checkbox } from "@/app/components/ui/checkbox";
+import { CheckField, FieldDescription, FieldLegend, FieldSet } from "@/app/components/ui/field";
 import type { LayananResult } from "@/app/hooks/useLayanan";
 import { useTranslation } from "@/app/i18n";
 import { formatNumber, formatRupiah } from "@/app/lib/format";
@@ -81,20 +81,19 @@ export function LayananDetail({
         ))}
       </dl>
 
-      <fieldset className="m-0 min-w-0 border-0 p-0">
-        <legend className={LAYANAN.sectionLabel}>{t("layanan.detail.branches")}</legend>
+      <FieldSet className="gap-0">
+        <FieldLegend className="mb-0">{t("layanan.detail.branches")}</FieldLegend>
         {(branches ?? []).map((branch) => (
-          <label key={branch.store_nbr} className={LAYANAN.check}>
-            {branch.name}
-            <Checkbox
-              checked={!service.off_branches.includes(branch.store_nbr)}
-              disabled={busyBranch != null}
-              onCheckedChange={(checked) => void toggle(branch.store_nbr, checked === true)}
-            />
-          </label>
+          <CheckField
+            key={branch.store_nbr}
+            label={branch.name}
+            checked={!service.off_branches.includes(branch.store_nbr)}
+            disabled={busyBranch != null}
+            onChange={(checked) => void toggle(branch.store_nbr, checked)}
+          />
         ))}
-        <p className={LAYANAN.fieldHelp}>{t("layanan.detail.branches_help")}</p>
-      </fieldset>
+        <FieldDescription>{t("layanan.detail.branches_help")}</FieldDescription>
+      </FieldSet>
       {failure ? (
         <ErrorNote>{t(`layanan.error.${failure}`)}</ErrorNote>
       ) : null}

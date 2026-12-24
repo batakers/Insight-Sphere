@@ -3,10 +3,10 @@
 import { useEffect, useReducer, useState, type FormEvent, type ReactNode } from "react";
 import { Copy, Download } from "lucide-react";
 import { Button } from "@/app/components/ui/button";
-import { Checkbox } from "@/app/components/ui/checkbox";
 import { Skeleton } from "@/app/components/ui/skeleton";
 import { useTranslation } from "@/app/i18n";
 import { PinField } from "@/app/components/auth/PinField";
+import { CheckField } from "@/app/components/ui/field";
 import type { TwoFactorEnableResponse, TwoFactorSetupInitResponse } from "@/app/lib/auth-client";
 import { PROFIL } from "@/app/lib/profil-ui";
 import {
@@ -311,10 +311,12 @@ export function TwoFactorSetupSheet({ username, onClose, startSetup, verifySetup
           {copied === "codes" ? t("profil.twofa.copied") : copied === "failed" ? t("profil.twofa.copy_failed") : ""}
         </span>
         <div className={PROFIL.box}>{t("profil.twofa.codes_note")}</div>
-        <label className={PROFIL.check}>
-          <Checkbox checked={state.saved} onCheckedChange={() => dispatch({ type: "savedToggled" })} />
-          {t("profil.twofa.saved_confirm")}
-        </label>
+        <CheckField
+          label={t("profil.twofa.saved_confirm")}
+          checked={state.saved}
+          onChange={() => dispatch({ type: "savedToggled" })}
+          className="flex-row-reverse"
+        />
       </>
     );
     footer = (

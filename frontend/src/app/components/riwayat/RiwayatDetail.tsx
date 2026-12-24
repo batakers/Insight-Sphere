@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Badge } from "@/app/components/ui/badge";
 import { Button } from "@/app/components/ui/button";
+import { FieldDescription } from "@/app/components/ui/field";
 import { Skeleton } from "@/app/components/ui/skeleton";
 import { useNow } from "@/app/hooks/useNow";
 import { MessageCircle, Printer, Undo2 } from "lucide-react";
@@ -166,7 +167,7 @@ export function RiwayatDetail({
       {detail && detail.refunds.length > 0 ? <Refunds refunds={detail.refunds} /> : null}
 
       {onRefund && detail?.refund_state === "expired" ? (
-        <p className={RIWAYAT.fieldHelp}>{t("refund.error.expired")}</p>
+        <FieldDescription>{t("refund.error.expired")}</FieldDescription>
       ) : null}
       {printBlocked ? (
         <ErrorNote>{t("riwayat.panel.print_blocked")}</ErrorNote>

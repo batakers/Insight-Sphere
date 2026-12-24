@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { EyeOff, Loader2 } from "lucide-react";
 import { Button } from "@/app/components/ui/button";
+import { Field, FieldError } from "@/app/components/ui/field";
 import { Label } from "@/app/components/ui/label";
 import { Textarea } from "@/app/components/ui/textarea";
 import type { ShiftActions } from "@/app/hooks/useShift";
@@ -223,7 +224,7 @@ function ResultStep({ shift, note, noteMissing, onNote, busy, alert, onCountAgai
         )}
 
         {wantsNote && (
-          <div>
+          <Field>
             <Label htmlFor={`${ids}-note`} className="text-small font-medium">
               {t("shift.close.note")} <span className="text-danger-text">· {t("shift.close.required")}</span>
             </Label>
@@ -239,11 +240,11 @@ function ResultStep({ shift, note, noteMissing, onNote, busy, alert, onCountAgai
               aria-describedby={noteMissing ? `${ids}-note-error` : undefined}
             />
             {noteMissing && (
-              <p id={`${ids}-note-error`} role="alert" className="mt-1.5 mb-0 text-small text-danger-text">
+              <FieldError id={`${ids}-note-error`} role="alert" className="text-small">
                 {t("shift.error.note_required")}
-              </p>
+              </FieldError>
             )}
-          </div>
+          </Field>
         )}
       </TaskBody>
       {alert}
