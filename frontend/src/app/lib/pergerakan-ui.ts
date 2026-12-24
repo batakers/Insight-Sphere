@@ -32,9 +32,6 @@ export const GERAK = {
   thumb: "size-9 shrink-0 rounded-xl bg-bg-muted object-cover",
   sku: "mt-0.5 block font-mono text-micro text-text-secondary",
   matches: "m-0 mt-2 flex list-none flex-col rounded-2xl border border-border-panel p-1",
-  match:
-    "pressable flex min-h-11 w-full items-center gap-3 rounded-xl px-2 py-2 text-left text-body hover:bg-bg-muted " + FOCUS,
-  matchesMore: "px-2 py-2 text-caption text-text-secondary",
   preview: "flex flex-wrap items-baseline justify-between gap-2 rounded-2xl bg-bg-readonly px-3.5 py-3 text-body",
   previewLabel: "text-caption text-text-secondary",
   previewValue: "font-medium tabular-nums",

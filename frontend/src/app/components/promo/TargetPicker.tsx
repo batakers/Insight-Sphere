@@ -3,12 +3,14 @@
 import { useId, useState } from "react";
 import { X } from "lucide-react";
 import { Button } from "@/app/components/ui/button";
+import { Command, CommandInput, CommandItem, CommandList } from "@/app/components/ui/command";
 import { FieldDescription, FieldError } from "@/app/components/ui/field";
 import { SearchInput } from "@/app/components/ui/search-input";
 import { useTranslation } from "@/app/i18n";
 import { formatRupiah } from "@/app/lib/format";
 import type { PromoChoice } from "@/app/lib/promo-view";
 import { PROMO } from "@/app/lib/promo-ui";
+import { cn } from "@/app/lib/utils";
 
 const MAX_SHOWN = 8;
 
@@ -29,8 +31,10 @@ export function TargetPicker({ options, chosen, onChange, error }: TargetPickerP
   const taken = new Set(chosen.map((choice) => choice.id));
   const matches = (options ?? []).filter((option) => !taken.has(option.id) && option.label.toLowerCase().includes(q));
 
+  const offering = matches.length > 0 && (q !== "" || chosen.length === 0);
+
   return (
-    <div className="flex flex-col gap-2">
+    <Command shouldFilter={false} label={t("promo.form.search")} className="gap-2">
       {chosen.length > 0 ? (
         <ul className={PROMO.chips}>
           {chosen.map((choice) => (
@@ -48,42 +52,37 @@ export function TargetPicker({ options, chosen, onChange, error }: TargetPickerP
           ))}
         </ul>
       ) : null}
-      <SearchInput
-        label={t("promo.form.search")}
-        placeholder={options ? t("promo.form.search") : t("promo.loading")}
-        value={query}
-        onChange={(event) => setQuery(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") event.preventDefault();
-        }}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? errorId : undefined}
-      />
+      <CommandInput value={query} onValueChange={setQuery}>
+        <SearchInput
+          label={t("promo.form.search")}
+          placeholder={options ? t("promo.form.search") : t("promo.loading")}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? errorId : undefined}
+        />
+      </CommandInput>
       {options && matches.length === 0 && q ? <FieldDescription>{t("promo.form.no_match")}</FieldDescription> : null}
-      {matches.length > 0 && (q || chosen.length === 0) ? (
-        <ul className={PROMO.options}>
-          {matches.slice(0, MAX_SHOWN).map((option) => (
-            <li key={option.id}>
-              <button
-                type="button"
-                onClick={() => {
-                  onChange([...chosen, { id: option.id, label: option.label }]);
-                  setQuery("");
-                }}
-                className={PROMO.option}
-              >
-                <span className="min-w-0">{option.label}</span>
-                {option.price === undefined ? null : (
-                  <span className={PROMO.optionPrice}>{formatRupiah(option.price)}</span>
-                )}
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : null}
+      {/* Always there, because the field points to it. */}
+      <CommandList label={t("promo.form.search")} className={cn(PROMO.options, !offering && "hidden")}>
+        {(offering ? matches.slice(0, MAX_SHOWN) : []).map((option) => (
+          <CommandItem
+            key={option.id}
+            value={option.id}
+            onSelect={() => {
+              onChange([...chosen, { id: option.id, label: option.label }]);
+              setQuery("");
+            }}
+            className="justify-between rounded-lg px-3"
+          >
+            <span className="min-w-0">{option.label}</span>
+            {option.price === undefined ? null : (
+              <span className={PROMO.optionPrice}>{formatRupiah(option.price)}</span>
+            )}
+          </CommandItem>
+        ))}
+      </CommandList>
       {error ? (
         <FieldError id={errorId}>{error}</FieldError>
       ) : null}
-    </div>
+    </Command>
   );
 }

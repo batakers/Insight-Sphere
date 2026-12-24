@@ -56,7 +56,7 @@ test("kontrol dasar setinggi 44 px atau lebih, dan semuanya punya cincin fokus",
 });
 
 test("komponen dasar memakai token Ritma, bukan warna bawaan shadcn/ui", () => {
-  const files = ["alert", "alert-dialog", "badge", "button", "card", "chart", "checkbox", "empty", "field", "input", "item", "label", "native-select", "radio-group", "search-input", "sheet", "table", "tabs", "toggle-group"];
+  const files = ["alert", "alert-dialog", "badge", "button", "card", "chart", "checkbox", "command", "empty", "field", "input", "item", "label", "native-select", "radio-group", "search-input", "sheet", "table", "tabs", "toggle-group"];
   for (const name of files) {
     assert.doesNotMatch(ui(name), /(?<![\w-])(?:bg|text|border|ring)-(?:primary|secondary|muted|accent|destructive|card|popover|input|ring|foreground|background)\b/, name);
     assert.doesNotMatch(ui(name), /#[0-9a-fA-F]{6}\b/, name);
@@ -93,19 +93,31 @@ test("isian memakai Field: tidak ada label atau kelompok isian yang ditulis send
 
 test("baris daftar memakai Item: tombol yang ditulis sendiri hanya di tempat yang bukan baris daftar", () => {
   const folder = "src/app/components";
-  // A search result, a cell of the wide table, a card of the board, and the facts line above it.
+  // What opens a search, a cell of the wide table, a card of the board, and the facts line above it.
   const own = [
     "CommandPalette.tsx",
     "antrian/QueueColumns.tsx",
     "inventaris/InventarisHeader.tsx",
     "inventaris/StockMatrixTable.tsx",
     "pergerakan/ProductPicker.tsx",
-    "promo/TargetPicker.tsx",
   ];
   for (const file of readdirSync(join(root, folder), { recursive: true }).map((path) => path.replaceAll("\\", "/"))) {
     if (!file.endsWith(".tsx") || file.startsWith("ui/") || own.includes(file)) continue;
     const source = read(`${folder}/${file}`).replace(/<Item asChild[^>]*>\s*<button\b/g, "").replace(/asChild[^>]*>\s*<button\b/g, "");
     assert.doesNotMatch(source, /<button\b/, file);
+  }
+});
+
+test("pencarian yang memilih memakai Command: panah dan Enter jalan, dan Enter tidak mengirim formulir", () => {
+  for (const file of ["CommandPalette", "pergerakan/ProductPicker", "promo/TargetPicker"]) {
+    const source = read(`src/app/components/${file}.tsx`);
+    assert.match(source, /<Command\b[^>]*label=\{t\(/, file);
+    const field = source.match(/<CommandInput\b[\s\S]*?<\/CommandInput>/)?.[0];
+    assert.ok(field, file);
+    // cmdk finds the field by its own id; another id sends the focus to the list.
+    assert.doesNotMatch(field, /\sid=/, file);
+    assert.match(source, /<CommandItem\b/, file);
+    assert.doesNotMatch(source, /ArrowDown|role="(?:option|listbox|combobox)"/, file);
   }
 });
 

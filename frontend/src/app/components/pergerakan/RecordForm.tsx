@@ -238,16 +238,13 @@ export function RecordForm({
             </ToggleGroup>
           </div>
 
-          <Field>
-            <Label htmlFor={fieldId("product")}>{t("gerak.form.product")}</Label>
-            <ProductPicker
-              id={fieldId("product")}
-              matrix={matrix}
-              value={form.productId}
-              error={errors.productId ? t("gerak.form.product_required") : null}
-              onPick={(productId) => setForm((current) => pickProduct(current, matrix, productId))}
-            />
-          </Field>
+          <ProductPicker
+            id={fieldId("product")}
+            matrix={matrix}
+            value={form.productId}
+            error={errors.productId ? t("gerak.form.product_required") : null}
+            onPick={(productId) => setForm((current) => pickProduct(current, matrix, productId))}
+          />
 
           {form.productId ? (
             <div className={transfer ? GERAK.pair : undefined}>
