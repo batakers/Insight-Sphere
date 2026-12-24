@@ -16,6 +16,8 @@ export interface PanelFrame {
 
 interface PanelHeadProps extends PanelFrame {
   title: string;
+  /** In front of the title. */
+  avatar?: ReactNode;
   /** A title in another size: the queue number. */
   titleClassName?: string;
   onClose: () => void;
@@ -26,7 +28,16 @@ interface PanelHeadProps extends PanelFrame {
 }
 
 /** Title of a detail or form panel, with its close button. */
-export function PanelHead({ title, titleClassName, onClose, takesFocus = false, inDialog, titleId, children }: PanelHeadProps) {
+export function PanelHead({
+  title,
+  avatar,
+  titleClassName,
+  onClose,
+  takesFocus = false,
+  inDialog,
+  titleId,
+  children,
+}: PanelHeadProps) {
   const { t } = useTranslation();
   const headingRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -46,9 +57,12 @@ export function PanelHead({ title, titleClassName, onClose, takesFocus = false, 
   );
   return (
     <div className="flex items-start justify-between gap-2.5">
-      <div className="flex min-w-0 flex-col items-start gap-1">
-        {inDialog ? <SheetTitle asChild>{heading}</SheetTitle> : heading}
-        {children}
+      <div className="flex min-w-0 items-center gap-3">
+        {avatar}
+        <div className="flex min-w-0 flex-col items-start gap-1">
+          {inDialog ? <SheetTitle asChild>{heading}</SheetTitle> : heading}
+          {children}
+        </div>
       </div>
       <Button variant="secondary" size="icon" onClick={onClose} aria-label={t("common.close")}>
         <X aria-hidden="true" />

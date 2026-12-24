@@ -130,10 +130,18 @@ interface DataTableProps<Row> {
   choose?: { head: ReactNode; cell: (row: Row) => ReactNode };
   selectedKey: string | null;
   onSelect: (key: string) => void;
+  /** The column with the button that opens the row; the first one if left out. */
+  openColumn?: string;
+  /** What that button says to the screen reader, when its text alone is not enough. */
+  rowLabel?: (row: Row) => string;
   className?: string;
 }
 
-/** Sortable list from 768 px. A click anywhere on a row opens it; the button in the first cell does the same for the keyboard. */
+/** Titles of a list the server keeps in order: they do not sort. */
+export const plainHeaders = <Row,>(columns: DataColumn<Row>[]): SortedHeader<Row>[] =>
+  columns.map((column) => ({ column, sorted: false, toggle: null }));
+
+/** List from 768 px. A click anywhere on a row opens it; the button in one cell does the same for the keyboard. */
 export function DataTable<Row>({
   label,
   headers,
@@ -143,6 +151,8 @@ export function DataTable<Row>({
   choose,
   selectedKey,
   onSelect,
+  openColumn = headers[0]?.column.id,
+  rowLabel,
   className,
 }: DataTableProps<Row>) {
   return (
@@ -167,7 +177,7 @@ export function DataTable<Row>({
                   {choose.cell(row)}
                 </TableCell>
               ) : null}
-              {headers.map(({ column }, index) => (
+              {headers.map(({ column }) => (
                 <TableCell
                   key={column.id}
                   className={cn(
@@ -177,10 +187,11 @@ export function DataTable<Row>({
                     marked,
                   )}
                 >
-                  {index === 0 ? (
+                  {column.id === openColumn ? (
                     <button
                       type="button"
                       aria-pressed={selected}
+                      aria-label={rowLabel?.(row)}
                       className="pressable flex min-h-11 w-full items-center gap-2 rounded-xl px-0.5 text-left outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-ring"
                     >
                       {column.cell(row)}

@@ -10,6 +10,9 @@
  * - "Refund tunai": refunds come in Tahap 3.
  */
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
+import { RevealItem } from "@/app/components/motion/Reveal";
+import { useSortedRows } from "@/app/components/ui/data-table";
+import { Tabs, TabsContent } from "@/app/components/ui/tabs";
 import { useAuth } from "@/app/context/AuthContext";
 import { useScopedFilter } from "@/app/hooks/useBranchScope";
 import { hasRole, ROLE_SETS } from "@/app/domain/constants";
@@ -35,20 +38,21 @@ import {
   summarizeShifts,
   tabCounts,
   type ShiftBranch,
+  type ShiftTab,
 } from "@/app/lib/shift-kas-view";
 import { cn } from "@/app/lib/utils";
 import { CloseShiftDialog } from "../shift/CloseShiftDialog";
+import { ListCard } from "../ListCard";
+import { Note } from "../Notes";
 import { PettyPanel } from "../shift-kas/PettyPanel";
 import { PettySection } from "../shift-kas/PettySection";
 import { branchLabel } from "../shift-kas/shift-text";
 import { ShiftHeader } from "../shift-kas/ShiftHeader";
 import { ShiftList } from "../shift-kas/ShiftList";
 import { ShiftPanel } from "../shift-kas/ShiftPanel";
-import { ShiftEmpty, ShiftErrorNote, ShiftNote, ShiftSkeleton } from "../shift-kas/ShiftStates";
-import { ShiftTable } from "../shift-kas/ShiftTable";
+import { ShiftEmpty, ShiftErrorNote } from "../shift-kas/ShiftStates";
+import { ShiftTable, useShiftColumns } from "../shift-kas/ShiftTable";
 import { ShiftToolbar } from "../shift-kas/ShiftToolbar";
-
-const RESULTS_ID = "shift-kas-results";
 
 interface DemoData {
   sessions: CashSessionResponse[];
@@ -167,6 +171,8 @@ export function CashManagementPage() {
   };
 
   const recording = panel?.kind === "petty" && canRecord;
+  const compact = docked && (selectedRow != null || recording);
+  const sorted = useSortedRows(shown, useShiftColumns(day, compact));
   const side = recording ? (
     <PettyPanel
       shifts={openRows}
@@ -202,59 +208,59 @@ export function CashManagementPage() {
           {showErrorNote ? (
             <ShiftErrorNote lastUpdated={lastUpdated} onRetry={live.retry} retrying={isRetrying} />
           ) : null}
-          {!demo && screen === "data" && live.truncated ? <ShiftNote text={t("shiftkas.truncated")} /> : null}
+          {!demo && screen === "data" && live.truncated ? <Note>{t("shiftkas.truncated")}</Note> : null}
 
-          <ShiftToolbar
-            panelId={RESULTS_ID}
-            filter={filter}
-            counts={screen === "data" ? counts : null}
-            branches={options}
-            day={day}
-            today={today}
-            searchable={manages}
-            narrowed={narrowed}
-            onTab={(tab) => updateFilter({ tab })}
-            onQuery={(query) => updateFilter({ query })}
-            onBranch={(storeNbr) => updateFilter({ storeNbr })}
-            onDay={showDay}
-          />
-
-          <section
-            id={RESULTS_ID}
-            role="tabpanel"
-            aria-labelledby={`${RESULTS_ID}-tab-${filter.tab}`}
-            aria-busy={isRetrying}
-            hidden={screen === "error"}
-            className={cn(SHIFT_KAS.card, isRetrying && SHIFT_KAS.stale)}
+          <Tabs
+            value={filter.tab}
+            onValueChange={(tab) => updateFilter({ tab: tab as ShiftTab })}
+            className={SHIFT_KAS.main}
           >
-            {screen !== "data" ? (
-              <ShiftSkeleton />
-            ) : emptyKind ? (
-              <ShiftEmpty
-                kind={emptyKind}
-                tab={filter.tab}
-                isToday={day === today}
-                filterSummary={filterSummary || null}
-                onClearFilters={clearFilters}
-                onShowAll={() => updateFilter({ tab: "all" })}
-              />
-            ) : (
-              <>
-                <div className="hidden md:block">
+            <ShiftToolbar
+              filter={filter}
+              counts={screen === "data" ? counts : null}
+              branches={options}
+              day={day}
+              today={today}
+              searchable={manages}
+              narrowed={narrowed}
+              onQuery={(query) => updateFilter({ query })}
+              onBranch={(storeNbr) => updateFilter({ storeNbr })}
+              onDay={showDay}
+            />
+
+            <TabsContent value={filter.tab} tabIndex={-1} hidden={screen === "error"}>
+              <ListCard
+                label={t("shiftkas.table.label")}
+                loading={screen === "data" ? null : t("shiftkas.loading")}
+                stale={isRetrying}
+                empty={
+                  <ShiftEmpty
+                    kind={emptyKind ?? "day"}
+                    tab={filter.tab}
+                    isToday={day === today}
+                    filterSummary={filterSummary || null}
+                    onClearFilters={clearFilters}
+                    onShowAll={() => updateFilter({ tab: "all" })}
+                  />
+                }
+                slice={{ total: shown.length }}
+              >
+                <RevealItem className="hidden md:block">
                   <ShiftTable
-                    rows={shown}
+                    headers={sorted.headers}
+                    rows={sorted.rows}
                     day={day}
                     selectedId={selectedId}
                     onSelect={selectShift}
-                    compact={docked && (selectedRow != null || recording)}
+                    compact={compact}
                   />
-                </div>
+                </RevealItem>
                 <div className="md:hidden">
                   <ShiftList rows={shown} day={day} selectedId={selectedId} onSelect={selectShift} />
                 </div>
-              </>
-            )}
-          </section>
+              </ListCard>
+            </TabsContent>
+          </Tabs>
 
           {screen === "data" && (pettyRows || !showErrorNote) ? (
             <PettySection
@@ -267,10 +273,9 @@ export function CashManagementPage() {
           ) : null}
         </div>
 
-        {docked ? side : null}
+        {side}
       </div>
 
-      {docked ? null : side}
       {closing ? (
         <CloseShiftDialog
           shift={closing}

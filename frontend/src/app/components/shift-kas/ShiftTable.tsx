@@ -1,5 +1,7 @@
 "use client";
 
+import { Badge } from "@/app/components/ui/badge";
+import { DataTable, type DataColumn, type SortedHeader } from "@/app/components/ui/data-table";
 import { useTranslation } from "@/app/i18n";
 import { formatRupiah } from "@/app/lib/format";
 import { SHIFT_KAS } from "@/app/lib/shift-kas-ui";
@@ -13,14 +15,6 @@ export interface ShiftRowsProps {
   day: string;
   selectedId: string | null;
   onSelect: (id: string) => void;
-}
-
-interface ShiftTableProps extends ShiftRowsProps {
-  /**
-   * The detail panel is open beside the table: the branch moves under the
-   * cashier and Status (which the panel shows) goes, so nothing is cut off.
-   */
-  compact: boolean;
 }
 
 /** Amount, or a dash that screen readers hear as "not counted yet". */
@@ -41,105 +35,110 @@ function Money({ amount }: { amount: number | null }) {
  * Shifts of one day (tablet and desktop, board order): Cabang, Kasir, Jam, Seharusnya,
  * Dihitung, Selisih, Status. Only admin and owner see the expected amount of an
  * open shift; the server hides it from a cashier who still has to count.
+ *
+ * `compact`: the detail panel is open beside the table, so the branch moves
+ * under the cashier and Status (which the panel shows) goes.
  */
-export function ShiftTable({ rows, day, selectedId, onSelect, compact }: ShiftTableProps) {
+export function useShiftColumns(day: string, compact: boolean): DataColumn<ShiftRow>[] {
   const { t, lang } = useTranslation();
+  const branch = (row: ShiftRow) => branchLabel(t, { storeNbr: row.storeNbr, name: row.branch });
+  const columns: (DataColumn<ShiftRow> | false)[] = [
+    !compact && { id: "branch", title: t("shiftkas.table.branch"), sortBy: branch, cell: branch },
+    {
+      id: "cashier",
+      title: t("shiftkas.table.cashier"),
+      sortBy: (row) => cashierLabel(t, row),
+      cell: (row) => (
+        <>
+          <span aria-hidden="true" className={SHIFT_KAS.avatar}>
+            {row.initial}
+          </span>
+          <span className="min-w-0">
+            <span className={cn(SHIFT_KAS.name, row.cashier == null && SHIFT_KAS.muted)}>{cashierLabel(t, row)}</span>
+            {compact ? <span className={SHIFT_KAS.timeDay}>{branch(row)}</span> : null}
+          </span>
+        </>
+      ),
+    },
+    {
+      id: "time",
+      title: t("shiftkas.table.time"),
+      sortBy: (row) => `${row.startDay} ${String(row.startMinutes).padStart(4, "0")}`,
+      className: SHIFT_KAS.time,
+      cell: (row) => {
+        const { time, dayNote } = shiftTimes(t, lang, row, day);
+        return (
+          <>
+            {time}
+            {dayNote ? <span className={SHIFT_KAS.timeDay}>{dayNote}</span> : null}
+          </>
+        );
+      },
+    },
+    {
+      id: "expected",
+      title: t("shiftkas.table.expected"),
+      numeric: true,
+      sortBy: (row) => row.expected ?? undefined,
+      cell: (row) => <Money amount={row.expected} />,
+    },
+    {
+      id: "counted",
+      title: t("shiftkas.table.counted"),
+      numeric: true,
+      sortBy: (row) => row.counted ?? undefined,
+      cell: (row) => <Money amount={row.counted} />,
+    },
+    {
+      id: "difference",
+      title: t("shiftkas.table.difference"),
+      numeric: true,
+      // The largest difference first, short or over.
+      sortBy: (row) => (row.difference == null ? undefined : Math.abs(row.difference)),
+      cell: (row) =>
+        row.difference != null && hasDifference(row) ? (
+          <Badge variant="danger" className="font-normal">
+            {formatRupiah(row.difference, { signed: row.difference > 0 })}
+          </Badge>
+        ) : (
+          <Money amount={row.difference} />
+        ),
+    },
+    !compact && {
+      id: "status",
+      title: t("shiftkas.table.status"),
+      sortBy: (row) => statusLabel(t, row),
+      className: "pl-5 whitespace-nowrap",
+      cell: (row) => statusLabel(t, row),
+    },
+  ];
+  return columns.filter((column) => column !== false);
+}
 
+interface ShiftTableProps extends ShiftRowsProps {
+  headers: SortedHeader<ShiftRow>[];
+  compact: boolean;
+}
+
+export function ShiftTable({ headers, rows, day, selectedId, onSelect, compact }: ShiftTableProps) {
+  const { t, lang } = useTranslation();
   return (
-    <div className={SHIFT_KAS.scroller}>
-      <table className={cn(SHIFT_KAS.table, !compact && SHIFT_KAS.tableFull)} aria-label={t("shiftkas.table.label")}>
-        <thead>
-          <tr>
-            {compact ? null : (
-              <th scope="col" className={SHIFT_KAS.th}>
-                {t("shiftkas.table.branch")}
-              </th>
-            )}
-            <th scope="col" className={SHIFT_KAS.th}>
-              {t("shiftkas.table.cashier")}
-            </th>
-            <th scope="col" className={SHIFT_KAS.th}>
-              {t("shiftkas.table.time")}
-            </th>
-            <th scope="col" className={cn(SHIFT_KAS.th, SHIFT_KAS.thMoney)}>
-              {t("shiftkas.table.expected")}
-            </th>
-            <th scope="col" className={cn(SHIFT_KAS.th, SHIFT_KAS.thMoney)}>
-              {t("shiftkas.table.counted")}
-            </th>
-            <th scope="col" className={cn(SHIFT_KAS.th, SHIFT_KAS.thMoney)}>
-              {t("shiftkas.table.difference")}
-            </th>
-            {compact ? null : (
-              <th scope="col" className={cn(SHIFT_KAS.th, SHIFT_KAS.statusCell)}>
-                {t("shiftkas.table.status")}
-              </th>
-            )}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row, index) => {
-            const selected = row.id === selectedId;
-            const cell = cn(SHIFT_KAS.td, selected && SHIFT_KAS.cellSelected);
-            const cashier = cashierLabel(t, row);
-            const branch = branchLabel(t, { storeNbr: row.storeNbr, name: row.branch });
-            const { time, dayNote } = shiftTimes(t, lang, row, day);
-            return (
-              <tr
-                key={row.id}
-                onClick={() => onSelect(row.id)}
-                className={cn(!selected && SHIFT_KAS.row, index === rows.length - 1 && SHIFT_KAS.lastRow)}
-              >
-                {compact ? null : <td className={cell}>{branch}</td>}
-                <th scope="row" className={cn(cell, "font-normal")}>
-                  <button
-                    type="button"
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      onSelect(row.id);
-                    }}
-                    aria-current={selected ? "true" : undefined}
-                    aria-label={t("shiftkas.row.open", { name: cashier, branch, time })}
-                    className={SHIFT_KAS.rowButton}
-                  >
-                    <span aria-hidden="true" className={SHIFT_KAS.avatar}>
-                      {row.initial}
-                    </span>
-                    <span className="min-w-0">
-                      <span className={cn(SHIFT_KAS.name, row.cashier == null && SHIFT_KAS.muted)}>{cashier}</span>
-                      {compact ? <span className={SHIFT_KAS.timeDay}>{branch}</span> : null}
-                    </span>
-                  </button>
-                </th>
-                <td className={cn(cell, SHIFT_KAS.time)}>
-                  {time}
-                  {dayNote ? <span className={SHIFT_KAS.timeDay}>{dayNote}</span> : null}
-                </td>
-                <td className={cn(cell, SHIFT_KAS.money)}>
-                  <Money amount={row.expected} />
-                </td>
-                <td className={cn(cell, SHIFT_KAS.money)}>
-                  <Money amount={row.counted} />
-                </td>
-                <td className={cn(cell, SHIFT_KAS.money)}>
-                  {row.difference != null && hasDifference(row) ? (
-                    <span className={SHIFT_KAS.differenceTag}>
-                      {formatRupiah(row.difference, { signed: row.difference > 0 })}
-                    </span>
-                  ) : (
-                    <Money amount={row.difference} />
-                  )}
-                </td>
-                {compact ? null : (
-                  <td className={cn(cell, SHIFT_KAS.statusCell, "text-text-strong")}>
-                    {statusLabel(t, row)}
-                  </td>
-                )}
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
+    <DataTable
+      label={t("shiftkas.table.label")}
+      headers={headers}
+      rows={rows}
+      rowKey={(row) => row.id}
+      openColumn="cashier"
+      rowLabel={(row) =>
+        t("shiftkas.row.open", {
+          name: cashierLabel(t, row),
+          branch: branchLabel(t, { storeNbr: row.storeNbr, name: row.branch }),
+          time: shiftTimes(t, lang, row, day).time,
+        })
+      }
+      selectedKey={selectedId}
+      onSelect={onSelect}
+      className={cn(!compact && SHIFT_KAS.tableFull)}
+    />
   );
 }

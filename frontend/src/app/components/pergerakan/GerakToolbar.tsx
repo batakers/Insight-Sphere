@@ -1,7 +1,5 @@
 "use client";
 
-import { useState } from "react";
-import { Button } from "@/app/components/ui/button";
 import { NativeSelect } from "@/app/components/ui/native-select";
 import { SearchInput } from "@/app/components/ui/search-input";
 import { TabsList, TabsTrigger } from "@/app/components/ui/tabs";
@@ -11,7 +9,7 @@ import { formatNumber } from "@/app/lib/format";
 import type { StockMovementSource } from "@/app/lib/inventory-client";
 import { GERAK } from "@/app/lib/pergerakan-ui";
 import { visibleTabs, type GerakCounts, type GerakFilter } from "@/app/lib/pergerakan-view";
-import { parseDay, SHIFT_RULES } from "@/app/lib/shift-kas-view";
+import { DayPicker } from "../DayPicker";
 
 interface GerakToolbarProps {
   filter: GerakFilter;
@@ -34,8 +32,6 @@ const SOURCES: readonly StockMovementSource[] = ["staff", "cashier"];
  */
 export function GerakToolbar({ filter, counts, branches, day, today, onChange, onDay }: GerakToolbarProps) {
   const { t } = useTranslation();
-  // What the date field holds while it is not a usable day; leaving it returns to the day on screen.
-  const [dayDraft, setDayDraft] = useState<string | null>(null);
   const tabs = visibleTabs(filter.source).map((id) => ({
     id,
     label: t(`gerak.tab.${id}`),
@@ -93,28 +89,7 @@ export function GerakToolbar({ filter, counts, branches, day, today, onChange, o
           </NativeSelect>
         ) : null}
 
-        <label className={GERAK.datePill}>
-          <span className="sr-only">{t("gerak.filter.day")}</span>
-          <input
-            type="date"
-            value={dayDraft ?? day}
-            min={SHIFT_RULES.firstDay}
-            max={today}
-            onChange={(event) => {
-              const next = parseDay(event.target.value, today);
-              setDayDraft(next ? null : event.target.value);
-              if (next) onDay(next);
-            }}
-            onBlur={() => setDayDraft(null)}
-            className={GERAK.dateInput}
-          />
-        </label>
-
-        {day !== today ? (
-          <Button variant="outline" onClick={() => onDay(today)}>
-            {t("gerak.filter.today")}
-          </Button>
-        ) : null}
+        <DayPicker day={day} today={today} onDay={onDay} />
       </div>
     </>
   );

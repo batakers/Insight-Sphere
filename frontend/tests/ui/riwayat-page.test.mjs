@@ -129,18 +129,16 @@ test("Riwayat: semua teks ada dalam bahasa Indonesia dan Inggris", () => {
 });
 
 test("Riwayat di HP dan tablet: daftar di bawah 768 px, lembar dari bawah, target 44 px", () => {
-  assert.match(page, /<div className="hidden md:block">\s*<RiwayatTable/);
+  assert.match(page, /<RevealItem className="hidden md:block">\s*<RiwayatTable/);
   assert.match(page, /<div className="md:hidden">\s*<RiwayatList/);
   assert.match(page, /useBreakpoint\("xl"\)/);
   assert.match(page, /compact=\{!docked \|\| panelOpen\}/);
-  const panel = component("RiwayatPanel.tsx");
-  assert.match(panel, /MODAL\.maxHeight\.md/);
-  assert.match(panel, /Dialog\.Root/);
+  assert.match(component("RiwayatPanel.tsx"), /<DockedPanel /);
   const toolbar = component("RiwayatToolbar.tsx");
-  assert.match(toolbar, /role="tablist"/);
-  assert.match(toolbar, /<select[^>]*\bid="branch-filter"/);
-  assert.match(toolbar, /<select[^>]*\bid="cashier-filter"/);
-  assert.match(toolbar, /type="date"/);
+  assert.match(toolbar, /<TabsList /);
+  assert.match(toolbar, /<NativeSelect\s+id="branch-filter"/);
+  assert.match(toolbar, /<NativeSelect\s+id="cashier-filter"/);
+  assert.match(toolbar, /<DayPicker /);
   assert.match(read("src/app/lib/riwayat-ui.ts"), /\.\.\.SHIFT_KAS/, "kerangka sama dengan Shift & kas");
   assert.doesNotMatch(allSources, /onMouseEnter|onMouseOver|:hover/);
 });

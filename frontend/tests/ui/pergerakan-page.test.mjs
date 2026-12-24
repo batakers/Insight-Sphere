@@ -125,7 +125,7 @@ test("Pergerakan di HP dan tablet: daftar di bawah 768 px, form di lembar, targe
   const toolbar = component("GerakToolbar.tsx");
   assert.match(toolbar, /<TabsList /);
   assert.match(toolbar, /<NativeSelect\s+id="branch-filter"/);
-  assert.match(toolbar, /type="date"/);
+  assert.match(toolbar, /<DayPicker /);
   assert.match(component("RecordForm.tsx"), /<Stepper/);
   assert.match(read("src/app/components/ui/stepper.tsx"), /inputMode="numeric"/);
   assert.match(read("src/app/lib/pergerakan-ui.ts"), /\.\.\.SHIFT_KAS/, "kerangka sama dengan Shift & kas");

@@ -1,10 +1,13 @@
 "use client";
 
+import { RevealTitle } from "@/app/components/motion/Reveal";
+import { Badge } from "@/app/components/ui/badge";
 import { useTranslation } from "@/app/i18n";
 import { formatFactsDate } from "@/app/lib/beranda-view";
 import { formatNumber } from "@/app/lib/format";
 import { SHIFT_KAS } from "@/app/lib/shift-kas-ui";
 import type { ShiftSummary } from "@/app/lib/shift-kas-view";
+import { RefreshingBadge } from "../Notes";
 
 interface ShiftHeaderProps {
   /** The WIB day on screen (YYYY-MM-DD). */
@@ -41,17 +44,12 @@ export function ShiftHeader({ day, summary, showDemoChip, refreshing }: ShiftHea
   return (
     <div className={SHIFT_KAS.header}>
       <div className="min-w-0">
-        <h1 className={SHIFT_KAS.title}>{t("shiftkas.title")}</h1>
+        <RevealTitle text={t("shiftkas.title")} className={SHIFT_KAS.title} />
         <p className={SHIFT_KAS.facts}>{facts.join(" · ")}</p>
       </div>
       <div className={SHIFT_KAS.headerTools}>
-        {refreshing ? (
-          <span role="status" className={SHIFT_KAS.refreshing}>
-            <span aria-hidden="true" className={SHIFT_KAS.refreshingDot} />
-            {t("shiftkas.refreshing")}
-          </span>
-        ) : null}
-        {showDemoChip ? <span className={SHIFT_KAS.chip}>{t("shiftkas.demo_chip")}</span> : null}
+        {refreshing ? <RefreshingBadge /> : null}
+        {showDemoChip ? <Badge className="px-3 py-1.5 text-text-primary">{t("shiftkas.demo_chip")}</Badge> : null}
       </div>
     </div>
   );

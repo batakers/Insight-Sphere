@@ -9,6 +9,8 @@
 import { Suspense, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
+import { RevealItem } from "@/app/components/motion/Reveal";
+import { Tabs, TabsContent } from "@/app/components/ui/tabs";
 import { useAuth } from "@/app/context/AuthContext";
 import { usePageOfBranch, useScopedFilter } from "@/app/hooks/useBranchScope";
 import { hasRole, ROLE_SETS } from "@/app/domain/constants";
@@ -34,27 +36,26 @@ import {
   shiftIdFrom,
   type RiwayatFilter,
   type RiwayatRow,
+  type RiwayatTab,
 } from "@/app/lib/riwayat-view";
 import { shiftScreen } from "@/app/lib/shift-kas-view";
 import { cn } from "@/app/lib/utils";
 import { transactionService } from "@/app/services/transactionService";
 import type { TransactionDetail } from "@/app/types/pos";
-import { PenggunaPager } from "../pengguna/PenggunaStates";
+import { ListCard } from "../ListCard";
 import { RefundDialog } from "../riwayat/RefundDialog";
 import { RiwayatHeader } from "../riwayat/RiwayatHeader";
 import { RiwayatList } from "../riwayat/RiwayatList";
 import { RiwayatPanel } from "../riwayat/RiwayatPanel";
-import { RiwayatEmpty, RiwayatSkeleton } from "../riwayat/RiwayatStates";
+import { RiwayatEmpty } from "../riwayat/RiwayatStates";
 import { RiwayatTable } from "../riwayat/RiwayatTable";
 import { RiwayatToolbar } from "../riwayat/RiwayatToolbar";
 import { branchLabel, cashierLabel, shortDate } from "../shift-kas/shift-text";
 import { ShiftErrorNote } from "../shift-kas/ShiftStates";
 
-const RESULTS_ID = "riwayat-results";
-
 export function TransactionHistoryPage() {
   return (
-    <Suspense fallback={<RiwayatSkeleton />}>
+    <Suspense fallback={null}>
       <RiwayatOfAddress />
     </Suspense>
   );
@@ -211,47 +212,43 @@ function RiwayatView({ shiftId }: { shiftId: string | null }) {
             <ShiftErrorNote lastUpdated={lastUpdated} onRetry={live.retry} retrying={live.isRetrying} />
           ) : null}
 
-          <RiwayatToolbar
-            panelId={RESULTS_ID}
-            filter={filter}
-            counts={data?.counts ?? null}
-            mine={mine}
-            branches={branches}
-            cashiers={cashiers}
-            day={day}
-            today={today}
-            narrowed={narrowed}
-            onTab={(tab) => updateFilter({ tab })}
-            onQuery={(query) => updateFilter({ query })}
-            onBranch={(storeNbr) => updateFilter({ storeNbr })}
-            onCashier={(cashierId) => updateFilter({ cashierId })}
-            onDay={showDay}
-            onLeaveShift={shiftId ? () => router.replace(pathname) : null}
-          />
+          <Tabs value={filter.tab} onValueChange={(tab) => updateFilter({ tab: tab as RiwayatTab })} className={RIWAYAT.main}>
+            <RiwayatToolbar
+              filter={filter}
+              counts={data?.counts ?? null}
+              mine={mine}
+              branches={branches}
+              cashiers={cashiers}
+              day={day}
+              today={today}
+              narrowed={narrowed}
+              onQuery={(query) => updateFilter({ query })}
+              onBranch={(storeNbr) => updateFilter({ storeNbr })}
+              onCashier={(cashierId) => updateFilter({ cashierId })}
+              onDay={showDay}
+              onLeaveShift={shiftId ? () => router.replace(pathname) : null}
+            />
 
-          <section
-            id={RESULTS_ID}
-            role="tabpanel"
-            aria-labelledby={`${RESULTS_ID}-tab-${filter.tab}`}
-            aria-busy={live.isPrevious || live.isRetrying}
-            hidden={screen === "error"}
-            className={cn(RIWAYAT.card, (live.isPrevious || live.isRetrying) && RIWAYAT.stale)}
-          >
-            {screen !== "data" ? (
-              <RiwayatSkeleton />
-            ) : emptyKind ? (
-              <RiwayatEmpty
-                kind={emptyKind}
-                tab={filter.tab}
-                isToday={day === today}
-                inShift={shiftId != null}
-                filterSummary={filterSummary || null}
-                onClearFilters={clearFilters}
-                onShowAll={() => updateFilter({ tab: "all" })}
-              />
-            ) : (
-              <>
-                <div className="hidden md:block">
+            <TabsContent value={filter.tab} tabIndex={-1} hidden={screen === "error"}>
+              <ListCard
+                label={t("riwayat.page.label")}
+                loading={screen === "data" ? null : t("riwayat.loading")}
+                stale={live.isPrevious || live.isRetrying}
+                empty={
+                  <RiwayatEmpty
+                    kind={emptyKind ?? "day"}
+                    tab={filter.tab}
+                    isToday={day === today}
+                    inShift={shiftId != null}
+                    filterSummary={filterSummary || null}
+                    onClearFilters={clearFilters}
+                    onShowAll={() => updateFilter({ tab: "all" })}
+                  />
+                }
+                slice={{ ...shownPage, total: data?.total ?? 0 }}
+                onPage={setPage}
+              >
+                <RevealItem className="hidden md:block">
                   <RiwayatTable
                     rows={rows}
                     day={day}
@@ -260,28 +257,18 @@ function RiwayatView({ shiftId }: { shiftId: string | null }) {
                     onSelect={openSale}
                     compact={!docked || panelOpen}
                   />
-                </div>
+                </RevealItem>
                 <div className="md:hidden">
                   <RiwayatList rows={rows} day={day} mine={mine} selectedId={selectedId} onSelect={openSale} />
                 </div>
-                <PenggunaPager
-                  label={t("riwayat.page.label")}
-                  from={shownPage.from}
-                  to={shownPage.to}
-                  total={data?.total ?? 0}
-                  page={shownPage.page}
-                  pageCount={shownPage.pageCount}
-                  onPage={setPage}
-                />
-              </>
-            )}
-          </section>
+              </ListCard>
+            </TabsContent>
+          </Tabs>
         </div>
 
-        {docked ? panel : null}
+        {panel}
       </div>
 
-      {docked ? null : panel}
       {refund ? (
         <RefundDialog
           sale={refund.sale}

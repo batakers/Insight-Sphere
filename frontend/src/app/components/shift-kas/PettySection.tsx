@@ -1,13 +1,18 @@
 "use client";
 
 import { Plus } from "lucide-react";
+import { RevealGroup, RevealRow } from "@/app/components/motion/Reveal";
+import { Button } from "@/app/components/ui/button";
+import { Card, CardContent } from "@/app/components/ui/card";
+import { Skeleton } from "@/app/components/ui/skeleton";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/app/components/ui/table";
 import { useTranslation } from "@/app/i18n";
 import { formatClock } from "@/app/lib/beranda-view";
 import { formatNumber, formatRupiah } from "@/app/lib/format";
 import { GERAK } from "@/app/lib/pergerakan-ui";
 import { summarizePetty, type PettyRow } from "@/app/lib/shift-kas-view";
-import { SIZE } from "@/app/lib/spacing";
 import { cn } from "@/app/lib/utils";
+import { LIST_CARD } from "../ListCard";
 import { branchLabel, shortDate } from "./shift-text";
 
 interface PettySectionProps {
@@ -39,85 +44,73 @@ export function PettySection({ titleId, day, isToday, rows, onRecord }: PettySec
   const by = (row: PettyRow) => row.by ?? t("shiftkas.petty.by_unknown");
 
   return (
-    <section aria-labelledby={titleId} className={cn(GERAK.card, "mt-4")}>
-      <div className={GERAK.sectionHead}>
-        <div className="min-w-0">
-          <h2 id={titleId} className={GERAK.sectionTitle}>
-            {isToday ? t("shiftkas.petty.title_today") : t("shiftkas.petty.title_day", { date: shortDate(day, lang) })}
-          </h2>
-          {facts ? <p className={GERAK.sectionFacts}>{facts}</p> : null}
-        </div>
-        {onRecord ? (
-          <button type="button" onClick={onRecord} className={GERAK.outlineButton}>
-            <Plus className={SIZE.iconSm} aria-hidden="true" />
-            {t("shiftkas.petty.add")}
-          </button>
-        ) : null}
-      </div>
-
-      {rows == null ? (
-        <div role="status" aria-label={t("shiftkas.petty.loading")} className="px-2 py-2">
-          <span aria-hidden="true" className={cn(GERAK.skeletonBlock, "block h-8 w-full")} />
-        </div>
-      ) : rows.length === 0 ? (
-        <p className={GERAK.sectionEmpty}>
-          {isToday ? t("shiftkas.petty.empty_today") : t("shiftkas.petty.empty_day")}
-          {isToday && !onRecord ? ` ${t("shiftkas.petty.needs_shift")}` : null}
-        </p>
-      ) : (
-        <>
-          <div className="hidden md:block">
-            <div className={GERAK.scroller}>
-              <table className={GERAK.table} aria-labelledby={titleId}>
-                <thead>
-                  <tr>
-                    <th scope="col" className={GERAK.th}>
-                      {t("shiftkas.table.time")}
-                    </th>
-                    <th scope="col" className={GERAK.th}>
-                      {t("shiftkas.petty.purpose")}
-                    </th>
-                    <th scope="col" className={GERAK.th}>
-                      {t("shiftkas.table.branch")}
-                    </th>
-                    <th scope="col" className={GERAK.th}>
-                      {t("shiftkas.petty.by")}
-                    </th>
-                    <th scope="col" className={cn(GERAK.th, GERAK.thMoney)}>
-                      {t("shiftkas.petty.amount")}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((row, index) => (
-                    <tr key={row.id} className={cn(index === rows.length - 1 && GERAK.lastRow)}>
-                      <td className={cn(GERAK.td, GERAK.time)}>{formatClock(row.minutes, lang)}</td>
-                      <th scope="row" className={cn(GERAK.td, "text-left font-normal break-words")}>
-                        {row.description}
-                      </th>
-                      <td className={GERAK.td}>{branch(row)}</td>
-                      <td className={GERAK.td}>{by(row)}</td>
-                      <td className={cn(GERAK.td, GERAK.money)}>{amount(row)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+    <RevealGroup className="mt-4">
+      <Card aria-labelledby={titleId} className={LIST_CARD}>
+        <CardContent className={GERAK.sectionHead}>
+          <div className="min-w-0">
+            <h2 id={titleId} className={GERAK.sectionTitle}>
+              {isToday ? t("shiftkas.petty.title_today") : t("shiftkas.petty.title_day", { date: shortDate(day, lang) })}
+            </h2>
+            {facts ? <p className={GERAK.sectionFacts}>{facts}</p> : null}
           </div>
-          <ul aria-labelledby={titleId} className={cn(GERAK.list, "md:hidden")}>
-            {rows.map((row) => (
-              <li key={row.id} className={GERAK.listRow}>
-                <span className={GERAK.listTime}>{formatClock(row.minutes, lang)}</span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-body break-words">{row.description}</span>
-                  <span className={GERAK.note}>{`${branch(row)} · ${by(row)}`}</span>
-                </span>
-                <span className={cn(GERAK.listEnd, "whitespace-nowrap")}>{amount(row)}</span>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-    </section>
+          {onRecord ? (
+            <Button variant="outline" onClick={onRecord}>
+              <Plus aria-hidden="true" />
+              {t("shiftkas.petty.add")}
+            </Button>
+          ) : null}
+        </CardContent>
+
+        {rows == null ? (
+          <div role="status" aria-label={t("shiftkas.petty.loading")} className="appear-late px-2 py-2">
+            <Skeleton aria-hidden="true" className="h-8 w-full" />
+          </div>
+        ) : rows.length === 0 ? (
+          <CardContent className={GERAK.sectionEmpty}>
+            {isToday ? t("shiftkas.petty.empty_today") : t("shiftkas.petty.empty_day")}
+            {isToday && !onRecord ? ` ${t("shiftkas.petty.needs_shift")}` : null}
+          </CardContent>
+        ) : (
+          <>
+            <CardContent className="hidden md:block">
+              <Table aria-labelledby={titleId}>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>{t("shiftkas.table.time")}</TableHead>
+                    <TableHead>{t("shiftkas.petty.purpose")}</TableHead>
+                    <TableHead>{t("shiftkas.table.branch")}</TableHead>
+                    <TableHead>{t("shiftkas.petty.by")}</TableHead>
+                    <TableHead className="text-right">{t("shiftkas.petty.amount")}</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {rows.map((row) => (
+                    <TableRow key={row.id}>
+                      <TableCell className={GERAK.time}>{formatClock(row.minutes, lang)}</TableCell>
+                      <TableCell className="break-words">{row.description}</TableCell>
+                      <TableCell>{branch(row)}</TableCell>
+                      <TableCell>{by(row)}</TableCell>
+                      <TableCell className={GERAK.money}>{amount(row)}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </CardContent>
+            <ul aria-labelledby={titleId} className={cn(GERAK.list, "md:hidden")}>
+              {rows.map((row) => (
+                <RevealRow key={row.id} className={GERAK.listRow}>
+                  <span className={GERAK.listTime}>{formatClock(row.minutes, lang)}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-body break-words">{row.description}</span>
+                    <span className={GERAK.note}>{`${branch(row)} · ${by(row)}`}</span>
+                  </span>
+                  <span className={cn(GERAK.listEnd, "whitespace-nowrap")}>{amount(row)}</span>
+                </RevealRow>
+              ))}
+            </ul>
+          </>
+        )}
+      </Card>
+    </RevealGroup>
   );
 }

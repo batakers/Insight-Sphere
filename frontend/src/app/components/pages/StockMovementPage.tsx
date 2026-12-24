@@ -54,7 +54,8 @@ import { GerakEmpty } from "../pergerakan/GerakStates";
 import { GerakTable } from "../pergerakan/GerakTable";
 import { GerakToolbar } from "../pergerakan/GerakToolbar";
 import { RecordPanel } from "../pergerakan/RecordPanel";
-import { ShiftErrorNote, ShiftNote } from "../shift-kas/ShiftStates";
+import { Note } from "../Notes";
+import { ShiftErrorNote } from "../shift-kas/ShiftStates";
 
 interface DemoData {
   list: (query: StockMovementQuery) => StockMovementList;
@@ -232,7 +233,7 @@ export function StockMovementPage() {
             <ShiftErrorNote lastUpdated={lastUpdated} onRetry={live.retry} retrying={live.isRetrying} />
           ) : null}
           {facts && facts.withoutCost > 0 && filter.source === "staff" ? (
-            <ShiftNote text={t("gerak.without_cost", { count: formatNumber(facts.withoutCost) })} />
+            <Note>{t("gerak.without_cost", { count: formatNumber(facts.withoutCost) })}</Note>
           ) : null}
 
           <Tabs value={filter.tab} onValueChange={(tab) => updateFilter({ tab: tab as GerakTab })} className={GERAK.main}>
