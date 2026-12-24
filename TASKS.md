@@ -11,7 +11,7 @@ Apa yang sedang dan akan dikerjakan. Aturan bisnis ada di [`SPEC.md`](SPEC.md), 
 
 ## Sekarang
 
-Tahap 4 selesai pada 23 Desember 2026, dan langkah 9 sudah dicoba di laptop dengan selisih kas Rp 0. Kode Tahap 5 selesai; sisanya menunggu pemilik memasang hosting. Tahap 6 sedang berjalan, dan rencananya disetujui pemilik pada 23 Desember 2026.
+Tahap 4 selesai pada 23 Desember 2026, dan langkah 9 sudah dicoba di laptop dengan selisih kas Rp 0. Kode Tahap 5 selesai; sisanya menunggu pemilik memasang hosting. Kode Tahap 6 selesai kecuali T6-02. Tahap 8 sedang berjalan dan didahulukan dari Tahap 7; rencananya disetujui pemilik pada 24 Desember 2026.
 
 ## Tahap 2 — Halaman operasional tersambung
 
@@ -136,6 +136,21 @@ Sisa Tahap 1 (shift) ikut di bagian C, karena halaman Shift & kas baru benar set
 - [ ] **T7-08** Model dilatih ulang dari data toko setelah sekitar 6 bulan berjualan.
 - [ ] **T7-09** Satu cabang memakai aplikasi sekitar 2 minggu bersamaan dengan cara lama, lalu angkanya dicocokkan.
 - [ ] **T7-10** Layar antrian untuk pelanggan di toko: nomor dan statusnya saja, tanpa nama.
+
+## Tahap 8 — Komponen shadcn/ui dan gerak
+
+Komponen buatan sendiri diganti shadcn/ui, Recharts, Motion, dan TanStack Table. Tampilan tetap Ritma; perilaku, uang, hak akses, dan backend tidak berubah.
+
+- [x] **T8-01** Komponen dasar dan gerak halaman, dengan contoh di Laporan dan Promo. Pemilik menilai contohnya sebelum T8-02.
+- [ ] **T8-02** Sidebar, header, menu, notifikasi, dan pergantian halaman.
+- [ ] **T8-03** Beranda, Penjelasan AI, dan MLOps.
+- [ ] **T8-04** Inventaris, Pergerakan stok, Opname, Impor, Saran restok, dan Layanan.
+- [ ] **T8-05** Kasir, buka dan tutup shift, dan Antrian.
+- [ ] **T8-06** Riwayat, refund, dan Shift & kas.
+- [ ] **T8-07** Pengguna, Cabang, Pengaturan, Profil, halaman masuk, dan struk digital.
+- [ ] **T8-08** Komponen dan token lama dihapus.
+
+**Selesai kalau:** semua layar memakai komponen di `src/app/components/ui/`, dan pemilik sudah melihatnya.
 
 ## Kecil, belum dijadwalkan
 

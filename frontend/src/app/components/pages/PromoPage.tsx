@@ -6,7 +6,13 @@
  * Admin and owner only.
  */
 import { useMemo, useState } from "react";
-import { Plus, Search } from "lucide-react";
+import { Plus } from "lucide-react";
+import { RevealGroup, RevealTitle } from "@/app/components/motion/Reveal";
+import { Button } from "@/app/components/ui/button";
+import { Card } from "@/app/components/ui/card";
+import { SearchInput } from "@/app/components/ui/search-input";
+import { Skeleton } from "@/app/components/ui/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/app/components/ui/tabs";
 import { useAuth } from "@/app/context/AuthContext";
 import { useActiveBranches } from "@/app/hooks/useBranchName";
 import { usePromoChoices } from "@/app/hooks/usePromoChoices";
@@ -77,101 +83,97 @@ export function PromoPage() {
         <div className={PROMO.main}>
           <div className={PROMO.header}>
             <div className="min-w-0">
-              <h1 className={PROMO.title}>{t("promo.title")}</h1>
+              <RevealTitle text={t("promo.title")} className={PROMO.title} />
               {promos.length > 0 ? <p className={PROMO.facts}>{facts.join(" · ")}</p> : null}
             </div>
             <div className={PROMO.headerTools}>
-              <button type="button" onClick={() => openForm("new")} className={PROMO.outlineButton}>
-                <Plus className="size-4" aria-hidden="true" />
+              <Button variant="outline" onClick={() => openForm("new")}>
+                <Plus aria-hidden="true" />
                 {t("promo.new")}
-              </button>
+              </Button>
             </div>
           </div>
 
           {isError ? (
             <div role="alert" className={PROMO.formError}>
               <span className="min-w-0 flex-1">{t("promo.load_error")}</span>
-              <button type="button" onClick={retry} disabled={isRetrying} className={PROMO.outlineButton}>
+              <Button variant="outline" onClick={retry} disabled={isRetrying}>
                 {t("promo.retry")}
-              </button>
+              </Button>
             </div>
           ) : null}
 
-          {promos.length > 0 ? (
-            <>
-              <div role="group" aria-label={t("promo.tabs")} className={PROMO.tabs}>
-                {PROMO_TABS.map((value) => (
-                  <button
-                    key={value}
-                    type="button"
-                    aria-pressed={tab === value}
-                    onClick={() => {
-                      setTab(value);
-                      setPage(1);
-                    }}
-                    className={cn(PROMO.tab, tab === value && PROMO.tabActive)}
-                  >
-                    {t(`promo.tab.${value}`)} <span className={PROMO.tabCount}>{formatNumber(counts[value])}</span>
-                  </button>
-                ))}
-              </div>
-              <div className={PROMO.filters}>
-                <label className={PROMO.search}>
-                  <Search className="size-4 shrink-0" aria-hidden="true" />
-                  <span className="sr-only">{t("promo.search")}</span>
-                  <input
-                    type="search"
-                    value={query}
-                    onChange={(event) => {
-                      setQuery(event.target.value);
-                      setPage(1);
-                    }}
-                    placeholder={t("promo.search")}
-                    enterKeyHint="search"
-                    autoComplete="off"
-                    className={PROMO.searchInput}
-                  />
-                </label>
-              </div>
-            </>
-          ) : null}
-
-          {list || !isError ? (
-            <section aria-label={t("promo.title")} className={PROMO.card}>
-              {!list ? (
-                <div role="status" aria-label={t("promo.loading")} className="flex flex-col gap-3 p-2">
-                  {[0, 1, 2].map((row) => (
-                    <span key={row} aria-hidden="true" className={cn(PROMO.skeletonBlock, "h-14 w-full")} />
+          <Tabs
+            value={tab}
+            onValueChange={(value) => {
+              setTab(value as PromoTab);
+              setPage(1);
+            }}
+            className={PROMO.main}
+          >
+            {promos.length > 0 ? (
+              <>
+                <TabsList value={tab} aria-label={t("promo.tabs")}>
+                  {PROMO_TABS.map((value) => (
+                    <TabsTrigger key={value} value={value}>
+                      {t(`promo.tab.${value}`)} <span className={PROMO.tabCount}>{formatNumber(counts[value])}</span>
+                    </TabsTrigger>
                   ))}
-                </div>
-              ) : slice.total === 0 ? (
-                <p role="status" className="m-0 px-2 py-8 text-center text-body text-text-secondary">
-                  {t(promos.length > 0 ? "promo.no_match" : "promo.empty")}
-                </p>
-              ) : (
-                <>
-                  <PromoRows
-                    promos={slice.items}
-                    selectedId={formOpen ? null : selectedId}
-                    onSelect={(id) => {
-                      setEditor(null);
-                      setSelectedId(id);
-                    }}
-                    branchText={branchText}
-                  />
-                  <PenggunaPager
-                    label={t("promo.title")}
-                    from={slice.from}
-                    to={slice.to}
-                    total={slice.total}
-                    page={slice.page}
-                    pageCount={slice.pageCount}
-                    onPage={setPage}
-                  />
-                </>
-              )}
-            </section>
-          ) : null}
+                </TabsList>
+                <SearchInput
+                  label={t("promo.search")}
+                  value={query}
+                  onChange={(event) => {
+                    setQuery(event.target.value);
+                    setPage(1);
+                  }}
+                  enterKeyHint="search"
+                  className="md:max-w-60"
+                />
+              </>
+            ) : null}
+
+            {list || !isError ? (
+              <TabsContent value={tab} tabIndex={-1}>
+                <RevealGroup>
+                  <Card aria-label={t("promo.title")} className="px-2 pt-2 pb-3 sm:px-2 md:px-4">
+                    {!list ? (
+                      <div role="status" aria-label={t("promo.loading")} className="appear-late flex flex-col gap-3 p-2">
+                        {[0, 1, 2].map((row) => (
+                          <Skeleton key={row} aria-hidden="true" className="h-14 w-full" />
+                        ))}
+                      </div>
+                    ) : slice.total === 0 ? (
+                      <p role="status" className="m-0 px-2 py-8 text-center text-body text-text-secondary">
+                        {t(promos.length > 0 ? "promo.no_match" : "promo.empty")}
+                      </p>
+                    ) : (
+                      <>
+                        <PromoRows
+                          promos={slice.items}
+                          selectedId={formOpen ? null : selectedId}
+                          onSelect={(id) => {
+                            setEditor(null);
+                            setSelectedId(id);
+                          }}
+                          branchText={branchText}
+                        />
+                        <PenggunaPager
+                          label={t("promo.title")}
+                          from={slice.from}
+                          to={slice.to}
+                          total={slice.total}
+                          page={slice.page}
+                          pageCount={slice.pageCount}
+                          onPage={setPage}
+                        />
+                      </>
+                    )}
+                  </Card>
+                </RevealGroup>
+              </TabsContent>
+            ) : null}
+          </Tabs>
         </div>
 
         <DockedPanel open={open} docked={docked} onClose={close}>

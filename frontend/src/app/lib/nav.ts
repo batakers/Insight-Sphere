@@ -76,7 +76,9 @@ export const SIDEBAR = {
   /** Collapsed item: icon only, centered. */
   itemCollapsed: "justify-center px-0",
   /** Active item: white pill with ring (e.1). */
-  itemActive: "bg-bg-panel font-medium shadow-e1",
+  itemActive: "font-medium",
+  /** The shape behind the active item; it slides to the next one. */
+  itemPill: "rounded-full bg-bg-panel shadow-e1",
   /** Inactive item. Hover via Tailwind `hover:` only. */
   itemInactive: "font-normal hover:bg-bg-muted",
 

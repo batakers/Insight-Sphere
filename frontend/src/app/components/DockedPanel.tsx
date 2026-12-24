@@ -1,11 +1,9 @@
 "use client";
 
 import { useId, type ReactNode } from "react";
-import { Dialog } from "radix-ui";
-import { MODAL } from "@/app/lib/containers";
-import { Z } from "@/app/lib/elevation";
 import { PENGGUNA } from "@/app/lib/pengguna-ui";
 import { cn } from "@/app/lib/utils";
+import { Sheet, SheetContent } from "./ui/sheet";
 
 interface DockedPanelProps {
   open: boolean;
@@ -20,24 +18,21 @@ export function DockedPanel({ open, docked, onClose, children }: DockedPanelProp
   const titleId = useId();
   if (docked) {
     return open ? (
-      <aside aria-labelledby={titleId} className={PENGGUNA.aside}>
+      <aside aria-labelledby={titleId} className={cn(PENGGUNA.aside, "animate-in fade-in slide-in-from-right-6 duration-320 ease-out")}>
         <div className={PENGGUNA.panelScroll}>{children({ inDialog: false, titleId })}</div>
       </aside>
     ) : null;
   }
   return (
-    <Dialog.Root
+    <Sheet
       open={open}
       onOpenChange={(next) => {
         if (!next) onClose();
       }}
     >
-      <Dialog.Portal>
-        <Dialog.Overlay className={cn(Z.overlay, PENGGUNA.overlay)} />
-        <Dialog.Content aria-describedby={undefined} className={cn(Z.modal, PENGGUNA.sheet, MODAL.maxHeight.md)}>
-          <div className={PENGGUNA.panelScroll}>{children({ inDialog: true, titleId })}</div>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+      <SheetContent aria-describedby={undefined}>
+        <div className={PENGGUNA.panelScroll}>{children({ inDialog: true, titleId })}</div>
+      </SheetContent>
+    </Sheet>
   );
 }

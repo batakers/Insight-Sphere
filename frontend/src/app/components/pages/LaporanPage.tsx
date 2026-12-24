@@ -35,7 +35,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, Download } from "lucide-react";
+import { Download } from "lucide-react";
 import { cn } from "@/app/lib/utils";
 import { T } from "@/app/lib/typography";
 import { useTranslation } from "@/app/i18n";
@@ -81,6 +81,12 @@ import {
   type Lang,
 } from "@/app/lib/laporan-view";
 import { useLaporanData } from "@/app/hooks/useLaporanData";
+import { RevealGroup, RevealTitle } from "@/app/components/motion/Reveal";
+import { Badge } from "@/app/components/ui/badge";
+import { Button } from "@/app/components/ui/button";
+import { NativeSelect } from "@/app/components/ui/native-select";
+import { Skeleton } from "@/app/components/ui/skeleton";
+import { ToggleGroup, ToggleGroupItem } from "@/app/components/ui/toggle-group";
 import { LaporanKpiCards } from "@/app/components/laporan/LaporanKpiCards";
 import { OmzetBarChart } from "@/app/components/laporan/OmzetBarChart";
 import { BranchTable } from "@/app/components/laporan/BranchTable";
@@ -310,75 +316,59 @@ export function LaporanPage() {
       {/* Header: title, one line of facts, and the download button when the panel is closed. */}
       <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
         <div className="min-w-0">
-          <h1 className={cn(T.pageTitle, "m-0 text-text-primary")}>{t("lap.title")}</h1>
+          <RevealTitle text={t("lap.title")} className={cn(T.pageTitle, "m-0 text-text-primary")} />
           {headerLine ? (
             <p className={cn(T.body, "m-0 mt-1.5 tabular-nums text-text-secondary")}>{headerLine}</p>
           ) : state === "loading" ? (
-            <span aria-hidden="true" className="mt-2.5 block h-4 w-72 max-w-full animate-pulse rounded-xl bg-bg-muted" />
+            <div aria-hidden="true" className="appear-late">
+              <Skeleton className="mt-2.5 h-4 w-72 max-w-full" />
+            </div>
           ) : null}
         </div>
         {!panelOpen && (
-          <button
-            type="button"
-            onClick={openPanel}
-            className={cn(
-              T.body,
-              "pressable flex min-h-11 items-center gap-2 rounded-full border border-border-control bg-bg-field px-4 text-text-primary hover:bg-bg-muted",
-            )}
-          >
-            <Download className="size-4" strokeWidth={1.8} aria-hidden="true" />
+          <Button variant="outline" onClick={openPanel}>
+            <Download aria-hidden="true" />
             {t("lap.dl.open")}
-          </button>
+          </Button>
         )}
       </div>
 
       {/* Filters: period presets and, for admin and owner, the branch. */}
       <div className="flex flex-wrap items-center gap-2">
-        <div role="group" aria-label={t("lap.aria.period")} className="flex w-full gap-1 rounded-full bg-bg-muted p-1 sm:w-auto">
+        <ToggleGroup
+          aria-label={t("lap.aria.period")}
+          value={period}
+          onValueChange={(item) => {
+            setPeriod(item);
+            setExportStatus(null);
+          }}
+          className="w-full sm:w-auto"
+        >
           {PERIODS.map((item) => (
-            <button
-              key={item}
-              type="button"
-              aria-pressed={item === period}
-              onClick={() => {
-                setPeriod(item);
-                setExportStatus(null);
-              }}
-              className={cn(
-                T.small,
-                "pressable min-h-11 min-w-0 flex-auto truncate rounded-full px-2.5 sm:flex-none sm:px-3.5",
-                item === period
-                  ? "bg-bg-panel text-text-primary shadow-[0_0_0_1px_var(--ritma-border-control)]"
-                  : "text-text-strong hover:text-text-primary",
-              )}
-            >
+            <ToggleGroupItem key={item} value={item} className="px-2.5 sm:flex-none sm:px-3.5">
               {t(`lap.preset.${item}`)}
-            </button>
+            </ToggleGroupItem>
           ))}
-        </div>
+        </ToggleGroup>
         {canPickBranch && (
-          <label className="relative flex min-h-11 items-center gap-2 rounded-full border border-border-control bg-bg-field pr-9 pl-4">
-            <span className={cn(T.small, "text-text-secondary")}>{t("lap.filter.branch")}</span>
-            <select
-              value={branchFilter ?? ""}
-              onChange={(event) => setBranchFilter(event.target.value === "" ? null : Number(event.target.value))}
-              className={cn(T.input, "min-h-11 max-w-48 cursor-pointer appearance-none truncate bg-transparent text-text-primary outline-none")}
-            >
-              <option value="">{t("lap.filter.all_branches")}</option>
-              {branchOptions.map((branch) => (
-                <option key={branch.store_nbr} value={branch.store_nbr}>
-                  {branch.name}
-                </option>
-              ))}
-            </select>
-            <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3.5 size-3.5 text-text-strong" strokeWidth={1.8} />
-          </label>
+          <NativeSelect
+            label={t("lap.filter.branch")}
+            value={branchFilter ?? ""}
+            onChange={(event) => setBranchFilter(event.target.value === "" ? null : Number(event.target.value))}
+          >
+            <option value="">{t("lap.filter.all_branches")}</option>
+            {branchOptions.map((branch) => (
+              <option key={branch.store_nbr} value={branch.store_nbr}>
+                {branch.name}
+              </option>
+            ))}
+          </NativeSelect>
         )}
         {isStale && (
-          <span role="status" className={cn(T.caption, "flex items-center gap-2 rounded-full bg-bg-muted px-3 py-1.5 text-text-primary")}>
-            <span aria-hidden="true" className="size-2 rounded-full bg-action-ink shadow-[0_0_0_3px_var(--ritma-brand-lime)]" />
+          <Badge role="status" className="gap-2 px-3 py-1.5 text-text-primary">
+            <span aria-hidden="true" className="size-2 rounded-full bg-action-ink ring-3 ring-brand-lime" />
             {t("lap.status.loading", { period: t(`lap.preset.${period}`) })}
-          </span>
+          </Badge>
         )}
       </div>
 
@@ -390,13 +380,9 @@ export function LaporanPage() {
             <span className="font-medium">{t(`lap.error.${error}`)}</span>
             {overview && <> {t("lap.error.since", { time: lastTime })}</>}
           </p>
-          <button
-            type="button"
-            onClick={retry}
-            className={cn(T.small, "pressable min-h-11 shrink-0 rounded-full border border-border-control bg-bg-panel px-3.5 font-medium text-text-primary")}
-          >
+          <Button variant="outline" onClick={retry}>
             {t("lap.error.retry")}
-          </button>
+          </Button>
         </div>
       )}
 
@@ -411,7 +397,7 @@ export function LaporanPage() {
           {state === "loading" && <LaporanSkeleton label={t("lap.status.loading", { period: t(`lap.preset.${period}`) })} />}
 
           {overview && chart && (
-            <>
+            <RevealGroup className="flex flex-col gap-4">
               <LaporanKpiCards
                 cards={kpis}
                 lang={lang}
@@ -455,12 +441,9 @@ export function LaporanPage() {
                 emptyText={chartEmpty}
                 emptyAction={
                   chartEmpty && canOpenKasir ? (
-                    <Link
-                      href="/kasir"
-                      className={cn(T.small, "pressable flex min-h-11 items-center rounded-full border border-border-control px-3.5 font-medium text-text-primary hover:bg-bg-muted")}
-                    >
-                      {t("lap.empty.open_pos")}
-                    </Link>
+                    <Button asChild variant="outline">
+                      <Link href="/kasir">{t("lap.empty.open_pos")}</Link>
+                    </Button>
                   ) : undefined
                 }
               />
@@ -488,7 +471,6 @@ export function LaporanPage() {
                   inactiveLabel={t("lap.branch.inactive")}
                   compareLabel={compareLabel}
                   formatMoney={money}
-                  formatMoneyCompact={money}
                   formatCount={count}
                   transactionsText={(value) => plural("lap.branch.transactions_count", value)}
                   averageText={(value) => t("lap.branch.average", { value })}
@@ -525,7 +507,7 @@ export function LaporanPage() {
                   emptyText={t("lap.top.empty")}
                 />
               </div>
-            </>
+            </RevealGroup>
           )}
         </div>
 

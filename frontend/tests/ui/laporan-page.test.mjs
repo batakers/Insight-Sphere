@@ -98,10 +98,14 @@ test("no fixed data, no fake save, and hidden features stay hidden", () => {
 });
 
 test("touch targets are 44 px and hover stays a Tailwind hover: variant", () => {
+  // Buttons, segmented controls, and the branch filter are the shared ones, all 44 px (komponen-dasar.test.mjs).
   const panel = sources[`${componentDir}/DownloadPanel.tsx`];
-  assert.match(panel, /size-11/); // close button
-  assert.match(panel, /min-h-11/); // segmented buttons
-  assert.match(page, /min-h-11/); // period presets and branch filter
+  for (const source of [panel, page]) {
+    assert.match(source, /<Button\b/);
+    assert.match(source, /<ToggleGroup\b/);
+    assert.doesNotMatch(source, /<button\b|<select\b|<input\b/);
+  }
+  assert.match(page, /<NativeSelect\b/);
   // Hover only through `hover:` (Tailwind v4 emits it inside @media (hover: hover)).
   for (const [file, source] of Object.entries(sources)) {
     assert.doesNotMatch(source, /onMouseEnter|onMouseOver|:hover\s*\{/, `${file} wires hover by hand`);
@@ -144,6 +148,6 @@ test("the chart exposes exact values by tap and keyboard, not only a title toolt
   assert.match(chart, /role="slider"/);
   assert.match(chart, /aria-valuetext=/);
   assert.match(chart, /onKeyDown=/);
-  assert.match(chart, /onPointerDown=/);
+  assert.match(sources[`${componentDir}/OmzetBars.tsx`], /onPointerDown=\{\(\) => onChoose\(index\)\}/);
   assert.match(chart, /aria-live="polite"/);
 });

@@ -13,3 +13,6 @@ export const CHART_HEIGHT = {
   /** Full-page hero chart. */
   xl: 440,
 } as const;
+
+/** Date labels under a bar chart (px), on top of the chart's own height. */
+export const CHART_AXIS_PX = 22;

@@ -1,8 +1,13 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { Dialog } from "radix-ui";
 import { X } from "lucide-react";
+import { Button } from "@/app/components/ui/button";
+import { Checkbox } from "@/app/components/ui/checkbox";
+import { Input } from "@/app/components/ui/input";
+import { Label } from "@/app/components/ui/label";
+import { SheetTitle } from "@/app/components/ui/sheet";
+import { ToggleGroup, ToggleGroupItem } from "@/app/components/ui/toggle-group";
 import type { PromoOption } from "@/app/hooks/usePromoChoices";
 import type { PromoResult } from "@/app/hooks/usePromos";
 import { useTranslation } from "@/app/i18n";
@@ -19,8 +24,6 @@ import {
 } from "@/app/lib/promo-view";
 import { PROMO } from "@/app/lib/promo-ui";
 import type { PromoItem, PromoRequest } from "@/app/lib/promos-client";
-import { SIZE } from "@/app/lib/spacing";
-import { cn } from "@/app/lib/utils";
 import { TargetPicker } from "./TargetPicker";
 
 const PREVIEW_ROWS = 3;
@@ -35,31 +38,6 @@ export interface PromoFormProps {
   onClose: () => void;
   inDialog: boolean;
   titleId: string;
-}
-
-interface SegmentProps<Value extends string> {
-  label: string;
-  value: Value;
-  options: { value: Value; label: string }[];
-  onChange: (value: Value) => void;
-}
-
-function Segment<Value extends string>({ label, value, options, onChange }: SegmentProps<Value>) {
-  return (
-    <div role="group" aria-label={label} className={PROMO.segment}>
-      {options.map((option) => (
-        <button
-          key={option.value}
-          type="button"
-          aria-pressed={option.value === value}
-          onClick={() => onChange(option.value)}
-          className={cn(PROMO.segmentButton, "md:flex-1", option.value === value && PROMO.segmentActive)}
-        >
-          {option.label}
-        </button>
-      ))}
-    </div>
-  );
 }
 
 /** Promo baru or Ubah promo. Runs by itself on the schedule; the times are WIB. */
@@ -155,12 +133,12 @@ export function PromoForm({
     <>
       <div className={PROMO.panelHead}>
         <div className="min-w-0">
-          {inDialog ? <Dialog.Title asChild>{heading}</Dialog.Title> : heading}
+          {inDialog ? <SheetTitle asChild>{heading}</SheetTitle> : heading}
           <p className={PROMO.panelMeta}>{t("promo.form.automatic")}</p>
         </div>
-        <button type="button" onClick={onClose} aria-label={t("promo.close")} className={PROMO.close}>
-          <X className={SIZE.iconMd} aria-hidden="true" />
-        </button>
+        <Button variant="secondary" size="icon" onClick={onClose} aria-label={t("promo.close")}>
+          <X aria-hidden="true" />
+        </Button>
       </div>
 
       {failure ? (
@@ -171,10 +149,8 @@ export function PromoForm({
 
       <form noValidate onSubmit={handleSubmit} className={PROMO.form} aria-labelledby={titleId}>
         <div>
-          <label htmlFor={id("name")} className={PROMO.label}>
-            {t("promo.form.name")}
-          </label>
-          <input
+          <Label htmlFor={id("name")}>{t("promo.form.name")}</Label>
+          <Input
             id={id("name")}
             type="text"
             autoComplete="off"
@@ -182,27 +158,25 @@ export function PromoForm({
             value={form.name}
             onChange={(event) => edit({ name: event.target.value })}
             {...invalid("name")}
-            className={PROMO.input}
           />
           {note("name")}
         </div>
 
         <div className="flex flex-col gap-2">
           <span className={PROMO.sectionLabel}>{t("promo.form.value")}</span>
-          <Segment
-            label={t("promo.form.kind")}
+          <ToggleGroup
+            aria-label={t("promo.form.kind")}
             value={form.kind}
-            options={[
-              { value: "amount", label: t("promo.form.kind_amount") },
-              { value: "percent", label: t("promo.form.kind_percent") },
-            ]}
-            onChange={(kind) => edit({ kind, value: "" })}
-          />
+            onValueChange={(kind) => edit({ kind, value: "" })}
+          >
+            <ToggleGroupItem value="amount">{t("promo.form.kind_amount")}</ToggleGroupItem>
+            <ToggleGroupItem value="percent">{t("promo.form.kind_percent")}</ToggleGroupItem>
+          </ToggleGroup>
           <div>
-            <label htmlFor={id("value")} className={PROMO.label}>
+            <Label htmlFor={id("value")}>
               {t(form.kind === "amount" ? "promo.form.amount" : "promo.form.percent")}
-            </label>
-            <input
+            </Label>
+            <Input
               id={id("value")}
               type="text"
               inputMode={form.kind === "amount" ? "numeric" : "decimal"}
@@ -211,7 +185,6 @@ export function PromoForm({
               value={form.value}
               onChange={(event) => edit({ value: event.target.value })}
               {...invalid("value")}
-              className={PROMO.input}
             />
             {note("value")}
           </div>
@@ -219,15 +192,17 @@ export function PromoForm({
 
         <div className="flex flex-col gap-2">
           <span className={PROMO.sectionLabel}>{t("promo.form.target")}</span>
-          <Segment
-            label={t("promo.form.target")}
+          <ToggleGroup
+            aria-label={t("promo.form.target")}
             value={form.target}
-            options={(["product", "category", "service"] as const).map((target) => ({
-              value: target,
-              label: t(`promo.target.${target}`),
-            }))}
-            onChange={(target) => edit({ target, chosen: [] })}
-          />
+            onValueChange={(target) => edit({ target, chosen: [] })}
+          >
+            {(["product", "category", "service"] as const).map((target) => (
+              <ToggleGroupItem key={target} value={target}>
+                {t(`promo.target.${target}`)}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
           <TargetPicker
             key={form.target}
             options={options}
@@ -241,29 +216,22 @@ export function PromoForm({
           <legend className={PROMO.sectionLabel}>{t("promo.form.branches")}</legend>
           <label className={PROMO.check}>
             {t("promo.everywhere")}
-            <input
-              type="checkbox"
-              checked={form.everywhere}
-              onChange={(event) => edit({ everywhere: event.target.checked })}
-              className={PROMO.checkbox}
-            />
+            <Checkbox checked={form.everywhere} onCheckedChange={(checked) => edit({ everywhere: checked === true })} />
           </label>
           {form.everywhere
             ? null
             : (branches ?? []).map((branch) => (
                 <label key={branch.store_nbr} className={PROMO.check}>
                   {branch.name}
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     checked={form.storeNbrs.includes(branch.store_nbr)}
-                    onChange={(event) =>
+                    onCheckedChange={(checked) =>
                       edit({
-                        storeNbrs: event.target.checked
+                        storeNbrs: checked
                           ? [...form.storeNbrs, branch.store_nbr]
                           : form.storeNbrs.filter((storeNbr) => storeNbr !== branch.store_nbr),
                       })
                     }
-                    className={PROMO.checkbox}
                   />
                 </label>
               ))}
@@ -272,16 +240,15 @@ export function PromoForm({
 
         {(["startsAt", "endsAt"] as const).map((field) => (
           <div key={field}>
-            <label htmlFor={id(field)} className={PROMO.label}>
+            <Label htmlFor={id(field)}>
               {t("promo.wib", { time: t(field === "startsAt" ? "promo.form.starts" : "promo.form.ends") })}
-            </label>
-            <input
+            </Label>
+            <Input
               id={id(field)}
               type="datetime-local"
               value={form[field]}
               onChange={(event) => edit({ [field]: event.target.value })}
               {...invalid(field)}
-              className={PROMO.input}
             />
             {note(field)}
           </div>
@@ -303,12 +270,12 @@ export function PromoForm({
         ) : null}
 
         <div className={PROMO.formActions}>
-          <button type="button" disabled={busy} onClick={onClose} className={PROMO.actionButton}>
+          <Button variant="outline" size="lg" disabled={busy} onClick={onClose}>
             {t("promo.form.cancel")}
-          </button>
-          <button type="submit" disabled={busy} className={PROMO.primaryButton}>
+          </Button>
+          <Button type="submit" size="lg" disabled={busy}>
             {t(busy ? "promo.form.saving" : "promo.form.save")}
-          </button>
+          </Button>
         </div>
       </form>
     </>

@@ -46,11 +46,11 @@ test("P3 CHART_HEIGHT defines a 320px mlg tier between md and lg", () => {
 
 test("P3 Laporan chart wrapper takes its height from a CHART_HEIGHT tier", () => {
   // R7: the redesigned "Omzet per hari" card is a 200 px chart (tier `sm`, board
-  // "Laporan"); the page itself no longer draws a chart.
+  // "Laporan") plus the date labels under it; the page itself no longer draws a chart.
   const chart = read("src/app/components/laporan/OmzetBarChart.tsx");
   const laporan = read("src/app/components/pages/LaporanPage.tsx");
 
-  assert.match(chart, /style=\{\{ height: CHART_HEIGHT\.sm \}\}/);
+  assert.match(chart, /style=\{\{ height: CHART_HEIGHT\.sm \+ CHART_AXIS_PX \}\}/);
   // Tier `lg` (360) is now reserved untuk chart yang memang lebih tinggi.
   assert.doesNotMatch(chart, /style=\{\{ height: CHART_HEIGHT\.lg \}\}/);
   assert.doesNotMatch(laporan, /style=\{\{ height: \d+/);

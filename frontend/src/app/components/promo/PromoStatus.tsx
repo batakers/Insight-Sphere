@@ -1,13 +1,15 @@
 "use client";
 
 import { useTranslation } from "@/app/i18n";
+import { Badge } from "@/app/components/ui/badge";
 import { formatRupiah } from "@/app/lib/format";
-import { PROMO } from "@/app/lib/promo-ui";
 import type { PromoItem, PromoStatus as Status } from "@/app/lib/promos-client";
+
+const STATUS = { running: "lime", scheduled: "muted", finished: "outline" } as const;
 
 export function PromoStatus({ status }: { status: Status }) {
   const { t } = useTranslation();
-  return <span className={PROMO.status[status]}>{t(`promo.status.${status}`)}</span>;
+  return <Badge variant={STATUS[status]}>{t(`promo.status.${status}`)}</Badge>;
 }
 
 /** "-15%" or "-Rp 5.000". */

@@ -1,9 +1,9 @@
 "use client";
 
 import { Globe2, Moon, Sun } from "lucide-react";
-import { useTheme } from "next-themes";
 import { useTranslation } from "@/app/i18n";
 import { useHydrated } from "@/app/hooks/useHydrated";
+import { useThemeSwitch } from "@/app/hooks/useThemeSwitch";
 import { cn } from "@/app/lib/utils";
 
 interface LoginControlsProps {
@@ -25,16 +25,16 @@ const BUTTON =
  * browser sama (tidak ada hydration mismatch).
  */
 export function LoginControls({ className }: LoginControlsProps) {
-  const { resolvedTheme, setTheme } = useTheme();
+  const theme = useThemeSwitch();
   const { lang, setLang, t } = useTranslation();
   const hydrated = useHydrated();
-  const isDark = hydrated && resolvedTheme === "dark";
+  const isDark = hydrated && theme.isDark;
 
   return (
     <div className={cn("flex items-center gap-2", className)}>
       <button
         type="button"
-        onClick={() => setTheme(isDark ? "light" : "dark")}
+        onClick={(event) => theme.toggle(event.currentTarget)}
         aria-label={t("common.toggle_dark_mode")}
         aria-pressed={hydrated ? isDark : undefined}
         title={t("common.toggle_dark_mode")}

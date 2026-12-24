@@ -1,18 +1,22 @@
 "use client";
 
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import dynamic from "next/dynamic";
+import { Card, CardContent, CardTitle } from "@/app/components/ui/card";
 import { cn } from "@/app/lib/utils";
 import { T } from "@/app/lib/typography";
-import { CHART_HEIGHT } from "@/app/lib/charts";
+import { CHART_AXIS_PX, CHART_HEIGHT } from "@/app/lib/charts";
 import {
   partialChipPlacement,
   stepSelection,
   type BarChartModel,
   type BarLabel,
 } from "@/app/lib/laporan-view";
-import { CardTitle, ReportCard } from "./ReportCard";
 
-/** The plot's top padding (`pt-7`): room for the chip above the tallest bar. */
+/** Recharts comes after the page: the cards and their numbers do not wait for it. Its space is reserved below. */
+const OmzetBars = dynamic(() => import("./OmzetBars").then((module) => module.OmzetBars), { ssr: false });
+
+/** Room for the chip above the tallest bar. */
 const TOP_ROOM_PX = 28;
 const CHIP_GAP_PX = 6;
 
@@ -61,9 +65,6 @@ export function OmzetBarChart({
   emptyAction,
 }: OmzetBarChartProps) {
   const count = chart.buckets.length;
-  const gap = count > 40 ? "gap-px" : count > 20 ? "gap-0.5 sm:gap-1" : "gap-1 sm:gap-1.5";
-  // Thin bars (a quarter by day) keep a small radius, or the cap turns into a dot.
-  const top = count > 40 ? "rounded-t-xs" : "rounded-t-sm";
 
   const [selected, setSelected] = useState<number | null>(null);
   const active = selected !== null && selected < count ? selected : null;
@@ -78,7 +79,7 @@ export function OmzetBarChart({
     const observer = new ResizeObserver(() => {
       setGeometry({
         width: plot.clientWidth,
-        height: plot.clientHeight,
+        height: plot.clientHeight - TOP_ROOM_PX - CHART_AXIS_PX,
         chipWidth: chip.offsetWidth,
         chipHeight: chip.offsetHeight,
       });
@@ -112,8 +113,8 @@ export function OmzetBarChart({
   };
 
   return (
-    <ReportCard labelledBy="lap-chart-title">
-      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1.5">
+    <Card aria-labelledby="lap-chart-title">
+      <CardContent className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1.5">
         <div className="min-w-0">
           <CardTitle id="lap-chart-title">{title}</CardTitle>
           {facts && <p className={cn(T.small, "m-0 mt-1.5 text-text-strong")}>{facts}</p>}
@@ -129,7 +130,7 @@ export function OmzetBarChart({
             {compareLegend}
           </p>
         )}
-      </div>
+      </CardContent>
 
       {emptyText ? (
         <div className="mt-6 mb-2 flex flex-wrap items-center gap-3">
@@ -151,73 +152,34 @@ export function OmzetBarChart({
             aria-valuenow={active ?? Math.max(0, lastIndex)}
             aria-valuetext={count ? barText(active ?? lastIndex) : ""}
             onKeyDown={onKeyDown}
-            className="relative mt-1 box-border rounded-xl pt-7 outline-offset-4 focus-visible:outline-2 focus-visible:outline-focus-ring"
-            style={{ height: CHART_HEIGHT.sm }}
+            className="relative mt-1 rounded-xl outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus-ring"
           >
             {/* Measures the chip, so it can decide whether it fits above today's bar. */}
             <span ref={chipRef} aria-hidden="true" className={cn(chipClass, "invisible absolute top-0 left-0")}>
               {partialChip}
             </span>
-            <div ref={plotRef} aria-hidden="true" className={cn("relative flex h-full items-end touch-pan-y", gap)}>
-              {chart.buckets.map((bucket, index) => (
-                <div
-                  key={bucket.key}
-                  title={barText(index)}
-                  onPointerDown={() => setSelected(index)}
-                  className={cn(
-                    "relative flex h-full min-w-0 flex-1 cursor-pointer items-end justify-center rounded-lg",
-                    index === active && "ring-1 ring-border-input ring-inset",
-                  )}
-                >
-                  {bucket.isPartial && placement === "above" && (
-                    <span
-                      className={cn(chipClass, "pointer-events-none absolute right-0 z-10")}
-                      style={{ bottom: `calc(${bucket.heightPct}% + ${CHIP_GAP_PX}px)` }}
-                    >
-                      {partialChip}
-                    </span>
-                  )}
-                  {bucket.isEmpty ? (
-                    <span className="block h-1 w-full max-w-6.5 rounded-xs border border-dashed border-chart-compare" />
-                  ) : bucket.isPartial ? (
-                    <span
-                      className={cn("block w-full max-w-6.5 rounded-b-xs border-[1.5px] border-dashed border-text-secondary bg-bg-page", top)}
-                      style={{ height: `${bucket.heightPct}%`, minHeight: Math.max(bucket.minHeightPx, 4) }}
-                    />
-                  ) : (
-                    <span
-                      className={cn("block w-full max-w-6.5 rounded-b-xs bg-bg-muted shadow-[inset_0_3px_0_var(--ritma-chart-series)]", top)}
-                      style={{ height: `${bucket.heightPct}%`, minHeight: bucket.minHeightPx }}
-                    />
-                  )}
-                </div>
-              ))}
-              {chart.compareHeightPct !== null && (
-                <span
-                  className="pointer-events-none absolute inset-x-0 border-t-[1.5px] border-dashed border-chart-compare"
-                  style={{ bottom: `${chart.compareHeightPct}%` }}
-                />
-              )}
+            <div ref={plotRef} aria-hidden="true" className="touch-pan-y" style={{ height: CHART_HEIGHT.sm + CHART_AXIS_PX }}>
+              <OmzetBars
+                chart={chart}
+                labels={labels}
+                topPx={TOP_ROOM_PX}
+                active={active}
+                onSelect={setSelected}
+                barText={barText}
+              />
             </div>
-          </div>
-          <div aria-hidden="true" className={cn("mt-1.5 flex", gap)}>
-            {labels.map((label, index) => (
+            {hasPartial && placement === "above" && (
               <span
-                key={label.key}
-                className={cn(
-                  T.micro,
-                  "min-w-0 flex-1 text-center font-normal whitespace-nowrap tabular-nums",
-                  index === labels.length - 1 ? "font-medium text-text-primary" : "text-text-secondary",
-                  label.narrow ? "visible" : "invisible",
-                  label.wide ? "md:visible" : "md:invisible",
-                )}
+                aria-hidden="true"
+                className={cn(chipClass, "pointer-events-none absolute right-0 animate-in fade-in duration-320")}
+                style={{ bottom: CHART_AXIS_PX + (chart.buckets[lastIndex].heightPct / 100) * geometry.height + CHIP_GAP_PX }}
               >
-                {label.text}
+                {partialChip}
               </span>
-            ))}
+            )}
           </div>
         </figure>
       )}
-    </ReportCard>
+    </Card>
   );
 }
