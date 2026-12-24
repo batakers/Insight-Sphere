@@ -2,13 +2,16 @@
 
 import { useRef, useState } from "react";
 import { ChevronDown, Search } from "lucide-react";
-import { FieldNote } from "@/app/components/ui/field";
+import { Command, CommandInput, CommandItem, CommandList } from "@/app/components/ui/command";
+import { Field, FieldDescription, FieldNote } from "@/app/components/ui/field";
 import { Input } from "@/app/components/ui/input";
+import { Label } from "@/app/components/ui/label";
 import { useTranslation } from "@/app/i18n";
 import { formatNumber } from "@/app/lib/format";
 import type { StockMatrixResponse } from "@/app/lib/inventory-client";
 import { GERAK } from "@/app/lib/pergerakan-ui";
 import { GERAK_RULES, productMatches, type ProductChoice } from "@/app/lib/pergerakan-view";
+import { cn } from "@/app/lib/utils";
 
 interface ProductPickerProps {
   id: string;
@@ -49,80 +52,81 @@ export function ProductPicker({ id, matrix, value, error, onPick }: ProductPicke
     node.focus();
   };
 
+  // The label belongs to whichever of the two is there; the field has the id cmdk gave it.
+  const [inputId, setInputId] = useState("");
+  const fieldRef = (node: HTMLInputElement | null) => {
+    if (node) setInputId(node.id);
+    takeFocus(node);
+  };
+
   const chosen = value == null ? undefined : productMatches(matrix, "").find((product) => product.id === value);
   if (chosen && !searching) {
     return (
-      <button
-        ref={takeFocus}
-        id={id}
-        type="button"
-        aria-label={t("gerak.form.product_change", { name: chosen.name })}
-        onClick={() => {
-          moveFocus.current = true;
-          setQuery("");
-          setSearching(true);
-        }}
-        className={GERAK.picked}
-      >
-        <Thumb product={chosen} />
-        <NameAndSku product={chosen} />
-        <ChevronDown className="size-4 shrink-0" aria-hidden="true" />
-      </button>
+      <Field>
+        <Label htmlFor={id}>{t("gerak.form.product")}</Label>
+        <button
+          ref={takeFocus}
+          id={id}
+          type="button"
+          aria-label={t("gerak.form.product_change", { name: chosen.name })}
+          onClick={() => {
+            moveFocus.current = true;
+            setQuery("");
+            setSearching(true);
+          }}
+          className={GERAK.picked}
+        >
+          <Thumb product={chosen} />
+          <NameAndSku product={chosen} />
+          <ChevronDown className="size-4 shrink-0" aria-hidden="true" />
+        </button>
+      </Field>
     );
   }
 
   const matches = productMatches(matrix, query);
   const more = matches.length - GERAK_RULES.maxMatches;
   return (
-    <div>
+    <Command shouldFilter={false} label={t("gerak.form.product")}>
+      <Label htmlFor={inputId}>{t("gerak.form.product")}</Label>
       <div className="relative">
         <Search
           className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-text-strong"
           aria-hidden="true"
         />
-        <Input
-          ref={takeFocus}
-          id={id}
-          type="search"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          onKeyDown={(event) => {
-            // Enter in this field searches; it must not send the form.
-            if (event.key === "Enter") event.preventDefault();
-          }}
-          placeholder={t("gerak.form.product_search")}
-          enterKeyHint="search"
-          autoComplete="off"
-          autoCorrect="off"
-          autoCapitalize="none"
-          spellCheck={false}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={error ? `${id}-note` : undefined}
-          className="pl-10"
-        />
+        <CommandInput value={query} onValueChange={setQuery}>
+          <Input
+            ref={fieldRef}
+            type="search"
+            placeholder={t("gerak.form.product_search")}
+            enterKeyHint="search"
+            autoCapitalize="none"
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? `${id}-note` : undefined}
+            className="pl-10"
+          />
+        </CommandInput>
       </div>
       <FieldNote id={id} error={error} />
-      <ul aria-label={t("gerak.form.matches")} className={GERAK.matches}>
+      {matches.length === 0 ? <FieldDescription>{t("gerak.form.no_match")}</FieldDescription> : null}
+      <CommandList label={t("gerak.form.matches")} className={cn(GERAK.matches, matches.length === 0 && "hidden")}>
         {matches.slice(0, GERAK_RULES.maxMatches).map((product) => (
-          <li key={product.id}>
-            <button
-              type="button"
-              onClick={() => {
-                moveFocus.current = true;
-                setSearching(false);
-                onPick(product.id);
-              }}
-              className={GERAK.match}
-            >
-              <NameAndSku product={product} />
-            </button>
-          </li>
+          <CommandItem
+            key={product.id}
+            value={product.id}
+            onSelect={() => {
+              moveFocus.current = true;
+              setSearching(false);
+              onPick(product.id);
+            }}
+          >
+            <NameAndSku product={product} />
+          </CommandItem>
         ))}
-        {matches.length === 0 ? <li className={GERAK.matchesMore}>{t("gerak.form.no_match")}</li> : null}
-        {more > 0 ? (
-          <li className={GERAK.matchesMore}>{t("gerak.form.more_matches", { count: formatNumber(more) })}</li>
-        ) : null}
-      </ul>
-    </div>
+      </CommandList>
+      {more > 0 ? (
+        <FieldDescription>{t("gerak.form.more_matches", { count: formatNumber(more) })}</FieldDescription>
+      ) : null}
+    </Command>
   );
 }

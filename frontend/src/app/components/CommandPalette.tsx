@@ -1,12 +1,23 @@
 "use client";
 
-import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   Search, SearchX, Package, BarChart3, Settings, BrainCircuit, ShoppingCart,
   Hash, ChevronRight,
 } from "lucide-react";
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+  useCommandState,
+} from "@/app/components/ui/command";
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/app/components/ui/dialog";
+import { Empty, EmptyDescription, EmptyMedia } from "@/app/components/ui/empty";
+import { ItemContent, ItemDescription, ItemTitle } from "@/app/components/ui/item";
 import { Kbd } from "@/app/components/ui/kbd";
 import { cn } from "@/app/lib/utils";
 import { T } from "@/app/lib/typography";
@@ -31,17 +42,7 @@ interface PaletteItem {
 
 // ---- Helpers ----
 
-function fuzzyMatch(query: string, target: string): boolean {
-  const q = query.toLowerCase();
-  const t = target.toLowerCase();
-  if (!q) return true;
-  if (t.includes(q)) return true;
-  let qi = 0;
-  for (let i = 0; i < t.length && qi < q.length; i++) {
-    if (t[i] === q[qi]) qi++;
-  }
-  return qi === q.length;
-}
+const GROUPS = ["pages", "actions", "settings"] as const;
 
 const QUICK_ACTION_ICONS: Record<string, React.ElementType> = {
   "add-product": Package,
@@ -51,6 +52,16 @@ const QUICK_ACTION_ICONS: Record<string, React.ElementType> = {
   "settings-profile": Settings,
   "settings-security": Settings,
 };
+
+function ResultCount() {
+  const { t } = useTranslation();
+  const count = useCommandState((state) => state.filtered.count);
+  return (
+    <p role="status" className={cn(T.caption, "m-0 text-text-secondary tabular-nums")}>
+      {t("cmd.results", { count })}
+    </p>
+  );
+}
 
 // ---- Main Component ----
 
@@ -67,18 +78,12 @@ const QUICK_ACTION_ICONS: Record<string, React.ElementType> = {
 export function CommandPalette({ triggerClassName }: { triggerClassName?: string }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const [activeIdx, setActiveIdx] = useState(0);
-  const listId = useId();
-  const listRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
   const { role } = useAuth();
   const { t } = useTranslation();
 
   const handleOpenChange = (next: boolean) => {
-    if (next) {
-      setQuery("");
-      setActiveIdx(0);
-    }
+    if (next) setQuery("");
     setOpen(next);
   };
 
@@ -105,16 +110,6 @@ export function CommandPalette({ triggerClassName }: { triggerClassName?: string
     })),
   ];
 
-  const filtered = items.filter(item =>
-    fuzzyMatch(query, item.label + " " + (item.keywords ?? "") + " " + (item.description ?? ""))
-  );
-
-  const grouped = (["pages", "actions", "settings"] as const)
-    .map(g => ({ group: g, items: filtered.filter(i => i.group === g) }))
-    .filter(g => g.items.length > 0);
-
-  const flatList = grouped.flatMap(g => g.items);
-
   // Keyboard shortcut Cmd/Ctrl+K (capture phase, so it also works inside a dialog).
   const onShortcut = useEffectEvent(() => handleOpenChange(!open));
   useEffect(() => {
@@ -127,25 +122,6 @@ export function CommandPalette({ triggerClassName }: { triggerClassName?: string
     document.addEventListener("keydown", handler, true);
     return () => document.removeEventListener("keydown", handler, true);
   }, []);
-
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === "ArrowDown") {
-      e.preventDefault();
-      setActiveIdx(i => Math.min(i + 1, flatList.length - 1));
-    } else if (e.key === "ArrowUp") {
-      e.preventDefault();
-      setActiveIdx(i => Math.max(i - 1, 0));
-    } else if (e.key === "Enter") {
-      e.preventDefault();
-      flatList[activeIdx]?.action();
-    }
-  };
-
-  // Scroll active item into view
-  useEffect(() => {
-    const activeEl = listRef.current?.querySelector(`[data-idx="${activeIdx}"]`);
-    activeEl?.scrollIntoView({ block: "nearest" });
-  }, [activeIdx]);
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
@@ -164,100 +140,68 @@ export function CommandPalette({ triggerClassName }: { triggerClassName?: string
       <DialogContent aria-describedby={undefined} className="top-[15dvh] max-h-[70dvh] translate-y-0">
         <DialogTitle className="sr-only">{t("shell.search.placeholder")}</DialogTitle>
 
-        <div className="flex h-14 shrink-0 items-center gap-3 border-b border-border-divider px-4">
-          <Search className="size-4 shrink-0 text-text-strong" aria-hidden="true" />
-          <input
-            type="text"
-            role="combobox"
-            aria-expanded="true"
-            aria-controls={listId}
-            aria-activedescendant={flatList[activeIdx] ? `${listId}-${activeIdx}` : undefined}
-            aria-label={t("cmd.placeholder")}
-            autoComplete="off"
-            value={query}
-            onChange={(e) => {
-              setQuery(e.target.value);
-              setActiveIdx(0);
-            }}
-            onKeyDown={handleKeyDown}
-            placeholder={t("cmd.placeholder")}
-            className={cn(T.input, "min-w-0 flex-1 border-none bg-transparent text-text-primary outline-none placeholder:text-text-secondary")}
-          />
-          <Kbd>{t("shell.help.escape_key")}</Kbd>
-        </div>
-
-        <div
-          ref={listRef}
-          id={listId}
-          role="listbox"
-          aria-label={t("cmd.placeholder")}
-          className="min-h-0 flex-1 overflow-y-auto overscroll-contain py-2"
-        >
-          {flatList.length === 0 ? (
-            <div className="space-y-2 px-4 py-10 text-center">
-              <SearchX className="mx-auto size-6 text-text-secondary" aria-hidden="true" />
-              <p className={cn(T.body, "m-0 text-text-secondary")}>{t("cmd.empty", { query })}</p>
-            </div>
-          ) : (
-            grouped.map(({ group, items: groupItems }) => (
-              <div key={group} role="group" aria-labelledby={`${listId}-${group}`}>
-                <p id={`${listId}-${group}`} className={cn(T.caption, "m-0 px-4 py-1.5 text-text-secondary")}>
-                  {t(`cmd.group.${group}`)}
-                </p>
-                {groupItems.map((item) => {
-                  const flatIdx = flatList.indexOf(item);
-                  const isActive = flatIdx === activeIdx;
-                  const Icon = item.icon;
-                  return (
-                    <button
-                      key={item.id}
-                      id={`${listId}-${flatIdx}`}
-                      type="button"
-                      role="option"
-                      aria-selected={isActive}
-                      // The keyboard stays in the search field; arrow keys choose (combobox pattern).
-                      tabIndex={-1}
-                      data-idx={flatIdx}
-                      onClick={item.action}
-                      onMouseEnter={() => setActiveIdx(flatIdx)}
-                      className={cn("flex min-h-11 w-full items-center gap-3 px-4 py-2 text-left", isActive && "bg-bg-muted")}
-                    >
-                      <span
-                        className={cn(
-                          "flex size-8 shrink-0 items-center justify-center rounded-full transition-colors",
-                          isActive ? "bg-brand-lime text-on-lime" : "bg-bg-muted text-action-ink",
-                        )}
-                      >
-                        <Icon className="size-4" aria-hidden="true" />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className={cn(T.bodyEmphasis, "block truncate text-text-primary")}>{item.label}</span>
-                        {item.description && (
-                          <span className={cn(T.caption, "mt-0.5 block truncate text-text-secondary")}>{item.description}</span>
-                        )}
-                      </span>
-                      {isActive && <ChevronRight className="size-4 shrink-0 text-text-strong" aria-hidden="true" />}
-                    </button>
-                  );
-                })}
-              </div>
-            ))
-          )}
-        </div>
-
-        <div className="flex shrink-0 items-center justify-between border-t border-border-divider px-4 py-2.5">
-          <div className={cn(T.caption, "flex items-center gap-3 text-text-secondary")}>
-            <span className="flex items-center gap-1">
-              <Kbd>↑↓</Kbd> {t("cmd.hint.nav")}
-            </span>
-            <span className="flex items-center gap-1">
-              <Kbd>↵</Kbd> {t("cmd.hint.open")}
-            </span>
+        <Command label={t("cmd.placeholder")} className="min-h-0 flex-1">
+          <div className="flex h-14 shrink-0 items-center gap-3 border-b border-border-divider px-4">
+            <Search className="size-4 shrink-0 text-text-strong" aria-hidden="true" />
+            <CommandInput value={query} onValueChange={setQuery}>
+              <input
+                placeholder={t("cmd.placeholder")}
+                className={cn(T.input, "min-w-0 flex-1 border-none bg-transparent text-text-primary outline-none placeholder:text-text-secondary")}
+              />
+            </CommandInput>
+            <Kbd>{t("shell.help.escape_key")}</Kbd>
           </div>
-          <p role="status" className={cn(T.caption, "m-0 text-text-secondary tabular-nums")}>
-            {t("cmd.results", { count: flatList.length })}
-          </p>
-        </div>
+
+          <CommandEmpty asChild>
+            <Empty className="py-10">
+              <EmptyMedia>
+                <SearchX />
+              </EmptyMedia>
+              <EmptyDescription>{t("cmd.empty", { query })}</EmptyDescription>
+            </Empty>
+          </CommandEmpty>
+          <CommandList label={t("cmd.placeholder")} className="min-h-0 flex-1 py-2">
+            {GROUPS.map((group) => (
+              <CommandGroup key={group} heading={t(`cmd.group.${group}`)}>
+                {items
+                  .filter((item) => item.group === group)
+                  .map((item) => (
+                    <CommandItem
+                      key={item.id}
+                      value={item.id}
+                      keywords={[item.label, item.description ?? "", item.keywords ?? ""]}
+                      onSelect={item.action}
+                      className="rounded-none px-4"
+                    >
+                      <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-bg-muted text-action-ink transition-colors pointer-fine:group-data-[selected=true]/item:bg-brand-lime pointer-fine:group-data-[selected=true]/item:text-on-lime">
+                        <item.icon className="size-4" aria-hidden="true" />
+                      </span>
+                      <ItemContent>
+                        <ItemTitle className={cn(T.bodyEmphasis, "truncate text-text-primary")}>{item.label}</ItemTitle>
+                        {item.description ? <ItemDescription className="truncate">{item.description}</ItemDescription> : null}
+                      </ItemContent>
+                      <ChevronRight
+                        className="hidden size-4 shrink-0 text-text-strong pointer-fine:group-data-[selected=true]/item:block"
+                        aria-hidden="true"
+                      />
+                    </CommandItem>
+                  ))}
+              </CommandGroup>
+            ))}
+          </CommandList>
+
+          <div className="flex shrink-0 items-center justify-between border-t border-border-divider px-4 py-2.5">
+            <div className={cn(T.caption, "flex items-center gap-3 text-text-secondary")}>
+              <span className="flex items-center gap-1">
+                <Kbd>↑↓</Kbd> {t("cmd.hint.nav")}
+              </span>
+              <span className="flex items-center gap-1">
+                <Kbd>↵</Kbd> {t("cmd.hint.open")}
+              </span>
+            </div>
+            <ResultCount />
+          </div>
+        </Command>
       </DialogContent>
     </Dialog>
   );

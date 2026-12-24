@@ -160,7 +160,7 @@ Susunan yang masih buatan sendiri diganti shadcn/ui. Warna, ukuran, uang, hak ak
 - [x] **T9-02** Pesan dan daftar kosong di semua halaman.
 - [x] **T9-03** Semua formulir.
 - [x] **T9-04** Semua baris daftar.
-- [ ] **T9-05** Pencarian Ctrl+K, pemilih barang, dan pemilih sasaran promo memakai `Command`.
+- [x] **T9-05** Pencarian Ctrl+K, pemilih barang, dan pemilih sasaran promo memakai `Command`.
 - [ ] **T9-06** "Yakin?" dan tooltip di halaman lain, lalu kode lama dihapus.
 
 **Selesai kalau:** tidak ada lagi kotak pesan, isian, baris daftar, atau jendela "Yakin?" yang ditulis sendiri di halaman.
