@@ -7,7 +7,6 @@
 *.cmd text eol=crlf
 
 # Biner: jangan dinormalisasi atau di-diff sebagai teks.
-*.joblib binary
 *.pkl binary
 *.png binary
 *.jpg binary

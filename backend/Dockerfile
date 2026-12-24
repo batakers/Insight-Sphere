@@ -6,7 +6,7 @@ ENV PIP_NO_CACHE_DIR=1
 
 WORKDIR /app
 
-# libgomp1 diperlukan oleh LightGBM / XGBoost yang dipakai di intelligence domain
+# libgomp1 diperlukan oleh XGBoost yang dipakai di intelligence domain
 RUN apt-get update \
     && apt-get install -y --no-install-recommends libgomp1 \
     && rm -rf /var/lib/apt/lists/*

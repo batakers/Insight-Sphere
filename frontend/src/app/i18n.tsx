@@ -254,9 +254,6 @@ const translations: Record<string, Record<string, string>> = {
     "common.indonesian": "Indonesia",
     "common.english": "Inggris",
     "common.error": "Terjadi kesalahan. Coba lagi.",
-    "a11y.loading.inventory_table": "Memuat tabel inventaris",
-    "a11y.loading.prediction_table": "Memuat tabel prediksi",
-    "a11y.loading.overview_table": "Memuat tabel ringkasan",
     
     // Sidebar & Navigation
     "nav.mirror.mode": "Mode Cermin",
@@ -2799,9 +2796,6 @@ const translations: Record<string, Record<string, string>> = {
     "common.indonesian": "Indonesian",
     "common.english": "English",
     "common.error": "Something went wrong. Please try again.",
-    "a11y.loading.inventory_table": "Inventory table loading",
-    "a11y.loading.prediction_table": "Prediction table loading",
-    "a11y.loading.overview_table": "Overview table loading",
 
     // Sidebar & Navigation
     "nav.mirror.mode": "Mirror Mode",

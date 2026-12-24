@@ -54,36 +54,3 @@ def test_backend_roles_are_reused_from_identity_constants():
         assert '("admin", "owner")' not in source
         assert '["cashier", "inventory_manager"]' not in source
         assert "['cashier', 'inventory_manager']" not in source
-
-
-def test_stock_predictor_uses_central_model_config():
-    constants_path = ROOT / "domains" / "intelligence" / "stock_predictor_config.py"
-    assert constants_path.exists(), "missing stock predictor config module"
-
-    predictor = read("domains/intelligence/stock_predictor.py")
-    constants = read("domains/intelligence/stock_predictor_config.py")
-
-    expected_names = [
-        "STOCK_PREDICTOR_HORIZONS",
-        "STOCK_FEATURE_COLUMNS",
-        "STOCK_CATEGORICAL_FEATURES",
-        "STOCK_HUBER_PARAMS",
-        "STOCK_TWEEDIE_PARAMS",
-        "DEFAULT_TRAINING_SAMPLE_LIMIT",
-        "DEFAULT_SAFETY_STOCK_QUANTILE",
-        "TRAIN_TEST_SPLIT_RATIO",
-        "TARGET_CLIP_QUANTILE",
-        "MIN_ERROR_BUFFER_SEGMENT_SIZE",
-    ]
-    for name in expected_names:
-        assert name in constants
-        assert name in predictor
-
-    assert "HORIZONS = [7, 14, 21, 28]" not in predictor
-    assert '"500000"' not in predictor
-    assert '"0.85"' not in predictor
-    assert "train_ratio: float = 0.8" not in predictor
-    assert "quantile(0.9995)" not in predictor
-    assert "len(group) >= 5" not in predictor
-    assert "huber_params = dict(" not in predictor
-    assert "tweedie_params = dict(" not in predictor
