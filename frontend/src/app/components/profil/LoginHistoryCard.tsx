@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { Badge } from "@/app/components/ui/badge";
 import { Card, CardContent, CardTitle } from "@/app/components/ui/card";
+import { Item } from "@/app/components/ui/item";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/app/components/ui/table";
 import { useTranslation } from "@/app/i18n";
 import { PROFIL } from "@/app/lib/profil-ui";
@@ -73,15 +74,17 @@ export function LoginHistoryCard({ rows, loading, failed }: LoginHistoryCardProp
 
         <ul aria-labelledby={TITLE_ID} className={PROFIL.list}>
           {rows.map((row) => (
-            <li key={row.id} className={PROFIL.listItem}>
-              <span className={PROFIL.listTop}>
-                <span className="tabular-nums">{row.time}</span>
-                <Result row={row} />
-              </span>
-              <span className={PROFIL.listSub}>
-                {device(row)} · <span className="tabular-nums">{ip(row)}</span>
-              </span>
-            </li>
+            <Item key={row.id} asChild variant="static" className="flex-col items-stretch gap-0.5 py-2.5">
+              <li>
+                <span className={PROFIL.listTop}>
+                  <span className="tabular-nums">{row.time}</span>
+                  <Result row={row} />
+                </span>
+                <span className={PROFIL.listSub}>
+                  {device(row)} · <span className="tabular-nums">{ip(row)}</span>
+                </span>
+              </li>
+            </Item>
           ))}
         </ul>
       </div>

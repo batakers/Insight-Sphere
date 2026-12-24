@@ -1,6 +1,7 @@
 "use client";
 
 import { RevealRow } from "@/app/components/motion/Reveal";
+import { Item } from "@/app/components/ui/item";
 import { useTranslation } from "@/app/i18n";
 import { formatNumber } from "@/app/lib/format";
 import { INVENTARIS } from "@/app/lib/inventaris-ui";
@@ -24,24 +25,25 @@ export function StockProductList({ rows, selectedId, onSelect }: StockProductLis
   return (
     <ul aria-label={t("inventaris.list.label")} className={INVENTARIS.list}>
       {rows.map((row) => (
-        <RevealRow key={row.id}>
-          <button
-            type="button"
-            onClick={() => onSelect(row.id)}
-            aria-current={row.id === selectedId ? "true" : undefined}
-            className={INVENTARIS.listItem}
-          >
-            <span className={INVENTARIS.listHead}>
-              <span className="min-w-0">
-                <span className={INVENTARIS.productName}>{row.name}</span>
-                <span className={INVENTARIS.productSub}>{rowSubLabel(row, t)}</span>
+        <RevealRow key={row.id} className="last:[&>button]:border-b-0">
+          <Item asChild className="flex-col items-stretch gap-1.5">
+            <button
+              type="button"
+              onClick={() => onSelect(row.id)}
+              aria-current={row.id === selectedId ? "true" : undefined}
+            >
+              <span className={INVENTARIS.listHead}>
+                <span className="min-w-0">
+                  <span className={INVENTARIS.productName}>{row.name}</span>
+                  <span className={INVENTARIS.productSub}>{rowSubLabel(row, t)}</span>
+                </span>
+                <span className={INVENTARIS.listTotal}>
+                  {row.total == null ? "—" : formatNumber(row.total)}
+                </span>
               </span>
-              <span className={INVENTARIS.listTotal}>
-                {row.total == null ? "—" : formatNumber(row.total)}
-              </span>
-            </span>
-            <ProblemChips chips={problemChips(row)} variant="list" />
-          </button>
+              <ProblemChips chips={problemChips(row)} variant="list" />
+            </button>
+          </Item>
         </RevealRow>
       ))}
     </ul>

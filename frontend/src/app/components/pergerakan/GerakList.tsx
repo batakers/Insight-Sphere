@@ -2,6 +2,7 @@
 
 import { RevealRow } from "@/app/components/motion/Reveal";
 import { Badge } from "@/app/components/ui/badge";
+import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from "@/app/components/ui/item";
 import { useTranslation } from "@/app/i18n";
 import { formatClock } from "@/app/lib/beranda-view";
 import { GERAK, GERAK_TAG } from "@/app/lib/pergerakan-ui";
@@ -14,23 +15,25 @@ export function GerakList({ rows }: { rows: GerakRow[] }) {
   return (
     <ul aria-label={t("gerak.table.label")} className={GERAK.list}>
       {rows.map((row) => (
-        <RevealRow key={row.id} className={GERAK.listRow}>
-          <span className={GERAK.listTime}>{formatClock(row.minutes, lang)}</span>
-          <span className={GERAK.listText}>
-            <span className="block text-body leading-tight">{row.product}</span>
-            <span className={GERAK.note}>{noteLabel(t, row)}</span>
-            <span className={GERAK.note}>
-              {row.branch} · {personLabel(t, row)}
-            </span>
-            <span className="mt-1.5 block">
-              <Badge className={GERAK_TAG[row.kind]}>{t(`gerak.kind.${row.kind}`)}</Badge>
-            </span>
-          </span>
-          <span className={GERAK.listEnd}>
-            <span className="font-medium whitespace-nowrap">{quantityLabel(row)}</span>
-            <span className={GERAK.listStock}>{t("gerak.list.stock", { stock: stockLabel(row) })}</span>
-          </span>
-        </RevealRow>
+        <Item key={row.id} asChild variant="static">
+          <RevealRow>
+            <span className={GERAK.listTime}>{formatClock(row.minutes, lang)}</span>
+            <ItemContent>
+              <ItemTitle className="text-body leading-tight">{row.product}</ItemTitle>
+              <ItemDescription>{noteLabel(t, row)}</ItemDescription>
+              <ItemDescription>
+                {row.branch} · {personLabel(t, row)}
+              </ItemDescription>
+              <span className="mt-1.5 block">
+                <Badge className={GERAK_TAG[row.kind]}>{t(`gerak.kind.${row.kind}`)}</Badge>
+              </span>
+            </ItemContent>
+            <ItemActions>
+              <span className="font-medium whitespace-nowrap">{quantityLabel(row)}</span>
+              <span className={GERAK.listStock}>{t("gerak.list.stock", { stock: stockLabel(row) })}</span>
+            </ItemActions>
+          </RevealRow>
+        </Item>
       ))}
     </ul>
   );

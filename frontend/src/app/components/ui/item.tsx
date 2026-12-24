@@ -1,27 +1,37 @@
 import * as React from "react";
+import { cva, type VariantProps } from "class-variance-authority";
 import { Slot } from "radix-ui";
 
 import { cn } from "@/app/lib/utils";
 
-/**
- * One row of a list. With `asChild` the row is a button or a link; the parts
- * are spans, because that is all a button may hold. `aria-pressed` colors the
- * row that is open in the panel.
- */
-function Item({ className, asChild = false, ...props }: React.ComponentProps<"div"> & { asChild?: boolean }) {
-  const Comp = asChild ? Slot.Root : "div";
-  return (
-    <Comp
-      data-slot="item"
-      className={cn(
-        "pressable flex min-h-14 w-full items-center gap-3 border-b border-border-divider px-2 py-3 text-left hover:bg-bg-readonly",
+const itemVariants = cva("flex w-full gap-3 border-b border-border-divider px-2 py-3 text-left", {
+  variants: {
+    variant: {
+      /** The row is a button; the one that is open in the panel is colored. */
+      button: [
+        "pressable min-h-14 items-center hover:bg-bg-readonly",
         "outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring",
-        "aria-pressed:bg-bg-muted aria-pressed:hover:bg-bg-muted",
-        className,
-      )}
-      {...props}
-    />
-  );
+        "aria-pressed:bg-bg-muted aria-pressed:hover:bg-bg-muted aria-[current=true]:bg-bg-muted aria-[current=true]:hover:bg-bg-muted",
+      ],
+      /** The row is the list item itself and only shows something. */
+      static: "items-start last:border-b-0",
+    },
+  },
+  defaultVariants: { variant: "button" },
+});
+
+/**
+ * One row of a list. With `asChild` the row is a button or a list item; the
+ * parts are spans, because that is all a button may hold.
+ */
+function Item({
+  className,
+  variant,
+  asChild = false,
+  ...props
+}: React.ComponentProps<"div"> & VariantProps<typeof itemVariants> & { asChild?: boolean }) {
+  const Comp = asChild ? Slot.Root : "div";
+  return <Comp data-slot="item" className={cn(itemVariants({ variant }), className)} {...props} />;
 }
 
 function ItemContent({ className, ...props }: React.ComponentProps<"span">) {

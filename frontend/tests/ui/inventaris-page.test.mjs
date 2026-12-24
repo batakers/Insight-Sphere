@@ -105,7 +105,7 @@ test("R8 phone and tablet: 44 px targets, list below 768 px, sideways scroll ins
   // Buttons, tabs, search, and filters are the shared ones, 44 px (komponen-dasar.test.mjs).
   assert.match(ui, /rowButton:\s*\n?\s*"pressable flex min-h-11/);
   assert.match(ui, /tabLink: "pressable flex min-h-11/);
-  assert.match(ui, /listItem:\s*\n?\s*"pressable flex min-h-14/);
+  assert.match(read("src/app/components/ui/item.tsx"), /"pressable min-h-14 /);
   assert.match(read("src/app/components/ui/table.tsx"), /relative w-full overflow-x-auto overscroll-x-contain/);
   assert.match(ui, /sticky: "sticky left-0/);
   assert.match(page, /<RevealItem className="hidden md:block">\s*<StockMatrixTable/);

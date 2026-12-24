@@ -10,9 +10,6 @@
  * appears at 1024 px), and from 1280 px the detail panel sits beside the table.
  */
 
-/** Keyboard focus ring (charcoal, lime in dark mode). */
-const FOCUS = "outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring";
-
 export const PENGGUNA = {
   /** Page column; from 1280 px the detail panel sits on the right. */
   page: "flex flex-col gap-3 pb-4 md:gap-3.5",
@@ -48,13 +45,6 @@ export const PENGGUNA = {
 
   /** Phone list (< 768 px). */
   list: "m-0 flex list-none flex-col p-0",
-  listItem:
-    "pressable flex min-h-14 w-full items-center gap-3 border-b border-border-divider px-2 py-3 text-left " +
-    "hover:bg-bg-readonly " +
-    FOCUS,
-  listItemSelected: "bg-bg-muted hover:bg-bg-muted",
-  listText: "min-w-0 flex-1",
-  listMeta: "mt-0.5 block truncate text-caption text-text-secondary",
 
   /** One help line under the table ("Lihat sebagai"). */
   help: "mx-1 mt-0 mb-0 text-caption leading-normal text-text-secondary",
@@ -88,8 +78,5 @@ export const PENGGUNA = {
   /* ---------- Edit form ---------- */
   form: "flex flex-col gap-3.5",
   label: "mb-1.5 block text-caption text-text-strong",
-  /** Locked value (own role, branch of admin and owner): grey fill, not an input box. */
-  readonly: "flex min-h-11 items-center gap-2 rounded-xl bg-bg-readonly px-3.5 text-body text-text-strong",
-  fieldError: "mt-1.5 mb-0 text-caption text-danger-text",
   formActions: "flex flex-wrap gap-2 [&>*]:flex-1",
 } as const;

@@ -4,6 +4,7 @@ import { RevealItem, RevealRow } from "@/app/components/motion/Reveal";
 import { Badge } from "@/app/components/ui/badge";
 import { Checkbox } from "@/app/components/ui/checkbox";
 import { DataTable, type DataColumn, type SortedHeader } from "@/app/components/ui/data-table";
+import { Item, ItemActions, ItemContent, ItemDescription } from "@/app/components/ui/item";
 import { useTranslation } from "@/app/i18n";
 import { formatNumber, formatRupiah } from "@/app/lib/format";
 import type { RestockItem } from "@/app/lib/restock-client";
@@ -52,7 +53,7 @@ export function useRestokColumns(showBranch: boolean, compact: boolean): DataCol
         compact && showBranch ? (
           <span className="min-w-0">
             {item.name}
-            <span className={RESTOK.meta}>{item.branch_name}</span>
+            <ItemDescription>{item.branch_name}</ItemDescription>
           </span>
         ) : (
           item.name
@@ -171,25 +172,22 @@ export function RestokRows({ headers, items, selectedKey, onSelect, onSort, chos
             <RevealRow key={key} className="flex items-stretch">
               {/* The whole strip is the tap target. */}
               <label className={RESTOK.listChoose}>{choose(item)}</label>
-              <button
-                type="button"
-                aria-pressed={key === selectedKey}
-                onClick={() => onSelect(key)}
-                className={cn(RESTOK.listItem, "min-w-0 flex-1 items-start", key === selectedKey && RESTOK.listItemSelected)}
-              >
-                <span className={RESTOK.listText}>
-                  {item.name}
-                  <span className={RESTOK.meta}>
-                    {showBranch ? `${item.branch_name} · ` : ""}
-                    {t("restok.list.stock", { stock: formatNumber(item.current_stock), unit: item.unit })}
-                  </span>
-                  <StateBadge state={item.state} className="mt-1" />
-                </span>
-                <span className={RESTOK.listEnd}>
-                  <span className={RESTOK.strong}>{t("restok.list.buy", { amount: amount(item) })}</span>
-                  <span className={RESTOK.meta}>{left(item)}</span>
-                </span>
-              </button>
+              <Item asChild className="min-w-0 flex-1 items-start">
+                <button type="button" aria-pressed={key === selectedKey} onClick={() => onSelect(key)}>
+                  <ItemContent>
+                    {item.name}
+                    <ItemDescription>
+                      {showBranch ? `${item.branch_name} · ` : ""}
+                      {t("restok.list.stock", { stock: formatNumber(item.current_stock), unit: item.unit })}
+                    </ItemDescription>
+                    <StateBadge state={item.state} className="mt-1" />
+                  </ItemContent>
+                  <ItemActions className="gap-1">
+                    <span className={RESTOK.strong}>{t("restok.list.buy", { amount: amount(item) })}</span>
+                    <ItemDescription>{left(item)}</ItemDescription>
+                  </ItemActions>
+                </button>
+              </Item>
             </RevealRow>
           );
         })}

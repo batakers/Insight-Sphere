@@ -4,6 +4,7 @@ import { ArrowDownRight, ArrowUpRight } from "lucide-react";
 import { RevealItem, RevealRow } from "@/app/components/motion/Reveal";
 import { Badge } from "@/app/components/ui/badge";
 import { DataTable, type DataColumn, type SortedHeader } from "@/app/components/ui/data-table";
+import { Item, ItemActions, ItemContent, ItemDescription } from "@/app/components/ui/item";
 import { useTranslation } from "@/app/i18n";
 import type { Forecast, ForecastDriver } from "@/app/lib/ai-client";
 import { AI } from "@/app/lib/ai-ui";
@@ -121,24 +122,21 @@ export function ForecastRows({ headers, items, selectedKey, onSelect, onSort, sh
           const key = forecastKey(item);
           return (
             <RevealRow key={key}>
-              <button
-                type="button"
-                aria-pressed={key === selectedKey}
-                onClick={() => onSelect(key)}
-                className={cn(AI.listItem, "items-start", key === selectedKey && AI.listItemSelected)}
-              >
-                <span className={AI.listText}>
-                  {t(familyKey(item.family))}
-                  <span className={AI.meta}>
-                    {showBranch ? `${item.branch_name} · ` : ""}
-                    {t("ai.previous", { amount: amountBefore(item) })}
-                  </span>
-                </span>
-                <span className={AI.listEnd}>
-                  <span className={AI.strong}>{formatAmount(item.total)}</span>
-                  <ChangeTag item={item} />
-                </span>
-              </button>
+              <Item asChild className="items-start">
+                <button type="button" aria-pressed={key === selectedKey} onClick={() => onSelect(key)}>
+                  <ItemContent>
+                    {t(familyKey(item.family))}
+                    <ItemDescription>
+                      {showBranch ? `${item.branch_name} · ` : ""}
+                      {t("ai.previous", { amount: amountBefore(item) })}
+                    </ItemDescription>
+                  </ItemContent>
+                  <ItemActions className="gap-1">
+                    <span className={AI.strong}>{formatAmount(item.total)}</span>
+                    <ChangeTag item={item} />
+                  </ItemActions>
+                </button>
+              </Item>
             </RevealRow>
           );
         })}

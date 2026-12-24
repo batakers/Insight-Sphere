@@ -50,7 +50,6 @@ export const PROFIL = {
 
   /* ---------- Riwayat masuk ---------- */
   list: "m-0 flex list-none flex-col p-0 md:hidden",
-  listItem: "flex flex-col gap-0.5 border-b border-border-divider px-2 py-2.5 last:border-b-0",
   listTop: "flex items-center justify-between gap-2 text-body",
   listSub: "text-caption text-text-secondary",
   resultPlain: "text-text-strong",
@@ -83,5 +82,4 @@ export const PROFIL = {
     "m-0 grid list-none grid-cols-2 gap-x-3 gap-y-2 rounded-2xl border border-border-panel bg-bg-panel p-3.5 " +
     "font-mono text-body tabular-nums",
   codeActions: "flex flex-wrap gap-2",
-  check: "flex min-h-11 cursor-pointer items-center gap-3 text-body",
 } as const;

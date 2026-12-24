@@ -3,6 +3,7 @@
 import { RevealItem, RevealRow } from "@/app/components/motion/Reveal";
 import { Badge } from "@/app/components/ui/badge";
 import { DataTable, type DataColumn, type SortedHeader } from "@/app/components/ui/data-table";
+import { Item, ItemActions, ItemContent, ItemDescription } from "@/app/components/ui/item";
 import { useTranslation } from "@/app/i18n";
 import { AI } from "@/app/lib/ai-ui";
 import { formatDuration, formatNumber } from "@/app/lib/format";
@@ -89,22 +90,19 @@ export function BatchRows({ headers, runs, selectedId, onSelect, onSort }: Batch
           const moment = runMoment(run.started_at, lang);
           return (
             <RevealRow key={run.id}>
-              <button
-                type="button"
-                aria-pressed={run.id === selectedId}
-                onClick={() => onSelect(run.id)}
-                className={cn(AI.listItem, "items-start", run.id === selectedId && AI.listItemSelected)}
-              >
-                <span className={AI.listText}>
-                  {moment.day} · {moment.time}
-                  <span className={AI.meta}>
-                    {t(`mlops.trigger.${run.trigger}`)} · {length(run)}
-                  </span>
-                </span>
-                <span className={AI.listEnd}>
-                  <RunStatus run={run} />
-                </span>
-              </button>
+              <Item asChild className="items-start">
+                <button type="button" aria-pressed={run.id === selectedId} onClick={() => onSelect(run.id)}>
+                  <ItemContent>
+                    {moment.day} · {moment.time}
+                    <ItemDescription>
+                      {t(`mlops.trigger.${run.trigger}`)} · {length(run)}
+                    </ItemDescription>
+                  </ItemContent>
+                  <ItemActions className="gap-1">
+                    <RunStatus run={run} />
+                  </ItemActions>
+                </button>
+              </Item>
             </RevealRow>
           );
         })}

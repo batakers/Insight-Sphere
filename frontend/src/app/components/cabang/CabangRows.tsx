@@ -3,12 +3,12 @@
 import { RevealRow } from "@/app/components/motion/Reveal";
 import { Badge } from "@/app/components/ui/badge";
 import { DataTable, type DataColumn, type SortedHeader } from "@/app/components/ui/data-table";
+import { Item, ItemContent, ItemDescription, ItemTitle } from "@/app/components/ui/item";
 import { useTranslation } from "@/app/i18n";
 import type { BranchListItem } from "@/app/lib/branch-client";
 import { CABANG } from "@/app/lib/cabang-ui";
 import { hoursText } from "@/app/lib/cabang-view";
 import { formatNumber } from "@/app/lib/format";
-import { cn } from "@/app/lib/utils";
 
 interface CabangRowsProps {
   rows: BranchListItem[];
@@ -119,21 +119,18 @@ export function CabangList({ rows, selectedId, onSelect }: CabangRowsProps) {
         ].filter(Boolean);
         return (
           <RevealRow key={row.id} className="last:[&>button]:border-b-0">
-            <button
-              type="button"
-              onClick={() => onSelect(row.id)}
-              aria-current={selected ? "true" : undefined}
-              className={cn(CABANG.listItem, selected && CABANG.listItemSelected)}
-            >
-              <span className={cn(CABANG.listText, !row.is_active && CABANG.muted)}>
-                <span className={CABANG.name}>
-                  {row.store_nbr}. {row.name}
-                </span>
-                <span className={CABANG.address}>{row.address}</span>
-                <span className={CABANG.listMeta}>{meta.join(" · ")}</span>
-              </span>
-              <StatusTag active={row.is_active} />
-            </button>
+            <Item asChild>
+              <button type="button" onClick={() => onSelect(row.id)} aria-current={selected ? "true" : undefined}>
+                <ItemContent className={row.is_active ? undefined : CABANG.muted}>
+                  <ItemTitle className="leading-tight">
+                    {row.store_nbr}. {row.name}
+                  </ItemTitle>
+                  <ItemDescription className="max-w-72 truncate">{row.address}</ItemDescription>
+                  <ItemDescription className="truncate">{meta.join(" · ")}</ItemDescription>
+                </ItemContent>
+                <StatusTag active={row.is_active} />
+              </button>
+            </Item>
           </RevealRow>
         );
       })}

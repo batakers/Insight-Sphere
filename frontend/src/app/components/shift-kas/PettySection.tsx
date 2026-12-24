@@ -4,6 +4,7 @@ import { Plus } from "lucide-react";
 import { RevealGroup, RevealRow } from "@/app/components/motion/Reveal";
 import { Button } from "@/app/components/ui/button";
 import { Card, CardContent } from "@/app/components/ui/card";
+import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from "@/app/components/ui/item";
 import { Skeleton } from "@/app/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableRowHead } from "@/app/components/ui/table";
 import { useTranslation } from "@/app/i18n";
@@ -98,14 +99,16 @@ export function PettySection({ titleId, day, isToday, rows, onRecord }: PettySec
             </CardContent>
             <ul aria-labelledby={titleId} className={cn(GERAK.list, "md:hidden")}>
               {rows.map((row) => (
-                <RevealRow key={row.id} className={GERAK.listRow}>
-                  <span className={GERAK.listTime}>{formatClock(row.minutes, lang)}</span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-body break-words">{row.description}</span>
-                    <span className={GERAK.note}>{`${branch(row)} · ${by(row)}`}</span>
-                  </span>
-                  <span className={cn(GERAK.listEnd, "whitespace-nowrap")}>{amount(row)}</span>
-                </RevealRow>
+                <Item key={row.id} asChild variant="static">
+                  <RevealRow>
+                    <span className={GERAK.listTime}>{formatClock(row.minutes, lang)}</span>
+                    <ItemContent>
+                      <ItemTitle className="text-body break-words">{row.description}</ItemTitle>
+                      <ItemDescription>{`${branch(row)} · ${by(row)}`}</ItemDescription>
+                    </ItemContent>
+                    <ItemActions className="whitespace-nowrap">{amount(row)}</ItemActions>
+                  </RevealRow>
+                </Item>
               ))}
             </ul>
           </>
