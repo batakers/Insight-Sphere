@@ -26,7 +26,7 @@ import { INVENTARIS } from "@/app/lib/inventaris-ui";
 import { formatRange, type ProductRow } from "@/app/lib/inventaris-view";
 import { PENGGUNA } from "@/app/lib/pengguna-ui";
 import { cn } from "@/app/lib/utils";
-import { ErrorNote } from "../Notes";
+import { ErrorNote, Note } from "../Notes";
 import { PanelHead, PanelMeta, type PanelFrame } from "../PanelHead";
 
 export interface BarangFormProps {
@@ -164,9 +164,9 @@ export function BarangForm({
           {t(`inventaris.save_error.${message.failure}`, { sku: message.sku, product: message.holder })}
         </ErrorNote>
       ) : message ? (
-        <p ref={messageRef} tabIndex={-1} role="alert" className={cn(PENGGUNA.readonly, "m-0 outline-none")}>
+        <Note ref={messageRef} tabIndex={-1} tone="info" role="alert">
           {t("inventaris.form.unchanged")}
-        </p>
+        </Note>
       ) : null}
 
       {!branches ? (

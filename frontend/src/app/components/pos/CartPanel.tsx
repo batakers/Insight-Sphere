@@ -4,6 +4,7 @@ import { useEffect, useId, useRef } from "react";
 import Link from "next/link";
 import { Banknote, Loader2, LockKeyhole, Minus, PauseCircle, Plus, QrCode, RotateCcw, Trash2 } from "lucide-react";
 import { Button } from "@/app/components/ui/button";
+import { Empty, EmptyDescription } from "@/app/components/ui/empty";
 import { InputGroup, InputGroupInput } from "@/app/components/ui/input-group";
 import { Kbd } from "@/app/components/ui/kbd";
 import { RadioCard, RadioCards } from "@/app/components/ui/radio-group";
@@ -236,7 +237,9 @@ export function CartPanel({
         )}
 
         {isEmpty ? (
-          <p className={KASIR.order.emptyText}>{t("kasir.order.empty")}</p>
+          <Empty className="flex-1 justify-center py-8">
+            <EmptyDescription className="text-body">{t("kasir.order.empty")}</EmptyDescription>
+          </Empty>
         ) : (
           <ul
             className={cn(KASIR.order.list, aside && (items.length > 2 ? KASIR.order.listAside : KASIR.order.listShort))}

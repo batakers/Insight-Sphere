@@ -24,8 +24,6 @@ export const BERANDA = {
   headerTools: "flex flex-wrap items-center gap-2",
 
   /* ---------- States ---------- */
-  errorNote: "flex items-center gap-3 rounded-2xl bg-danger-bg py-2.5 pr-3 pl-4 text-body text-text-primary",
-  errorDot: "size-2 shrink-0 rounded-full bg-danger-text",
   /** Old numbers while a retry runs: dimmed and not clickable. */
   stale: "pointer-events-none opacity-55 transition-opacity",
   /** Frame of a card that is still loading. */

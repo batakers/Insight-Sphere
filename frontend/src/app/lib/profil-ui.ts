@@ -55,7 +55,6 @@ export const PROFIL = {
   listSub: "text-caption text-text-secondary",
   resultPlain: "text-text-strong",
   resultMuted: "text-text-secondary",
-  empty: "px-2 pt-1 pb-3 text-body text-text-secondary",
 
   /* ---------- States ("Keadaan layar") ---------- */
   /** Old rows while their reload failed: dimmed, like old numbers on Beranda. */

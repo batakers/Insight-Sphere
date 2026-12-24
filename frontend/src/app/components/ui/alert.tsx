@@ -12,6 +12,10 @@ const alertVariants = cva(
         warning: "bg-warning-bg",
         /** It did not work. */
         danger: "bg-danger-bg",
+        /** Nothing is wrong and nothing changed. */
+        info: "bg-bg-readonly text-text-strong",
+        /** News with an icon in front, on the sign-in screens. */
+        outline: "items-start border border-border-panel bg-bg-panel py-3.5",
       },
     },
     defaultVariants: { variant: "warning" },

@@ -159,7 +159,6 @@ const order = {
   /** − qty + di baris pesanan. */
   lineStepper: "flex items-center gap-1 justify-self-end",
   lineQty: "min-w-7 text-center text-body font-medium tabular-nums",
-  emptyText: "flex flex-1 items-center justify-center px-4 py-8 text-center text-body text-text-secondary",
 
   totals: "flex flex-col gap-1.5 border-t border-border-divider pt-3",
   /** Baris Subtotal dan Diskon di atas Total. */
@@ -184,9 +183,6 @@ const order = {
   changeShort: "text-danger-text",
   quick: "flex flex-wrap gap-1.5",
   qrisNote: "rounded-2xl bg-bg-muted px-3.5 py-3 text-small text-text-strong",
-
-  /** Satu pesan gagal bayar, tepat di atas tombol Bayar. */
-  error: "flex flex-col gap-0.5 rounded-2xl bg-danger-bg px-3.5 py-3 text-small text-danger-text",
 
   /** Tombol utama arang: "Bayar Rp …" dengan F2. */
   pay: "min-h-14 w-full disabled:bg-bg-readonly disabled:text-text-display disabled:opacity-100",
@@ -284,7 +280,6 @@ const discount = {
   total: "font-display text-display-md font-extrabold tabular-nums",
   approver: "flex flex-col gap-3.5 border-t border-border-divider pt-4",
   approverTitle: "flex items-center gap-2 text-body font-medium",
-  error: "mt-3 shrink-0",
   foot: "grid shrink-0 grid-cols-[auto_minmax(0,1fr)] gap-2.5 pt-4 pb-4 md:pb-6",
   submit:
     "pressable flex min-h-13 items-center justify-center gap-2 rounded-full bg-action-ink px-5 " +

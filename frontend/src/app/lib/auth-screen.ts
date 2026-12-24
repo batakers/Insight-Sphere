@@ -97,7 +97,6 @@ export const AUTH = {
   accountAvatar:
     "flex size-8 items-center justify-center rounded-full bg-brand-lime font-medium text-on-lime uppercase",
 
-  noticeInfo: "flex items-start gap-3 rounded-2xl border border-border-panel bg-bg-panel px-4 py-3.5 text-body",
   noticeIcon: "flex size-8 shrink-0 items-center justify-center rounded-full bg-brand-lime text-on-lime",
 
   /** Tombol masuk demo (SPEC 4.14), di atas formulir. */
