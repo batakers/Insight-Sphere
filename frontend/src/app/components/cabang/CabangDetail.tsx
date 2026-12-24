@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { Button } from "@/app/components/ui/button";
-import { FieldNote, ReadonlyField, SelectField, TextField } from "@/app/components/ui/field";
+import { Field, FieldNote, ReadonlyField, SelectField, TextField } from "@/app/components/ui/field";
 import { Label } from "@/app/components/ui/label";
 import { Textarea } from "@/app/components/ui/textarea";
 import { ConfirmBox } from "@/app/components/pengguna/ConfirmBox";
@@ -165,7 +165,7 @@ export function CabangDetail({
         {text("name", CABANG_LIMITS.name)}
         {text("code", CABANG_LIMITS.code)}
 
-        <div className="min-w-0">
+        <Field>
           <Label htmlFor={fieldId("address")}>{t("cabang.form.address")}</Label>
           <Textarea
             id={fieldId("address")}
@@ -177,7 +177,7 @@ export function CabangDetail({
             aria-describedby={errors.address ? `${fieldId("address")}-note` : undefined}
           />
           <FieldNote id={fieldId("address")} error={errors.address ? t("cabang.form.error.address") : null} />
-        </div>
+        </Field>
 
         <TextField
           id={fieldId("phone")}

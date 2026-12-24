@@ -115,15 +115,24 @@ function SelectField({ id, label, error, help, onChange, className, ...props }: 
 
 interface CheckFieldProps extends Omit<React.ComponentProps<typeof Checkbox>, "onChange" | "onCheckedChange"> {
   label: React.ReactNode;
+  help?: React.ReactNode;
   checked: boolean;
   onChange: (checked: boolean) => void;
 }
 
-/** A line with a checkbox at its end; the whole line can be pressed. */
-function CheckField({ label, checked, onChange, ...props }: CheckFieldProps) {
+/** A line with a checkbox at its end; the whole line can be pressed. `flex-row-reverse` puts the box in front. */
+function CheckField({ label, help, checked, onChange, className, ...props }: CheckFieldProps) {
   return (
-    <Label className="mb-0 flex min-h-11 cursor-pointer items-center justify-between gap-3 text-body text-text-primary">
-      {label}
+    <Label
+      className={cn(
+        "mb-0 flex min-h-11 cursor-pointer items-center justify-between gap-3 text-body text-text-primary",
+        className,
+      )}
+    >
+      <span className="min-w-0 flex-1">
+        {label}
+        {help ? <span className="mt-0.5 block text-caption text-text-secondary">{help}</span> : null}
+      </span>
       <Checkbox checked={checked} onCheckedChange={(next) => onChange(next === true)} {...props} />
     </Label>
   );
@@ -151,4 +160,15 @@ function ReadonlyField({ label, help, locked = false, children }: ReadonlyFieldP
   );
 }
 
-export { FieldNote, FieldSet, FieldLegend, CheckField, ReadonlyField, TextField, SelectField };
+export {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldNote,
+  FieldSet,
+  FieldLegend,
+  CheckField,
+  ReadonlyField,
+  TextField,
+  SelectField,
+};

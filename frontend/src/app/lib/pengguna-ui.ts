@@ -90,7 +90,6 @@ export const PENGGUNA = {
   label: "mb-1.5 block text-caption text-text-strong",
   /** Locked value (own role, branch of admin and owner): grey fill, not an input box. */
   readonly: "flex min-h-11 items-center gap-2 rounded-xl bg-bg-readonly px-3.5 text-body text-text-strong",
-  fieldHelp: "mt-1.5 mb-0 text-caption leading-snug text-text-secondary",
   fieldError: "mt-1.5 mb-0 text-caption text-danger-text",
   formActions: "flex flex-wrap gap-2 [&>*]:flex-1",
 } as const;

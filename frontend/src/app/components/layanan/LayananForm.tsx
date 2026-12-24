@@ -3,10 +3,15 @@
 import { useState, type FormEvent } from "react";
 import { Plus, X } from "lucide-react";
 import { Button } from "@/app/components/ui/button";
-import { Checkbox } from "@/app/components/ui/checkbox";
-import { FieldNote, SelectField, TextField } from "@/app/components/ui/field";
-import { Input } from "@/app/components/ui/input";
-import { Label } from "@/app/components/ui/label";
+import {
+  CheckField,
+  FieldDescription,
+  FieldLegend,
+  FieldNote,
+  FieldSet,
+  SelectField,
+  TextField,
+} from "@/app/components/ui/field";
 import type { LayananResult } from "@/app/hooks/useLayanan";
 import { useRefusedForm } from "@/app/hooks/useRefusedForm";
 import { useTranslation } from "@/app/i18n";
@@ -147,31 +152,26 @@ export function LayananForm({ service, categories, save, onSaved, onClose, inDia
           })}
         </div>
 
-        <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
-          <legend className={`${LAYANAN.label} p-0`}>{t("layanan.form.tiers")}</legend>
-          <p className={`${LAYANAN.fieldHelp} mt-0`}>{t("layanan.form.tiers_help")}</p>
+        <FieldSet>
+          <FieldLegend className="mb-1.5 text-text-strong">{t("layanan.form.tiers")}</FieldLegend>
+          <FieldDescription className="mt-0">{t("layanan.form.tiers_help")}</FieldDescription>
           {form.tiers.map((tier, index) => {
             const error = errors[`tier-${index}`];
             return (
               <div key={index}>
                 <div className={LAYANAN.tier}>
                   {(["quantity", "price"] as const).map((name) => (
-                    <div key={name} className="min-w-0">
-                      <Label htmlFor={id(`tier-${index}-${name}`)}>
-                        {t(name === "quantity" ? "layanan.form.tier_from" : "layanan.form.price", { unit: form.unit })}
-                      </Label>
-                      <Input
-                        id={id(`tier-${index}-${name}`)}
-                        type="text"
-                        autoComplete="off"
-                        inputMode="numeric"
-                        maxLength={13}
-                        value={tier[name]}
-                        onChange={(event) => editTier(index, { [name]: event.target.value })}
-                        aria-invalid={error === name || error === "order" ? true : undefined}
-                        aria-describedby={error ? id(`tier-${index}-note`) : undefined}
-                      />
-                    </div>
+                    <TextField
+                      key={name}
+                      id={id(`tier-${index}-${name}`)}
+                      label={t(name === "quantity" ? "layanan.form.tier_from" : "layanan.form.price", { unit: form.unit })}
+                      inputMode="numeric"
+                      maxLength={13}
+                      value={tier[name]}
+                      onChange={(value) => editTier(index, { [name]: value })}
+                      aria-invalid={error === name || error === "order" ? true : undefined}
+                      aria-describedby={error ? id(`tier-${index}-note`) : undefined}
+                    />
                   ))}
                   <Button
                     variant="secondary"
@@ -196,12 +196,13 @@ export function LayananForm({ service, categories, save, onSaved, onClose, inDia
               {t("layanan.form.tier_add")}
             </Button>
           ) : null}
-        </fieldset>
+        </FieldSet>
 
-        <label className={LAYANAN.check}>
-          {t("layanan.form.waiting")}
-          <Checkbox checked={form.waiting} onCheckedChange={(checked) => edit({ waiting: checked === true })} />
-        </label>
+        <CheckField
+          label={t("layanan.form.waiting")}
+          checked={form.waiting}
+          onChange={(waiting) => edit({ waiting })}
+        />
         {form.waiting
           ? field("minutes", {
               label: t("layanan.form.minutes"),

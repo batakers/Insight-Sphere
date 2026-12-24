@@ -4,7 +4,7 @@ import { Download, X } from "lucide-react";
 import { RevealGroup, RevealRow } from "@/app/components/motion/Reveal";
 import { Button } from "@/app/components/ui/button";
 import { Card, CardContent } from "@/app/components/ui/card";
-import { RadioGroup, RadioGroupItem } from "@/app/components/ui/radio-group";
+import { RadioField, RadioGroup } from "@/app/components/ui/radio-group";
 import { Skeleton } from "@/app/components/ui/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "@/app/components/ui/toggle-group";
 import { cn } from "@/app/lib/utils";
@@ -108,19 +108,7 @@ export function DownloadPanel({
             onValueChange={(type) => onTypeChange(type as ExportType)}
           >
             {types.map((item) => (
-              <label
-                key={item.type}
-                className={cn(
-                  "pressable flex min-h-14 items-center gap-3 rounded-2xl border border-border-control bg-bg-panel px-3.5 py-2",
-                  "has-data-checked:border-action-ink has-data-checked:ring-1 has-data-checked:ring-action-ink",
-                )}
-              >
-                <RadioGroupItem value={item.type} />
-                <span className={cn(T.body, "min-w-0 text-text-primary")}>
-                  {item.label}
-                  <span className={cn(T.caption, "block text-text-secondary")}>{item.description}</span>
-                </span>
-              </label>
+              <RadioField key={item.type} value={item.type} label={item.label} help={item.description} />
             ))}
           </RadioGroup>
         </CardContent>

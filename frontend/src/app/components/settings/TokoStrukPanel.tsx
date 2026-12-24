@@ -4,8 +4,7 @@ import { useId, useMemo, useState, type SyntheticEvent } from "react";
 import { Printer } from "lucide-react";
 import { Button } from "@/app/components/ui/button";
 import { CardTitle } from "@/app/components/ui/card";
-import { Checkbox } from "@/app/components/ui/checkbox";
-import { TextField } from "@/app/components/ui/field";
+import { CheckField, TextField } from "@/app/components/ui/field";
 import { useSaveStoreSettings, useStoreSettings, type SaveSettingsResult } from "@/app/hooks/useStoreSettings";
 import { useTranslation } from "@/app/i18n";
 import { formatClock, formatFactsDate, wibMinutes } from "@/app/lib/beranda-view";
@@ -34,23 +33,6 @@ function exampleSale(t: (key: string) => string): ReceiptSale {
     cash: { received: 50_000, change: 2_750 },
     recordedAt: { date: "2026-12-18", time: "14:31:00" },
   };
-}
-
-function Toggle({ label, help, checked, onChange }: {
-  label: string;
-  help?: string;
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-}) {
-  return (
-    <label className={PENGATURAN.toggle}>
-      <span className="min-w-0 flex-1">
-        {label}
-        {help ? <span className={PENGATURAN.toggleHelp}>{help}</span> : null}
-      </span>
-      <Checkbox checked={checked} onCheckedChange={(next) => onChange(next === true)} />
-    </label>
-  );
 }
 
 function Form({ saved }: { saved: StoreSettings }) {
@@ -133,16 +115,18 @@ function Form({ saved }: { saved: StoreSettings }) {
         {text("receipt_name", TOKO_RULES.maxReceiptName, form.store_name.trim().slice(0, TOKO_RULES.maxReceiptName))}
         {text("receipt_thanks", TOKO_RULES.maxThanks, t("pos.receipt.thanks"))}
         <div className="flex flex-col">
-          <Toggle
+          <CheckField
             label={t("toko.show_cashier")}
             checked={form.receipt_show_cashier}
             onChange={(checked) => edit({ receipt_show_cashier: checked })}
+            className={PENGATURAN.toggle}
           />
-          <Toggle
+          <CheckField
             label={t("toko.auto_print")}
             help={t("toko.auto_print_help")}
             checked={form.receipt_auto_print}
             onChange={(checked) => edit({ receipt_auto_print: checked })}
+            className={PENGATURAN.toggle}
           />
         </div>
 

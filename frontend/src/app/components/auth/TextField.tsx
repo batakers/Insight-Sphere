@@ -1,6 +1,7 @@
 "use client";
 
 import type { InputHTMLAttributes, Ref } from "react";
+import { Field, FieldDescription } from "@/app/components/ui/field";
 import { Input } from "@/app/components/ui/input";
 import { Label } from "@/app/components/ui/label";
 import { AUTH } from "@/app/lib/auth-screen";
@@ -37,7 +38,7 @@ export function TextField({
   const describedByIds = [hintId, describedBy].filter(Boolean).join(" ") || undefined;
 
   return (
-    <div className={className}>
+    <Field className={className}>
       <Label htmlFor={id}>{label}</Label>
       <Input
         id={id}
@@ -48,10 +49,10 @@ export function TextField({
         {...inputProps}
       />
       {hint && (
-        <p id={hintId} className={AUTH.hint}>
+        <FieldDescription id={hintId} className="mt-2 leading-normal">
           {hint}
-        </p>
+        </FieldDescription>
       )}
-    </div>
+    </Field>
   );
 }

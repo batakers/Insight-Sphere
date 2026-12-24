@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { Button } from "@/app/components/ui/button";
-import { FieldNote, ReadonlyField, SelectField, TextField } from "@/app/components/ui/field";
+import { Field, FieldNote, ReadonlyField, SelectField, TextField } from "@/app/components/ui/field";
 import { Label } from "@/app/components/ui/label";
 import { Skeleton } from "@/app/components/ui/skeleton";
 import { Stepper } from "@/app/components/ui/stepper";
@@ -238,7 +238,7 @@ export function RecordForm({
             </ToggleGroup>
           </div>
 
-          <div>
+          <Field>
             <Label htmlFor={fieldId("product")}>{t("gerak.form.product")}</Label>
             <ProductPicker
               id={fieldId("product")}
@@ -247,7 +247,7 @@ export function RecordForm({
               error={errors.productId ? t("gerak.form.product_required") : null}
               onPick={(productId) => setForm((current) => pickProduct(current, matrix, productId))}
             />
-          </div>
+          </Field>
 
           {form.productId ? (
             <div className={transfer ? GERAK.pair : undefined}>
@@ -288,7 +288,7 @@ export function RecordForm({
             </div>
           ) : null}
 
-          <div>
+          <Field>
             <Label htmlFor={fieldId("quantity")}>{t("gerak.form.quantity")}</Label>
             <Stepper
               id={fieldId("quantity")}
@@ -303,7 +303,7 @@ export function RecordForm({
               aria-describedby={errors.quantity ? `${fieldId("quantity")}-note` : undefined}
             />
             <FieldNote id={fieldId("quantity")} error={errors.quantity ? t("gerak.form.quantity_invalid") : null} />
-          </div>
+          </Field>
 
           <TextField
             id={fieldId("note")}

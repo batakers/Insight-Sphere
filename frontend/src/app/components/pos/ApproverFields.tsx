@@ -5,6 +5,7 @@ import { LockKeyhole } from "lucide-react";
 import { Input } from "@/app/components/ui/input";
 import { Label } from "@/app/components/ui/label";
 import { PinField } from "@/app/components/auth/PinField";
+import { Field } from "@/app/components/ui/field";
 import { useAuth } from "@/app/context/AuthContext";
 import { useTranslation } from "@/app/i18n";
 import { AUTH } from "@/app/lib/auth-screen";
@@ -61,7 +62,7 @@ export function ApproverFields({
         <LockKeyhole className="size-4" aria-hidden="true" />
         {t("kasir.discount.approver")}
       </h3>
-      <div>
+      <Field>
         <Label htmlFor={`${ids}-username`}>{t("kasir.discount.username")}</Label>
         <Input
           ref={usernameRef}
@@ -78,7 +79,7 @@ export function ApproverFields({
           aria-describedby={errorId}
           className="h-12"
         />
-      </div>
+      </Field>
       <PinField
         id={`${ids}-pin`}
         label={t("kasir.discount.pin")}

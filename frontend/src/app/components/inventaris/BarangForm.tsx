@@ -2,8 +2,17 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/app/components/ui/button";
-import { SelectField, TextField } from "@/app/components/ui/field";
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldLegend,
+  FieldSet,
+  SelectField,
+  TextField,
+} from "@/app/components/ui/field";
 import { Input } from "@/app/components/ui/input";
+import { Label } from "@/app/components/ui/label";
 import { Skeleton } from "@/app/components/ui/skeleton";
 import { DEFAULT_INVENTORY_UNIT, INVENTORY_UNITS } from "@/app/domain/constants";
 import type { SaveBarang } from "@/app/hooks/useBarangSave";
@@ -25,7 +34,6 @@ import {
 import { INVENTARIS } from "@/app/lib/inventaris-ui";
 import { formatRange, type ProductRow } from "@/app/lib/inventaris-view";
 import { PENGGUNA } from "@/app/lib/pengguna-ui";
-import { cn } from "@/app/lib/utils";
 import { ErrorNote, Note } from "../Notes";
 import { PanelHead, PanelMeta, type PanelFrame } from "../PanelHead";
 
@@ -307,34 +315,36 @@ export function BarangForm({
                 inputMode="numeric"
               />
             </div>
-            <p className={PENGGUNA.fieldHelp}>
+            <FieldDescription>
               {start.limitsDiffer && row?.minRange && row.reorderRange
                 ? t("inventaris.form.limits_differ", {
                     min: formatRange(row.minRange),
                     reorder: formatRange(row.reorderRange),
                   })
                 : t("inventaris.form.limits_help")}
-            </p>
+            </FieldDescription>
           </div>
 
           {branches.length > 0 ? (
-            <fieldset className="m-0 min-w-0 border-0 p-0">
-              <legend className={cn(PENGGUNA.label, "p-0")}>{t("inventaris.form.stock")}</legend>
-              <p className={cn(PENGGUNA.fieldHelp, "mt-0")}>{t("inventaris.form.stock_help")}</p>
+            <FieldSet className="gap-0">
+              <FieldLegend className="mb-1.5 text-text-strong">{t("inventaris.form.stock")}</FieldLegend>
+              <FieldDescription className="mt-0">{t("inventaris.form.stock_help")}</FieldDescription>
               <ul className={INVENTARIS.branchList}>
                 {branches.map((branch) => {
                   const id = fieldId(`stock-${branch.storeNbr}`);
                   const error = wrongNumber(`stock-${branch.storeNbr}`);
                   return (
                     <li key={branch.storeNbr} className={INVENTARIS.branchRow}>
-                      <label htmlFor={id} className={INVENTARIS.branchName}>
-                        {branch.name}
+                      <Field>
+                        <Label htmlFor={id} className="mb-0 text-body text-text-primary">
+                          {branch.name}
+                        </Label>
                         {error ? (
-                          <span id={`${id}-error`} className="block text-caption text-danger-text">
+                          <FieldError id={`${id}-error`} className="mt-0">
                             {error}
-                          </span>
+                          </FieldError>
                         ) : null}
-                      </label>
+                      </Field>
                       <span className={INVENTARIS.startStock}>
                         <Input
                           id={id}
@@ -358,7 +368,7 @@ export function BarangForm({
                   );
                 })}
               </ul>
-            </fieldset>
+            </FieldSet>
           ) : null}
 
           <div className={PENGGUNA.formActions}>

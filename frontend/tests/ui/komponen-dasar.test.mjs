@@ -79,6 +79,18 @@ test("pesan dan daftar kosong memakai Alert dan Empty, bukan kotak yang ditulis 
   }
 });
 
+test("isian memakai Field: tidak ada label atau kelompok isian yang ditulis sendiri di halaman", () => {
+  const folder = "src/app/components";
+  // The browser's own date and file fields, and the checkbox of a list row.
+  const own = ["DayPicker.tsx", "pages/ImporPage.tsx", "pos/CartPanel.tsx", "restok/RestokRows.tsx"];
+  for (const file of readdirSync(join(root, folder), { recursive: true }).map((path) => path.replaceAll("\\", "/"))) {
+    if (!file.endsWith(".tsx") || file.startsWith("ui/")) continue;
+    const source = read(`${folder}/${file}`).replace(/\/\*[\s\S]*?\*\//g, "");
+    assert.doesNotMatch(source, /<(?:fieldset|legend)\b/, file);
+    if (!own.includes(file)) assert.doesNotMatch(source, /<label\b/, file);
+  }
+});
+
 test("semua gerak mati kalau pengguna memilih kurangi gerak", () => {
   const folder = "src/app/components/motion";
   for (const file of readdirSync(join(root, folder))) {

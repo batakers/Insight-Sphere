@@ -6,11 +6,13 @@ import { Badge } from "@/app/components/ui/badge";
 import { Button } from "@/app/components/ui/button";
 import { Card, CardContent } from "@/app/components/ui/card";
 import { Input } from "@/app/components/ui/input";
+import { Label } from "@/app/components/ui/label";
 import { SearchInput } from "@/app/components/ui/search-input";
 import { useTranslation } from "@/app/i18n";
 import { formatNumber } from "@/app/lib/format";
 import { OPNAME } from "@/app/lib/opname-ui";
 import { filterLines, parseCount, sheetProgress, type CountLine } from "@/app/lib/opname-view";
+import { cn } from "@/app/lib/utils";
 import { LIST_CARD } from "../ListCard";
 import { EmptyNote } from "../Notes";
 
@@ -26,7 +28,7 @@ const CountRow = memo(function CountRow({ line, invalid, onCount }: CountRowProp
   const id = useId();
   return (
     <li className={OPNAME.row}>
-      <label htmlFor={id} className={OPNAME.rowText}>
+      <Label htmlFor={id} className={cn("mb-0 text-text-primary", OPNAME.rowText)}>
         {line.name}
         <span className={OPNAME.sku}>{line.sku}</span>
         {line.recount ? (
@@ -34,7 +36,7 @@ const CountRow = memo(function CountRow({ line, invalid, onCount }: CountRowProp
             {t("opname.sheet.recount")}
           </Badge>
         ) : null}
-      </label>
+      </Label>
       <Input
         id={id}
         type="text"

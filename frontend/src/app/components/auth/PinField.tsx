@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type Ref } from "react";
+import { Field, FieldDescription } from "@/app/components/ui/field";
 import { Label } from "@/app/components/ui/label";
 import { AUTH } from "@/app/lib/auth-screen";
 import { PIN_MAX_LENGTH, sanitizePin } from "@/app/lib/sign-in";
@@ -62,7 +63,7 @@ export function PinField({
   const clean = sanitize ?? ((raw: string) => sanitizePin(raw).slice(0, boxes));
 
   return (
-    <div>
+    <Field>
       <Label htmlFor={id}>{label}</Label>
       <div className={AUTH.pinWrap}>
         <div className={AUTH.pinBoxes} aria-hidden="true">
@@ -102,10 +103,10 @@ export function PinField({
         />
       </div>
       {hint && (
-        <p id={hintId} className={AUTH.hint}>
+        <FieldDescription id={hintId} className="mt-2 leading-normal">
           {hint}
-        </p>
+        </FieldDescription>
       )}
-    </div>
+    </Field>
   );
 }

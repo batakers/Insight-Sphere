@@ -29,5 +29,4 @@ export const RIWAYAT = {
   refunds: "m-0 flex list-none flex-col gap-3 p-0",
 
   /* ---------- Refund dialog ---------- */
-  checkRow: "flex min-h-11 cursor-pointer items-center gap-2.5 self-start pr-2 text-small text-text-strong",
 } as const;

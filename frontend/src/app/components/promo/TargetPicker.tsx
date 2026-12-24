@@ -3,6 +3,7 @@
 import { useId, useState } from "react";
 import { X } from "lucide-react";
 import { Button } from "@/app/components/ui/button";
+import { FieldDescription, FieldError } from "@/app/components/ui/field";
 import { SearchInput } from "@/app/components/ui/search-input";
 import { useTranslation } from "@/app/i18n";
 import { formatRupiah } from "@/app/lib/format";
@@ -58,7 +59,7 @@ export function TargetPicker({ options, chosen, onChange, error }: TargetPickerP
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? errorId : undefined}
       />
-      {options && matches.length === 0 && q ? <p className={PROMO.fieldHelp}>{t("promo.form.no_match")}</p> : null}
+      {options && matches.length === 0 && q ? <FieldDescription>{t("promo.form.no_match")}</FieldDescription> : null}
       {matches.length > 0 && (q || chosen.length === 0) ? (
         <ul className={PROMO.options}>
           {matches.slice(0, MAX_SHOWN).map((option) => (
@@ -81,9 +82,7 @@ export function TargetPicker({ options, chosen, onChange, error }: TargetPickerP
         </ul>
       ) : null}
       {error ? (
-        <p id={errorId} className={PROMO.fieldError}>
-          {error}
-        </p>
+        <FieldError id={errorId}>{error}</FieldError>
       ) : null}
     </div>
   );

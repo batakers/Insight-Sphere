@@ -158,7 +158,7 @@ Susunan yang masih buatan sendiri diganti shadcn/ui. Warna, ukuran, uang, hak ak
 
 - [x] **T9-01** Contoh di Promo: `Alert`, `Empty`, `Field`, `Item`, dan `AlertDialog`. Pemilik menilai contohnya sebelum T9-02.
 - [x] **T9-02** Pesan dan daftar kosong di semua halaman.
-- [ ] **T9-03** Semua formulir.
+- [x] **T9-03** Semua formulir.
 - [ ] **T9-04** Semua baris daftar.
 - [ ] **T9-05** Pencarian Ctrl+K, pemilih barang, dan pemilih sasaran promo memakai `Command`.
 - [ ] **T9-06** "Yakin?" dan tooltip di halaman lain, lalu kode lama dihapus.
