@@ -1,14 +1,17 @@
 "use client";
 
-import { Popover } from "radix-ui";
 import { CircleHelp } from "lucide-react";
+import { Button } from "@/app/components/ui/button";
+import { Kbd } from "@/app/components/ui/kbd";
+import { Popover, PopoverContent, PopoverTrigger } from "@/app/components/ui/popover";
 import { useTranslation } from "@/app/i18n";
-import { SHELL_MENU, TOPBAR } from "@/app/lib/nav";
-import { Z } from "@/app/lib/elevation";
-import { M } from "@/app/lib/motion";
-import { SIZE } from "@/app/lib/spacing";
 import { T } from "@/app/lib/typography";
 import { cn } from "@/app/lib/utils";
+
+const SHORTCUTS = [
+  { label: "shell.help.search", keys: "shell.search.shortcut" },
+  { label: "shell.help.escape", keys: "shell.help.escape_key" },
+] as const;
 
 /**
  * Tombol Bantuan di bar atas dan sidebar geser HP. Belum ada halaman bantuan,
@@ -19,44 +22,28 @@ export function HelpButton({ className }: { className?: string }) {
   const { t } = useTranslation();
 
   return (
-    <Popover.Root>
-      <Popover.Trigger asChild>
-        <button
-          type="button"
-          aria-label={t("shell.help")}
-          title={t("shell.help")}
-          className={cn(TOPBAR.iconButton, className)}
-        >
-          <CircleHelp className={SIZE.iconMd} aria-hidden="true" />
-        </button>
-      </Popover.Trigger>
-      <Popover.Portal>
-        <Popover.Content
-          align="end"
-          sideOffset={8}
-          collisionPadding={12}
-          className={cn(Z.popover, SHELL_MENU.popover, M.popoverEnter)}
-        >
-          <p className={T.bodyEmphasis}>{t("shell.help.title")}</p>
-          <dl className="mt-3 space-y-2.5">
-            <div className="flex items-center justify-between gap-3">
-              <dt className={cn(T.small, "text-text-strong")}>{t("shell.help.search")}</dt>
-              <dd>
-                <kbd className={SHELL_MENU.kbd}>{t("shell.search.shortcut")}</kbd>
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button variant="outline" size="icon" aria-label={t("shell.help")} title={t("shell.help")} className={className}>
+          <CircleHelp className="size-4.5" aria-hidden="true" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent aria-label={t("shell.help.title")} className="w-72">
+        <p className={cn(T.bodyEmphasis, "m-0")}>{t("shell.help.title")}</p>
+        <dl className="mt-3 mb-0 space-y-2.5">
+          {SHORTCUTS.map(({ label, keys }) => (
+            <div key={label} className="flex items-center justify-between gap-3">
+              <dt className={cn(T.small, "text-text-strong")}>{t(label)}</dt>
+              <dd className="m-0">
+                <Kbd>{t(keys)}</Kbd>
               </dd>
             </div>
-            <div className="flex items-center justify-between gap-3">
-              <dt className={cn(T.small, "text-text-strong")}>{t("shell.help.escape")}</dt>
-              <dd>
-                <kbd className={SHELL_MENU.kbd}>{t("shell.help.escape_key")}</kbd>
-              </dd>
-            </div>
-          </dl>
-          <p className={cn(T.caption, "mt-3 border-t border-border-divider pt-3 text-text-secondary")}>
-            {t("shell.help.contact")}
-          </p>
-        </Popover.Content>
-      </Popover.Portal>
-    </Popover.Root>
+          ))}
+        </dl>
+        <p className={cn(T.caption, "mt-3 mb-0 border-t border-border-divider pt-3 text-text-secondary")}>
+          {t("shell.help.contact")}
+        </p>
+      </PopoverContent>
+    </Popover>
   );
 }

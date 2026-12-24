@@ -108,6 +108,60 @@
   }
 }
 
+/* Menu, popover, dan jendela: muncul sedikit membesar dari pemicunya, dan
+   menutup lebih cepat. Dipakai komponen di src/app/components/ui/. */
+@utility floating {
+  &:where([data-state="open"]) {
+    animation: floating-in var(--ritma-dur-base) var(--ease-out);
+  }
+
+  &:where([data-state="closed"]) {
+    animation: floating-out var(--ritma-dur-fast) var(--ease-in);
+  }
+}
+
+@keyframes floating-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.96);
+  }
+}
+
+@keyframes floating-out {
+  to {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+}
+
+/* Halaman gelap di belakang jendela dan panel. */
+@utility dimmed {
+  &:where([data-state="open"]) {
+    animation: dimmed var(--ritma-dur-base) ease-out;
+  }
+
+  &:where([data-state="closed"]) {
+    animation: dimmed var(--ritma-dur-fast) ease-in reverse;
+  }
+}
+
+@keyframes dimmed {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Halaman lama memudar saat menu lain ditekan (PageFade). Halaman baru
+   membentuk dirinya sendiri, jadi tidak ada gerak saat kelas ini lepas. */
+@utility page-leaving {
+  @media (prefers-reduced-motion: no-preference) {
+    opacity: 0;
+    filter: blur(8px);
+    transform: scale(0.985);
+    transition: opacity 140ms ease-in, filter 140ms ease-in, transform 140ms ease-in;
+  }
+}
+
 /* Kerangka "memuat" baru muncul setelah 400 ms. Data yang datang cepat
    langsung membentuk halamannya, tanpa kedipan kerangka abu. */
 @utility appear-late {

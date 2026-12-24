@@ -13,6 +13,8 @@ const buttonVariants = cva(
       variant: {
         /** The one charcoal button of a screen or panel. */
         default: "bg-action-ink text-on-ink not-disabled:hover:opacity-90",
+        /** The lime way to the cashier screen. */
+        lime: "bg-brand-lime text-on-lime not-disabled:hover:brightness-95",
         outline: "border border-border-control bg-bg-panel text-text-primary not-disabled:hover:bg-bg-muted",
         secondary: "bg-bg-muted text-action-ink not-disabled:hover:bg-border-control",
         ghost: "text-text-secondary not-disabled:hover:text-text-primary",

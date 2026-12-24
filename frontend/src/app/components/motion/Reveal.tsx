@@ -69,25 +69,34 @@ const BAR: Variants = {
 const Settled = createContext(true);
 const useEntrance = () => (useContext(Settled) ? { initial: false as const } : {});
 
-function useGroup() {
+/** Groups that have already played since the app was opened. */
+const played = new Set<string>();
+
+function useGroup(once?: string) {
   const calm = useReducedMotion();
-  const [settled, setSettled] = useState(false);
+  const [settled, setSettled] = useState(() => once !== undefined && played.has(once));
   return {
     settled: settled || Boolean(calm),
     group: {
       variants: GROUP,
-      initial: calm ? (false as const) : "hidden",
+      initial: calm || settled ? (false as const) : "hidden",
       animate: "shown",
-      onAnimationComplete: () => setSettled(true),
+      onAnimationComplete: () => {
+        setSettled(true);
+        if (once) played.add(once);
+      },
     },
   };
 }
 
-export function RevealGroup({
-  children,
-  ...props
-}: Omit<ComponentProps<typeof m.div>, "children"> & { children: ReactNode }) {
-  const { settled, group } = useGroup();
+type RevealGroupProps = Omit<ComponentProps<typeof m.div>, "children"> & {
+  children: ReactNode;
+  /** A name: the group plays once after the app is opened, not again when it mounts later (sidebar, top bar). */
+  once?: string;
+};
+
+export function RevealGroup({ children, once, ...props }: RevealGroupProps) {
+  const { settled, group } = useGroup(once);
   return (
     <m.div {...group} {...props}>
       <Settled.Provider value={settled}>{children}</Settled.Provider>

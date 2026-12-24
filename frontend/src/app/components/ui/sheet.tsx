@@ -7,30 +7,48 @@ import { Z } from "@/app/lib/elevation";
 import { cn } from "@/app/lib/utils";
 
 const Sheet = SheetPrimitive.Root;
+const SheetTrigger = SheetPrimitive.Trigger;
 const SheetTitle = SheetPrimitive.Title;
+const SheetClose = SheetPrimitive.Close;
 
-/** Phones: from the bottom with rounded corners. From 768 px: the full height, from the right. */
-function SheetContent({ className, ...props }: React.ComponentProps<typeof SheetPrimitive.Content>) {
+const SIDES = {
+  /** Phones: from the bottom with rounded corners. From 768 px: the full height, from the right. */
+  detail:
+    "inset-x-0 bottom-0 max-h-[92dvh] rounded-t-4xl " +
+    "pr-[env(safe-area-inset-right,0px)] pb-[env(safe-area-inset-bottom,0px)] pl-[env(safe-area-inset-left,0px)] " +
+    "md:inset-y-0 md:right-0 md:left-auto md:max-h-none md:w-[min(26rem,100vw)] md:rounded-none md:border-l md:border-border-panel " +
+    "md:pt-[env(safe-area-inset-top,0px)] md:pl-0 " +
+    "data-open:fade-in-0 data-open:slide-in-from-bottom-16 data-open:duration-320 " +
+    "md:data-open:slide-in-from-bottom-0 md:data-open:slide-in-from-right-16 data-closed:fade-out-0",
+  /** The menu below 1024 px. At least 56 px of the page stays visible beside it, to tap and close. */
+  menu:
+    "top-0 left-0 h-dvh w-[min(19rem,calc(100vw-3.5rem))] border-r border-border-panel bg-bg-frame " +
+    "pt-[calc(0.625rem_+_env(safe-area-inset-top,0px))] pb-[calc(1rem_+_env(safe-area-inset-bottom,0px))] " +
+    "pl-[max(1rem,env(safe-area-inset-left,0px))] pr-4 " +
+    "data-open:slide-in-from-left data-open:duration-200 data-closed:slide-out-to-left",
+} as const;
+
+function SheetContent({
+  side = "detail",
+  className,
+  ...props
+}: React.ComponentProps<typeof SheetPrimitive.Content> & { side?: keyof typeof SIDES }) {
   return (
     <SheetPrimitive.Portal>
       <SheetPrimitive.Overlay
         data-slot="sheet-overlay"
         className={cn(
           Z.overlay,
-          "fixed inset-0 bg-on-lime/40 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0",
+          "dimmed fixed inset-0 bg-on-lime/40",
         )}
       />
       <SheetPrimitive.Content
         data-slot="sheet-content"
         className={cn(
           Z.modal,
-          "fixed inset-x-0 bottom-0 flex max-h-[92dvh] flex-col rounded-t-4xl bg-bg-panel text-text-primary shadow-e3 outline-none",
-          "pr-[env(safe-area-inset-right,0px)] pb-[env(safe-area-inset-bottom,0px)] pl-[env(safe-area-inset-left,0px)]",
-          "md:inset-y-0 md:right-0 md:left-auto md:max-h-none md:w-[min(26rem,100vw)] md:rounded-none md:border-l md:border-border-panel",
-          "md:pt-[env(safe-area-inset-top,0px)] md:pl-0",
-          "data-open:animate-in data-open:fade-in-0 data-open:slide-in-from-bottom-16 data-open:duration-320 data-open:ease-out",
-          "md:data-open:slide-in-from-bottom-0 md:data-open:slide-in-from-right-16",
-          "data-closed:animate-out data-closed:fade-out-0 data-closed:duration-120",
+          "fixed flex flex-col bg-bg-panel text-text-primary shadow-e3 outline-none",
+          "data-open:animate-in data-open:ease-out data-closed:animate-out data-closed:duration-120 data-closed:ease-in",
+          SIDES[side],
           className,
         )}
         {...props}
@@ -39,4 +57,4 @@ function SheetContent({ className, ...props }: React.ComponentProps<typeof Sheet
   );
 }
 
-export { Sheet, SheetContent, SheetTitle };
+export { Sheet, SheetTrigger, SheetContent, SheetTitle, SheetClose };

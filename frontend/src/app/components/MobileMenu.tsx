@@ -3,17 +3,15 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Dialog } from "radix-ui";
 import { Menu, Moon, Sun, X } from "lucide-react";
+import { Button } from "@/app/components/ui/button";
+import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from "@/app/components/ui/sheet";
 import { useTranslation } from "@/app/i18n";
 import { useAuth } from "@/app/context/AuthContext";
 import { NAV_PROFILE, syncMenuSheet, type MenuSheetState } from "@/app/lib/nav-menu";
 import { MEDIA } from "@/app/lib/responsive";
-import { MENU_DRAWER, SIDEBAR, TOPBAR } from "@/app/lib/nav";
-import { Z } from "@/app/lib/elevation";
-import { SIZE } from "@/app/lib/spacing";
+import { SIDEBAR, TOPBAR } from "@/app/lib/nav";
 import { useThemeSwitch } from "@/app/hooks/useThemeSwitch";
-import { cn } from "@/app/lib/utils";
 import { AccountMenu } from "./AccountMenu";
 import { BranchLabel } from "./BranchLabel";
 import { ConnectionStatus } from "./ConnectionStatus";
@@ -66,75 +64,69 @@ export function MobileMenu() {
   const close = () => handleOpenChange(false);
 
   return (
-    <Dialog.Root open={open} onOpenChange={handleOpenChange}>
-      <Dialog.Trigger asChild>
-        <button
-          type="button"
-          aria-label={t("shell.menu.open")}
-          aria-expanded={open}
-          className={cn(TOPBAR.iconButton, "lg:hidden")}
-        >
-          <Menu className={SIZE.iconMd} aria-hidden="true" />
-        </button>
-      </Dialog.Trigger>
+    <Sheet open={open} onOpenChange={handleOpenChange}>
+      <SheetTrigger asChild>
+        <Button variant="outline" size="icon" aria-label={t("shell.menu.open")} aria-expanded={open} className="lg:hidden">
+          <Menu className="size-4.5" aria-hidden="true" />
+        </Button>
+      </SheetTrigger>
 
-      <Dialog.Portal>
-        <Dialog.Overlay className={cn(Z.overlay, MENU_DRAWER.overlay)} />
-        <Dialog.Content
-          aria-modal="true"
-          aria-describedby={undefined}
-          onOpenAutoFocus={(event) => {
-            event.preventDefault();
-            closeRef.current?.focus();
-          }}
-          className={cn(Z.modal, MENU_DRAWER.content)}
-        >
-          <Dialog.Title className="sr-only">{t("shell.nav_label")}</Dialog.Title>
+      <SheetContent
+        side="menu"
+        aria-modal="true"
+        aria-describedby={undefined}
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          closeRef.current?.focus();
+        }}
+        className="gap-3.5"
+      >
+        <SheetTitle className="sr-only">{t("shell.nav_label")}</SheetTitle>
 
-          <div className={MENU_DRAWER.head}>
-            <Link href="/" onClick={close} aria-label={t("shell.home_link")} className={MENU_DRAWER.logoLink}>
-              <RitmaLogo className={TOPBAR.logo} />
+        <div className="flex shrink-0 items-center gap-2">
+          <Link
+            href="/"
+            onClick={close}
+            aria-label={t("shell.home_link")}
+            className="mr-auto flex min-h-11 shrink-0 items-center rounded-full"
+          >
+            <RitmaLogo className={TOPBAR.logo} />
+          </Link>
+          <Button
+            variant="outline"
+            size="icon"
+            aria-label={t("common.toggle_dark_mode")}
+            aria-pressed={isDark}
+            onClick={(event) => toggle(event.currentTarget)}
+          >
+            {isDark ? <Sun className="size-4.5" aria-hidden="true" /> : <Moon className="size-4.5" aria-hidden="true" />}
+          </Button>
+          <HelpButton />
+          <SheetClose asChild>
+            <Button ref={closeRef} variant="outline" size="icon" aria-label={t("shell.menu.close")}>
+              <X className="size-4.5" aria-hidden="true" />
+            </Button>
+          </SheetClose>
+        </div>
+
+        <BranchLabel />
+
+        <SidebarNav onNavigate={close} />
+
+        <div className={SIDEBAR.footer}>
+          <ConnectionStatus variant="card" />
+          <div className={SIDEBAR.profile}>
+            <span className={SIDEBAR.avatar} aria-hidden="true">
+              {initial}
+            </span>
+            <Link href={NAV_PROFILE.path} onClick={close} className={SIDEBAR.profileLink}>
+              <span className={SIDEBAR.profileName}>{name}</span>
+              <span className={SIDEBAR.profileMeta}>{t("shell.account.view_profile", { role: roleLabel })}</span>
             </Link>
-            <button
-              type="button"
-              aria-label={t("common.toggle_dark_mode")}
-              aria-pressed={isDark}
-              onClick={(event) => toggle(event.currentTarget)}
-              className={TOPBAR.iconButton}
-            >
-              {isDark ? (
-                <Sun className={SIZE.iconMd} aria-hidden="true" />
-              ) : (
-                <Moon className={SIZE.iconMd} aria-hidden="true" />
-              )}
-            </button>
-            <HelpButton />
-            <Dialog.Close asChild>
-              <button ref={closeRef} type="button" aria-label={t("shell.menu.close")} className={TOPBAR.iconButton}>
-                <X className={SIZE.iconMd} aria-hidden="true" />
-              </button>
-            </Dialog.Close>
+            <AccountMenu onNavigate={close} />
           </div>
-
-          <BranchLabel />
-
-          <SidebarNav onNavigate={close} />
-
-          <div className={SIDEBAR.footer}>
-            <ConnectionStatus variant="card" />
-            <div className={SIDEBAR.profile}>
-              <span className={SIDEBAR.avatar} aria-hidden="true">
-                {initial}
-              </span>
-              <Link href={NAV_PROFILE.path} onClick={close} className={SIDEBAR.profileLink}>
-                <span className={SIDEBAR.profileName}>{name}</span>
-                <span className={SIDEBAR.profileMeta}>{t("shell.account.view_profile", { role: roleLabel })}</span>
-              </Link>
-              <AccountMenu onNavigate={close} />
-            </div>
-          </div>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+        </div>
+      </SheetContent>
+    </Sheet>
   );
 }

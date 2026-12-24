@@ -18,7 +18,7 @@ const navMenu = await import("../../src/app/lib/nav-menu.ts");
 const { COLOR_TOKENS } = await import("../../src/app/lib/colors.ts");
 
 /** The source of the phone drawer tokens (nav.ts imports without extension, so Node cannot load it). */
-const menuDrawer = () => read("src/app/lib/nav.ts").match(/export const MENU_DRAWER = \{([\s\S]*?)\n\} as const;/)[1];
+const menuDrawer = () => read("src/app/components/ui/sheet.tsx").match(/\n  menu:\n([\s\S]*?)\n\} as const;/)[1];
 
 /**
  * routes.tsx is TSX (lucide icons, `@/` imports), so Node cannot import it.
@@ -229,10 +229,13 @@ test("R2 mobile menu is a real dialog that slides in from the left", () => {
   const menu = read("src/app/components/MobileMenu.tsx");
   // Radix Dialog: focus trap, Escape closes, focus returns to the trigger,
   // aria-hidden on the rest of the page, and RemoveScroll through Overlay.
-  assert.match(menu, /from "radix-ui"/);
-  for (const part of ["Dialog.Root", "Dialog.Trigger", "Dialog.Portal", "Dialog.Overlay", "Dialog.Content", "Dialog.Title", "Dialog.Close"]) {
-    assert.match(menu, new RegExp(`<${part.replace(".", "\\.")}\\b`), part);
+  for (const part of ["Sheet", "SheetTrigger", "SheetContent", "SheetTitle", "SheetClose"]) {
+    assert.match(menu, new RegExp(`<${part}\\b`), part);
   }
+  assert.match(menu, /side="menu"/);
+  const sheet = read("src/app/components/ui/sheet.tsx");
+  assert.match(sheet, /import \{ Dialog as SheetPrimitive \} from "radix-ui"/);
+  assert.match(sheet, /<SheetPrimitive\.Overlay\b/);
   assert.match(menu, /aria-expanded=\{open\}/);
   assert.match(menu, /aria-modal="true"/);
   const drawer = menuDrawer();
@@ -240,8 +243,8 @@ test("R2 mobile menu is a real dialog that slides in from the left", () => {
   // A strip of the page stays visible beside the drawer, so tapping it closes the menu.
   assert.match(drawer, /\bleft-0\b/);
   assert.match(drawer, /w-\[min\(19rem,calc\(100vw-3\.5rem\)\)\]/);
-  assert.match(drawer, /data-\[state=open\]:slide-in-from-left\b/);
-  assert.match(drawer, /data-\[state=closed\]:slide-out-to-left\b/);
+  assert.match(drawer, /data-open:slide-in-from-left\b/);
+  assert.match(drawer, /data-closed:slide-out-to-left\b/);
   assert.match(drawer, /\bh-dvh\b/);
 });
 
@@ -437,10 +440,11 @@ test("R2 shell touch targets are at least 44 px and the delete button shows on t
   assert.doesNotMatch(notifications, /className="[^"]*\bp-1\.5\b/);
   assert.doesNotMatch(notifications, /min-h-9/);
   // Tombol "Bagikan" dihapus (21 Des 2026): jendelanya tiruan dengan kontak karangan.
-  assert.equal((notifications.match(/size-11/g) ?? []).length >= 4, true, "mute, mark all, icon, delete");
+  // Bell, mute, mark all, and delete are the shared 44 px icon buttons (komponen-dasar.test.mjs).
+  assert.equal((notifications.match(/size="icon"/g) ?? []).length, 4);
+  assert.doesNotMatch(notifications, /<button\b/);
   assert.doesNotMatch(notifications, /ExportShareModal/);
-  assert.match(notifications, /min-h-11 flex-1 rounded-full/, "filter chips");
-  assert.match(notifications, /flex min-h-11 items-center gap-1\.5 rounded-full/, "View link");
+  assert.match(notifications, /<ToggleGroup\b/, "filter");
   // Tautan "Atur Notifikasi" dihapus di Tahap 2: belum ada pengaturan notifikasi (pengaturan-tanpa-palsu.test.mjs).
   // Delete: always visible on touch screens; hidden until hover only where hover exists.
   assert.match(notifications, /\[@media\(hover:hover\)\]:opacity-0/);
@@ -458,11 +462,10 @@ test("R2 Esc inside the command palette does not also end Mirror Mode", async ()
   assert.equal(isMirrorExitKey({ key: "Escape", defaultPrevented: false, target: { tagName: "DIV", isContentEditable: true } }), false);
   assert.equal(isMirrorExitKey({ key: "Escape", defaultPrevented: false, target: null }), true);
 
-  // The palette handles Esc in the capture phase, before the banner's window
-  // listener, and marks it handled.
-  const palette = read("src/app/components/CommandPalette.tsx");
-  assert.match(palette, /document\.addEventListener\("keydown", handler, true\)/);
-  assert.match(palette, /e\.key === "Escape" && open\) \{\s*e\.preventDefault\(\);/);
+  // The palette is a Radix dialog: it handles Esc in the capture phase, before
+  // the banner's window listener, and marks it handled.
+  assert.match(read("src/app/components/CommandPalette.tsx"), /<DialogContent\b/);
+  assert.match(read("src/app/components/ui/dialog.tsx"), /import \{ Dialog as DialogPrimitive \} from "radix-ui"/);
   assert.match(read("src/app/components/MirrorModeBanner.tsx"), /isMirrorExitKey\(event\)/);
 });
 

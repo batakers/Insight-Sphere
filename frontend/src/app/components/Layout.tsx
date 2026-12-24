@@ -4,7 +4,7 @@ import { Sidebar } from "./Sidebar";
 import { SkipLink } from "./SkipLink";
 import { Header } from "./Header";
 import { MirrorModeBanner } from "./MirrorModeBanner";
-import { ErrorBoundary } from "./ErrorBoundary";
+import { PageFade } from "./motion/PageFade";
 import { RouteGuard } from "./RouteGuard";
 import { usePathname } from "next/navigation";
 import { getShellMode } from "@/app/lib/route-policy";
@@ -49,9 +49,7 @@ export function Layout({ children }: LayoutProps) {
         <RouteGuard>
           <MirrorModeBanner />
           <main id="main-content" className="h-full min-w-0 flex-1 overflow-hidden text-text-primary">
-            <ErrorBoundary>
-              {children}
-            </ErrorBoundary>
+            {children}
           </main>
         </RouteGuard>
       </div>
@@ -75,9 +73,7 @@ export function Layout({ children }: LayoutProps) {
             className={cn("flex-1 overflow-y-auto pt-4 pb-8 text-text-primary md:pt-6 lg:pt-1.5 lg:pb-12", SAFE_AREA.page)}
           >
             <div className="mx-auto w-full max-w-[1920px]">
-              <ErrorBoundary>
-                {children}
-              </ErrorBoundary>
+              <PageFade>{children}</PageFade>
             </div>
           </main>
         </div>

@@ -1,15 +1,15 @@
 "use client";
 
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
-  Search, Package, BarChart3, Settings, BrainCircuit, ShoppingCart,
-  Hash, ChevronRight, Zap,
+  Search, SearchX, Package, BarChart3, Settings, BrainCircuit, ShoppingCart,
+  Hash, ChevronRight,
 } from "lucide-react";
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/app/components/ui/dialog";
+import { Kbd } from "@/app/components/ui/kbd";
 import { cn } from "@/app/lib/utils";
 import { T } from "@/app/lib/typography";
-import { Z } from "@/app/lib/elevation";
-import { M } from "@/app/lib/motion";
 import { TOPBAR } from "@/app/lib/nav";
 import { buildNavMenu, buildQuickActions } from "@/app/lib/nav-menu";
 import { useAuth } from "@/app/context/AuthContext";
@@ -60,26 +60,27 @@ const QUICK_ACTION_ICONS: Record<string, React.ElementType> = {
  * Daftar halaman dan aksi cepat mengikuti aturan peran di routes.tsx, sama
  * dengan sidebar: aksi yang membuka halaman terlarang tidak ditampilkan.
  *
- * Esc ditangani di fase capture dan ditandai `preventDefault`, sebelum
- * pendengar Mode Cermin di window, jadi menutup pencarian tidak sekaligus
- * mengakhiri Mode Cermin.
+ * Jendelanya Dialog Radix: fokus tertahan di dalam, dan Esc ditandai
+ * `preventDefault` sebelum pendengar Mode Cermin di window, jadi menutup
+ * pencarian tidak sekaligus mengakhiri Mode Cermin.
  */
 export function CommandPalette({ triggerClassName }: { triggerClassName?: string }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [activeIdx, setActiveIdx] = useState(0);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const listId = useId();
   const listRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
   const { role } = useAuth();
   const { t } = useTranslation();
 
-  const openPalette = useCallback(() => {
-    setQuery("");
-    setActiveIdx(0);
-    setOpen(true);
-    setTimeout(() => inputRef.current?.focus(), 50);
-  }, []);
+  const handleOpenChange = (next: boolean) => {
+    if (next) {
+      setQuery("");
+      setActiveIdx(0);
+    }
+    setOpen(next);
+  };
 
   // Build items list
   const items: PaletteItem[] = [
@@ -114,26 +115,18 @@ export function CommandPalette({ triggerClassName }: { triggerClassName?: string
 
   const flatList = grouped.flatMap(g => g.items);
 
-  // Keyboard shortcut Cmd/Ctrl+K, and Esc to close (capture phase).
+  // Keyboard shortcut Cmd/Ctrl+K (capture phase, so it also works inside a dialog).
+  const onShortcut = useEffectEvent(() => handleOpenChange(!open));
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        if (open) {
-          setOpen(false);
-        } else {
-          openPalette();
-        }
-      }
-      if (e.key === "Escape" && open) {
-        e.preventDefault();
-        e.stopPropagation();
-        setOpen(false);
+        onShortcut();
       }
     };
     document.addEventListener("keydown", handler, true);
     return () => document.removeEventListener("keydown", handler, true);
-  }, [open, openPalette]);
+  }, []);
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "ArrowDown") {
@@ -155,128 +148,118 @@ export function CommandPalette({ triggerClassName }: { triggerClassName?: string
   }, [activeIdx]);
 
   return (
-    <>
-      <button
-        type="button"
-        aria-label={t("shell.search.open")}
-        aria-keyshortcuts="Control+K Meta+K"
-        onClick={openPalette}
-        className={triggerClassName ?? TOPBAR.search}
-      >
-        <Search className="size-4 shrink-0 text-text-strong" aria-hidden="true" />
-        <span className="min-w-0 truncate">{t("shell.search.placeholder")}</span>
-        <kbd className={TOPBAR.kbd}>{t("shell.search.shortcut")}</kbd>
-      </button>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
+      <DialogTrigger asChild>
+        <button
+          type="button"
+          aria-label={t("shell.search.open")}
+          aria-keyshortcuts="Control+K Meta+K"
+          className={triggerClassName ?? TOPBAR.search}
+        >
+          <Search className="size-4 shrink-0 text-text-strong" aria-hidden="true" />
+          <span className="min-w-0 truncate">{t("shell.search.placeholder")}</span>
+          <Kbd className="ml-auto">{t("shell.search.shortcut")}</Kbd>
+        </button>
+      </DialogTrigger>
 
-      {open && (
-        <>
-          {/* Backdrop */}
-          <div
-            className={cn(Z.modal, "fixed inset-0 bg-black/40", M.backdropEnter)}
-            onClick={() => setOpen(false)}
+      <DialogContent aria-describedby={undefined} className="top-[15dvh] max-h-[70dvh] translate-y-0">
+        <DialogTitle className="sr-only">{t("shell.search.placeholder")}</DialogTitle>
+
+        <div className="flex h-14 shrink-0 items-center gap-3 border-b border-border-divider px-4">
+          <Search className="size-4 shrink-0 text-text-strong" aria-hidden="true" />
+          <input
+            type="text"
+            role="combobox"
+            aria-expanded="true"
+            aria-controls={listId}
+            aria-activedescendant={flatList[activeIdx] ? `${listId}-${activeIdx}` : undefined}
+            aria-label={t("cmd.placeholder")}
+            autoComplete="off"
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setActiveIdx(0);
+            }}
+            onKeyDown={handleKeyDown}
+            placeholder={t("cmd.placeholder")}
+            className={cn(T.input, "min-w-0 flex-1 border-none bg-transparent text-text-primary outline-none placeholder:text-text-secondary")}
           />
+          <Kbd>{t("shell.help.escape_key")}</Kbd>
+        </div>
 
-          {/* Palette */}
-          <div
-            className={cn(
-              Z.popover,
-              "fixed left-1/2 top-[15dvh] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2",
-              M.dropdownEnter,
-            )}
-          >
-            <div className="overflow-hidden rounded-3xl border border-border-panel bg-bg-panel text-text-primary shadow-e3 dark:bg-bg-nested">
-              {/* Search input */}
-              <div className="flex h-14 items-center gap-3 border-b border-border-divider px-4">
-                <Search className="size-4 shrink-0 text-text-strong" aria-hidden="true" />
-                <input
-                  ref={inputRef}
-                  type="text"
-                  value={query}
-                  onChange={e => { setQuery(e.target.value); setActiveIdx(0); }}
-                  onKeyDown={handleKeyDown}
-                  aria-label={t("cmd.placeholder")}
-                  placeholder={t("cmd.placeholder")}
-                  className={cn(T.input, "min-w-0 flex-1 border-none bg-transparent text-text-primary outline-none placeholder:text-text-secondary")}
-                />
-                <kbd className={TOPBAR.kbd}>{t("shell.help.escape_key")}</kbd>
-              </div>
-
-              {/* Results */}
-              <div ref={listRef} className="max-h-85 overflow-y-auto overscroll-contain py-2">
-                {filtered.length === 0 ? (
-                  <div className="space-y-2 px-4 py-10 text-center">
-                    <Zap className="mx-auto size-6 text-text-secondary" aria-hidden="true" />
-                    <p className={cn(T.body, "text-text-secondary")}>{t("cmd.empty", { query })}</p>
-                  </div>
-                ) : (
-                  grouped.map(({ group, items: groupItems }) => (
-                    <div key={group}>
-                      <p className={cn(T.caption, "px-4 py-1.5 text-text-secondary")}>
-                        {t(`cmd.group.${group}`)}
-                      </p>
-                      {groupItems.map((item) => {
-                        const flatIdx = flatList.indexOf(item);
-                        const isActive = flatIdx === activeIdx;
-                        const Icon = item.icon;
-                        return (
-                          <button
-                            key={item.id}
-                            type="button"
-                            data-idx={flatIdx}
-                            onClick={item.action}
-                            onMouseEnter={() => setActiveIdx(flatIdx)}
-                            className={cn(
-                              "flex min-h-11 w-full cursor-pointer items-center gap-3 px-4 py-2 text-left",
-                              isActive ? "bg-bg-muted" : "hover:bg-bg-muted",
-                            )}
-                          >
-                            <span
-                              className={cn(
-                                "flex size-8 shrink-0 items-center justify-center rounded-full",
-                                isActive ? "bg-brand-lime text-on-lime" : "bg-bg-muted text-action-ink",
-                              )}
-                            >
-                              <Icon className="size-4" aria-hidden="true" />
-                            </span>
-                            <span className="min-w-0 flex-1">
-                              <span className={cn(T.bodyEmphasis, "block truncate text-text-primary")}>
-                                {item.label}
-                              </span>
-                              {item.description && (
-                                <span className={cn(T.caption, "mt-0.5 block truncate text-text-secondary")}>
-                                  {item.description}
-                                </span>
-                              )}
-                            </span>
-                            {isActive && (
-                              <ChevronRight className="size-4 shrink-0 text-text-strong" aria-hidden="true" />
-                            )}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  ))
-                )}
-              </div>
-
-              {/* Footer */}
-              <div className="flex items-center justify-between border-t border-border-divider px-4 py-2.5">
-                <div className={cn(T.caption, "flex items-center gap-3 text-text-secondary")}>
-                  <span className="flex items-center gap-1">
-                    <kbd className={TOPBAR.kbd}>↑↓</kbd> {t("cmd.hint.nav")}
-                  </span>
-                  <span className="flex items-center gap-1">
-                    <kbd className={TOPBAR.kbd}>↵</kbd> {t("cmd.hint.open")}
-                  </span>
-                </div>
-                <p className={cn(T.caption, "text-text-secondary tabular-nums")}>
-                  {t("cmd.results", { count: flatList.length })}
-                </p>
-              </div>
+        <div
+          ref={listRef}
+          id={listId}
+          role="listbox"
+          aria-label={t("cmd.placeholder")}
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain py-2"
+        >
+          {flatList.length === 0 ? (
+            <div className="space-y-2 px-4 py-10 text-center">
+              <SearchX className="mx-auto size-6 text-text-secondary" aria-hidden="true" />
+              <p className={cn(T.body, "m-0 text-text-secondary")}>{t("cmd.empty", { query })}</p>
             </div>
+          ) : (
+            grouped.map(({ group, items: groupItems }) => (
+              <div key={group} role="group" aria-labelledby={`${listId}-${group}`}>
+                <p id={`${listId}-${group}`} className={cn(T.caption, "m-0 px-4 py-1.5 text-text-secondary")}>
+                  {t(`cmd.group.${group}`)}
+                </p>
+                {groupItems.map((item) => {
+                  const flatIdx = flatList.indexOf(item);
+                  const isActive = flatIdx === activeIdx;
+                  const Icon = item.icon;
+                  return (
+                    <button
+                      key={item.id}
+                      id={`${listId}-${flatIdx}`}
+                      type="button"
+                      role="option"
+                      aria-selected={isActive}
+                      // The keyboard stays in the search field; arrow keys choose (combobox pattern).
+                      tabIndex={-1}
+                      data-idx={flatIdx}
+                      onClick={item.action}
+                      onMouseEnter={() => setActiveIdx(flatIdx)}
+                      className={cn("flex min-h-11 w-full items-center gap-3 px-4 py-2 text-left", isActive && "bg-bg-muted")}
+                    >
+                      <span
+                        className={cn(
+                          "flex size-8 shrink-0 items-center justify-center rounded-full transition-colors",
+                          isActive ? "bg-brand-lime text-on-lime" : "bg-bg-muted text-action-ink",
+                        )}
+                      >
+                        <Icon className="size-4" aria-hidden="true" />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className={cn(T.bodyEmphasis, "block truncate text-text-primary")}>{item.label}</span>
+                        {item.description && (
+                          <span className={cn(T.caption, "mt-0.5 block truncate text-text-secondary")}>{item.description}</span>
+                        )}
+                      </span>
+                      {isActive && <ChevronRight className="size-4 shrink-0 text-text-strong" aria-hidden="true" />}
+                    </button>
+                  );
+                })}
+              </div>
+            ))
+          )}
+        </div>
+
+        <div className="flex shrink-0 items-center justify-between border-t border-border-divider px-4 py-2.5">
+          <div className={cn(T.caption, "flex items-center gap-3 text-text-secondary")}>
+            <span className="flex items-center gap-1">
+              <Kbd>↑↓</Kbd> {t("cmd.hint.nav")}
+            </span>
+            <span className="flex items-center gap-1">
+              <Kbd>↵</Kbd> {t("cmd.hint.open")}
+            </span>
           </div>
-        </>
-      )}
-    </>
+          <p role="status" className={cn(T.caption, "m-0 text-text-secondary tabular-nums")}>
+            {t("cmd.results", { count: flatList.length })}
+          </p>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }

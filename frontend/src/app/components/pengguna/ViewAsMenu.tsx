@@ -1,16 +1,18 @@
 "use client";
 
-import { DropdownMenu } from "radix-ui";
-import { Check, Eye } from "lucide-react";
+import { Eye } from "lucide-react";
+import { Button } from "@/app/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@/app/components/ui/dropdown-menu";
 import { useAuth } from "@/app/context/AuthContext";
 import { ROLE_CODES, ROLE_SETS, isRoleCode } from "@/app/domain/constants";
 import { useTranslation } from "@/app/i18n";
-import { Z } from "@/app/lib/elevation";
-import { M } from "@/app/lib/motion";
-import { SHELL_MENU } from "@/app/lib/nav";
-import { PENGGUNA } from "@/app/lib/pengguna-ui";
-import { SIZE } from "@/app/lib/spacing";
-import { cn } from "@/app/lib/utils";
 
 /**
  * "Lihat sebagai" (board Pengguna): Mode Cermin with the same options and
@@ -28,38 +30,28 @@ export function ViewAsMenu() {
   const options = [ROLE_CODES.admin, ...ROLE_SETS.mirrorTargets];
 
   return (
-    <DropdownMenu.Root>
-      <DropdownMenu.Trigger asChild>
-        <button type="button" className={PENGGUNA.outlineButton}>
-          <Eye className={SIZE.iconMd} aria-hidden="true" />
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="outline">
+          <Eye aria-hidden="true" />
           {t("pengguna.view_as.button")}
-        </button>
-      </DropdownMenu.Trigger>
-      <DropdownMenu.Portal>
-        <DropdownMenu.Content
-          align="end"
-          sideOffset={8}
-          collisionPadding={12}
-          className={cn(Z.popover, SHELL_MENU.content, M.dropdownEnter)}
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuLabel>{t("pengguna.view_as.label")}</DropdownMenuLabel>
+        <DropdownMenuRadioGroup
+          value={role}
+          onValueChange={(value) => {
+            if (isRoleCode(value)) switchView(value);
+          }}
         >
-          <DropdownMenu.Label className={SHELL_MENU.label}>{t("pengguna.view_as.label")}</DropdownMenu.Label>
-          <DropdownMenu.RadioGroup
-            value={role}
-            onValueChange={(value) => {
-              if (isRoleCode(value)) switchView(value);
-            }}
-          >
-            {options.map((option) => (
-              <DropdownMenu.RadioItem key={option} value={option} className={SHELL_MENU.item}>
-                {option === ROLE_CODES.admin ? t("pengguna.view_as.self") : t(`pengguna.role.${option}`)}
-                <DropdownMenu.ItemIndicator className={SHELL_MENU.indicator}>
-                  <Check className={SIZE.iconSm} aria-hidden="true" />
-                </DropdownMenu.ItemIndicator>
-              </DropdownMenu.RadioItem>
-            ))}
-          </DropdownMenu.RadioGroup>
-        </DropdownMenu.Content>
-      </DropdownMenu.Portal>
-    </DropdownMenu.Root>
+          {options.map((option) => (
+            <DropdownMenuRadioItem key={option} value={option}>
+              {option === ROLE_CODES.admin ? t("pengguna.view_as.self") : t(`pengguna.role.${option}`)}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

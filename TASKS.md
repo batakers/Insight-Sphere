@@ -142,7 +142,7 @@ Sisa Tahap 1 (shift) ikut di bagian C, karena halaman Shift & kas baru benar set
 Komponen buatan sendiri diganti shadcn/ui, Recharts, Motion, dan TanStack Table. Tampilan tetap Ritma; perilaku, uang, hak akses, dan backend tidak berubah.
 
 - [x] **T8-01** Komponen dasar dan gerak halaman, dengan contoh di Laporan dan Promo. Pemilik menilai contohnya sebelum T8-02.
-- [ ] **T8-02** Sidebar, header, menu, notifikasi, dan pergantian halaman.
+- [x] **T8-02** Sidebar, header, menu, notifikasi, dan pergantian halaman.
 - [ ] **T8-03** Beranda, Penjelasan AI, dan MLOps.
 - [ ] **T8-04** Inventaris, Pergerakan stok, Opname, Impor, Saran restok, dan Layanan.
 - [ ] **T8-05** Kasir, buka dan tutup shift, dan Antrian.
