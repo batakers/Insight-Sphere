@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { Eye, X } from "lucide-react";
 import { Button } from "@/app/components/ui/button";
+import { Tip } from "@/app/components/ui/tooltip";
 import { useAuth } from "@/app/context/AuthContext";
 import { useTranslation } from "@/app/i18n";
 import { ROLE_CODES } from "@/app/domain/constants";
@@ -77,10 +78,12 @@ export function MirrorModeBanner() {
 
           <div className="flex shrink-0 items-center gap-2">
             <MirrorCountdown expiresAt={expiresAt} />
-            <Button variant="outline" onClick={() => switchView(ROLE_CODES.admin)} title={t("mirror.banner.exit_hint")}>
-              <X aria-hidden="true" />
-              {t("mirror.banner.exit")}
-            </Button>
+            <Tip text={t("mirror.banner.exit_hint")}>
+              <Button variant="outline" onClick={() => switchView(ROLE_CODES.admin)}>
+                <X aria-hidden="true" />
+                {t("mirror.banner.exit")}
+              </Button>
+            </Tip>
           </div>
         </div>
       </div>
@@ -121,16 +124,17 @@ function MirrorCountdown({ expiresAt }: MirrorCountdownProps) {
   const formatted = `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
 
   return (
-    <span
-      data-testid="mirror-mode-countdown"
-      className={cn(
-        T.caption,
-        "hidden items-center rounded-full border border-border-panel bg-bg-panel/60 px-2 py-1 font-medium tabular-nums sm:inline-flex"
-      )}
-      title={t("mirror.banner.countdown_label", { time: formatted })}
-    >
-      {t("mirror.banner.countdown_label", { time: formatted })}
-    </span>
+    <Tip text={t("mirror.banner.countdown_label", { time: formatted })}>
+      <span
+        data-testid="mirror-mode-countdown"
+        className={cn(
+          T.caption,
+          "hidden items-center rounded-full border border-border-panel bg-bg-panel/60 px-2 py-1 font-medium tabular-nums sm:inline-flex"
+        )}
+      >
+        {t("mirror.banner.countdown_label", { time: formatted })}
+      </span>
+    </Tip>
   );
 }
 

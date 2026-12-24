@@ -4,6 +4,7 @@ import Link from "next/link";
 import { NativeSelect } from "@/app/components/ui/native-select";
 import { SearchInput } from "@/app/components/ui/search-input";
 import { TabsList, TabsTrigger } from "@/app/components/ui/tabs";
+import { Tip } from "@/app/components/ui/tooltip";
 import { useTranslation } from "@/app/i18n";
 import { formatNumber } from "@/app/lib/format";
 import { CELL_PILL, INVENTARIS, LEGEND_SWATCH } from "@/app/lib/inventaris-ui";
@@ -97,13 +98,15 @@ export function InventarisToolbar({ filter, counts, categories, onQuery, onCateg
 
         <ul aria-label={t("inventaris.legend.label")} className={INVENTARIS.legend}>
           {PROBLEM_STATES.map((state) => (
-            <li key={state} className={INVENTARIS.legendItem} title={t(`inventaris.legend.tip.${state}`)}>
-              <span aria-hidden="true" className={cn(LEGEND_SWATCH, CELL_PILL[state])}>
-                {cellMark(state)}
-              </span>
-              {t(`inventaris.legend.${state}`)}
-              <span className="font-medium text-text-primary">{formatNumber(legendCounts[state])}</span>
-            </li>
+            <Tip key={state} text={t(`inventaris.legend.tip.${state}`)}>
+              <li className={INVENTARIS.legendItem}>
+                <span aria-hidden="true" className={cn(LEGEND_SWATCH, CELL_PILL[state])}>
+                  {cellMark(state)}
+                </span>
+                {t(`inventaris.legend.${state}`)}
+                <span className="font-medium text-text-primary">{formatNumber(legendCounts[state])}</span>
+              </li>
+            </Tip>
           ))}
         </ul>
       </div>

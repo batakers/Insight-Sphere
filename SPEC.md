@@ -430,7 +430,7 @@ Daftar tugas ada di [`TASKS.md`](TASKS.md). Satu tahap dikerjakan setelah tahap 
 | 6 | Saran restok dan AI | Langkah 10 | Berjalan |
 | 7 | Siap dipakai toko | Diputuskan saat persiapan toko | |
 | 8 | Komponen shadcn/ui dan gerak | Semua layar memakai komponen baru dan sudah dilihat pemilik | Selesai |
-| 9 | Sisa komponen buatan sendiri ke shadcn/ui | Tidak ada lagi kotak pesan, isian, baris daftar, atau jendela "Yakin?" yang ditulis sendiri di halaman | Berjalan |
+| 9 | Sisa komponen buatan sendiri ke shadcn/ui | Tidak ada lagi kotak pesan, isian, baris daftar, atau jendela "Yakin?" yang ditulis sendiri di halaman | Selesai |
 
 ## 8. Cara membuktikan pekerjaan selesai
 

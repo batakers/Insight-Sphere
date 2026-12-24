@@ -4,6 +4,7 @@ import { CircleHelp } from "lucide-react";
 import { Button } from "@/app/components/ui/button";
 import { Kbd } from "@/app/components/ui/kbd";
 import { Popover, PopoverContent, PopoverTrigger } from "@/app/components/ui/popover";
+import { Tip } from "@/app/components/ui/tooltip";
 import { useTranslation } from "@/app/i18n";
 import { T } from "@/app/lib/typography";
 import { cn } from "@/app/lib/utils";
@@ -24,9 +25,11 @@ export function HelpButton({ className }: { className?: string }) {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="outline" size="icon" aria-label={t("shell.help")} title={t("shell.help")} className={className}>
-          <CircleHelp className="size-4.5" aria-hidden="true" />
-        </Button>
+        <Tip text={t("shell.help")}>
+          <Button variant="outline" size="icon" aria-label={t("shell.help")} className={className}>
+            <CircleHelp className="size-4.5" aria-hidden="true" />
+          </Button>
+        </Tip>
       </PopoverTrigger>
       <PopoverContent aria-label={t("shell.help.title")} className="w-72">
         <p className={cn(T.bodyEmphasis, "m-0")}>{t("shell.help.title")}</p>

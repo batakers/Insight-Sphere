@@ -2,6 +2,7 @@
 
 import { Globe2, Moon, Sun } from "lucide-react";
 import { Button } from "@/app/components/ui/button";
+import { Tip } from "@/app/components/ui/tooltip";
 import { useTranslation } from "@/app/i18n";
 import { useHydrated } from "@/app/hooks/useHydrated";
 import { useThemeSwitch } from "@/app/hooks/useThemeSwitch";
@@ -31,21 +32,22 @@ export function LoginControls({ className }: LoginControlsProps) {
 
   return (
     <div className={cn("flex items-center gap-2", className)}>
-      <Button
-        variant="outline"
-        size="icon"
-        onClick={(event) => theme.toggle(event.currentTarget)}
-        aria-label={t("common.toggle_dark_mode")}
-        aria-pressed={hydrated ? isDark : undefined}
-        title={t("common.toggle_dark_mode")}
-        className={BUTTON}
-      >
-        {hydrated ? (
-          isDark ? <Sun className="size-4.5" aria-hidden="true" /> : <Moon className="size-4.5" aria-hidden="true" />
-        ) : (
-          <span className="size-4.5" aria-hidden="true" />
-        )}
-      </Button>
+      <Tip text={t("common.toggle_dark_mode")}>
+        <Button
+          variant="outline"
+          size="icon"
+          onClick={(event) => theme.toggle(event.currentTarget)}
+          aria-label={t("common.toggle_dark_mode")}
+          aria-pressed={hydrated ? isDark : undefined}
+          className={BUTTON}
+        >
+          {hydrated ? (
+            isDark ? <Sun className="size-4.5" aria-hidden="true" /> : <Moon className="size-4.5" aria-hidden="true" />
+          ) : (
+            <span className="size-4.5" aria-hidden="true" />
+          )}
+        </Button>
+      </Tip>
 
       <Button
         variant="outline"

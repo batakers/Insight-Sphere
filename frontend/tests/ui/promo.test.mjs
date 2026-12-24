@@ -159,7 +159,7 @@ test("Promo: pesan, formulir, baris daftar, dan \"Yakin?\" memakai komponen shad
   const has = (name, ...wanted) => assert.deepEqual(wanted.filter((part) => !parts(name).includes(part)), [], name);
   has("PromoForm.tsx", "field");
   has("PromoRows.tsx", "item");
-  has("PromoDetail.tsx", "alert-dialog");
+  assert.match(source("PromoDetail.tsx"), /<ConfirmDialog\b/);
   assert.doesNotMatch(source("PromoForm.tsx"), /<(?:label|fieldset|legend)\b/);
   assert.doesNotMatch(source("PromoDetail.tsx"), /role="alertdialog"/);
   const notes = read("src/app/components/Notes.tsx");
@@ -168,10 +168,10 @@ test("Promo: pesan, formulir, baris daftar, dan \"Yakin?\" memakai komponen shad
 });
 
 test("Promo: jendela \"Yakin?\" tetap terbuka selama menunggu server, dan fokus tidak hilang setelahnya", () => {
-  const detail = files.find((file) => file.name === "PromoDetail.tsx").source;
+  const detail = read("src/app/components/ConfirmDialog.tsx");
   assert.match(detail, /<AlertDialogTitle>/);
   assert.match(detail, /<AlertDialogDescription>/);
-  assert.match(detail, /if \(!busy\) setConfirming\(next\)/);
+  assert.match(detail, /if \(!busy\) setOpen\(next\)/);
   assert.match(detail, /onCloseAutoFocus/);
 });
 

@@ -19,6 +19,7 @@ import { Button } from "@/app/components/ui/button";
 import { Empty, EmptyDescription, EmptyMedia, EmptyTitle } from "@/app/components/ui/empty";
 import { Popover, PopoverContent, PopoverTrigger } from "@/app/components/ui/popover";
 import { ToggleGroup, ToggleGroupItem } from "@/app/components/ui/toggle-group";
+import { Tip } from "@/app/components/ui/tooltip";
 import { cn } from "@/app/lib/utils";
 import { T } from "@/app/lib/typography";
 import { TOPBAR } from "@/app/lib/nav";
@@ -170,16 +171,17 @@ function NotificationPanel({
             >
               {isMuted ? <VolumeX className="size-5" aria-hidden="true" /> : <Volume2 className="size-5" aria-hidden="true" />}
             </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={onMarkAllRead}
-              aria-label={t("notif.mark.all")}
-              title={t("notif.mark.all")}
-              className="hover:bg-bg-muted"
-            >
-              <CheckCheck className="size-5" aria-hidden="true" />
-            </Button>
+            <Tip text={t("notif.mark.all")}>
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={onMarkAllRead}
+                aria-label={t("notif.mark.all")}
+                className="hover:bg-bg-muted"
+              >
+                <CheckCheck className="size-5" aria-hidden="true" />
+              </Button>
+            </Tip>
           </div>
         </div>
 

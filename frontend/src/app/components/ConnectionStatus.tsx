@@ -1,5 +1,6 @@
 "use client";
 
+import { Tip } from "@/app/components/ui/tooltip";
 import { useTranslation } from "@/app/i18n";
 import { useOnlineStatus } from "@/app/hooks/useOnlineStatus";
 import { cn } from "@/app/lib/utils";
@@ -33,10 +34,12 @@ export function ConnectionStatus({ variant }: ConnectionStatusProps) {
 
   if (variant === "dot") {
     return (
-      <span role="status" title={title} className="flex min-h-11 items-center justify-center">
-        {dot}
-        <span className="sr-only">{title}</span>
-      </span>
+      <Tip side="right" text={title}>
+        <span role="status" className="flex min-h-11 items-center justify-center">
+          {dot}
+          <span className="sr-only">{title}</span>
+        </span>
+      </Tip>
     );
   }
 

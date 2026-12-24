@@ -112,7 +112,7 @@ test("Pengguna: pesan berhasil hanya setelah server menjawab, error lewat descri
   assert.match(panel, /classifyUserError\(/);
   assert.match(panel, /if \(result\.ok\)/);
   // Nonaktifkan lewat langkah konfirmasi.
-  assert.match(panel, /confirmingDeactivate/);
+  assert.match(panel, /<ConfirmDialog[\s\S]{0,400}onConfirm=\{deactivate\}/);
   assert.match(panel, /"pengguna\.deactivate\.confirm"/);
 });
 
@@ -228,9 +228,6 @@ test("kotak pilihan bisa ditekan setinggi bingkainya, bukan hanya di teksnya", (
   assert.match(read("src/app/components/ui/native-select.tsx"), /-mr-8 min-h-11 [^"]*appearance-none/);
 });
 
-test("kotak konfirmasi selalu terlihat utuh di lembar ponsel dan membawa fokus", () => {
-  const box = component("ConfirmBox.tsx");
-  assert.match(box, /scrollIntoView\(\{ block: "nearest" \}\)/);
-  assert.match(box, /focus\(\{ preventScroll: true \}\)/);
-  for (const name of ["InviteDetail.tsx", "UserDetail.tsx"]) assert.match(component(name), /<ConfirmBox/, name);
+test("menonaktifkan akun dan membatalkan undangan bertanya dulu di jendela yang sama", () => {
+  for (const name of ["InviteDetail.tsx", "UserDetail.tsx"]) assert.match(component(name), /<ConfirmDialog/, name);
 });

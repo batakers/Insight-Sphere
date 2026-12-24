@@ -1,6 +1,7 @@
 "use client";
 
 import { ChevronsUpDown, Store } from "lucide-react";
+import { Tip } from "@/app/components/ui/tooltip";
 import { useTranslation } from "@/app/i18n";
 import { useAuth } from "@/app/context/AuthContext";
 import { ROLE_SETS } from "@/app/domain/constants";
@@ -52,12 +53,14 @@ export function BranchLabel({ collapsed = false, className }: { collapsed?: bool
 
   if (collapsed) {
     return (
-      <div title={label} className={cn("flex justify-center", picker && SIDEBAR.branchPickerMini, className)}>
-        <span className={SIDEBAR.branchTile} aria-hidden="true">
-          <Store className="size-4.5" />
-        </span>
-        {picker ?? <span className="sr-only">{`${t("shell.branch.label")}: ${label}`}</span>}
-      </div>
+      <Tip side="right" text={label}>
+        <div className={cn("flex justify-center", picker && SIDEBAR.branchPickerMini, className)}>
+          <span className={SIDEBAR.branchTile} aria-hidden="true">
+            <Store className="size-4.5" />
+          </span>
+          {picker ?? <span className="sr-only">{`${t("shell.branch.label")}: ${label}`}</span>}
+        </div>
+      </Tip>
     );
   }
 

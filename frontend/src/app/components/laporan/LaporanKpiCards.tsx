@@ -3,6 +3,7 @@
 import { CircleDollarSign, ReceiptText, Wallet, type LucideIcon } from "lucide-react";
 import { CountUp } from "@/app/components/motion/CountUp";
 import { Card, CardContent } from "@/app/components/ui/card";
+import { Tip } from "@/app/components/ui/tooltip";
 import { cn } from "@/app/lib/utils";
 import { T } from "@/app/lib/typography";
 import type { KpiCard, KpiId, Lang } from "@/app/lib/laporan-view";
@@ -80,25 +81,26 @@ export function LaporanKpiCards({
                 <Icon className="size-4" strokeWidth={1.7} />
               </span>
             </CardContent>
-            <CardContent
-              className={cn(
-                T.numberKpi,
-                // Money is never cut off: a long amount wraps at the space ("Rp" / "146.700"), never "…".
-                "break-words",
-                emptyLine && !main && "text-text-secondary",
-              )}
-              title={card.value === null ? undefined : formatValue(card.id, card.value)}
-            >
-              {card.value === null ? (
-                "—"
-              ) : (
-                <CountUp
-                  value={card.value}
-                  format={(value) => formatValue(card.id, value)}
-                  delay={MOTION_MS.base + (index + 1) * MOTION_MS.stagger}
-                />
-              )}
-            </CardContent>
+            <Tip text={card.value === null ? undefined : formatValue(card.id, card.value)}>
+              <CardContent
+                className={cn(
+                  T.numberKpi,
+                  // Money is never cut off: a long amount wraps at the space ("Rp" / "146.700"), never "…".
+                  "break-words",
+                  emptyLine && !main && "text-text-secondary",
+                )}
+              >
+                {card.value === null ? (
+                  "—"
+                ) : (
+                  <CountUp
+                    value={card.value}
+                    format={(value) => formatValue(card.id, value)}
+                    delay={MOTION_MS.base + (index + 1) * MOTION_MS.stagger}
+                  />
+                )}
+              </CardContent>
+            </Tip>
             <CardContent className={cn(T.small, "flex flex-wrap items-center gap-2", !main && "text-text-secondary")}>
               {emptyLine ? (
                 emptyLine
@@ -106,17 +108,19 @@ export function LaporanKpiCards({
                 staleLine
               ) : (
                 <>
-                  <span title={compareTitle(card)}>
-                    <DeltaChip
-                      delta={card.delta}
-                      lang={lang}
-                      compareLabel={compareLabel}
-                      formatBase={(base) => formatValue(card.id, base)}
-                      srUp={srUp}
-                      srDown={srDown}
-                      variant={main ? "lime" : "card"}
-                    />
-                  </span>
+                  <Tip text={compareTitle(card)}>
+                    <span>
+                      <DeltaChip
+                        delta={card.delta}
+                        lang={lang}
+                        compareLabel={compareLabel}
+                        formatBase={(base) => formatValue(card.id, base)}
+                        srUp={srUp}
+                        srDown={srDown}
+                        variant={main ? "lime" : "card"}
+                      />
+                    </span>
+                  </Tip>
                   {card.delta.kind !== "tiny" && <span>{versusLabel}</span>}
                 </>
               )}

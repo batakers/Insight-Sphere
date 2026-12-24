@@ -72,8 +72,6 @@ export const PENGGUNA = {
   shareActions: "mt-1.5 mb-0.5 flex flex-wrap gap-2 [&>*]:flex-[1_1_auto]",
   actions: "mt-auto flex flex-wrap gap-2 [&>button]:flex-auto",
   actionHelp: "m-0 w-full text-caption leading-snug text-text-secondary",
-  confirm: "flex flex-col gap-3 rounded-2xl bg-danger-bg px-4 py-3 text-body text-text-primary",
-  confirmActions: "flex flex-wrap gap-2 [&>button]:flex-auto",
 
   /* ---------- Edit form ---------- */
   form: "flex flex-col gap-3.5",

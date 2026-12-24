@@ -10,10 +10,10 @@ import { PENGGUNA } from "@/app/lib/pengguna-ui";
 import { classifyUserError, openablePages, type InviteRow, type PenggunaErrorCode } from "@/app/lib/pengguna-view";
 import { formatHistoryTime } from "@/app/lib/profil-view";
 import { routes } from "@/app/routes";
+import { ConfirmDialog } from "../ConfirmDialog";
 import { ErrorNote } from "../Notes";
 import { PanelHead, PanelMeta, type PanelFrame } from "../PanelHead";
 import { Timeline, TimelineStep } from "../Timeline";
-import { ConfirmBox } from "./ConfirmBox";
 import { InfoBox, InfoValue } from "./InfoBox";
 import { ShareLink } from "./ShareLink";
 import { branchLabel, roleLabel, scopeLabel, UserAvatar } from "./UserTable";
@@ -36,8 +36,6 @@ interface InviteDetailProps extends PanelFrame {
  */
 export function InviteDetail({ row, server, justCreated, onClose, onRevoked, inDialog, titleId }: InviteDetailProps) {
   const { t, lang } = useTranslation();
-  const [confirming, setConfirming] = useState(false);
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<PenggunaErrorCode | null>(null);
 
   const firstName = row.hasFullName ? (row.name.split(/\s+/)[0] ?? row.name) : row.name;
@@ -46,10 +44,8 @@ export function InviteDetail({ row, server, justCreated, onClose, onRevoked, inD
   const pages = openablePages(buildNavMenu(routes, row.role), NAV_PROFILE);
 
   const revoke = async () => {
-    setBusy(true);
     setError(null);
     const result = await server.revokeInvite(row.id);
-    setBusy(false);
     if (result.ok) onRevoked(row.name);
     else setError(classifyUserError(result.failure));
   };
@@ -121,30 +117,21 @@ export function InviteDetail({ row, server, justCreated, onClose, onRevoked, inD
         </InfoBox>
       </div>
 
-      {confirming ? (
-        <ConfirmBox
-          question={t("pengguna.invite.cancel_confirm", { name: row.name })}
-          confirmLabel={busy ? t("pengguna.busy") : t("pengguna.invite.cancel_yes")}
+      <div className={PENGGUNA.actions}>
+        <ConfirmDialog
+          title={t("pengguna.invite.cancel_title", { name: row.name })}
+          description={t("pengguna.invite.cancel_confirm")}
+          confirmLabel={t("pengguna.invite.cancel_yes")}
           cancelLabel={t("pengguna.invite.cancel_no")}
-          disabled={busy}
-          onConfirm={() => void revoke()}
-          onCancel={() => setConfirming(false)}
-        />
-      ) : (
-        <div className={PENGGUNA.actions}>
-          <Button
-            variant="outline"
-            size="lg"
-            onClick={() => {
-              setError(null);
-              setConfirming(true);
-            }}
-            className="text-danger-text"
-          >
+          danger
+          onConfirm={revoke}
+          fallbackId={titleId}
+        >
+          <Button variant="outline" size="lg" className="text-danger-text">
             {t("pengguna.invite.cancel")}
           </Button>
-        </div>
-      )}
+        </ConfirmDialog>
+      </div>
     </>
   );
 }

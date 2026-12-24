@@ -6,6 +6,7 @@ import type { LucideIcon } from "lucide-react";
 import { CountUp } from "@/app/components/motion/CountUp";
 import { Badge } from "@/app/components/ui/badge";
 import { Card, CardContent } from "@/app/components/ui/card";
+import { Tip } from "@/app/components/ui/tooltip";
 import { useTranslation } from "@/app/i18n";
 import { BERANDA } from "@/app/lib/beranda-ui";
 import type { BerandaView, KpiDelta, StaleMarks } from "@/app/lib/beranda-view";
@@ -56,9 +57,11 @@ function KpiCard({
           <Icon className="size-3.5 md:size-4" strokeWidth={1.7} />
         </span>
       </CardContent>
-      <CardContent title={valueTitle} className={cn(BERANDA.kpiValue, valueClassName)}>
-        {value}
-      </CardContent>
+      <Tip text={valueTitle}>
+        <CardContent className={cn(BERANDA.kpiValue, valueClassName)}>
+          {value}
+        </CardContent>
+      </Tip>
       {sub ? <CardContent className={BERANDA.kpiSub}>{sub}</CardContent> : null}
     </Card>
   );

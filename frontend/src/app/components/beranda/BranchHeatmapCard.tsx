@@ -3,6 +3,7 @@
 import { RevealRow } from "@/app/components/motion/Reveal";
 import { Card, CardContent, CardTitle } from "@/app/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/app/components/ui/table";
+import { Tip } from "@/app/components/ui/tooltip";
 import { useTranslation } from "@/app/i18n";
 import { BERANDA, HEAT_CHIP, HEAT_DOT, HEAT_TODAY } from "@/app/lib/beranda-ui";
 import { formatDayLabel, type BerandaView, type HeatCell } from "@/app/lib/beranda-view";
@@ -64,10 +65,12 @@ export function BranchHeatmapCard({ heatmap, lang }: BranchHeatmapCardProps) {
   const chip = (cell: HeatCell, extra?: string) => {
     const content = cellContent(cell);
     return (
-      <span title={cellTip(cell)} className={cn(BERANDA.heatChip, HEAT_CHIP[cell.tier], cell.isToday && HEAT_TODAY, extra)}>
-        <span aria-hidden="true">{content.visible}</span>
-        <span className="sr-only">{content.label}</span>
-      </span>
+      <Tip text={cellTip(cell)}>
+        <span className={cn(BERANDA.heatChip, HEAT_CHIP[cell.tier], cell.isToday && HEAT_TODAY, extra)}>
+          <span aria-hidden="true">{content.visible}</span>
+          <span className="sr-only">{content.label}</span>
+        </span>
+      </Tip>
     );
   };
 
