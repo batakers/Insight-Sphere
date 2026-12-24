@@ -54,7 +54,7 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 | Admin | `admin` | Mengelola pengguna, cabang, dan sistem | Semua |
 
 - Kasir dan manajer stok hanya boleh membaca dan mengubah data cabangnya sendiri. Backend yang menegakkan aturan ini, bukan hanya tampilan.
-- Kasir hanya melihat transaksi dan shift miliknya sendiri.
+- Kasir hanya melihat transaksi dan shift miliknya sendiri. Laporan dan unduhannya ditolak untuk kasir.
 - Diskon, refund, dan pembukaan kunci masuk hanya untuk peran yang disebut di bagian 4.
 - **Mode Cermin:** admin bisa melihat aplikasi sebagai peran lain selama maksimal 30 menit. Mode ini hanya baca. Semua percobaan mengubah data ditolak dan dicatat.
 
@@ -130,6 +130,7 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 - Kalau hasil bayar tidak pasti (jaringan putus, server error), bayar berikutnya mengirim `client_txn_id` yang sama, juga setelah halaman dimuat ulang. Id itu dilepas hanya setelah jawaban pasti dari server atau lewat "Mulai transaksi baru".
 - Uang diterima paling banyak total + Rp 1.000.000, supaya barcode yang tidak sengaja di-scan ke kolom uang tidak menghasilkan kembalian yang salah.
 - Uang diterima dan kembalian disimpan untuk penjualan tunai. Kurang dari total berarti kurang bayar; kosong berarti tidak tercatat, dan tidak pernah ditebak.
+- Pesanan yang belum dibayar dan yang ditahan disimpan di perangkat itu, per pengguna dan cabang. Uang diterima dan data pelanggan ikut kosong saat pesanannya dikosongkan atau ditahan.
 - Riwayat transaksi disaring, dihitung, dan dibagi per halaman di server. Admin dan pemilik melihat semua penjualan; yang lain hanya miliknya sendiri. Struk cetak ulang memakai angka yang tersimpan, bukan harga sekarang.
 - Setiap baris penjualan menyimpan harga modal barang saat terjual (T3-07). Nilai kosong berarti harga modalnya belum diisi saat itu.
 
@@ -282,6 +283,7 @@ Pindah ke [`DESIGN.md`](DESIGN.md).
 - Masuk yang berhasil mengosongkan hitungan username itu. Percobaan saat terkunci dicatat tetapi tidak memperpanjang kunci. Admin atau pemilik bisa membuka kunci, dan itu tercatat di audit (`LOGIN_UNLOCK`).
 - Jawaban gagal tidak membocorkan apa pun: isi dan lamanya sama untuk akun yang ada dan tidak ada, dan pesan tidak menyebut faktor mana yang salah.
 - Kasir dan manajer stok wajib punya cabang aktif. Admin dan pemilik tidak terikat cabang. Admin tidak bisa mengubah peran atau menonaktifkan akunnya sendiri.
+- Peran admin hanya diberikan, diubah, dan dicabut oleh admin. Pemilik ditolak saat mengundang admin, mengubah atau menonaktifkan akun admin, dan tidak melihat undangan admin.
 - Undangan berlaku 7 hari dan sekali pakai. Emailnya boleh kosong, dan nama wajib diisi kalau email kosong.
 - Admin dan pemilik bisa membuat tautan atur ulang PIN untuk kasir dan manajer stok aktif yang tidak punya email. Tautan berlaku 1 jam, sekali pakai, menggantikan tautan sebelumnya, dan tercatat di audit (`PIN_RESET_LINK`) tanpa isi tautannya. Akun admin dan pemilik, serta pegawai yang punya email, tetap lewat Lupa PIN.
 - Email disimpan huruf kecil, dan satu email hanya untuk satu akun.
@@ -427,7 +429,7 @@ Daftar tugas ada di [`TASKS.md`](TASKS.md). Satu tahap dikerjakan setelah tahap 
 | 5 | Rapikan repo dan staging | Langkah 1–9 di staging | Berjalan |
 | 6 | Saran restok dan AI | Langkah 10 | Berjalan |
 | 7 | Siap dipakai toko | Diputuskan saat persiapan toko | |
-| 8 | Komponen shadcn/ui dan gerak | Semua layar memakai komponen baru dan sudah dilihat pemilik | Kode selesai, layarnya belum dilihat pemilik |
+| 8 | Komponen shadcn/ui dan gerak | Semua layar memakai komponen baru dan sudah dilihat pemilik | Selesai |
 
 ## 8. Cara membuktikan pekerjaan selesai
 

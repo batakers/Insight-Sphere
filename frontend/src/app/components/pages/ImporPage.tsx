@@ -180,7 +180,7 @@ export function ImporPage() {
         ) : null}
 
         {report && counts && !isSaved ? (
-          <div className={OPNAME.bar}>
+          <div data-sticky-bar className={OPNAME.bar}>
             <p role="status" className={OPNAME.progress}>
               {counts.new === 0 ? t("impor.none_new") : t("impor.ready")}
             </p>

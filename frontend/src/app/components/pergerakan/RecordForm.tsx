@@ -9,6 +9,7 @@ import { Stepper } from "@/app/components/ui/stepper";
 import { ToggleGroup, ToggleGroupItem } from "@/app/components/ui/toggle-group";
 import type { InventarisMatrixState } from "@/app/hooks/useInventarisMatrix";
 import type { RecordMovement, TransferDestinationsState } from "@/app/hooks/usePergerakanData";
+import { useRefusedForm } from "@/app/hooks/useRefusedForm";
 import { useTranslation } from "@/app/i18n";
 import { formatFactsDate } from "@/app/lib/beranda-view";
 import type { StockMovementItem, TransferDestination } from "@/app/lib/inventory-client";
@@ -149,14 +150,15 @@ export function RecordForm({
   // while someone fills the form moves every field under their finger.
   const edit = (patch: Partial<MovementForm>) => setForm((current) => ({ ...current, ...patch }));
 
+  const { formRef, refuse } = useRefusedForm();
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (busy) return;
     const payload = movementPayload(form, clientId);
     setShowErrors(true);
-    if (!payload) return;
-    setBusy(true);
     setMessage(null);
+    if (!payload) return refuse();
+    setBusy(true);
     const result = await record(payload);
     setBusy(false);
     if (!result.ok) {
@@ -224,7 +226,7 @@ export function RecordForm({
           </div>
         )
       ) : (
-        <form noValidate onSubmit={handleSubmit} className={GERAK.form} aria-labelledby={titleId}>
+        <form ref={formRef} noValidate onSubmit={handleSubmit} className={GERAK.form} aria-labelledby={titleId}>
           <div className="min-w-0">
             <span className={GERAK.label}>{t("gerak.form.kind")}</span>
             <ToggleGroup aria-label={t("gerak.form.kind")} value={form.kind} onValueChange={(kind) => edit({ kind })}>

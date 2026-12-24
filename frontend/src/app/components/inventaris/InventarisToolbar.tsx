@@ -24,16 +24,19 @@ interface InventarisToolbarProps {
   onQuery: (query: string) => void;
   onCategory: (category: string | null) => void;
   onSort: (sort: InventarisSort) => void;
+  /** Title of the column the user sorted by; that order wins until another one is chosen here. */
+  sortedColumn: string | null;
 }
 
 const ALL_CATEGORIES = "__all__";
+const COLUMN = "__column__";
 
 /**
  * Tabs with counts, then one filter row: search, Kategori, Urut, and the colour
  * key (SPEC 4.11). Layanan is a link beside the tabs: services have no stock,
  * so they have their own list.
  */
-export function InventarisToolbar({ filter, counts, categories, onQuery, onCategory, onSort }: InventarisToolbarProps) {
+export function InventarisToolbar({ filter, counts, categories, onQuery, onCategory, onSort, sortedColumn }: InventarisToolbarProps) {
   const { t } = useTranslation();
   const tabs: { id: InventarisTab; label: string; count: number }[] = [
     { id: "all", label: t("inventaris.tab.all"), count: counts.products },
@@ -80,9 +83,14 @@ export function InventarisToolbar({ filter, counts, categories, onQuery, onCateg
         </NativeSelect>
         <NativeSelect
           label={t("inventaris.filter.sort")}
-          value={filter.sort}
+          value={sortedColumn === null ? filter.sort : COLUMN}
           onChange={(event) => onSort(event.target.value === "name" ? "name" : "critical")}
         >
+          {sortedColumn === null ? null : (
+            <option value={COLUMN} hidden>
+              {t("inventaris.sort.column", { column: sortedColumn })}
+            </option>
+          )}
           <option value="critical">{t("inventaris.sort.critical")}</option>
           <option value="name">{t("inventaris.sort.name")}</option>
         </NativeSelect>

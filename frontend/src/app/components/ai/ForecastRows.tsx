@@ -45,21 +45,23 @@ export function ChangeTag({ item }: { item: Forecast }) {
 
 const amountBefore = (item: Forecast) => (item.previous === null ? "—" : formatAmount(item.previous));
 
-/** The columns from 768 px; without a click the largest change comes first, in the order of the server. */
-export function useForecastColumns(horizon: number, showBranch: boolean): DataColumn<Forecast>[] {
+/**
+ * The columns from 768 px; without a click the largest change comes first, in the order of the server.
+ * `compact`: the detail panel is open beside the table and shows the period before.
+ */
+export function useForecastColumns(horizon: number, showBranch: boolean, compact: boolean): DataColumn<Forecast>[] {
   const { t } = useTranslation();
   const reason = useDriverText(horizon);
   const family = (item: Forecast) => t(familyKey(item.family));
   return [
     { id: "family", title: t("ai.col.family"), sortBy: family, cell: family },
-    ...(showBranch
-      ? [{ id: "branch", title: t("ai.col.branch"), sortBy: (item: Forecast) => item.branch_name, cell: (item: Forecast) => item.branch_name }]
-      : []),
+    { id: "branch", title: t("ai.col.branch"), sortBy: (item) => item.branch_name, cell: (item) => item.branch_name, hidden: !showBranch },
     {
       id: "previous",
       title: t("ai.col.previous", { count: horizon }),
       numeric: true,
       sortBy: (item) => item.previous ?? undefined,
+      hidden: compact,
       cell: amountBefore,
     },
     {
@@ -92,10 +94,11 @@ interface ForecastRowsProps {
   onSort: () => void;
   /** False while the page shows one branch. */
   showBranch: boolean;
+  compact: boolean;
 }
 
 /** Table from 768 px, one list row per group on phones. */
-export function ForecastRows({ headers, items, selectedKey, onSelect, onSort, showBranch }: ForecastRowsProps) {
+export function ForecastRows({ headers, items, selectedKey, onSelect, onSort, showBranch, compact }: ForecastRowsProps) {
   const { t } = useTranslation();
 
   return (
@@ -109,7 +112,7 @@ export function ForecastRows({ headers, items, selectedKey, onSelect, onSort, sh
           selectedKey={selectedKey}
           onSelect={onSelect}
           onSort={onSort}
-          className="min-w-150"
+          className={compact ? undefined : "min-w-150"}
         />
       </RevealItem>
 

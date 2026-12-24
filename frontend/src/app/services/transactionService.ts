@@ -57,7 +57,7 @@ export const transactionService = {
    *   utuh supaya `resolveCheckoutError` bisa membaca detail-nya.
    */
   async createTransaction(payload: TransactionCreate | StoreTransactionCreate): Promise<TransactionResponse> {
-    return await api<TransactionResponse>("/transactions/", {
+    return await api<TransactionResponse>("/transactions", {
       method: "POST",
       body: payload,
     });

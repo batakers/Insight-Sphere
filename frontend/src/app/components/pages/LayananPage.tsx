@@ -26,6 +26,7 @@ import { cn } from "@/app/lib/utils";
 import { DockedPanel } from "../DockedPanel";
 import { ListCard } from "../ListCard";
 import { ErrorNote } from "../Notes";
+import { PageFacts } from "../PageFacts";
 import { LayananDetail } from "../layanan/LayananDetail";
 import { LayananForm } from "../layanan/LayananForm";
 import { LayananRows } from "../layanan/LayananRows";
@@ -44,6 +45,7 @@ export function LayananPage() {
   const [filter, setFilter] = useState<LayananFilter>({ query: "", category: null });
   const [page, setPage] = useState(1);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [savedId, setSavedId] = useState<string | null>(null);
   /** "new", the service that is being changed, or closed. The number starts every opening with a fresh form. */
   const [editor, setEditor] = useState<{ id: string | "new"; number: number } | null>(null);
 
@@ -59,16 +61,19 @@ export function LayananPage() {
     setPage(1);
   };
   const openForm = (id: string | "new") => {
+    setSavedId(null);
     if (id === "new") setSelectedId(null);
     setEditor((current) => ({ id, number: (current?.number ?? 0) + 1 }));
   };
   const close = () => {
+    setSavedId(null);
     if (editor) setEditor(null);
     else setSelectedId(null);
   };
   const branchName = (storeNbr: number) =>
     branches?.find((branch) => branch.store_nbr === storeNbr)?.name ?? t("shell.branch.own", { nbr: storeNbr });
   const open = formOpen || selected != null;
+  const loading = !services && !isError;
 
   return (
     <div className={LAYANAN.page}>
@@ -77,14 +82,14 @@ export function LayananPage() {
           <div className={LAYANAN.header}>
             <div className="min-w-0">
               <RevealTitle text={t("layanan.title")} className={LAYANAN.title} />
-              {services && services.length > 0 ? (
-                <p className={LAYANAN.facts}>
-                  {t("layanan.facts", {
-                    services: formatNumber(services.length),
-                    categories: formatNumber(categories.length),
-                  })}
-                </p>
-              ) : null}
+              <PageFacts sample={loading ? t("layanan.facts", { services: 20, categories: 5 }) : null}>
+                {services?.length
+                  ? t("layanan.facts", {
+                      services: formatNumber(services.length),
+                      categories: formatNumber(categories.length),
+                    })
+                  : null}
+              </PageFacts>
             </div>
             <div className={LAYANAN.headerTools}>
               <Button asChild variant="outline">
@@ -108,7 +113,8 @@ export function LayananPage() {
             </ErrorNote>
           ) : null}
 
-          {services && services.length > 0 ? (
+          {/* There from the start, so the list does not jump down when it arrives. */}
+          {loading || services?.length ? (
             <div className={LAYANAN.filters}>
               <SearchInput
                 label={t("layanan.search")}
@@ -163,6 +169,7 @@ export function LayananPage() {
                 onSaved={(service) => {
                   setEditor(null);
                   setSelectedId(service.id);
+                  setSavedId(service.id);
                 }}
                 onClose={close}
                 {...frame}
@@ -171,6 +178,7 @@ export function LayananPage() {
               <LayananDetail
                 key={selected.id}
                 service={selected}
+                justSaved={selected.id === savedId}
                 branches={branches}
                 setEnabled={setEnabled}
                 onEdit={canEdit ? () => openForm(selected.id) : undefined}

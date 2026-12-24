@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 
@@ -10,6 +10,7 @@ const root = fileURLToPath(new URL("../..", import.meta.url));
 const read = (path) => readFileSync(join(root, path), "utf8");
 const ui = (name) => read(`src/app/components/ui/${name}.tsx`);
 const { blobFrames } = await import("../../src/app/lib/theme-blob.ts");
+const { staggerMs } = await import("../../src/app/lib/motion.ts");
 
 const points = (frame) =>
   frame
@@ -50,6 +51,8 @@ test("kontrol dasar setinggi 44 px atau lebih, dan semuanya punya cincin fokus",
   for (const name of ["button", "input", "checkbox", "radio-group", "toggle-group", "tabs", "table"]) {
     assert.match(ui(name), /focus-visible:outline-2/, name);
   }
+  // Tailwind: `outline-none` empties the variable that `outline-2` reads, so the ring needs this rule outside the layers.
+  assert.match(read("app/globals.css"), /\n:focus-visible \{\s*--tw-outline-style: solid;\s*\}/);
 });
 
 test("komponen dasar memakai token Ritma, bukan warna bawaan shadcn/ui", () => {
@@ -71,6 +74,56 @@ test("semua gerak mati kalau pengguna memilih kurangi gerak", () => {
   }
   assert.match(read("src/app/components/ui/chart-bar.tsx"), /useMotionValue\(calm \? GROW_MS : 0\)/);
   assert.match(read("src/app/hooks/useThemeSwitch.ts"), /prefers-reduced-motion: reduce/);
+});
+
+test("baris terakhir daftar panjang tidak menunggu lebih dari 700 ms", () => {
+  assert.equal(staggerMs(3, 4), 210);
+  for (const count of [10, 40, 300]) assert.ok(staggerMs(count - 1, count) < 700, `${count} baris`);
+  const source = read("src/app/components/motion/Reveal.tsx");
+  assert.equal(source.match(/staggerMs\(index, count\)/g)?.length, 2);
+});
+
+test("tabel tetap urut saat kolomnya disembunyikan atau bahasanya berganti", () => {
+  const table = ui("data-table");
+  // Every column goes to the table; only the titles and cells of a hidden one are left out.
+  assert.match(table, /headers: columns\.filter\(\(column\) => !column\.hidden\)/);
+  assert.match(table, /useMemo\(\(\) => \(\{ lang, rows: \[\.\.\.rows\] \}\), \[lang, rows\]\)/);
+  const shifts = read("src/app/components/shift-kas/ShiftTable.tsx");
+  assert.equal(shifts.match(/hidden: compact/g)?.length, 2);
+});
+
+test("formulir yang ditolak memindahkan fokus ke isian pertama yang salah", () => {
+  for (const file of ["promo/PromoForm", "layanan/LayananForm", "cabang/CabangDetail", "pergerakan/RecordForm", "shift-kas/PettyForm", "pengguna/InviteForm", "inventaris/BarangForm"]) {
+    const source = read(`src/app/components/${file}.tsx`);
+    assert.match(source, /<form ref=\{formRef\}/, file);
+    assert.match(source, /refuse\(\);/, file);
+  }
+});
+
+test("panel yang ditutup mengembalikan fokus ke tombol yang membukanya", () => {
+  const panel = read("src/app/components/DockedPanel.tsx");
+  assert.match(panel, /onCloseAutoFocus/);
+  assert.match(panel, /document\.activeElement === document\.body\) opener\.current\?\.focus\(\)/);
+});
+
+test("setiap halaman punya judul tab sendiri", () => {
+  const title = (path) => (existsSync(join(root, path)) ? read(path).match(/title: "([^"]+)"/)?.[1] : undefined);
+  const titles = readdirSync(join(root, "app"), { recursive: true })
+    .map((path) => path.replaceAll("\\", "/"))
+    .filter((path) => path.endsWith("page.tsx") && !read(`app/${path}`).includes("redirect("))
+    .map((path) => {
+      let found = title(`app/${path}`);
+      for (let folder = dirname(path); !found && folder !== "."; folder = dirname(folder)) found = title(`app/${folder}/layout.tsx`);
+      assert.ok(found, path);
+      return found;
+    });
+  assert.equal(new Set(titles).size, titles.length);
+});
+
+test("grafik yang gagal dimuat tidak mengganti seluruh halaman", () => {
+  for (const file of ["beranda/HourlyRevenueCard", "laporan/OmzetBarChart", "ui/window-bars"]) {
+    assert.match(read(`src/app/components/${file}.tsx`), /\(\) => ChartMissing\)/, file);
+  }
 });
 
 test("pembaca layar mendapat angka yang benar, bukan angka yang sedang menghitung", () => {

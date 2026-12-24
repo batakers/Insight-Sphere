@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { Button } from "@/app/components/ui/button";
 import { TextField } from "@/app/components/ui/field";
 import type { PenggunaActions, PenggunaBranch } from "@/app/hooks/usePenggunaData";
+import { useRefusedForm } from "@/app/hooks/useRefusedForm";
 import { useTranslation } from "@/app/i18n";
 import { PENGGUNA } from "@/app/lib/pengguna-ui";
 import {
@@ -48,11 +49,12 @@ export function InviteForm({ branches, server, onClose, onInvited, inDialog, tit
     setError(null);
   };
 
+  const { formRef, refuse } = useRefusedForm();
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (busy) return;
     setShowErrors(true);
-    if (Object.keys(inviteFormErrors(form)).length > 0) return;
+    if (Object.keys(inviteFormErrors(form)).length > 0) return refuse();
     setBusy(true);
     setError(null);
     const result = await server.invite(inviteRequest(form));
@@ -63,13 +65,13 @@ export function InviteForm({ branches, server, onClose, onInvited, inDialog, tit
 
   return (
     <>
-      <PanelHead title={t("pengguna.invite.title")} onClose={onClose} inDialog={inDialog} titleId={titleId}>
+      <PanelHead title={t("pengguna.invite.title")} onClose={onClose} takesFocus inDialog={inDialog} titleId={titleId}>
         <PanelMeta>{t("pengguna.invite.intro")}</PanelMeta>
       </PanelHead>
 
       {error ? <ErrorNote>{t(`pengguna.error.${error}`)}</ErrorNote> : null}
 
-      <form noValidate onSubmit={handleSubmit} className={PENGGUNA.form} aria-label={t("pengguna.invite.title")}>
+      <form ref={formRef} noValidate onSubmit={handleSubmit} className={PENGGUNA.form} aria-label={t("pengguna.invite.title")}>
         <TextField
           id={fieldId("name")}
           label={t("pengguna.edit.name")}

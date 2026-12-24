@@ -32,7 +32,10 @@ function isTypingTarget(target: EventTarget | null) {
     target.isContentEditable ||
     target.tagName === "INPUT" ||
     target.tagName === "TEXTAREA" ||
-    target.tagName === "SELECT"
+    target.tagName === "SELECT" ||
+    // Radio buttons and check boxes: at the till a scanner may type here.
+    target.role === "radio" ||
+    target.role === "checkbox"
   )
 }
 

@@ -10,12 +10,15 @@ import { formatNumber, formatRupiah, formatRupiahJuta } from "@/app/lib/format";
 import { RIWAYAT } from "@/app/lib/riwayat-ui";
 import type { RiwayatSummary } from "@/app/lib/riwayat-view";
 import { RefreshingBadge } from "../Notes";
+import { PageFacts } from "../PageFacts";
 
 interface RiwayatHeaderProps {
   /** The WIB day on screen (YYYY-MM-DD). */
   day: string;
   /** null while loading or without data: never zeros. */
   summary: RiwayatSummary | null;
+  /** The numbers of the day are on their way. */
+  pending: boolean;
   /** Only the signed-in cashier's own sales. */
   mine: boolean;
   /** "Shift Ayu · 22 Des" while the page shows one shift; null for a day. */
@@ -27,7 +30,7 @@ interface RiwayatHeaderProps {
 }
 
 /** Title and one facts line: "Jumat, 18 Des · 1.284 transaksi di 10 cabang · omzet Rp 18,42 jt" (board). */
-export function RiwayatHeader({ day, summary, mine, shift, showDemoChip, refreshing, onRefund }: RiwayatHeaderProps) {
+export function RiwayatHeader({ day, summary, pending, mine, shift, showDemoChip, refreshing, onRefund }: RiwayatHeaderProps) {
   const { t, lang } = useTranslation();
 
   const facts = [shift ?? formatFactsDate(`${day}T12:00:00+07:00`, lang)];
@@ -52,11 +55,17 @@ export function RiwayatHeader({ day, summary, mine, shift, showDemoChip, refresh
     facts.push(t("riwayat.facts.refund", { amount: formatRupiah(summary.refund) }));
   }
 
+  const count = { count: 24 };
+  const sample = [
+    mine ? t("riwayat.facts.mine", count) : `${t("riwayat.facts.count", count)} ${t("riwayat.facts.branches", { count: 3 })}`,
+    t("riwayat.facts.revenue", { amount: formatRupiahJuta(1_240_000) }),
+  ].join(" · ");
+
   return (
     <div className={RIWAYAT.header}>
       <div className="min-w-0">
         <RevealTitle text={t("riwayat.title")} className={RIWAYAT.title} />
-        <p className={RIWAYAT.facts}>{facts.join(" · ")}</p>
+        <PageFacts sample={pending ? sample : null}>{facts.join(" · ")}</PageFacts>
       </div>
       <div className={RIWAYAT.headerTools}>
         {refreshing ? <RefreshingBadge /> : null}

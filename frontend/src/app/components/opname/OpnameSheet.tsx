@@ -133,7 +133,7 @@ export function OpnameSheet({ lines, onCount, onReview, onDiscard }: OpnameSheet
         </Card>
       </RevealGroup>
 
-      <div className={OPNAME.bar}>
+      <div data-sticky-bar className={OPNAME.bar}>
         {closing ? (
           <>
             <p role="alert" className={OPNAME.progress}>

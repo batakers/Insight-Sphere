@@ -40,7 +40,10 @@ export const BERANDA = {
   legendItem: "flex items-center gap-1.5",
 
   /* ---------- KPI ---------- */
-  kpiGrid: "grid grid-cols-2 gap-2.5 md:grid-cols-[repeat(auto-fit,minmax(176px,1fr))] md:gap-3.5",
+  kpiGrid:
+    "grid grid-cols-2 gap-2.5 md:grid-cols-[repeat(auto-fit,minmax(176px,1fr))] md:gap-3.5 " +
+    // Four cards: two by two, or all in one row. Never three and one alone.
+    "md:has-[>:nth-child(4)]:grid-cols-2 xl:has-[>:nth-child(4)]:grid-cols-4",
   kpi: "flex flex-col gap-2 p-3.5 sm:p-3.5 md:gap-2.5 md:p-4.5",
   kpiHead: "flex items-center justify-between gap-2",
   kpiTitle: "m-0 text-small font-medium text-text-strong",

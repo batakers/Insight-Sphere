@@ -103,7 +103,7 @@ class QueueBoardResponse(BaseModel):
     items: list[QueueOrderResponse] = Field(
         description="Yang masih terbuka dari hari apa pun, dan yang diambil hari ini."
     )
-    today_count: int = Field(description="Nomor yang keluar hari ini.")
+    today_count: int = Field(description="Nomor yang keluar hari ini, tanpa yang batal.")
     average_minutes: Optional[int] = Field(description="Rata-rata dari masuk sampai selesai, untuk antrian hari ini.")
 
 

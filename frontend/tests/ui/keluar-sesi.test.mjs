@@ -57,8 +57,11 @@ test("keluar dan sesi habis memakai cara yang sama, tanpa clear()", () => {
   assert.doesNotMatch(context, /queryClient\.clear\(\)/);
 });
 
-test("halaman berdata tidak digambar kalau tidak ada yang masuk", () => {
+test("halaman berdata tidak digambar kalau tidak ada yang masuk, atau di luar akses perannya", () => {
   const guard = read("src/app/components/RouteGuard.tsx");
+  assert.match(guard, /const refused = Boolean\(user\) && !mayOpen\(pathname, role\);/);
+  // Dengan push(), tombol Kembali selalu pulang ke halaman yang ditolak lagi.
+  assert.match(guard, /if \(refused\) \{[\s\S]*?router\.replace\("\/"\);/);
   assert.match(guard, /const signedOut = !user && !isPublicPath\(pathname\);/);
-  assert.match(guard, /if \(isLoading \|\| signedOut\) \{/);
+  assert.match(guard, /if \(isLoading \|\| signedOut \|\| refused\) \{/);
 });

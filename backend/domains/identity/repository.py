@@ -9,6 +9,7 @@ from uuid import UUID
 from sqlalchemy import func, or_, text
 from sqlalchemy.orm import Session, joinedload
 
+from domains.identity.constants import ROLE_ADMIN
 from domains.identity.models import LoginActivity, LoginStatus, User, UserInvite
 
 # Sama dengan panjang kolom `login_activities.username_attempted`; service
@@ -146,13 +147,13 @@ def last_login_times(db: Session, user_ids: Iterable[UUID]) -> dict[UUID, dateti
     return {user_id: at for user_id, at in rows}
 
 
-def list_pending_invites(db: Session, now: datetime, limit: int) -> list[UserInvite]:
+def list_pending_invites(db: Session, now: datetime, limit: int, *, with_admin: bool) -> list[UserInvite]:
     """Undangan yang belum diterima dan belum kedaluwarsa, terbaru dulu, dengan pengundangnya."""
-    return (
+    query = (
         db.query(UserInvite)
         .options(joinedload(UserInvite.inviter))
         .filter(UserInvite.accepted.is_(False), UserInvite.expires_at > now)
-        .order_by(UserInvite.created_at.desc())
-        .limit(limit)
-        .all()
     )
+    if not with_admin:
+        query = query.filter(UserInvite.role != ROLE_ADMIN)
+    return query.order_by(UserInvite.created_at.desc()).limit(limit).all()

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import { Card, CardContent, CardTitle } from "@/app/components/ui/card";
+import { ChartMissing } from "@/app/components/ui/chart-missing";
 import { cn } from "@/app/lib/utils";
 import { T } from "@/app/lib/typography";
 import { CHART_AXIS_PX, CHART_HEIGHT } from "@/app/lib/charts";
@@ -14,7 +15,10 @@ import {
 } from "@/app/lib/laporan-view";
 
 /** Recharts comes after the page: the cards and their numbers do not wait for it. Its space is reserved below. */
-const OmzetBars = dynamic(() => import("./OmzetBars").then((module) => module.OmzetBars), { ssr: false });
+const OmzetBars = dynamic(
+  () => import("./OmzetBars").then((module) => module.OmzetBars, () => ChartMissing),
+  { ssr: false },
+);
 
 /** Room for the chip above the tallest bar. */
 const TOP_ROOM_PX = 28;
@@ -66,8 +70,11 @@ export function OmzetBarChart({
 }: OmzetBarChartProps) {
   const count = chart.buckets.length;
 
-  const [selected, setSelected] = useState<number | null>(null);
-  const active = selected !== null && selected < count ? selected : null;
+  // By its day or month, not by its place: another period has another day in that place.
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const place = chart.buckets.findIndex((bucket) => bucket.key === selectedKey);
+  const active = place === -1 ? null : place;
+  const select = (index: number | null) => setSelectedKey(index === null ? null : chart.buckets[index].key);
 
   const plotRef = useRef<HTMLDivElement>(null);
   const chipRef = useRef<HTMLSpanElement>(null);
@@ -109,7 +116,7 @@ export function OmzetBarChart({
     const next = stepSelection(active, event.key, count);
     if (next === undefined) return;
     event.preventDefault();
-    setSelected(next);
+    select(next);
   };
 
   return (
@@ -164,7 +171,7 @@ export function OmzetBarChart({
                 labels={labels}
                 topPx={TOP_ROOM_PX}
                 active={active}
-                onSelect={setSelected}
+                onSelect={select}
                 barText={barText}
               />
             </div>

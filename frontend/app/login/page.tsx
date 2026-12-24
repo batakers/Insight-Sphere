@@ -80,8 +80,10 @@ export default function LoginPage() {
 
   const errorText = localError
     ? t(`auth.signin.error.${localError}`)
-    : serverError
-      ? t(`auth.signin.error.${serverError}`)
+    : serverError === "wrong_code" && state.step === "code" && state.mode === "backup"
+      ? t("auth.signin.error.wrong_backup")
+      : serverError
+        ? t(`auth.signin.error.${serverError}`)
       : null;
 
   if (state.step === "code") {

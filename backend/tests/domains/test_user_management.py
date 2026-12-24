@@ -298,3 +298,95 @@ def test_reset_link_for_unknown_user_is_404(admin_client):
     response = admin_client.post("/auth/users/00000000-0000-0000-0000-000000000001/reset-pin-link")
 
     assert response.status_code == 404
+
+
+# ---- Peran admin hanya diurus admin (SPEC 4.12) ----
+
+
+def _invites(db):
+    db.expire_all()
+    return db.query(UserInvite).all()
+
+
+def test_an_owner_cannot_invite_an_admin(login_as, db_session, outbox):
+    response = login_as("owner").post(
+        "/auth/invite-user", json={"role": "admin", "full_name": "Raka", "email": "raka@example.com"}
+    )
+
+    assert response.status_code == 403, response.text
+    assert response.json()["detail"]["code"] == "ADMIN_ONLY"
+    assert _invites(db_session) == []
+    assert outbox == []
+
+
+def test_an_admin_can_invite_an_admin(login_as):
+    response = login_as("admin").post("/auth/invite-user", json={"role": "admin", "full_name": "Raka"})
+
+    assert response.status_code == 201, response.text
+
+
+def test_an_owner_can_still_invite_and_change_staff(login_as, db_session):
+    add_branch(db_session, 1)
+    target = _make_user(db_session, "sari")
+    owner = login_as("owner")
+
+    invited = owner.post("/auth/invite-user", json={"role": "cashier", "store_nbr": 1, "full_name": "Dewi"})
+    changed = owner.patch(f"/auth/users/{target.id}", json={"role": "inventory_manager", "store_nbr": 1})
+
+    assert invited.status_code == 201, invited.text
+    assert changed.status_code == 200, changed.text
+    assert changed.json()["role"] == "inventory_manager"
+
+
+def test_an_owner_cannot_promote_someone_to_admin(login_as, db_session):
+    target = _make_user(db_session, "sari")
+
+    response = login_as("owner").patch(f"/auth/users/{target.id}", json={"role": "admin"})
+
+    assert response.status_code == 403, response.text
+    db_session.refresh(target)
+    assert target.role == "cashier"
+
+
+@pytest.mark.parametrize(
+    "change",
+    [{"email": "pemilik@example.com"}, {"role": "cashier", "store_nbr": 1}, {"is_active": False}, {"full_name": "X"}],
+    ids=["email", "role", "is_active", "full_name"],
+)
+def test_an_owner_cannot_change_an_admin_account(login_as, db_session, change):
+    """Email yang diganti cukup untuk mengambil alih akunnya lewat "Lupa PIN"."""
+    add_branch(db_session, 1)
+    target = _make_user(db_session, "bos", role=RoleEnum.ADMIN, email="bos@example.com")
+
+    response = login_as("owner").patch(f"/auth/users/{target.id}", json=change)
+
+    assert response.status_code == 403, response.text
+    db_session.refresh(target)
+    assert (target.email, target.role, target.is_active, target.full_name) == (
+        "bos@example.com", "admin", True, "Bos",
+    )
+
+
+def test_an_owner_cannot_deactivate_an_admin(login_as, db_session):
+    target = _make_user(db_session, "bos", role=RoleEnum.ADMIN)
+
+    response = login_as("owner").delete(f"/auth/users/{target.id}")
+
+    assert response.status_code == 403, response.text
+    db_session.refresh(target)
+    assert target.is_active is True
+
+
+def test_an_owner_does_not_see_or_revoke_admin_invites(login_as, db_session):
+    """Tautan undangan admin yang belum dipakai sama dengan peran admin itu sendiri."""
+    admin = login_as("admin")
+    for role, name in (("admin", "Raka"), ("owner", "Dewi")):
+        assert admin.post("/auth/invite-user", json={"role": role, "full_name": name}).status_code == 201
+    assert {row["role"] for row in admin.get("/auth/invitations").json()} == {"admin", "owner"}
+    admin_invite = db_session.query(UserInvite).filter_by(role="admin").one()
+
+    owner = login_as("owner")
+
+    assert [row["role"] for row in owner.get("/auth/invitations").json()] == ["owner"]
+    assert owner.delete(f"/auth/invitations/{admin_invite.id}").status_code == 403
+    assert len(_invites(db_session)) == 2

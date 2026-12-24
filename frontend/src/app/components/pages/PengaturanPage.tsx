@@ -82,13 +82,20 @@ export function PengaturanPage() {
       <RevealGroup>
         <Card>
           <CardContent>
-            <TabsContent value={activeTab}>
-              {activeTab === "store" && <TokoStrukPanel />}
-              {activeTab === "whatsapp" && <WhatsappPanel />}
-              {activeTab === "profile" && <ProfileSettingsPanel />}
-              {activeTab === "security" && <SecuritySettingsPanel />}
-              {activeTab === "logout" && <LogoutSettingsPanel onBack={handleGoBack} onLogout={logout} />}
-            </TabsContent>
+            {canEditStore ? (
+              // Stays on the page, so what was typed is still there after a look at another tab.
+              <TabsContent value="store" forceMount className="data-[state=inactive]:hidden">
+                <TokoStrukPanel />
+              </TabsContent>
+            ) : null}
+            {activeTab === "store" ? null : (
+              <TabsContent value={activeTab}>
+                {activeTab === "whatsapp" && <WhatsappPanel />}
+                {activeTab === "profile" && <ProfileSettingsPanel />}
+                {activeTab === "security" && <SecuritySettingsPanel />}
+                {activeTab === "logout" && <LogoutSettingsPanel onBack={handleGoBack} onLogout={logout} />}
+              </TabsContent>
+            )}
           </CardContent>
         </Card>
       </RevealGroup>

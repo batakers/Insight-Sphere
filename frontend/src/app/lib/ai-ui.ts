@@ -9,6 +9,8 @@ import { RESTOK } from "./restok-ui";
 export const AI = {
   ...RESTOK,
   about: "m-0 rounded-2xl border border-border-panel px-4 py-3 text-body leading-normal text-text-secondary",
+  /* Holds the place of the accuracy sentence while it loads. */
+  aboutPending: "appear-late rounded-xl bg-bg-muted box-decoration-clone text-transparent select-none",
   aboutLink: "text-text-primary underline underline-offset-3",
   headEnd: "flex flex-wrap items-center gap-2",
   chips: "mt-1.5 mb-0 flex flex-wrap items-center gap-1.5",

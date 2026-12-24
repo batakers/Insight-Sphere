@@ -51,7 +51,7 @@ export function PanelHead({
   const heading = (
     <h2
       ref={headingRef}
-      tabIndex={takesFocus ? -1 : undefined}
+      tabIndex={-1}
       {...(inDialog ? {} : { id: titleId })}
       className={cn("m-0 text-title font-medium break-words outline-none", titleClassName)}
     >

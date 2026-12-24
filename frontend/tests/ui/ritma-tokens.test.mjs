@@ -166,7 +166,7 @@ test("R1 cn() keeps Ritma font-size tokens next to Ritma text colors", () => {
 
 test("R1 the radius scale and the motion times follow the board", () => {
   assert.match(read("src/styles/theme.css"), /--radius-4xl:\s*1\.75rem;/);
-  assert.deepEqual(MOTION_MS, { base: 200, pillFront: 360, pillBack: 550, stagger: 70, reveal: 560, count: 950, theme: 1000 });
+  assert.deepEqual(MOTION_MS, { base: 200, pillFront: 360, pillBack: 550, stagger: 70, sweep: 700, reveal: 560, count: 950, theme: 1000 });
 });
 
 /* WCAG 2.x relative luminance and contrast ratio. */

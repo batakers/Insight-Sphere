@@ -169,8 +169,11 @@ Diambil kalau halamannya sedang dikerjakan.
 - [ ] **K-11** Kasir yang belum membuka shift langsung diarahkan ke Buka shift setelah masuk (usulan).
 - [ ] **K-12** Laporan punya data contoh di mode demo.
 - [ ] **K-14** Cabang yang shift kasnya masih buka tidak bisa dinonaktifkan.
-- [ ] **K-15** Sidebar kasir dan manajer stok menampilkan nama cabang, bukan "Cabang 1".
+- [x] **K-15** Sidebar kasir dan manajer stok menampilkan nama cabang, bukan "Cabang 1".
 - [ ] **K-16** Dua pesan galat backend masih memakai "Anda" (`finance/service.py`, `sales/service.py`).
+- [ ] **K-17** Username tidak membedakan huruf besar dan kecil, dan tidak boleh berisi spasi. Menunggu keputusan pemilik.
+- [ ] **K-18** Barang baru bertanya dulu sebelum isiannya dibuang karena baris lain ditekan, seperti Opname.
+- [ ] **K-19** Judul tab browser ikut bahasa Inggris. Sekarang selalu bahasa Indonesia.
 
 ## Selesai
 

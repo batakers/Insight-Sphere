@@ -312,6 +312,7 @@ export function InventarisPage() {
                 categories={view.categories}
                 onQuery={(query) => updateFilter({ query })}
                 onCategory={(category) => updateFilter({ category })}
+                sortedColumn={sorted.headers.find((header) => header.sorted)?.column.title ?? null}
                 onSort={(sort) => {
                   // The order of this list wins from the order of a column.
                   sorted.reset();

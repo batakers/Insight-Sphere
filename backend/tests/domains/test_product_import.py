@@ -7,6 +7,7 @@ import io
 
 import pytest
 from openpyxl import Workbook, load_workbook
+from sqlalchemy.orm.attributes import flag_modified
 
 from domains.inventory import product_import
 from domains.inventory.models import Inventory, Product, StockMovement
@@ -140,6 +141,20 @@ def test_failed_rows_are_kept_and_can_be_downloaded(login_as, db_session, shop):
     assert sheet["F2"].data_type == "s", "isi pengguna tidak boleh menjadi rumus"
     # Berkas itu bisa diunggah lagi apa adanya; kolom Masalah tidak dianggap salah ketik.
     assert _send(client, download.content).json()["unknown_columns"] == []
+
+
+def test_failed_rows_keep_the_column_order_of_the_template(login_as, db_session, shop):
+    client = login_as("owner")
+    job_id = _send(client, _file(_row("RUSAK", Kategori=None)), save=True).json()["job_id"]
+    # JSONB di PostgreSQL tidak menyimpan urutan kunci.
+    letter = db_session.query(DeadLetterQueue).one()
+    letter.raw_data = {**letter.raw_data, "cells": dict(reversed(letter.raw_data["cells"].items()))}
+    flag_modified(letter, "raw_data")  # isinya sama, hanya urutannya
+    db_session.commit()
+
+    sheet = load_workbook(io.BytesIO(client.get(f"{URL}/{job_id}/failed").content)).active
+
+    assert [cell.value for cell in sheet[1]] == [*HEADERS, "Masalah"]
 
 
 def test_sending_the_same_file_twice_adds_nothing_new(login_as, db_session, shop):

@@ -25,7 +25,8 @@ export function Pager({ label, slice: { from, to, total, page, pageCount }, onPa
   const { t } = useTranslation();
   return (
     <nav aria-label={label} className="mt-2.5 flex flex-wrap items-center justify-between gap-3 px-1">
-      <span className="text-small text-text-secondary tabular-nums">
+      {/* A filter that leaves fewer rows, or another page, is heard too. */}
+      <span role="status" className="text-small text-text-secondary tabular-nums">
         {t("common.page.range", { from: formatNumber(from), to: formatNumber(to), total: formatNumber(total) })}
       </span>
       {pageCount > 1 ? (

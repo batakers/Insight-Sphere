@@ -10,11 +10,13 @@ import { formatNumber, formatRupiah } from "@/app/lib/format";
 import { LAYANAN } from "@/app/lib/layanan-ui";
 import type { LayananFailure } from "@/app/lib/layanan-view";
 import type { ServiceItem } from "@/app/lib/services-client";
-import { ErrorNote } from "../Notes";
+import { ErrorNote, SavedNote } from "../Notes";
 import { PanelHead, PanelMeta, type PanelFrame } from "../PanelHead";
 
 export interface LayananDetailProps extends PanelFrame {
   service: ServiceItem;
+  /** Just saved with the form that was here. */
+  justSaved: boolean;
   /** Branches this account may switch; null while loading. */
   branches: { store_nbr: number; name: string }[] | null;
   setEnabled: (id: string, storeNbr: number, enabled: boolean) => Promise<LayananResult>;
@@ -26,6 +28,7 @@ export interface LayananDetailProps extends PanelFrame {
 /** Prices, the default for the queue, and where the service is sold now. */
 export function LayananDetail({
   service,
+  justSaved,
   branches,
   setEnabled,
   onEdit,
@@ -67,6 +70,7 @@ export function LayananDetail({
           <span className="font-mono">{service.sku}</span> · {service.category}
         </PanelMeta>
       </PanelHead>
+      {justSaved ? <SavedNote>{t("layanan.saved")}</SavedNote> : null}
 
       <dl className="m-0 flex flex-col">
         {prices.map((row) => (

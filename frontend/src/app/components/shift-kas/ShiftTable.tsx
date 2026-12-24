@@ -42,8 +42,8 @@ function Money({ amount }: { amount: number | null }) {
 export function useShiftColumns(day: string, compact: boolean): DataColumn<ShiftRow>[] {
   const { t, lang } = useTranslation();
   const branch = (row: ShiftRow) => branchLabel(t, { storeNbr: row.storeNbr, name: row.branch });
-  const columns: (DataColumn<ShiftRow> | false)[] = [
-    !compact && { id: "branch", title: t("shiftkas.table.branch"), sortBy: branch, cell: branch },
+  return [
+    { id: "branch", title: t("shiftkas.table.branch"), sortBy: branch, cell: branch, hidden: compact },
     {
       id: "cashier",
       title: t("shiftkas.table.cashier"),
@@ -104,15 +104,15 @@ export function useShiftColumns(day: string, compact: boolean): DataColumn<Shift
           <Money amount={row.difference} />
         ),
     },
-    !compact && {
+    {
       id: "status",
+      hidden: compact,
       title: t("shiftkas.table.status"),
       sortBy: (row) => statusLabel(t, row),
       className: "pl-5 whitespace-nowrap",
       cell: (row) => statusLabel(t, row),
     },
   ];
-  return columns.filter((column) => column !== false);
 }
 
 interface ShiftTableProps extends ShiftRowsProps {

@@ -15,9 +15,11 @@ from core.security import (
     get_current_user,
     get_current_user_payload,
     require_owner_or_admin,
+    require_roles,
     require_store_access,
     resolve_store_scope,
 )
+from domains.identity.constants import STOCK_ROLES
 from domains.identity.models import User
 from domains.sales.schemas import (
     CheckoutResponse,
@@ -192,11 +194,11 @@ def transaction_summary(
     store_nbr: Optional[int] = Query(None, description="Filter by store number"),
     group_by: str = Query("day", pattern="^(day|week|month)$"),
     db: Session = Depends(get_db),
-    payload: dict = Depends(get_current_user_payload),
+    payload: dict = Depends(require_roles(STOCK_ROLES)),
 ):
     """
     Ringkasan transaksi untuk halaman laporan: total, payment mix, dan time series.
-    Role cabang hanya melihat tokonya sendiri (lihat `resolve_store_scope`).
+    Bukan untuk kasir (SPEC 2). Manajer stok hanya melihat tokonya sendiri (lihat `resolve_store_scope`).
     """
     store_nbr = resolve_store_scope(store_nbr, payload)
     try:

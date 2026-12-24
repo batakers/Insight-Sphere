@@ -1,5 +1,6 @@
 "use client";
 
+import { useBreakpoint } from "@/app/lib/responsive";
 import { Sidebar } from "./Sidebar";
 import { SkipLink } from "./SkipLink";
 import { Header } from "./Header";
@@ -32,6 +33,7 @@ interface LayoutProps {
 export function Layout({ children }: LayoutProps) {
   const pathname = usePathname();
   const shellMode = getShellMode(pathname);
+  const wide = useBreakpoint("lg");
   useThemeColorSync();
 
   if (shellMode === "public") {
@@ -60,17 +62,15 @@ export function Layout({ children }: LayoutProps) {
     <div className="flex h-dvh w-full overflow-hidden bg-bg-page font-sans text-text-primary">
       <SkipLink />
       <RouteGuard>
-        {/* Sidebar from 1024 px; below that the top bar opens MobileMenu. */}
-        <div className="hidden h-full lg:flex">
-          <Sidebar />
-        </div>
+        {/* From 1024 px; below that the top bar opens MobileMenu, and a hidden sidebar would only cost time. */}
+        {wide ? <Sidebar /> : null}
 
         <div className="flex h-full min-w-0 flex-1 flex-col overflow-hidden">
           <MirrorModeBanner />
           <Header />
           <main
             id="main-content"
-            className={cn("flex-1 overflow-y-auto pt-4 pb-8 text-text-primary md:pt-6 lg:pt-1.5 lg:pb-12", SAFE_AREA.page)}
+            className={cn("flex-1 overflow-y-auto has-[[data-sticky-bar]]:scroll-pb-28 pt-4 pb-8 text-text-primary md:pt-6 lg:pt-1.5 lg:pb-12", SAFE_AREA.page)}
           >
             <div className="mx-auto w-full max-w-[1920px]">
               <PageFade>{children}</PageFade>

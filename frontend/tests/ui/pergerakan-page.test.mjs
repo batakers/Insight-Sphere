@@ -146,7 +146,8 @@ test("Pergerakan: pesan simpan tidak menggeser isian saat orang sedang memilih",
   // bawahnya naik dan klik berikutnya kena barang yang salah.
   const form = component("RecordForm.tsx");
   assert.equal([...form.matchAll(/setMessage\(null\)/g)].length, 1, "hanya dihapus saat menyimpan lagi");
-  assert.match(form, /setBusy\(true\);\s*setMessage\(null\);/);
+  // Juga saat isiannya belum lengkap: "Tersimpan" yang lama tidak boleh tampil di atas catatan yang gagal.
+  assert.match(form, /setMessage\(null\);\s*if \(!payload\) return refuse\(\);/);
   // Karena pesannya menetap, ia menyebut barangnya.
   const i18n = read("src/app/i18n.tsx");
   for (const key of ["gerak.done.stock", "gerak.error.not_enough"]) {

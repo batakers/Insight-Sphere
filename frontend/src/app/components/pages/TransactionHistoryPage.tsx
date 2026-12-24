@@ -201,6 +201,7 @@ function RiwayatView({ shiftId }: { shiftId: string | null }) {
           <RiwayatHeader
             day={day}
             summary={data && hasRows ? data.summary : null}
+            pending={screen === "loading"}
             mine={mine}
             shift={shiftFacts}
             showDemoChip={demo}

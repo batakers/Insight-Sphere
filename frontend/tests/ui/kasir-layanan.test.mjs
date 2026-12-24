@@ -58,6 +58,8 @@ test("Kasir: cari di tab yang terbuka, tetapi scan barcode barang selalu jalan",
   assert.deepEqual(catalog.searchCatalog([copy], "foto", "all").map((p) => p.id), ["s1"]);
   assert.deepEqual(catalog.searchCatalog(goods, "", "Kertas").map((p) => p.id), ["p1"]);
   assert.deepEqual(catalog.searchCatalog(goods, " 899123 ", "all").map((p) => p.id), ["p1"]);
+  // Papan ketik HP menambah spasi di belakang kata.
+  assert.deepEqual(catalog.searchCatalog([copy], "foto ", "all").map((p) => p.id), ["s1"]);
   const all = [...goods, copy];
   assert.equal(catalog.findScanMatch([copy], "899123", all)?.id, "p1");
   assert.equal(catalog.findScanMatch([copy], "foto", all)?.id, "s1");

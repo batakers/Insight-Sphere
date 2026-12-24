@@ -1,5 +1,6 @@
 """Pydantic contracts for operational branch management."""
 
+import re
 from datetime import datetime, time
 from typing import Any, Literal, Optional
 from uuid import UUID
@@ -22,6 +23,17 @@ def _strip_optional(value: Optional[str]) -> Optional[str]:
         return None
     stripped = value.strip()
     return stripped or None
+
+
+def _phone(value: Optional[str]) -> Optional[str]:
+    """Nomor telepon toko, boleh telepon rumah: "(021) 555 1234"."""
+    phone = _strip_optional(value)
+    if phone is None:
+        return None
+    digits = sum(char.isdigit() for char in phone)
+    if not re.fullmatch(r"[0-9 ()+-]+", phone) or not 8 <= digits <= 15:
+        raise ValueError("Nomor telepon berisi 8 sampai 15 angka, dan boleh memakai spasi, +, -, atau kurung")
+    return phone
 
 
 class BranchCreate(BaseModel):
@@ -55,7 +67,7 @@ class BranchCreate(BaseModel):
     @field_validator("phone", mode="before")
     @classmethod
     def normalize_optional_phone(cls, value: Optional[str]) -> Optional[str]:
-        return _strip_optional(value)
+        return _phone(value)
 
     @model_validator(mode="after")
     def validate_operating_hours(self):
@@ -94,7 +106,7 @@ class BranchUpdate(BaseModel):
     @field_validator("phone", mode="before")
     @classmethod
     def normalize_optional_phone(cls, value: Optional[str]) -> Optional[str]:
-        return _strip_optional(value)
+        return _phone(value)
 
     @model_validator(mode="after")
     def validate_operating_hours(self):

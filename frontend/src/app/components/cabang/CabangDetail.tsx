@@ -8,6 +8,7 @@ import { Label } from "@/app/components/ui/label";
 import { Textarea } from "@/app/components/ui/textarea";
 import { ConfirmBox } from "@/app/components/pengguna/ConfirmBox";
 import { useMlStores, type CabangActions, type CabangResult } from "@/app/hooks/useCabangData";
+import { useRefusedForm } from "@/app/hooks/useRefusedForm";
 import { useTranslation } from "@/app/i18n";
 import type { BranchListItem } from "@/app/lib/branch-client";
 import { CABANG } from "@/app/lib/cabang-ui";
@@ -94,11 +95,12 @@ export function CabangDetail({
     else setSaved(done);
   };
 
+  const { formRef, refuse } = useRefusedForm();
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (busy || !dirty) return;
     setShowErrors(true);
-    if (Object.keys(formErrors(form)).length > 0) return;
+    if (Object.keys(formErrors(form)).length > 0) return refuse();
     if (branch && changes) void send(() => server.update(branch.id, changes), "saved");
     else void send(() => server.create(createRequest(form)), "created");
   };
@@ -126,7 +128,13 @@ export function CabangDetail({
 
   return (
     <>
-      <PanelHead title={branch ? branch.name : t("cabang.add")} onClose={onClose} inDialog={inDialog} titleId={titleId}>
+      <PanelHead
+        title={branch ? branch.name : t("cabang.add")}
+        onClose={onClose}
+        takesFocus={!branch}
+        inDialog={inDialog}
+        titleId={titleId}
+      >
         <PanelMeta>
           {branch
             ? t("cabang.panel.meta", { nbr: branch.store_nbr, date: dayText(branch.created_at, lang) })
@@ -136,7 +144,7 @@ export function CabangDetail({
 
       {saved === "created" ? message : null}
 
-      <form noValidate onSubmit={handleSubmit} className={CABANG.form} aria-label={branch ? branch.name : t("cabang.add")}>
+      <form ref={formRef} noValidate onSubmit={handleSubmit} className={CABANG.form} aria-label={branch ? branch.name : t("cabang.add")}>
         {branch ? (
           <ReadonlyField label={t("cabang.form.number")} help={t("cabang.form.number_locked")} locked>
             {branch.store_nbr}
@@ -174,6 +182,7 @@ export function CabangDetail({
         <TextField
           id={fieldId("phone")}
           label={t("cabang.form.phone")}
+          error={errors.phone ? t("cabang.form.error.phone") : null}
           type="tel"
           maxLength={CABANG_LIMITS.phone}
           value={form.phone}

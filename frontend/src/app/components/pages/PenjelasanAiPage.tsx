@@ -12,7 +12,6 @@ import { RevealTitle } from "@/app/components/motion/Reveal";
 import { Badge } from "@/app/components/ui/badge";
 import { Button } from "@/app/components/ui/button";
 import { useSortedRows } from "@/app/components/ui/data-table";
-import { NativeSelect } from "@/app/components/ui/native-select";
 import { SearchInput } from "@/app/components/ui/search-input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/app/components/ui/tabs";
 import { ToggleGroup, ToggleGroupItem } from "@/app/components/ui/toggle-group";
@@ -28,18 +27,19 @@ import { formatDateRange } from "@/app/lib/laporan-view";
 import { saveBlobAsFile } from "@/app/lib/reporting-client";
 import { useBreakpoint } from "@/app/lib/responsive";
 import { cn } from "@/app/lib/utils";
+import { BranchSelect } from "../BranchSelect";
 import { DockedPanel } from "../DockedPanel";
 import { ListCard } from "../ListCard";
 import { ErrorNote } from "../Notes";
+import { PageFacts } from "../PageFacts";
 import { ForecastDetail } from "../ai/ForecastDetail";
 import { ForecastRows, useForecastColumns } from "../ai/ForecastRows";
-
-const ALL = "";
 
 export function PenjelasanAiPage() {
   const { t, lang } = useTranslation();
   const docked = useBreakpoint("xl");
-  const { canChoose, picked, storeNbr, branches, choose } = useBranchScope();
+  const scope = useBranchScope();
+  const { canChoose, storeNbr } = scope;
   const [horizon, setHorizon] = useState<Horizon>(7);
   const { forecasts, isError, isRetrying, retry } = useForecasts(horizon, storeNbr, true);
   const [tab, setTab] = useState<TrendTab>("all");
@@ -50,14 +50,18 @@ export function PenjelasanAiPage() {
   const [download, setDownload] = useState<"idle" | "busy" | "failed">("idle");
 
   const items = forecasts?.items ?? [];
+  const loading = !forecasts && !isError;
+  // The tabs and the search are there from the start, so the list does not jump down when it arrives.
+  const showFilters = loading || items.length > 0;
   const counts = trendCounts(items);
   const selected = items.find((item) => forecastKey(item) === selectedKey) ?? null;
   // The list keeps the old window on screen while a new one loads, so the dates come with the data.
   const shown = forecasts?.horizon_days ?? horizon;
   const showBranch = canChoose && storeNbr === null;
+  const compact = docked && selected !== null;
   const sorted = useSortedRows(
     filterForecasts(items, { tab, query: activeQuery }, (family) => t(familyKey(family))),
-    useForecastColumns(shown, showBranch),
+    useForecastColumns(shown, showBranch, compact),
   );
   const slice = paginate(sorted.rows, page);
   const dates =
@@ -75,25 +79,29 @@ export function PenjelasanAiPage() {
 
   return (
     <div className={AI.page}>
-      <div className={cn(AI.layout, docked && selected && AI.layoutWithPanel)}>
+      <div className={cn(AI.layout, compact && AI.layoutWithPanel)}>
         <div className={AI.main}>
           <div className={AI.header}>
             <div className="min-w-0">
               <RevealTitle text={t("ai.title")} className={AI.title} />
-              {dates ? (
-                <p className={AI.facts}>
-                  {t("ai.facts", {
-                    dates,
-                    families: formatNumber(new Set(items.map((item) => item.family)).size),
-                    branches: formatNumber(new Set(items.map((item) => item.store_nbr)).size),
-                  })}
-                </p>
-              ) : null}
+              <PageFacts sample={loading ? t("ai.facts", { dates: "24–30 Des", families: 33, branches: 10 }) : null}>
+                {dates
+                  ? t("ai.facts", {
+                      dates,
+                      families: formatNumber(new Set(items.map((item) => item.family)).size),
+                      branches: formatNumber(new Set(items.map((item) => item.store_nbr)).size),
+                    })
+                  : null}
+              </PageFacts>
             </div>
             <div className={AI.headEnd}>
               <Badge variant="warning" className="px-3 py-1.5">{t("ai.demo")}</Badge>
-              {items.length > 0 ? (
-                <Button variant="outline" onClick={() => void handleDownload()} disabled={download === "busy"}>
+              {showFilters ? (
+                <Button
+                  variant="outline"
+                  onClick={() => void handleDownload()}
+                  disabled={items.length === 0 || download === "busy"}
+                >
                   <Download aria-hidden="true" />
                   {t("ai.download")}
                 </Button>
@@ -109,6 +117,11 @@ export function PenjelasanAiPage() {
                   usual: formatShare(forecasts.accuracy.usual_wape),
                 })} `
               : null}
+            {loading ? (
+              <span aria-hidden="true" className={AI.aboutPending}>
+                {t("ai.accuracy", { count: shown, wape: formatShare(0.5), usual: formatShare(0.5) })}{" "}
+              </span>
+            ) : null}
             <Link href="/saran-restok" className={AI.aboutLink}>
               {t("ai.about.link")}
             </Link>
@@ -131,18 +144,19 @@ export function PenjelasanAiPage() {
             }}
             className={AI.main}
           >
-            {items.length > 0 ? (
+            {showFilters ? (
               <TabsList value={tab} aria-label={t("ai.tabs")}>
                 {TRENDS.map((value) => (
                   <TabsTrigger key={value} value={value}>
-                    {t(`ai.tab.${value}`)} <span className={AI.tabCount}>{formatNumber(counts[value])}</span>
+                    {t(`ai.tab.${value}`)}{" "}
+                    {forecasts ? <span className={AI.tabCount}>{formatNumber(counts[value])}</span> : null}
                   </TabsTrigger>
                 ))}
               </TabsList>
             ) : null}
 
             <div className={AI.filters}>
-              {items.length > 0 ? (
+              {showFilters ? (
                 <SearchInput
                   label={t("ai.search")}
                   value={query}
@@ -153,20 +167,7 @@ export function PenjelasanAiPage() {
                   className="md:max-w-72"
                 />
               ) : null}
-              {canChoose && branches && branches.length > 1 ? (
-                <NativeSelect
-                  label={t("ai.col.branch")}
-                  value={picked ?? ALL}
-                  onChange={(event) => choose(event.target.value === ALL ? null : Number(event.target.value))}
-                >
-                  <option value={ALL}>{t("ai.every_branch")}</option>
-                  {branches.map((branch) => (
-                    <option key={branch.store_nbr} value={branch.store_nbr}>
-                      {branch.name}
-                    </option>
-                  ))}
-                </NativeSelect>
-              ) : null}
+              <BranchSelect scope={scope} />
               <ToggleGroup
                 aria-label={t("ai.horizon")}
                 value={String(horizon)}
@@ -197,6 +198,7 @@ export function PenjelasanAiPage() {
                     onSelect={setSelectedKey}
                     onSort={() => setPage(1)}
                     showBranch={showBranch}
+                    compact={compact}
                   />
                 </ListCard>
               </TabsContent>

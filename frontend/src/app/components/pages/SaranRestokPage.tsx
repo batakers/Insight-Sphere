@@ -7,7 +7,6 @@
 import { useMemo, useState } from "react";
 import { RevealTitle } from "@/app/components/motion/Reveal";
 import { useSortedRows } from "@/app/components/ui/data-table";
-import { NativeSelect } from "@/app/components/ui/native-select";
 import { SearchInput } from "@/app/components/ui/search-input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/app/components/ui/tabs";
 import { useAuth } from "@/app/context/AuthContext";
@@ -31,21 +30,23 @@ import {
 } from "@/app/lib/restok-view";
 import { todayWib } from "@/app/lib/shift-kas-view";
 import { cn } from "@/app/lib/utils";
+import { BranchSelect } from "../BranchSelect";
 import { DockedPanel } from "../DockedPanel";
 import { ListCard } from "../ListCard";
 import { ErrorNote } from "../Notes";
+import { PageFacts } from "../PageFacts";
 import { RestokBasket } from "../restok/RestokBasket";
 import { RestokDetail } from "../restok/RestokDetail";
 import { RestokRows, useRestokColumns } from "../restok/RestokRows";
 
-const ALL = "";
 const fileName = () => `daftar-belanja-${todayWib(Date.now())}.xlsx`;
 
 export function SaranRestokPage() {
   const { user } = useAuth();
   const { t } = useTranslation();
   const docked = useBreakpoint("xl");
-  const { canChoose, picked, storeNbr, branches, choose } = useBranchScope();
+  const scope = useBranchScope();
+  const { canChoose, storeNbr } = scope;
   const { advice, isError, isRetrying, retry } = useRestock(storeNbr, Boolean(user));
 
   const [tab, setTab] = useState<RestokTab>("all");
@@ -60,11 +61,15 @@ export function SaranRestokPage() {
 
   const advised = useMemo(() => advice?.items ?? [], [advice]);
   const items = useMemo(() => advised.map((item) => withQuantity(item, amounts[restokKey(item)])), [advised, amounts]);
+  const loading = !advice && !isError;
+  // The tabs and the search are there from the start, so the list does not jump down when it arrives.
+  const showFilters = loading || items.length > 0;
   const counts = restokCounts(items);
   const showBranch = canChoose && storeNbr === null;
-  const sorted = useSortedRows(filterRestok(items, { tab, query }), useRestokColumns(showBranch));
-  const slice = paginate(sorted.rows, page);
   const selected = items.find((item) => restokKey(item) === selectedKey) ?? null;
+  const compact = docked && selected !== null;
+  const sorted = useSortedRows(filterRestok(items, { tab, query }), useRestokColumns(showBranch, compact));
+  const slice = paginate(sorted.rows, page);
   const total = shoppingTotal(items);
   const basket = items.filter((item) => chosen.has(restokKey(item)));
 
@@ -88,6 +93,7 @@ export function SaranRestokPage() {
       setDownload("failed");
     }
   };
+  const sample = [t("restok.facts.count", { count: 24, critical: 12 }), t("restok.facts.total", { amount: formatRupiah(4_000_000) })].join(" · ");
   const facts = [
     t("restok.facts.count", { count: formatNumber(counts.all), critical: formatNumber(counts.critical) }),
     t("restok.facts.total", { amount: formatRupiah(total.amount) }),
@@ -96,12 +102,12 @@ export function SaranRestokPage() {
 
   return (
     <div className={RESTOK.page}>
-      <div className={cn(RESTOK.layout, docked && selected && RESTOK.layoutWithPanel)}>
+      <div className={cn(RESTOK.layout, compact && RESTOK.layoutWithPanel)}>
         <div className={RESTOK.main}>
           <div className={RESTOK.header}>
             <div className="min-w-0">
               <RevealTitle text={t("restok.title")} className={RESTOK.title} />
-              {items.length > 0 ? <p className={RESTOK.facts}>{facts.join(" · ")}</p> : null}
+              <PageFacts sample={loading ? sample : null}>{items.length > 0 ? facts.join(" · ") : null}</PageFacts>
             </div>
           </div>
 
@@ -119,18 +125,19 @@ export function SaranRestokPage() {
             }}
             className={RESTOK.main}
           >
-            {items.length > 0 ? (
+            {showFilters ? (
               <TabsList value={tab} aria-label={t("restok.tabs")}>
                 {RESTOK_TABS.map((value) => (
                   <TabsTrigger key={value} value={value}>
-                    {t(`restok.tab.${value}`)} <span className={RESTOK.tabCount}>{formatNumber(counts[value])}</span>
+                    {t(`restok.tab.${value}`)}{" "}
+                    {advice ? <span className={RESTOK.tabCount}>{formatNumber(counts[value])}</span> : null}
                   </TabsTrigger>
                 ))}
               </TabsList>
             ) : null}
 
             <div className={RESTOK.filters}>
-              {items.length > 0 ? (
+              {showFilters ? (
                 <SearchInput
                   label={t("restok.search")}
                   value={query}
@@ -141,20 +148,7 @@ export function SaranRestokPage() {
                   className="md:max-w-72"
                 />
               ) : null}
-              {canChoose && branches && branches.length > 1 ? (
-                <NativeSelect
-                  label={t("restok.col.branch")}
-                  value={picked ?? ALL}
-                  onChange={(event) => choose(event.target.value === ALL ? null : Number(event.target.value))}
-                >
-                  <option value={ALL}>{t("restok.every_branch")}</option>
-                  {branches.map((branch) => (
-                    <option key={branch.store_nbr} value={branch.store_nbr}>
-                      {branch.name}
-                    </option>
-                  ))}
-                </NativeSelect>
-              ) : null}
+              <BranchSelect scope={scope} />
             </div>
 
             {advice || !isError ? (
@@ -175,6 +169,7 @@ export function SaranRestokPage() {
                     chosen={chosen}
                     onChoose={mark}
                     showBranch={showBranch}
+                    compact={compact}
                   />
                 </ListCard>
               </TabsContent>
@@ -183,7 +178,7 @@ export function SaranRestokPage() {
           {basket.length > 0 ? (
             <RestokBasket
               count={basket.length}
-              amount={shoppingTotal(basket).amount}
+              total={shoppingTotal(basket)}
               state={download}
               onDownload={() => void handleDownload()}
               onClear={() => mark([...chosen], false)}

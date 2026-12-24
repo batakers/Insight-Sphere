@@ -3,13 +3,12 @@
 import { useLayoutEffect } from "react";
 import { animate, cubicBezier, useMotionValue, useReducedMotion, useTransform, type MotionValue } from "motion/react";
 import * as m from "motion/react-m";
-import { EASE_OUT, MOTION_MS } from "@/app/lib/motion";
+import { EASE_OUT, MOTION_MS, staggerMs } from "@/app/lib/motion";
 
 const CAP_PX = 3;
 const STUB_PX = 4;
 /** All bars have started growing after this time, however many there are. */
-const SWEEP_MS = 700;
-const GROW_MS = MOTION_MS.base + SWEEP_MS + MOTION_MS.reveal;
+const GROW_MS = MOTION_MS.base + MOTION_MS.sweep + MOTION_MS.reveal;
 const easeOut = cubicBezier(...EASE_OUT);
 
 /** A bar with rounded top corners. */
@@ -51,7 +50,7 @@ export function useGrowClock(series: string): MotionValue<number> {
 
 /** How far bar `index` of `count` has grown, 0 to 1. The bars start from left to right. */
 export function useGrown(clock: MotionValue<number>, index: number, count: number): MotionValue<number> {
-  const start = MOTION_MS.base + index * Math.min(MOTION_MS.stagger, SWEEP_MS / count);
+  const start = MOTION_MS.base + staggerMs(index, count);
   return useTransform(clock, (now) => easeOut(Math.min(1, Math.max(0, (now - start) / MOTION_MS.reveal))));
 }
 

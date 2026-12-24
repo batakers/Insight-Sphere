@@ -1,6 +1,6 @@
 import { api, toQuery } from "./api";
 
-export type RestockState = "out" | "critical" | "reorder";
+export type RestockState = "out" | "critical" | "reorder" | "safe";
 
 /** One product in one branch that needs buying; every number comes from the server (SPEC 4.7). */
 export interface RestockItem {

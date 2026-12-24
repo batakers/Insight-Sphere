@@ -15,6 +15,7 @@ const read = (path) => readFileSync(join(root, path), "utf8");
 
 const payment = await import("../../src/app/lib/pos-payment.ts");
 const catalog = await import("../../src/app/lib/pos-catalog.ts");
+const orders = await import("../../src/app/lib/cart-storage.ts");
 const { formatRupiah } = await import("../../src/app/lib/format.ts");
 
 const KASIR_FILES = {
@@ -393,9 +394,9 @@ test("the success screen shows the change from the server and a 58 mm receipt pr
   assert.match(success, /<iframe[^>]*\btabIndex=\{-1\}/);
 });
 
-test("notices of a sale are visible in the Kasir, which has no header", () => {
+test("notices are visible on every page: also in the Kasir, on the sign-in page, and while a page is refused", () => {
   assert.match(read("src/app/hooks/useCheckout.ts"), /toast\.warning\(/);
-  assert.match(read(KASIR_FILES.page), /<Toaster \/>/);
+  assert.match(read("src/app/App.tsx"), /<Toaster \/>/);
 });
 
 test("F5 stays the browser reload: no F5 shortcut anywhere in the Kasir", () => {
@@ -423,6 +424,34 @@ test("held orders restore only into an empty cart, and capped lines say so", () 
   assert.match(cart, /t\("kasir\.order\.capped"/);
   assert.match(cart, /t\("kasir\.order\.restore_removed"/);
   assert.match(hook, /capHeldItems\(/);
+});
+
+test("orders and held orders are kept on this device, per user and branch", () => {
+  const { cartStorageKey, parseSavedOrders } = orders;
+  assert.equal(cartStorageKey(null, 1), null);
+  assert.equal(cartStorageKey("ayu", null), null);
+  assert.equal(new Set([cartStorageKey("ayu", 1), cartStorageKey("ayu", 2), cartStorageKey("budi", 1)]).size, 3);
+
+  const saved = { items: [{ product_id: "p1" }], held: [{ items: [{ product_id: "p2" }], time: "10.15", itemCount: 1 }] };
+  assert.deepEqual(parseSavedOrders(JSON.stringify(saved)), saved);
+  for (const broken of [null, "", "{", "[]", "null", '{"items":1}']) {
+    assert.deepEqual(parseSavedOrders(broken), { items: [], held: [] }, String(broken));
+  }
+});
+
+test("cash received never carries over to the next order (SPEC 4.2)", () => {
+  const kasir = read(KASIR_FILES.page);
+  assert.match(kasir, /if \(hadItems !== hasItems\) \{\s*setHadItems\(hasItems\);\s*if \(!hasItems\) \{\s*setPayment\(EMPTY_PAYMENT\);/);
+});
+
+test("the total, the cash field, Pay, and a failed payment stay in view beside a long order", () => {
+  const cart = read(KASIR_FILES.cart);
+  const foot = cart.slice(cart.indexOf("KASIR.order.footAside"));
+  assert.match(foot, /<ErrorNote id=\{errorId\}/);
+  assert.match(foot, /onClick=\{onPay\}/);
+  assert.match(foot, /KASIR\.order\.totalValue/);
+  assert.match(foot, /ref=\{cashInputRef\}/);
+  assert.match(read("src/app/lib/kasir-ui.ts"), /bodyAside: "[^"]*min-h-0 flex-1[^"]*overflow-y-auto/);
 });
 
 test("held-order buttons are at least 44 px", () => {

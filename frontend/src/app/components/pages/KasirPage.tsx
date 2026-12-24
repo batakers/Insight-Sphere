@@ -11,7 +11,6 @@ import { Kbd } from "@/app/components/ui/kbd";
 import { SearchInput } from "@/app/components/ui/search-input";
 import { Sheet, SheetClose, SheetContent, SheetTitle } from "@/app/components/ui/sheet";
 import { Skeleton } from "@/app/components/ui/skeleton";
-import { Toaster } from "@/app/components/ui/sonner";
 import { Toggle } from "@/app/components/ui/toggle";
 import { ToggleGroup, ToggleGroupItem } from "@/app/components/ui/toggle-group";
 import { useTranslation } from "@/app/i18n";
@@ -201,7 +200,7 @@ export function KasirPage() {
   );
   /** Barang dan layanan sekaligus: isi keranjang boleh campur. */
   const everything = useMemo(() => [...products, ...servicesHere], [products, servicesHere]);
-  const cart = useCart();
+  const cart = useCart(user?.id ?? null, storeNbr);
   const promos = useActivePromos(storeNbr);
   /** Isi keranjang dengan promo yang berlaku sekarang; promonya tidak ikut disimpan. */
   const items = useMemo(() => withPromos(cart.items, everything, promos), [cart.items, everything, promos]);
@@ -267,10 +266,17 @@ export function KasirPage() {
       ? HISTORY_ROUTE.path
       : null;
   const mobileCartState = getMobileCartBarState(summary);
-  // Pesanan kosong atau sudah dibayar: data pelanggan tadi tidak boleh terbawa ke pesanan berikutnya.
-  if (items.length === 0 && queueDraft !== EMPTY_QUEUE) {
-    setQueueDraft(EMPTY_QUEUE);
-    setShowQueueErrors(false);
+  // Pesanan dikosongkan, ditahan, atau dibayar: data dan uang pelanggan tadi tidak boleh terbawa ke pesanan berikutnya.
+  const hasItems = items.length > 0;
+  const [hadItems, setHadItems] = useState(hasItems);
+  if (hadItems !== hasItems) {
+    setHadItems(hasItems);
+    if (!hasItems) {
+      setPayment(EMPTY_PAYMENT);
+      setShowCashHint(false);
+      setQueueDraft(EMPTY_QUEUE);
+      setShowQueueErrors(false);
+    }
   }
   const waitMinutes = workMinutes(items);
   const queueProblems = waitMinutes === null ? {} : queueErrors(queueDraft, now);
@@ -749,8 +755,6 @@ export function KasirPage() {
           returnFocusRef={searchInputRef}
         />
       )}
-      {/* The app's notices live in the header, which this full-screen page does not have. */}
-      <Toaster />
     </div>
   );
 }

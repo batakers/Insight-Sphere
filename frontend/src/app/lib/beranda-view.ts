@@ -385,13 +385,14 @@ export function formatFactsDate(iso: string, lang: "ID" | "EN"): string {
   }).format(new Date(instantMs(iso)));
 }
 
+const weekdayFormats: Partial<Record<"ID" | "EN", Intl.DateTimeFormat>> = {};
+
 /** Heatmap column header from the real calendar: "Sab 12" / "Sat 12". */
 export function formatDayLabel(date: string, lang: "ID" | "EN"): string {
   const [year, month, day] = date.split("-").map(Number);
-  const weekday = new Intl.DateTimeFormat(lang === "ID" ? "id-ID" : "en-US", {
-    weekday: "short",
-    timeZone: "UTC",
-  }).format(new Date(Date.UTC(year, month - 1, day)));
+  // Kept: making a formatter is slow, and the heatmap asks for every column.
+  weekdayFormats[lang] ??= new Intl.DateTimeFormat(lang === "ID" ? "id-ID" : "en-US", { weekday: "short", timeZone: "UTC" });
+  const weekday = weekdayFormats[lang].format(new Date(Date.UTC(year, month - 1, day)));
   return `${weekday} ${day}`;
 }
 

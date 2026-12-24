@@ -1,5 +1,7 @@
 import uuid
 
+import pytest
+
 from core.security import get_current_user_payload
 from domains.dataset.models import Store
 from domains.identity.models import User
@@ -22,6 +24,19 @@ def _payload(
         "opening_time": "08:00:00",
         "closing_time": "21:00:00",
     }
+
+
+@pytest.mark.parametrize("phone", ["abc!!", "123", "0812 3456 7890 1234 5678"])
+def test_a_branch_phone_is_a_phone_number(admin_client, phone):
+    assert admin_client.post("/branches", json={**_payload(), "phone": phone}).status_code == 422
+    branch = admin_client.post("/branches", json=_payload()).json()
+    assert admin_client.patch(f"/branches/{branch['id']}", json={"phone": phone}).status_code == 422
+
+
+@pytest.mark.parametrize("phone", ["(021) 5551234", "+62 812-0000-0000", "", None])
+def test_a_branch_phone_may_be_a_landline_or_empty(admin_client, phone):
+    response = admin_client.post("/branches", json={**_payload(), "phone": phone})
+    assert (response.status_code, response.json()["phone"]) == (201, phone or None)
 
 
 def test_create_branch_admin_records_audit_event(admin_client, db_session):

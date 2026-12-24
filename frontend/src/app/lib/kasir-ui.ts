@@ -76,7 +76,7 @@ const card = {
   tag: "absolute top-2 left-2 text-micro",
   /** Di pojok kanan foto, supaya tidak menutup "Sisa 3"; layanan tanpa foto memakainya di atas harga. */
   tagPromo: "right-2 left-auto",
-  priceBefore: "ml-1.5 text-small font-normal text-text-secondary",
+  priceBefore: "ml-1.5 whitespace-nowrap text-small font-normal text-text-secondary",
   name: "line-clamp-2 text-body leading-snug font-medium",
   nameMuted: "text-text-secondary",
   stock: "text-small text-text-secondary tabular-nums",
@@ -120,10 +120,14 @@ const queue = {
 
 const order = {
   panel: "flex flex-col gap-3.5",
-  /** Di kolom kanan desktop: setinggi layar, daftar barang yang menggulir. */
+  /** Di kolom kanan desktop: setinggi layar, dengan bagian bayar selalu di bawah. */
   panelAside: "h-full min-h-0 px-5 pt-5 pb-5 xl:px-5.5",
   /** Di lembar bawah HP: seluruh panel menggulir bersama; sisi sudah diberi jarak oleh lembarnya. */
   panelSheet: "pb-4",
+  /** Isi pesanan. Di layar pendek (tablet mendatar) bagian ini yang menggulir. */
+  bodyAside: "-mx-1 flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto overscroll-contain px-1",
+  /** Total, cara bayar, uang diterima, dan Bayar: di kolom kanan tidak ikut menggulir. */
+  footAside: "flex shrink-0 flex-col gap-3.5 border-t border-border-divider pt-3",
   head: "flex items-center justify-between gap-2",
   title: "flex items-center gap-2.5 font-display text-display-md font-extrabold",
   /** Penanda kotak kecil lime di judul kartu (SPEC 4.11). */
@@ -134,8 +138,10 @@ const order = {
   heldText: "min-w-0 flex-1 truncate tabular-nums",
   heldHint: "px-2 pb-1 text-caption text-text-secondary",
   list: "-mx-1 flex flex-col px-1",
-  /** Di kolom kanan, hanya daftar barang yang menggulir. */
-  listAside: "min-h-0 flex-1 overflow-y-auto overscroll-contain",
+  /** Di kolom kanan daftarnya mengisi sisa tinggi dan menggulir, tapi tidak lebih pendek dari dua barang. */
+  listAside: "min-h-48 flex-1 overflow-y-auto",
+  /** Satu atau dua barang selalu tampil utuh. */
+  listShort: "shrink-0 grow",
   line:
     "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 border-b border-border-divider py-2.5 " +
     "last:border-b-0",

@@ -2,9 +2,13 @@
 
 import dynamic from "next/dynamic";
 import { CHART_AXIS_PX } from "@/app/lib/charts";
+import { ChartMissing } from "./chart-missing";
 
 /** Recharts comes when a panel opens; its space is reserved below. */
-const WindowBarsChart = dynamic(() => import("./window-bars-chart").then((module) => module.WindowBarsChart), { ssr: false });
+const WindowBarsChart = dynamic(
+  () => import("./window-bars-chart").then((module) => module.WindowBarsChart, () => ChartMissing),
+  { ssr: false },
+);
 
 /** The tallest bar, and the room for its number above it (px). */
 const PLOT_PX = 80;

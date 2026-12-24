@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useRestock } from "@/app/hooks/useRestock";
 import { useAuth } from "@/app/context/AuthContext";
 import { ROLE_SETS, hasRole, type UserRole } from "@/app/domain/constants";
 import { useBerandaSources } from "@/app/hooks/useBerandaSources";
@@ -99,7 +100,10 @@ export function DashboardPage() {
     lang,
   );
   const isRetrying = !demo && live.isRetrying;
-  const isLoading = demo ? demoSources == null : live.isLoading;
+  // Together with the rest, so its card does not push the others down later.
+  const showRestock = !demo && Boolean(user) && canOpen(role, "/saran-restok");
+  const restock = useRestock(scopeStore, showRestock);
+  const isLoading = demo ? demoSources == null : live.isLoading || (showRestock && !restock.advice && !restock.isError);
 
   const view = useMemo(() => (sources ? buildBerandaView(sources, access) : null), [sources, access]);
 
@@ -144,7 +148,7 @@ export function DashboardPage() {
               <BranchHeatmapCard heatmap={view.heatmap} lang={lang} />
             </div>
             <div className={cn(BERANDA.slotAttention, "flex flex-col gap-3 md:gap-3.5")}>
-              {!demo && canOpen(role, "/saran-restok") ? <RestokCard storeNbr={scopeStore} /> : null}
+              {restock.advice ? <RestokCard advice={restock.advice} /> : null}
               <AttentionCard attention={view.attention} lang={lang} />
             </div>
             <div className={BERANDA.slotHourly}>

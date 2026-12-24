@@ -25,6 +25,7 @@ from domains.identity.constants import (
     LOGIN_FAILURE_LIMIT,
     LOGIN_FAILURE_WINDOW_MINUTES,
     LOGIN_UNLOCK_REASON,
+    ROLE_ADMIN,
     STORE_SCOPED_ROLES,
 )
 from domains.identity import account_security
@@ -101,6 +102,15 @@ def require_branch_for_role(role: str, store_nbr: Optional[int]) -> None:
     """Kasir dan manajer stok selalu bekerja di satu cabang."""
     if role in STORE_SCOPED_ROLES and store_nbr is None:
         raise HTTPException(status_code=400, detail=f"Role '{role}' requires store_nbr to be set.")
+
+
+def require_admin_for_admin_role(actor_role: str, *roles: str) -> None:
+    """Peran admin hanya diberikan, diubah, dan dicabut oleh admin; pemilik ditolak (SPEC 4.12)."""
+    if ROLE_ADMIN in roles and actor_role != ROLE_ADMIN:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={"code": "ADMIN_ONLY", "message": "Akun dan undangan admin hanya bisa diurus oleh admin"},
+        )
 
 
 def normalize_email(email: Optional[str]) -> Optional[str]:
@@ -402,7 +412,7 @@ def update_user(
     db: Session,
     user_id: UUIDType,
     payload: UserUpdate,
-    acting_user_id: UUIDType,
+    actor: User,
 ) -> User:
     """
     Update field user (admin/owner only). PIN tidak bisa diubah di sini.
@@ -411,13 +421,14 @@ def update_user(
     - User tidak boleh demote dirinya sendiri (mencegah lock-out).
     - User tidak boleh deactivate dirinya sendiri.
     - Role cashier/inventory_manager wajib punya store_nbr (jika role diubah ke itu).
+    - Pemilik tidak bisa memberi peran admin atau mengubah akun admin.
     """
     user = get_user_by_id(db, user_id)
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
 
     # Self-protection: tidak boleh downgrade atau deactivate diri sendiri
-    is_self = user.id == acting_user_id
+    is_self = user.id == actor.id
     updates = payload.model_dump(exclude_unset=True)
 
     if is_self:
@@ -437,6 +448,7 @@ def update_user(
     # role dari payload bisa enum, dari user adalah string
     if hasattr(effective_role, "value"):
         effective_role = effective_role.value
+    require_admin_for_admin_role(actor.role, user.role, effective_role)
     effective_store_nbr = updates.get("store_nbr", user.store_nbr)
     if "store_nbr" in updates and updates["store_nbr"] != user.store_nbr:
         require_assignable_branch(db, updates["store_nbr"])
@@ -462,14 +474,14 @@ def update_user(
 
     db.commit()
     db.refresh(user)
-    logger.info("User updated id=%s by=%s fields=%s", user.id, acting_user_id, list(updates.keys()))
+    logger.info("User updated id=%s by=%s fields=%s", user.id, actor.id, list(updates.keys()))
     return user
 
 
 def soft_delete_user(
     db: Session,
     user_id: UUIDType,
-    acting_user_id: UUIDType,
+    actor: User,
 ) -> User:
     """
     Soft delete user → set is_active=False.
@@ -478,12 +490,14 @@ def soft_delete_user(
     Guardrails:
     - Tidak boleh soft-delete diri sendiri (pakai UserUpdate kalau benar-benar perlu).
     - Soft delete idempotent: sudah inactive → no-op, return user apa adanya.
+    - Pemilik tidak bisa menonaktifkan akun admin.
     """
     user = get_user_by_id(db, user_id)
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
 
-    if user.id == acting_user_id:
+    require_admin_for_admin_role(actor.role, user.role)
+    if user.id == actor.id:
         raise HTTPException(
             status_code=400,
             detail="Cannot delete your own account.",
@@ -496,7 +510,7 @@ def soft_delete_user(
     user.is_active = False
     db.commit()
     db.refresh(user)
-    logger.info("User soft-deleted id=%s by=%s", user.id, acting_user_id)
+    logger.info("User soft-deleted id=%s by=%s", user.id, actor.id)
     return user
 
 
@@ -635,14 +649,16 @@ def get_invite_preview(db: Session, token: str) -> dict:
     }
 
 
-def list_pending_invites(db: Session, limit: int = 100) -> List[UserInvite]:
-    return identity_repo.list_pending_invites(db, _utcnow(), limit)
+def list_pending_invites(db: Session, limit: int = 100, *, viewer_role: str) -> List[UserInvite]:
+    """Pemilik tidak melihat undangan admin, karena tautannya bisa ia pakai sendiri."""
+    return identity_repo.list_pending_invites(db, _utcnow(), limit, with_admin=viewer_role == ROLE_ADMIN)
 
 
-def revoke_invite(db: Session, invite_id: UUIDType) -> None:
+def revoke_invite(db: Session, invite_id: UUIDType, *, actor_role: str) -> None:
     invite = db.query(UserInvite).filter(UserInvite.id == invite_id).first()
     if not invite:
         raise HTTPException(status_code=404, detail="Invite not found")
+    require_admin_for_admin_role(actor_role, invite.role)
     if invite.accepted:
         raise HTTPException(status_code=400, detail="Cannot revoke an accepted invite")
     db.delete(invite)

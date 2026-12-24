@@ -125,7 +125,7 @@ Satu-satunya acuan tampilan: merek, warna, huruf, navigasi, pola halaman, dan ke
 - Sudut: 4, 8, 12, 16, 24, 28 px, dan bulat penuh. Jarak memakai kelipatan 4, ditambah 2 dan 6 untuk dalam komponen.
 - Pembeda utama adalah garis, bukan bayangan. Tiga tingkat bayangan hanya untuk menu aktif, popover, dan modal.
 - Gerak: 120, 200, dan 320 ms, pil menu 360/550 ms, dan angka naik 950 ms. Semua gerak mati saat pengguna memilih kurangi gerak.
-- Halaman membentuk dirinya sendiri: judul menajam kata demi kata, kartu kosong naik bergantian 70 ms, lalu isinya menajam. Ini hanya terjadi saat halaman dibuka, tidak saat ganti filter, tab, hari, atau halaman daftar.
+- Halaman membentuk dirinya sendiri: judul menajam kata demi kata, kartu kosong naik bergantian 70 ms, lalu isinya menajam. Di daftar panjang jaraknya mengecil, sehingga baris terakhir mulai paling lambat 700 ms setelah baris pertama. Ini hanya terjadi saat halaman dibuka, tidak saat ganti filter, tab, hari, atau halaman daftar.
 - Paling banyak satu kartu lime per layar, yaitu angka utamanya. Limenya menyapu dari sudut kiri atas.
 - Batang grafik tumbuh dari kiri ke kanan. Tema baru menyebar dari tombolnya seperti cairan dalam 1 detik.
 - Kasir, refund, dan tutup shift memakai gerak yang singkat saja, supaya pekerjaan tidak menunggu animasi.

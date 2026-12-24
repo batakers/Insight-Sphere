@@ -7,7 +7,7 @@ import { formatRupiah } from "@/app/lib/format";
 import { RIWAYAT } from "@/app/lib/riwayat-ui";
 import { cn } from "@/app/lib/utils";
 import { branchLabel, cashierLabel, shortDate } from "../shift-kas/shift-text";
-import { methodLabel, rowLabel } from "./riwayat-text";
+import { methodLabel } from "./riwayat-text";
 import type { RiwayatRowsProps } from "./RiwayatTable";
 import { RiwayatTags } from "./RiwayatTags";
 
@@ -30,7 +30,6 @@ export function RiwayatList({ rows, day, mine, selectedId, onSelect }: RiwayatRo
               type="button"
               onClick={() => onSelect(row.id)}
               aria-current={selected ? "true" : undefined}
-              aria-label={rowLabel(t, lang, row)}
               className={cn(RIWAYAT.listItem, selected && RIWAYAT.listItemSelected)}
             >
               <span className={RIWAYAT.listTime}>{formatClock(row.minutes, lang)}</span>

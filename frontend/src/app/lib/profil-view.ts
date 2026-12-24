@@ -631,18 +631,12 @@ export function classifySetupError(failure: ServerFailure): ProfilErrorCode {
   return "server";
 }
 
-/** `POST /auth/2fa/disable`: 401 "PIN incorrect" or "Invalid 2FA code". */
+/** `POST /auth/2fa/disable`: a wrong PIN and a wrong code get the same 401, so neither is named (SPEC 4.12). */
 export function classifyDisableError(failure: ServerFailure): ProfilErrorCode {
   const common = commonError(failure);
   if (common) return common;
   const text = detailText(failure.detail);
-  if (failure.status === 401) {
-    if (isSessionError(failure.detail)) return "session";
-    if (/PIN/i.test(text)) return "wrong_pin";
-    if (/code/i.test(text)) return "wrong_code";
-    // The security PR answers a wrong PIN and a wrong code the same way.
-    return "reauth_failed";
-  }
+  if (failure.status === 401) return isSessionError(failure.detail) ? "session" : "reauth_failed";
   if (failure.status === 400) return /not enabled/i.test(text) ? "not_enabled" : "invalid_input";
   if (failure.status === 422) return "invalid_input";
   return "server";
