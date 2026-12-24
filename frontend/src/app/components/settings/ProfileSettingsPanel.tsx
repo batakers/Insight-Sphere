@@ -2,14 +2,12 @@
 
 import Link from "next/link";
 import { ArrowRight, User } from "lucide-react";
+import { Button } from "@/app/components/ui/button";
+import { ReadonlyField } from "@/app/components/ui/field";
 import { useAuth } from "@/app/context/AuthContext";
 import { NAV_PROFILE } from "@/app/lib/nav-menu";
-import { PROFIL } from "@/app/lib/profil-ui";
-import { SIZE } from "@/app/lib/spacing";
-
-type SettingsPanelProps = {
-  t: (key: string, params?: Record<string, string | number>) => string;
-};
+import { useTranslation } from "@/app/i18n";
+import { SettingsPanel } from "./SettingsPanel";
 
 /**
  * Tab "Profil & Akun" di Pengaturan (review keamanan R9). Data diri diubah di
@@ -18,7 +16,8 @@ type SettingsPanelProps = {
  * sekaligus (termasuk email tanpa PIN dan foto sebesar 2 MB), menampilkan
  * "[object Object]" untuk error 422, dan punya log aktivitas contoh.
  */
-export function ProfileSettingsPanel({ t }: SettingsPanelProps) {
+export function ProfileSettingsPanel() {
+  const { t } = useTranslation();
   const { user } = useAuth();
   const rows = [
     { label: t("profil.data.name"), value: user?.name },
@@ -28,28 +27,20 @@ export function ProfileSettingsPanel({ t }: SettingsPanelProps) {
   ];
 
   return (
-    <div className="flex flex-1 flex-col gap-4 p-6 md:p-8">
-      <div className="flex items-start gap-3">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-bg-muted text-action-ink">
-          <User className={SIZE.iconMd} aria-hidden="true" />
-        </span>
-        <div className="min-w-0">
-          <h3 className="m-0 text-title font-medium text-text-primary">{t("profil.settings_profile.title")}</h3>
-          <p className="mt-1 mb-0 text-body text-text-secondary">{t("profil.settings_profile.body")}</p>
-        </div>
-      </div>
-      <dl className="m-0 grid grid-cols-1 gap-3 md:grid-cols-2">
+    <SettingsPanel icon={User} title={t("profil.settings_profile.title")} body={t("profil.settings_profile.body")}>
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         {rows.map((row) => (
-          <div key={row.label} className="min-w-0">
-            <dt className={PROFIL.label}>{row.label}</dt>
-            <dd className={`${PROFIL.readonly} m-0`}>{row.value || "—"}</dd>
-          </div>
+          <ReadonlyField key={row.label} label={row.label}>
+            {row.value || "—"}
+          </ReadonlyField>
         ))}
-      </dl>
-      <Link href={NAV_PROFILE.path} className={`${PROFIL.outlineButton} self-start`}>
-        {t("profil.settings_link.open")}
-        <ArrowRight className={SIZE.iconSm} aria-hidden="true" />
-      </Link>
-    </div>
+      </div>
+      <Button asChild variant="outline" className="self-start">
+        <Link href={NAV_PROFILE.path}>
+          {t("profil.settings_link.open")}
+          <ArrowRight aria-hidden="true" />
+        </Link>
+      </Button>
+    </SettingsPanel>
   );
 }

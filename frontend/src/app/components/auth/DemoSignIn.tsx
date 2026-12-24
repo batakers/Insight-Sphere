@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@/app/components/ui/button";
 import { useTranslation } from "@/app/i18n";
 import { AUTH } from "@/app/lib/auth-screen";
 import { DEMO_ROLES, type DemoRole } from "@/app/lib/demo-account";
@@ -22,9 +23,16 @@ export function DemoSignIn({ submitting, onPick }: DemoSignInProps) {
       </div>
       <div className={AUTH.demoButtons}>
         {DEMO_ROLES.map((role) => (
-          <button key={role} type="button" disabled={submitting} onClick={() => onPick(role)} className={AUTH.secondary}>
+          <Button
+            key={role}
+            variant="outline"
+            size="xl"
+            disabled={submitting}
+            onClick={() => onPick(role)}
+            className="text-body font-normal"
+          >
             {t(`auth.demo.${role}`)}
-          </button>
+          </Button>
         ))}
       </div>
     </section>

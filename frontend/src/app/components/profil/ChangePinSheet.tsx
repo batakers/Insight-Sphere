@@ -1,10 +1,10 @@
 "use client";
 
 import { useReducer, useState, type FormEvent } from "react";
-import { Check } from "lucide-react";
+import { Button } from "@/app/components/ui/button";
 import { useTranslation } from "@/app/i18n";
+import { PinChecks } from "@/app/components/auth/PinChecks";
 import { PinField } from "@/app/components/auth/PinField";
-import { AUTH } from "@/app/lib/auth-screen";
 import { PROFIL } from "@/app/lib/profil-ui";
 import {
   SUBMIT_IDLE,
@@ -14,9 +14,8 @@ import {
   sanitizePin,
   submitReducer,
 } from "@/app/lib/profil-view";
-import { cn } from "@/app/lib/utils";
 import type { ActionResult } from "@/app/hooks/useProfilActions";
-import { FormError } from "./ProfilStates";
+import { ErrorNote } from "../Notes";
 import { ProfilSheet } from "./ProfilSheet";
 
 interface ChangePinSheetProps {
@@ -77,18 +76,18 @@ export function ChangePinSheet({ onClose, onSubmit, onChanged }: ChangePinSheetP
       initialFocusId="profil-pin-current"
       footer={
         <>
-          <button type="button" onClick={onClose} disabled={submitting} className={PROFIL.secondaryButton}>
+          <Button variant="outline" size="lg" onClick={onClose} disabled={submitting}>
             {t("profil.cancel")}
-          </button>
-          <button
+          </Button>
+          <Button
             type="submit"
+            size="lg"
             form={FORM_ID}
             disabled={!ready || submitting}
             aria-busy={submitting}
-            className={PROFIL.primaryButton}
           >
             {submitting ? t("profil.saving") : t("profil.pin.save")}
-          </button>
+          </Button>
         </>
       }
     >
@@ -123,27 +122,11 @@ export function ChangePinSheet({ onClose, onSubmit, onChanged }: ChangePinSheetP
           disabled={submitting}
         />
 
-        <ul className={AUTH.checks} aria-label={t("profil.pin.checks")}>
-          {checklist.map((item) => (
-            <li key={item.label} className={cn(AUTH.check, item.done ? AUTH.checkDone : AUTH.checkTodo)}>
-              {item.done ? (
-                <span className={AUTH.checkIconDone} aria-hidden="true">
-                  <Check className="size-3" strokeWidth={3} />
-                </span>
-              ) : (
-                <span className={AUTH.checkIconTodo} aria-hidden="true" />
-              )}
-              <span>
-                {item.label}
-                <span className="sr-only">{item.done ? ` ${t("profil.pin.check_done")}` : ""}</span>
-              </span>
-            </li>
-          ))}
-        </ul>
+        <PinChecks label={t("profil.pin.checks")} items={checklist} />
 
         <div className={PROFIL.box}>{t("profil.session.others_out")}</div>
 
-        {state.error ? <FormError id={errorId}>{t(`profil.error.${state.error}`)}</FormError> : null}
+        {state.error ? <ErrorNote id={errorId}>{t(`profil.error.${state.error}`)}</ErrorNote> : null}
       </form>
     </ProfilSheet>
   );

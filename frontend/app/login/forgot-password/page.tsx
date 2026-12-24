@@ -2,9 +2,12 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { ArrowLeft, Loader2 } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
+import { SharpWords } from "@/app/components/motion/SharpWords";
+import { Button } from "@/app/components/ui/button";
 import { AuthNotice } from "@/app/components/auth/AuthNotice";
 import { AuthScreen } from "@/app/components/auth/AuthScreen";
+import { SubmitButton } from "@/app/components/auth/SubmitButton";
 import { TextField } from "@/app/components/auth/TextField";
 import { useTranslation } from "@/app/i18n";
 import { describeAuthError, requestPinReset } from "@/app/lib/auth-client";
@@ -81,13 +84,17 @@ export default function ForgotPinPage() {
 
   return (
     <AuthScreen tagline={t("auth.forgotpin.tagline")}>
-      <Link href={LOGIN_PATH} className={AUTH.back}>
-        <ArrowLeft className="size-4" aria-hidden="true" />
-        {t("auth.forgotpin.back")}
-      </Link>
+      <Button asChild variant="link" className="self-start no-underline">
+        <Link href={LOGIN_PATH}>
+          <ArrowLeft aria-hidden="true" />
+          {t("auth.forgotpin.back")}
+        </Link>
+      </Button>
 
       <div>
-        <h1 className={AUTH.title}>{t("auth.forgotpin.title")}</h1>
+        <h1 className={AUTH.title}>
+          <SharpWords text={t("auth.forgotpin.title")} />
+        </h1>
         <p className={AUTH.subtitle}>{t("auth.forgotpin.subtitle")}</p>
       </div>
 
@@ -128,15 +135,14 @@ export default function ForgotPinPage() {
 
         {sent ? (
           <div className="flex flex-col gap-2">
-            <button
-              type="submit"
-              className={AUTH.secondary}
+            <SubmitButton
+              variant="outline"
+              busy={submitting}
               disabled={submitting || wait > 0}
               aria-describedby={wait > 0 ? "forgot-wait" : undefined}
             >
-              {submitting && <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />}
               {t("auth.forgotpin.resend")}
-            </button>
+            </SubmitButton>
             {wait > 0 && (
               <p id="forgot-wait" className={cn(AUTH.hint, "mt-0 text-center tabular-nums")}>
                 {t("auth.forgotpin.resend_wait", { time: formatCountdown(wait, lang === "ID" ? "." : ":") })}
@@ -144,10 +150,9 @@ export default function ForgotPinPage() {
             )}
           </div>
         ) : (
-          <button type="submit" className={AUTH.primary} disabled={submitting}>
-            {submitting && <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />}
-            {submitting ? t("auth.forgotpin.sending") : t("auth.forgotpin.submit")}
-          </button>
+          <SubmitButton busy={submitting} busyLabel={t("auth.forgotpin.sending")}>
+            {t("auth.forgotpin.submit")}
+          </SubmitButton>
         )}
       </form>
 

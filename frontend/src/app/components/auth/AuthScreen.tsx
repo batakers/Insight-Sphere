@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { SharpWords } from "@/app/components/motion/SharpWords";
 import { LoginControls } from "@/app/components/LoginControls";
 import { RitmaLogo } from "@/app/components/RitmaLogo";
 import { AUTH } from "@/app/lib/auth-screen";
@@ -30,9 +31,11 @@ export function AuthScreen({ tagline, children }: AuthScreenProps) {
           variant="symbol"
           tight
           letterClassName={AUTH.brandSymbolLetters}
-          className={AUTH.brandSymbol}
+          className={cn(AUTH.brandSymbol, "enter-sharp")}
         />
-        <p className={AUTH.tagline}>{tagline}</p>
+        <p className={AUTH.tagline}>
+          <SharpWords text={tagline} />
+        </p>
       </div>
 
       <main id="main-content" className={AUTH.main}>

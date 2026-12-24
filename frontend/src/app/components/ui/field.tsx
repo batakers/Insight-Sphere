@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Lock } from "lucide-react";
 
 import { cn } from "@/app/lib/utils";
 import { Input } from "./input";
@@ -82,4 +82,26 @@ function SelectField({ id, label, error, help, onChange, className, ...props }: 
   );
 }
 
-export { FieldNote, TextField, SelectField };
+interface ReadonlyFieldProps {
+  label: string;
+  help?: string;
+  /** A lock in front: this never changes here. */
+  locked?: boolean;
+  children: React.ReactNode;
+}
+
+/** A value between the fields that cannot be changed: a grey fill, not an input box. */
+function ReadonlyField({ label, help, locked = false, children }: ReadonlyFieldProps) {
+  return (
+    <div className="min-w-0">
+      <p className="m-0 mb-1.5 text-caption text-text-strong">{label}</p>
+      <p className="m-0 flex min-h-11 items-center gap-2 rounded-xl bg-bg-readonly px-3.5 text-body break-words text-text-strong tabular-nums">
+        {locked ? <Lock aria-hidden="true" className="size-3.5 shrink-0" /> : null}
+        {children}
+      </p>
+      {help ? <p className="mt-1.5 mb-0 text-caption leading-snug text-text-secondary">{help}</p> : null}
+    </div>
+  );
+}
+
+export { FieldNote, ReadonlyField, TextField, SelectField };

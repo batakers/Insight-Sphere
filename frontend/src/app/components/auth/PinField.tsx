@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type Ref } from "react";
+import { Label } from "@/app/components/ui/label";
 import { AUTH } from "@/app/lib/auth-screen";
 import { PIN_MAX_LENGTH, sanitizePin } from "@/app/lib/sign-in";
 import { cn } from "@/app/lib/utils";
@@ -62,9 +63,7 @@ export function PinField({
 
   return (
     <div>
-      <label htmlFor={id} className={AUTH.label}>
-        {label}
-      </label>
+      <Label htmlFor={id}>{label}</Label>
       <div className={AUTH.pinWrap}>
         <div className={AUTH.pinBoxes} aria-hidden="true">
           {Array.from({ length: boxes }, (_, index) => {

@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, type FormEvent, type ReactNode } from "react";
-import { Dialog } from "radix-ui";
-import { Check, ChevronDown, Lock, X } from "lucide-react";
+import { useState, type FormEvent } from "react";
+import { Badge } from "@/app/components/ui/badge";
+import { Button } from "@/app/components/ui/button";
+import { ReadonlyField, TextField } from "@/app/components/ui/field";
 import type { PinResetLink } from "@/app/lib/auth-client";
 import type { PenggunaActions, PenggunaBranch, PenggunaResult } from "@/app/hooks/usePenggunaData";
 import { useTranslation } from "@/app/i18n";
@@ -14,11 +15,9 @@ import {
   editChanges,
   editFormErrors,
   editFormFrom,
-  needsBranch,
   NAME_MAX_LENGTH,
   openablePages,
   PHONE_MAX_LENGTH,
-  ROLE_ORDER,
   userActions,
   type EditFieldError,
   type EditForm,
@@ -26,10 +25,12 @@ import {
   type UserRow,
 } from "@/app/lib/pengguna-view";
 import { formatHistoryTime } from "@/app/lib/profil-view";
-import { SIZE } from "@/app/lib/spacing";
-import { cn } from "@/app/lib/utils";
 import { routes } from "@/app/routes";
+import { ErrorNote, SavedNote } from "../Notes";
+import { PanelHead, PanelMeta, type PanelFrame } from "../PanelHead";
+import { BranchField, RoleField } from "./AccessFields";
 import { ConfirmBox } from "./ConfirmBox";
+import { InfoBox, InfoValue } from "./InfoBox";
 import { ShareLink } from "./ShareLink";
 import { branchLabel, roleLabel, scopeLabel, UserAvatar } from "./UserTable";
 
@@ -43,9 +44,6 @@ export interface UserDetailProps {
   /** Sample data: nothing is sent to the server, so the actions are not shown. */
   demo: boolean;
   onClose: () => void;
-  /** Inside the sheet the heading is the dialog title. */
-  inDialog: boolean;
-  titleId: string;
 }
 
 type Busy = "save" | "deactivate" | "reactivate" | "unlock" | "reset" | null;
@@ -61,16 +59,6 @@ function fieldErrorKey(field: keyof EditForm, error: EditFieldError): string {
   return "pengguna.edit.error.phone_invalid";
 }
 
-function Box({ label, children, help }: { label: string; children: ReactNode; help?: string | null }) {
-  return (
-    <div className={PENGGUNA.box}>
-      <p className={PENGGUNA.boxLabel}>{label}</p>
-      {children}
-      {help ? <p className={PENGGUNA.boxHelp}>{help}</p> : null}
-    </div>
-  );
-}
-
 /**
  * One account (board Pengguna, right panel): name, `@username`, role and
  * branch, status, 2FA, email, phone, and the pages that role can open, read
@@ -82,7 +70,16 @@ function Box({ label, children, help }: { label: string; children: ReactNode; he
  * appears only after the server answered. The admin's own account has no
  * role change and no deactivation (the server refuses both too).
  */
-export function UserDetail({ row, selfId, branches, server, demo, onClose, inDialog, titleId }: UserDetailProps) {
+export function UserDetail({
+  row,
+  selfId,
+  branches,
+  server,
+  demo,
+  onClose,
+  inDialog,
+  titleId,
+}: UserDetailProps & PanelFrame) {
   const { t, lang } = useTranslation();
   const actions = userActions(row, selfId);
   const [editing, setEditing] = useState(false);
@@ -155,12 +152,6 @@ export function UserDetail({ row, selfId, branches, server, demo, onClose, inDia
     else setMessage({ kind: "error", code: classifyUserError(result.failure) });
   };
 
-  const heading = (
-    <h2 {...(inDialog ? {} : { id: titleId })} className={PENGGUNA.panelTitle}>
-      {row.name}
-    </h2>
-  );
-
   const nameError = errors.fullName ? t(fieldErrorKey("fullName", errors.fullName)) : null;
   const branchError = errors.storeNbr ? t(fieldErrorKey("storeNbr", errors.storeNbr)) : null;
   const emailError = errors.email ? t(fieldErrorKey("email", errors.email)) : null;
@@ -169,213 +160,93 @@ export function UserDetail({ row, selfId, branches, server, demo, onClose, inDia
 
   return (
     <>
-      <div className={PENGGUNA.panelHead}>
-        <div className={PENGGUNA.identity}>
-          <UserAvatar initial={row.initial} large />
-          <div className="min-w-0">
-            {inDialog ? <Dialog.Title asChild>{heading}</Dialog.Title> : heading}
-            <p className={PENGGUNA.panelMeta}>
-              {roleLabel(t, row.role)} · {branchLabel(t, row.branch)}
-            </p>
-          </div>
-        </div>
-        <button type="button" onClick={onClose} aria-label={t("pengguna.panel.close")} className={PENGGUNA.close}>
-          <X className={SIZE.iconMd} aria-hidden="true" />
-        </button>
-      </div>
+      <PanelHead
+        title={row.name}
+        avatar={<UserAvatar initial={row.initial} large />}
+        onClose={onClose}
+        inDialog={inDialog}
+        titleId={titleId}
+      >
+        <PanelMeta>
+          {roleLabel(t, row.role)} · {branchLabel(t, row.branch)}
+        </PanelMeta>
+      </PanelHead>
 
       <div className={PENGGUNA.chips}>
-        <span className={cn(PENGGUNA.chipBase, row.active ? PENGGUNA.chipGood : PENGGUNA.chipPlain)}>
+        <Badge variant={row.active ? "lime" : "muted"}>
           {row.active ? t("pengguna.status.active") : t("pengguna.status.inactive")}
-        </span>
-        {row.locked && row.active ? (
-          <span className={cn(PENGGUNA.chipBase, PENGGUNA.statusLocked)}>{t("pengguna.status.locked")}</span>
-        ) : null}
-        {actions.isSelf ? (
-          <span className={cn(PENGGUNA.chipBase, PENGGUNA.chipPlain)}>{t("pengguna.panel.self")}</span>
-        ) : null}
+        </Badge>
+        {row.locked && row.active ? <Badge variant="danger">{t("pengguna.status.locked")}</Badge> : null}
+        {actions.isSelf ? <Badge>{t("pengguna.panel.self")}</Badge> : null}
       </div>
 
-      {message?.kind === "done" ? (
-        <p role="status" className={PENGGUNA.saved}>
-          <span aria-hidden="true" className={PENGGUNA.savedIcon}>
-            <Check className={SIZE.iconSm} />
-          </span>
-          {message.text}
-        </p>
-      ) : null}
-      {message?.kind === "error" ? (
-        <p role="alert" className={PENGGUNA.formError}>
-          {t(`pengguna.error.${message.code}`)}
-        </p>
-      ) : null}
+      {message?.kind === "done" ? <SavedNote>{message.text}</SavedNote> : null}
+      {message?.kind === "error" ? <ErrorNote>{t(`pengguna.error.${message.code}`)}</ErrorNote> : null}
 
       {editing ? (
         <form noValidate onSubmit={handleSubmit} className={PENGGUNA.form} aria-label={t("pengguna.edit.title")}>
-          <div>
-            <label htmlFor={fieldId("name")} className={PENGGUNA.label}>
-              {t("pengguna.edit.name")}
-            </label>
-            <input
-              id={fieldId("name")}
-              type="text"
-              autoComplete="off"
-              maxLength={NAME_MAX_LENGTH}
-              value={form.fullName}
-              onChange={(event) => edit({ fullName: event.target.value })}
-              aria-invalid={nameError ? true : undefined}
-              aria-describedby={nameError ? fieldId("name-error") : undefined}
-              className={PENGGUNA.input}
-            />
-            {nameError ? (
-              <p id={fieldId("name-error")} className={PENGGUNA.fieldError}>
-                {nameError}
-              </p>
-            ) : null}
-          </div>
-
-          <div>
-            <label htmlFor={fieldId("role")} className={PENGGUNA.label}>
-              {t("pengguna.edit.role")}
-            </label>
-            {actions.canChangeRole ? (
-              <div className={PENGGUNA.selectField}>
-                <select
-                  id={fieldId("role")}
-                  value={form.role}
-                  onChange={(event) => {
-                    const next = ROLE_ORDER.find((role) => role === event.target.value);
-                    if (next) edit({ role: next });
-                  }}
-                  className={PENGGUNA.selectInput}
-                >
-                  {ROLE_ORDER.map((role) => (
-                    <option key={role} value={role}>
-                      {roleLabel(t, role)}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown className={PENGGUNA.selectInputIcon} aria-hidden="true" />
-              </div>
-            ) : (
-              <>
-                <p id={fieldId("role")} className={PENGGUNA.readonly}>
-                  <Lock className={SIZE.iconSm} aria-hidden="true" />
-                  {roleLabel(t, row.role)}
-                </p>
-                <p className={PENGGUNA.fieldHelp}>{t("pengguna.edit.role_self")}</p>
-              </>
-            )}
-          </div>
-
-          <div>
-            <label htmlFor={fieldId("branch")} className={PENGGUNA.label}>
-              {t("pengguna.edit.branch")}
-            </label>
-            {needsBranch(actions.isSelf ? row.role : form.role) ? (
-              <div className={PENGGUNA.selectField}>
-                <select
-                  id={fieldId("branch")}
-                  value={form.storeNbr == null ? "" : String(form.storeNbr)}
-                  onChange={(event) => edit({ storeNbr: event.target.value ? Number(event.target.value) : null })}
-                  aria-invalid={branchError ? true : undefined}
-                  aria-describedby={branchError ? fieldId("branch-error") : undefined}
-                  className={PENGGUNA.selectInput}
-                >
-                  <option value="">{t("pengguna.edit.choose_branch")}</option>
-                  {branchOptions.map((option) => {
-                    const name = option.name ?? t("pengguna.branch.number", { nbr: option.storeNbr });
-                    return (
-                      <option key={option.storeNbr} value={String(option.storeNbr)}>
-                        {option.inactive ? t("pengguna.branch.inactive", { name }) : name}
-                      </option>
-                    );
-                  })}
-                </select>
-                <ChevronDown className={PENGGUNA.selectInputIcon} aria-hidden="true" />
-                {branchError ? (
-                  <p id={fieldId("branch-error")} className={PENGGUNA.fieldError}>
-                    {branchError}
-                  </p>
-                ) : null}
-              </div>
-            ) : (
-              <>
-                <p id={fieldId("branch")} className={PENGGUNA.readonly}>
-                  {t("pengguna.branch.all")}
-                </p>
-                <p className={PENGGUNA.fieldHelp}>{t("pengguna.edit.branch_all_help")}</p>
-              </>
-            )}
-          </div>
-
-          <div>
-            <label htmlFor={fieldId("email")} className={PENGGUNA.label}>
-              {t("pengguna.edit.email")}
-            </label>
-            <input
-              id={fieldId("email")}
-              type="email"
-              inputMode="email"
-              autoComplete="off"
-              autoCapitalize="none"
-              autoCorrect="off"
-              spellCheck={false}
-              value={form.email}
-              onChange={(event) => edit({ email: event.target.value })}
-              aria-invalid={emailError ? true : undefined}
-              aria-describedby={emailError ? fieldId("email-error") : fieldId("email-help")}
-              className={PENGGUNA.input}
-            />
-            {emailError ? (
-              <p id={fieldId("email-error")} className={PENGGUNA.fieldError}>
-                {emailError}
-              </p>
-            ) : (
-              <p id={fieldId("email-help")} className={PENGGUNA.fieldHelp}>
-                {t("pengguna.edit.email_help")}
-              </p>
-            )}
-          </div>
-
-          <div>
-            <label htmlFor={fieldId("phone")} className={PENGGUNA.label}>
-              {t("pengguna.edit.phone")}
-            </label>
-            <input
-              id={fieldId("phone")}
-              type="tel"
-              inputMode="tel"
-              autoComplete="off"
-              maxLength={PHONE_MAX_LENGTH}
-              value={form.phone}
-              onChange={(event) => edit({ phone: event.target.value })}
-              aria-invalid={phoneError ? true : undefined}
-              aria-describedby={phoneError ? fieldId("phone-error") : undefined}
-              className={PENGGUNA.input}
-            />
-            {phoneError ? (
-              <p id={fieldId("phone-error")} className={PENGGUNA.fieldError}>
-                {phoneError}
-              </p>
-            ) : null}
-          </div>
+          <TextField
+            id={fieldId("name")}
+            label={t("pengguna.edit.name")}
+            error={nameError}
+            maxLength={NAME_MAX_LENGTH}
+            value={form.fullName}
+            onChange={(fullName) => edit({ fullName })}
+          />
+          {actions.canChangeRole ? (
+            <RoleField id={fieldId("role")} value={form.role} onChange={(role) => edit({ role })} />
+          ) : (
+            <ReadonlyField label={t("pengguna.edit.role")} help={t("pengguna.edit.role_self")} locked>
+              {roleLabel(t, row.role)}
+            </ReadonlyField>
+          )}
+          <BranchField
+            id={fieldId("branch")}
+            role={actions.isSelf ? row.role : form.role}
+            error={branchError}
+            options={branchOptions}
+            value={form.storeNbr}
+            onChange={(storeNbr) => edit({ storeNbr })}
+          />
+          <TextField
+            id={fieldId("email")}
+            label={t("pengguna.edit.email")}
+            error={emailError}
+            help={t("pengguna.edit.email_help")}
+            type="email"
+            inputMode="email"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            value={form.email}
+            onChange={(email) => edit({ email })}
+          />
+          <TextField
+            id={fieldId("phone")}
+            label={t("pengguna.edit.phone")}
+            error={phoneError}
+            type="tel"
+            inputMode="tel"
+            maxLength={PHONE_MAX_LENGTH}
+            value={form.phone}
+            onChange={(phone) => edit({ phone })}
+          />
 
           <div className={PENGGUNA.formActions}>
-            <button type="submit" disabled={busy != null || !hasChanges} className={PENGGUNA.primaryButton}>
+            <Button type="submit" size="lg" disabled={busy != null || !hasChanges}>
               {busy === "save" ? t("pengguna.busy") : t("pengguna.edit.save")}
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
+              variant="outline"
+              size="lg"
               disabled={busy != null}
               onClick={() => {
                 setEditing(false);
                 setMessage(null);
               }}
-              className={PENGGUNA.actionButton}
             >
               {t("pengguna.edit.cancel")}
-            </button>
+            </Button>
           </div>
         </form>
       ) : (
@@ -393,33 +264,28 @@ export function UserDetail({ row, selfId, branches, server, demo, onClose, inDia
               />
             ) : null}
             <div className="grid grid-cols-2 gap-2">
-              <Box label={t("pengguna.panel.username")}>
+              <InfoBox label={t("pengguna.panel.username")}>
                 <p className={PENGGUNA.boxMono}>@{row.username}</p>
-              </Box>
-              <Box label={t("pengguna.panel.two_factor")}>
-                <p className={PENGGUNA.boxValue}>
-                  {row.twoFactor ? t("pengguna.panel.two_factor_on") : t("pengguna.panel.two_factor_off")}
-                </p>
-              </Box>
+              </InfoBox>
+              <InfoBox label={t("pengguna.panel.two_factor")}>
+                <InfoValue value={row.twoFactor ? t("pengguna.panel.two_factor_on") : t("pengguna.panel.two_factor_off")} />
+              </InfoBox>
             </div>
-            <Box label={t("pengguna.table.last_login")}>
-              <p className={cn(PENGGUNA.boxValue, !row.lastLoginAt && PENGGUNA.noValue)}>
-                {row.lastLoginAt ? formatHistoryTime(row.lastLoginAt, lang) : t("pengguna.last_login.never")}
-              </p>
-            </Box>
-            <Box label={t("pengguna.panel.email")}>
-              <p className={cn(PENGGUNA.boxValue, !row.email && PENGGUNA.noValue)}>
-                {row.email ?? t("pengguna.panel.not_filled")}
-              </p>
-            </Box>
-            <Box label={t("pengguna.panel.phone")}>
-              <p className={cn(PENGGUNA.boxValue, !row.phone && PENGGUNA.noValue)}>
-                {row.phone ?? t("pengguna.panel.not_filled")}
-              </p>
-            </Box>
-            <Box label={t("pengguna.panel.pages", { name: firstName })} help={scopeLabel(t, row.branch)}>
-              <p className={PENGGUNA.boxValue}>{pages.map((page) => t(page.labelKey)).join(", ")}</p>
-            </Box>
+            <InfoBox label={t("pengguna.table.last_login")}>
+              <InfoValue
+                value={row.lastLoginAt ? formatHistoryTime(row.lastLoginAt, lang) : null}
+                empty={t("pengguna.last_login.never")}
+              />
+            </InfoBox>
+            <InfoBox label={t("pengguna.panel.email")}>
+              <InfoValue value={row.email} empty={t("pengguna.panel.not_filled")} />
+            </InfoBox>
+            <InfoBox label={t("pengguna.panel.phone")}>
+              <InfoValue value={row.phone} empty={t("pengguna.panel.not_filled")} />
+            </InfoBox>
+            <InfoBox label={t("pengguna.panel.pages", { name: firstName })} help={scopeLabel(t, row.branch)}>
+              <InfoValue value={pages.map((page) => t(page.labelKey)).join(", ")} />
+            </InfoBox>
           </div>
 
           {demo ? (
@@ -436,13 +302,14 @@ export function UserDetail({ row, selfId, branches, server, demo, onClose, inDia
           ) : (
             <div className={PENGGUNA.actions}>
               {actions.canEdit ? (
-                <button type="button" disabled={busy != null} onClick={startEdit} className={PENGGUNA.actionButton}>
+                <Button variant="outline" size="lg" disabled={busy != null} onClick={startEdit}>
                   {t("pengguna.action.edit")}
-                </button>
+                </Button>
               ) : null}
               {actions.canReactivate ? (
-                <button
-                  type="button"
+                <Button
+                  variant="outline"
+                  size="lg"
                   disabled={busy != null}
                   onClick={() =>
                     void perform(
@@ -451,35 +318,35 @@ export function UserDetail({ row, selfId, branches, server, demo, onClose, inDia
                       t("pengguna.done.reactivated", { name: row.name }),
                     )
                   }
-                  className={PENGGUNA.actionButton}
                 >
                   {busy === "reactivate" ? t("pengguna.busy") : t("pengguna.action.reactivate")}
-                </button>
+                </Button>
               ) : null}
               {actions.canDeactivate ? (
-                <button
-                  type="button"
+                <Button
+                  variant="outline"
+                  size="lg"
                   disabled={busy != null}
                   onClick={() => {
                     setMessage(null);
                     setConfirmingDeactivate(true);
                   }}
-                  className={cn(PENGGUNA.actionButton, PENGGUNA.dangerText)}
+                  className="text-danger-text"
                 >
                   {t("pengguna.action.deactivate")}
-                </button>
+                </Button>
               ) : null}
               {actions.canResetPin ? (
                 <>
-                  <button
-                    type="button"
+                  <Button
+                    variant="outline"
+                    size="lg"
                     disabled={busy != null}
                     onClick={() => void resetPin()}
                     aria-describedby={fieldId("reset-help")}
-                    className={PENGGUNA.actionButton}
                   >
                     {busy === "reset" ? t("pengguna.reset.busy") : t("pengguna.reset.button")}
-                  </button>
+                  </Button>
                   <p id={fieldId("reset-help")} className={PENGGUNA.actionHelp}>
                     {t("pengguna.reset.help", { name: firstName })}
                   </p>
@@ -490,17 +357,17 @@ export function UserDetail({ row, selfId, branches, server, demo, onClose, inDia
               ) : null}
               {actions.canUnlock ? (
                 <>
-                  <button
-                    type="button"
+                  <Button
+                    variant="outline"
+                    size="lg"
                     disabled={busy != null}
                     onClick={() =>
                       void perform("unlock", () => server.unlock(row.id), t("pengguna.done.unlocked", { name: row.name }))
                     }
                     aria-describedby={fieldId("unlock-help")}
-                    className={PENGGUNA.actionButton}
                   >
                     {busy === "unlock" ? t("pengguna.busy") : t("pengguna.action.unlock")}
-                  </button>
+                  </Button>
                   <p id={fieldId("unlock-help")} className={PENGGUNA.actionHelp}>
                     {t("pengguna.action.unlock_help")}
                   </p>

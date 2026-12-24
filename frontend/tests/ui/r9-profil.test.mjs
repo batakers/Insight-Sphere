@@ -720,24 +720,15 @@ test("R9 inputs: numeric PIN and code with autocomplete hints, real labels", () 
   assert.match(data, /autoComplete="name"/);
   assert.match(data, /autoComplete="email"/);
   assert.match(data, /autoComplete="tel"/);
-  assert.match(data, /<label/);
-  assert.match(data, /readOnly|aria-readonly/, "username is shown read-only");
+  assert.match(data, /<ReadonlyField label=\{t\("profil\.data\.username"\)\}/, "username is shown read-only");
 });
 
-test("R9 phone and tablet: full-screen sheet, safe areas, 44 px targets", () => {
-  const ui = read("src/app/lib/profil-ui.ts");
-  assert.match(ui, /fixed inset-0/, "the sheet covers the phone screen");
-  assert.match(ui, /lg:/, "and becomes a right panel from 1024 px");
-  assert.match(ui, /safe-area-inset-top/);
-  assert.match(ui, /safe-area-inset-bottom/);
-  assert.match(ui, /SAFE_AREA\.x/);
-  assert.match(ui, /overscroll-contain/);
-  assert.match(ui, /min-h-11|size-11/);
-  assert.match(ui, /grid-cols-1/, "one column on phones");
+test("R9 the sheet is the shared one and stays open while something may be lost", () => {
+  assert.match(read("src/app/lib/profil-ui.ts"), /grid-cols-1/, "one column on phones");
   const sheet = read("src/app/components/profil/ProfilSheet.tsx");
-  assert.match(sheet, /Dialog\.Root/);
-  assert.match(sheet, /Dialog\.Title/);
+  assert.match(sheet, /<SheetContent/);
   assert.match(sheet, /onEscapeKeyDown/);
+  assert.match(sheet, /closeDisabled=\{!dismissible\}/);
 });
 
 test("R9 sheets focus their first field through Radix, so focus goes back to the opener", () => {

@@ -134,6 +134,8 @@ interface DataTableProps<Row> {
   openColumn?: string;
   /** What that button says to the screen reader, when its text alone is not enough. */
   rowLabel?: (row: Row) => string;
+  /** Rows that no longer take part, such as a closed account: grey. */
+  quiet?: (row: Row) => boolean;
   className?: string;
 }
 
@@ -153,6 +155,7 @@ export function DataTable<Row>({
   onSelect,
   openColumn = headers[0]?.column.id,
   rowLabel,
+  quiet,
   className,
 }: DataTableProps<Row>) {
   return (
@@ -171,7 +174,11 @@ export function DataTable<Row>({
           const selected = key === selectedKey;
           const marked = selected && "border-transparent bg-bg-muted first:rounded-l-xl last:rounded-r-xl";
           return (
-            <TableRow key={key} onClick={() => onSelect(key)} className="cursor-pointer hover:bg-bg-readonly">
+            <TableRow
+              key={key}
+              onClick={() => onSelect(key)}
+              className={cn("cursor-pointer hover:bg-bg-readonly", quiet?.(row) && "text-text-secondary")}
+            >
               {choose ? (
                 <TableCell onClick={(event) => event.stopPropagation()} className={cn("w-10 py-1.5", marked)}>
                   {choose.cell(row)}

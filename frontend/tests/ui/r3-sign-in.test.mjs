@@ -342,7 +342,7 @@ test("R3 inputs: numeric PIN, autocomplete hints, no autocorrect on username", (
   const pinField = read("src/app/components/auth/PinField.tsx");
   assert.match(pinField, /inputMode="numeric"/);
   assert.match(pinField, /autoComplete=\{autoComplete\}/);
-  assert.match(pinField, /<label/);
+  assert.match(pinField, /<Label htmlFor=\{id\}/);
 
   const login = read("app/login/page.tsx") + read("src/app/components/auth/SignInForms.tsx");
   assert.match(login, /autoComplete="current-password"/);
@@ -361,8 +361,8 @@ test("R3 inputs: numeric PIN, autocomplete hints, no autocorrect on username", (
 
 test("R3 errors are announced and real labels are used", () => {
   const notice = read("src/app/components/auth/AuthNotice.tsx");
-  assert.match(notice, /const role = tone === "danger" \? "alert" : "status"/);
-  assert.match(notice, /role=\{role\}/);
+  assert.match(notice, /tone="danger" role="alert"/);
+  assert.match(notice, /role="status"/);
   for (const path of [
     "src/app/components/auth/SignInForms.tsx",
     "app/login/forgot-password/page.tsx",

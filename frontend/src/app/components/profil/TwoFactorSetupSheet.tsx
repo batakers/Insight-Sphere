@@ -2,6 +2,9 @@
 
 import { useEffect, useReducer, useState, type FormEvent, type ReactNode } from "react";
 import { Copy, Download } from "lucide-react";
+import { Button } from "@/app/components/ui/button";
+import { Checkbox } from "@/app/components/ui/checkbox";
+import { Skeleton } from "@/app/components/ui/skeleton";
 import { useTranslation } from "@/app/i18n";
 import { PinField } from "@/app/components/auth/PinField";
 import type { TwoFactorEnableResponse, TwoFactorSetupInitResponse } from "@/app/lib/auth-client";
@@ -19,10 +22,9 @@ import {
   setupStepNumber,
   twoFactorSetupReducer,
 } from "@/app/lib/profil-view";
-import { SIZE } from "@/app/lib/spacing";
 import { cn } from "@/app/lib/utils";
 import type { ActionResult } from "@/app/hooks/useProfilActions";
-import { FormError } from "./ProfilStates";
+import { ErrorNote } from "../Notes";
 import { ProfilSheet } from "./ProfilSheet";
 
 interface TwoFactorSetupSheetProps {
@@ -169,29 +171,29 @@ export function TwoFactorSetupSheet({ username, onClose, startSetup, verifySetup
   if (state.step === "loading" || state.step === "closed") {
     body = (
       <div role="status" aria-label={t("profil.twofa.loading")} className={PROFIL.qrBox}>
-        <span aria-hidden="true" className={PROFIL.qrSkeleton} />
+        <Skeleton aria-hidden="true" className="size-32 shrink-0 rounded-xl" />
         <span aria-hidden="true" className={cn(PROFIL.qrText, "gap-2")}>
-          <span className={cn(PROFIL.skeletonBlock, "h-4 w-full")} />
-          <span className={cn(PROFIL.skeletonBlock, "h-4 w-2/3")} />
+          <Skeleton className="h-4 w-full" />
+          <Skeleton className="h-4 w-2/3" />
         </span>
       </div>
     );
     footer = (
-      <button type="button" onClick={close} className={PROFIL.secondaryButton}>
+      <Button variant="outline" size="lg" onClick={close}>
         {t("profil.cancel")}
-      </button>
+      </Button>
     );
   } else if (state.step === "loadFailed") {
-    body = <FormError>{t(`profil.error.${state.error}`)}</FormError>;
+    body = <ErrorNote>{t(`profil.error.${state.error}`)}</ErrorNote>;
     footer = (
       <>
-        <button type="button" onClick={close} className={PROFIL.secondaryButton}>
+        <Button variant="outline" size="lg" onClick={close}>
           {t("profil.cancel")}
-        </button>
+        </Button>
         {state.error !== "already_enabled" ? (
-          <button type="button" onClick={retry} className={PROFIL.primaryButton}>
+          <Button size="lg" onClick={retry}>
             {t("profil.retry")}
-          </button>
+          </Button>
         ) : null}
       </>
     );
@@ -211,14 +213,10 @@ export function TwoFactorSetupSheet({ username, onClose, startSetup, verifySetup
             <p className="m-0 text-body">{t("profil.twofa.scan_hint")}</p>
             <p className={cn(PROFIL.label, "mt-1 mb-0")}>{t("profil.twofa.key_label")}</p>
             <span className={PROFIL.secret}>{groupSecret(state.secret)}</span>
-            <button
-              type="button"
-              onClick={() => void copy(state.secret, "key")}
-              className={cn(PROFIL.outlineButton, "self-start")}
-            >
-              <Copy className={SIZE.iconSm} aria-hidden="true" />
+            <Button variant="outline" onClick={() => void copy(state.secret, "key")} className="self-start">
+              <Copy aria-hidden="true" />
               {t("profil.twofa.copy_key")}
-            </button>
+            </Button>
             <span role="status" className="text-caption text-text-secondary">
               {copied === "key" ? t("profil.twofa.copied") : copied === "failed" ? t("profil.twofa.copy_failed") : ""}
             </span>
@@ -229,12 +227,12 @@ export function TwoFactorSetupSheet({ username, onClose, startSetup, verifySetup
     );
     footer = (
       <>
-        <button type="button" onClick={close} className={PROFIL.secondaryButton}>
+        <Button variant="outline" size="lg" onClick={close}>
           {t("profil.cancel")}
-        </button>
-        <button type="button" onClick={() => dispatch({ type: "next" })} className={PROFIL.primaryButton}>
+        </Button>
+        <Button size="lg" onClick={() => dispatch({ type: "next" })}>
           {t("profil.twofa.next")}
-        </button>
+        </Button>
       </>
     );
   } else if (state.step === "verify") {
@@ -269,28 +267,23 @@ export function TwoFactorSetupSheet({ username, onClose, startSetup, verifySetup
         <div className={PROFIL.box}>
           {t("profil.twofa.verify_note")} {t("profil.session.others_out")}
         </div>
-        {state.error ? <FormError id={errorId}>{t(`profil.error.${state.error}`)}</FormError> : null}
+        {state.error ? <ErrorNote id={errorId}>{t(`profil.error.${state.error}`)}</ErrorNote> : null}
       </form>
     );
     footer = (
       <>
-        <button
-          type="button"
-          onClick={() => dispatch({ type: "back" })}
-          disabled={state.submitting}
-          className={PROFIL.secondaryButton}
-        >
+        <Button variant="outline" size="lg" onClick={() => dispatch({ type: "back" })} disabled={state.submitting}>
           {t("profil.twofa.back")}
-        </button>
-        <button
+        </Button>
+        <Button
           type="submit"
+          size="lg"
           form={FORM_ID}
           disabled={!canVerifySetup(state)}
           aria-busy={state.submitting}
-          className={PROFIL.primaryButton}
         >
           {state.submitting ? t("profil.twofa.verifying") : t("profil.twofa.verify")}
-        </button>
+        </Button>
       </>
     );
   } else {
@@ -305,38 +298,29 @@ export function TwoFactorSetupSheet({ username, onClose, startSetup, verifySetup
           ))}
         </ul>
         <div className={PROFIL.codeActions}>
-          <button type="button" onClick={() => void copy(codes.join("\n"), "codes")} className={PROFIL.outlineButton}>
-            <Copy className={SIZE.iconSm} aria-hidden="true" />
+          <Button variant="outline" onClick={() => void copy(codes.join("\n"), "codes")}>
+            <Copy aria-hidden="true" />
             {t("profil.twofa.copy_codes")}
-          </button>
-          <button
-            type="button"
-            onClick={() => downloadText(text, backupCodesFileName(username))}
-            className={PROFIL.outlineButton}
-          >
-            <Download className={SIZE.iconSm} aria-hidden="true" />
+          </Button>
+          <Button variant="outline" onClick={() => downloadText(text, backupCodesFileName(username))}>
+            <Download aria-hidden="true" />
             {t("profil.twofa.download_codes")}
-          </button>
+          </Button>
         </div>
         <span role="status" className="text-caption text-text-secondary">
           {copied === "codes" ? t("profil.twofa.copied") : copied === "failed" ? t("profil.twofa.copy_failed") : ""}
         </span>
         <div className={PROFIL.box}>{t("profil.twofa.codes_note")}</div>
         <label className={PROFIL.check}>
-          <input
-            type="checkbox"
-            checked={state.saved}
-            onChange={() => dispatch({ type: "savedToggled" })}
-            className={PROFIL.checkbox}
-          />
+          <Checkbox checked={state.saved} onCheckedChange={() => dispatch({ type: "savedToggled" })} />
           {t("profil.twofa.saved_confirm")}
         </label>
       </>
     );
     footer = (
-      <button type="button" onClick={close} disabled={!state.saved} className={PROFIL.primaryButton}>
+      <Button size="lg" onClick={close} disabled={!state.saved}>
         {t("profil.twofa.done")}
-      </button>
+      </Button>
     );
   }
 

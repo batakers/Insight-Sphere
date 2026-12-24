@@ -1,7 +1,9 @@
 "use client";
 
 import { useReducer, useState, type FormEvent } from "react";
-import { Lock } from "lucide-react";
+import { Button } from "@/app/components/ui/button";
+import { Card, CardContent } from "@/app/components/ui/card";
+import { ReadonlyField, TextField } from "@/app/components/ui/field";
 import { useTranslation } from "@/app/i18n";
 import type { BackendUser } from "@/app/lib/auth-client";
 import { PROFIL } from "@/app/lib/profil-ui";
@@ -18,11 +20,10 @@ import {
   type ProfileForm,
   type ProfileSaveRequest,
 } from "@/app/lib/profil-view";
-import { SIZE } from "@/app/lib/spacing";
 import { cn } from "@/app/lib/utils";
 import type { ActionResult } from "@/app/hooks/useProfilActions";
+import { ErrorNote, SavedNote } from "../Notes";
 import { EmailReauthSheet } from "./EmailReauthSheet";
-import { FormError, SavedNote } from "./ProfilStates";
 
 interface DataDiriCardProps {
   user: BackendUser;
@@ -107,13 +108,9 @@ export function DataDiriCard({ user, twoFactorEnabled, locked = false, onSave }:
     const error = errors[field];
     return error ? t(`profil.data.error.${field}.${error}`) : null;
   };
-  const nameError = fieldError("fullName");
-  const emailError = fieldError("email");
-  const phoneError = fieldError("phone");
-
   return (
-    <section aria-labelledby="profil-data-title" className={PROFIL.card}>
-      <div className={PROFIL.identity}>
+    <Card aria-labelledby="profil-data-title">
+      <CardContent className={PROFIL.identity}>
         <span aria-hidden="true" className={PROFIL.avatar}>
           {initial}
         </span>
@@ -123,59 +120,29 @@ export function DataDiriCard({ user, twoFactorEnabled, locked = false, onSave }:
           </h2>
           <p className={cn(PROFIL.help, "mt-0.5")}>{t("profil.data.subtitle")}</p>
         </div>
-      </div>
+      </CardContent>
 
-      <form noValidate onSubmit={handleSubmit}>
-        <div className={PROFIL.fields}>
-          <div>
-            <label htmlFor="profil-name" className={PROFIL.label}>
-              {t("profil.data.name")}
-            </label>
-            <input
+      <CardContent>
+        <form noValidate onSubmit={handleSubmit}>
+          <div className={PROFIL.fields}>
+            <TextField
               id="profil-name"
-              type="text"
+              label={t("profil.data.name")}
+              error={fieldError("fullName")}
               autoComplete="name"
               maxLength={NAME_MAX_LENGTH}
               value={form.fullName}
-              onChange={(event) => edit("fullName", event.target.value)}
-              aria-invalid={nameError ? true : undefined}
-              aria-describedby={nameError ? "profil-name-error" : undefined}
+              onChange={(value) => edit("fullName", value)}
               disabled={submitting || locked}
-              className={PROFIL.input}
             />
-            {nameError ? (
-              <p id="profil-name-error" className={PROFIL.fieldError}>
-                {nameError}
-              </p>
-            ) : null}
-          </div>
-
-          <div>
-            <label htmlFor="profil-username" className={PROFIL.label}>
-              {t("profil.data.username")}
-            </label>
-            <div className={PROFIL.readonly}>
-              <Lock className={cn(SIZE.iconSm, "shrink-0")} aria-hidden="true" />
-              <input
-                id="profil-username"
-                type="text"
-                readOnly
-                value={`@${user.username}`}
-                aria-describedby="profil-username-help"
-                className="min-w-0 flex-1 border-0 bg-transparent p-0 text-body text-text-strong outline-none"
-              />
-            </div>
-            <p id="profil-username-help" className={PROFIL.help}>
-              {t("profil.data.username_help")}
-            </p>
-          </div>
-
-          <div>
-            <label htmlFor="profil-email" className={PROFIL.label}>
-              {t("profil.data.email")}
-            </label>
-            <input
+            <ReadonlyField label={t("profil.data.username")} help={t("profil.data.username_help")} locked>
+              @{user.username}
+            </ReadonlyField>
+            <TextField
               id="profil-email"
+              label={t("profil.data.email")}
+              error={fieldError("email")}
+              help={t("profil.data.email_help")}
               type="email"
               inputMode="email"
               autoComplete="email"
@@ -183,60 +150,35 @@ export function DataDiriCard({ user, twoFactorEnabled, locked = false, onSave }:
               autoCorrect="off"
               spellCheck={false}
               value={form.email}
-              onChange={(event) => edit("email", event.target.value)}
-              aria-invalid={emailError ? true : undefined}
-              aria-describedby={emailError ? "profil-email-help profil-email-error" : "profil-email-help"}
+              onChange={(value) => edit("email", value)}
               disabled={submitting || locked}
-              className={PROFIL.input}
             />
-            <p id="profil-email-help" className={PROFIL.help}>
-              {t("profil.data.email_help")}
-            </p>
-            {emailError ? (
-              <p id="profil-email-error" className={PROFIL.fieldError}>
-                {emailError}
-              </p>
-            ) : null}
-          </div>
-
-          <div>
-            <label htmlFor="profil-phone" className={PROFIL.label}>
-              {t("profil.data.phone")}
-            </label>
-            <input
+            <TextField
               id="profil-phone"
+              label={t("profil.data.phone")}
+              error={fieldError("phone")}
               type="tel"
               inputMode="tel"
               autoComplete="tel"
               maxLength={PHONE_MAX_LENGTH}
               value={form.phone}
-              onChange={(event) => edit("phone", event.target.value)}
-              aria-invalid={phoneError ? true : undefined}
-              aria-describedby={phoneError ? "profil-phone-error" : undefined}
+              onChange={(value) => edit("phone", value)}
               disabled={submitting || locked}
-              className={PROFIL.input}
             />
-            {phoneError ? (
-              <p id="profil-phone-error" className={PROFIL.fieldError}>
-                {phoneError}
-              </p>
-            ) : null}
           </div>
-        </div>
 
-        {state.status === "failed" && state.error && !reauthOpen ? (
-          <div className="mt-4">
-            <FormError>{t(`profil.error.${state.error}`)}</FormError>
+          {state.status === "failed" && state.error && !reauthOpen ? (
+            <ErrorNote className="mt-4">{t(`profil.error.${state.error}`)}</ErrorNote>
+          ) : null}
+
+          <div className={PROFIL.formFoot}>
+            {state.status === "saved" ? <SavedNote>{t("profil.data.saved")}</SavedNote> : null}
+            <Button type="submit" variant="outline" disabled={!hasChanges || submitting} aria-busy={submitting}>
+              {submitting ? t("profil.saving") : t("profil.data.save")}
+            </Button>
           </div>
-        ) : null}
-
-        <div className={PROFIL.formFoot}>
-          {state.status === "saved" ? <SavedNote>{t("profil.data.saved")}</SavedNote> : null}
-          <button type="submit" disabled={!hasChanges || submitting} aria-busy={submitting} className={PROFIL.outlineButton}>
-            {submitting ? t("profil.saving") : t("profil.data.save")}
-          </button>
-        </div>
-      </form>
+        </form>
+      </CardContent>
 
       {reauthOpen ? (
         <EmailReauthSheet
@@ -252,6 +194,6 @@ export function DataDiriCard({ user, twoFactorEnabled, locked = false, onSave }:
           onConfirm={(credentials) => void save(credentials)}
         />
       ) : null}
-    </section>
+    </Card>
   );
 }

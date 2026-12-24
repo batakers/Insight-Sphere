@@ -1,5 +1,8 @@
 "use client";
 
+import { RevealRow } from "@/app/components/motion/Reveal";
+import { Badge } from "@/app/components/ui/badge";
+import { DataTable, type DataColumn, type SortedHeader } from "@/app/components/ui/data-table";
 import { useTranslation } from "@/app/i18n";
 import type { BranchListItem } from "@/app/lib/branch-client";
 import { CABANG } from "@/app/lib/cabang-ui";
@@ -8,7 +11,7 @@ import { formatNumber } from "@/app/lib/format";
 import { cn } from "@/app/lib/utils";
 
 interface CabangRowsProps {
-  rows: readonly BranchListItem[];
+  rows: BranchListItem[];
   selectedId: string | null;
   onSelect: (id: string) => void;
 }
@@ -16,80 +19,90 @@ interface CabangRowsProps {
 function StatusTag({ active }: { active: boolean }) {
   const { t } = useTranslation();
   return (
-    <span className={cn(CABANG.statusTag, active ? CABANG.statusActive : CABANG.statusInactive)}>
-      {t(active ? "cabang.status.active" : "cabang.status.inactive")}
-    </span>
+    <Badge variant={active ? "muted" : "outline"}>{t(active ? "cabang.status.active" : "cabang.status.inactive")}</Badge>
   );
 }
 
-/** Table from 768 px; the name is the button, the whole row takes the mouse. */
-export function CabangTable({ rows, selectedId, onSelect }: CabangRowsProps) {
-  const { t, lang } = useTranslation();
-  const columns = ["number", "branch", "code", "hours", "staff", "ml", "status"] as const;
+const isClosed = (row: BranchListItem) => !row.is_active;
 
+export function useBranchColumns(): DataColumn<BranchListItem>[] {
+  const { t, lang } = useTranslation();
+  const hours = (row: BranchListItem) => hoursText(row.opening_time, row.closing_time, lang);
+  return [
+    {
+      id: "number",
+      title: t("cabang.table.number"),
+      sortBy: (row) => row.store_nbr,
+      className: "w-12 text-text-secondary tabular-nums",
+      cell: (row) => row.store_nbr,
+    },
+    {
+      id: "branch",
+      title: t("cabang.table.branch"),
+      sortBy: (row) => row.name,
+      cell: (row) => (
+        <span className="min-w-0">
+          <span className={CABANG.name}>{row.name}</span>
+          <span className={CABANG.address}>{row.address}</span>
+        </span>
+      ),
+    },
+    {
+      id: "code",
+      title: t("cabang.table.code"),
+      sortBy: (row) => row.branch_code,
+      cell: (row) => <span className={CABANG.code}>{row.branch_code}</span>,
+    },
+    {
+      id: "hours",
+      title: t("cabang.table.hours"),
+      sortBy: (row) => hours(row) ?? undefined,
+      className: CABANG.nowrap,
+      cell: (row) => hours(row) ?? <span className={CABANG.noValue}>{t("cabang.hours.unset")}</span>,
+    },
+    {
+      id: "staff",
+      title: t("cabang.table.staff"),
+      numeric: true,
+      sortBy: (row) => row.active_user_count ?? undefined,
+      cell: (row) => (row.active_user_count == null ? "—" : formatNumber(row.active_user_count)),
+    },
+    {
+      id: "ml",
+      title: t("cabang.table.ml"),
+      sortBy: (row) => row.ml_store_nbr ?? undefined,
+      className: "pl-5 whitespace-nowrap tabular-nums",
+      cell: (row) =>
+        row.ml_store_nbr == null ? (
+          <span className={CABANG.noValue}>{t("cabang.ml.none_short")}</span>
+        ) : (
+          `#${row.ml_store_nbr}`
+        ),
+    },
+    {
+      id: "status",
+      title: t("cabang.table.status"),
+      sortBy: (row) => t(row.is_active ? "cabang.status.active" : "cabang.status.inactive"),
+      cell: (row) => <StatusTag active={row.is_active} />,
+    },
+  ];
+}
+
+/** Table from 768 px; the name is the button, the whole row takes the mouse. */
+export function CabangTable({ headers, rows, selectedId, onSelect }: CabangRowsProps & { headers: SortedHeader<BranchListItem>[] }) {
+  const { t } = useTranslation();
   return (
-    <div className={CABANG.scroller}>
-      <table className={CABANG.table} aria-label={t("cabang.list.label")}>
-        <thead>
-          <tr>
-            {columns.map((column) => (
-              <th key={column} scope="col" className={CABANG.th}>
-                {t(`cabang.table.${column}`)}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row, index) => {
-            const selected = row.id === selectedId;
-            const cell = cn(CABANG.td, selected && CABANG.cellSelected, !row.is_active && CABANG.muted);
-            const hours = hoursText(row.opening_time, row.closing_time, lang);
-            return (
-              <tr
-                key={row.id}
-                onClick={() => onSelect(row.id)}
-                className={cn(!selected && CABANG.row, index === rows.length - 1 && CABANG.lastRow)}
-              >
-                <td className={cn(cell, CABANG.number)}>{row.store_nbr}</td>
-                <th scope="row" className={cn(cell, "text-left font-normal")}>
-                  <button
-                    type="button"
-                    aria-current={selected ? "true" : undefined}
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      onSelect(row.id);
-                    }}
-                    className={CABANG.rowButton}
-                  >
-                    <span className="min-w-0">
-                      <span className={CABANG.name}>{row.name}</span>
-                      <span className={CABANG.address}>{row.address}</span>
-                    </span>
-                  </button>
-                </th>
-                <td className={cn(cell, CABANG.code)}>{row.branch_code}</td>
-                <td className={cn(cell, CABANG.nowrap)}>
-                  {hours ?? <span className={CABANG.noValue}>{t("cabang.hours.unset")}</span>}
-                </td>
-                <td className={cn(cell, "tabular-nums")}>
-                  {row.active_user_count == null ? "—" : formatNumber(row.active_user_count)}
-                </td>
-                <td className={cn(cell, CABANG.nowrap)}>
-                  {row.ml_store_nbr == null ? (
-                    <span className={CABANG.noValue}>{t("cabang.ml.none_short")}</span>
-                  ) : (
-                    `#${row.ml_store_nbr}`
-                  )}
-                </td>
-                <td className={cell}>
-                  <StatusTag active={row.is_active} />
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
+    <DataTable
+      label={t("cabang.list.label")}
+      headers={headers}
+      rows={rows}
+      rowKey={(row) => row.id}
+      openColumn="branch"
+      quiet={isClosed}
+      selectedKey={selectedId}
+      onSelect={onSelect}
+      className="min-w-150"
+    />
   );
 }
 
@@ -105,7 +118,7 @@ export function CabangList({ rows, selectedId, onSelect }: CabangRowsProps) {
           row.active_user_count == null ? null : t("cabang.staff", { count: formatNumber(row.active_user_count) }),
         ].filter(Boolean);
         return (
-          <li key={row.id} className="last:[&>button]:border-b-0">
+          <RevealRow key={row.id} className="last:[&>button]:border-b-0">
             <button
               type="button"
               onClick={() => onSelect(row.id)}
@@ -121,7 +134,7 @@ export function CabangList({ rows, selectedId, onSelect }: CabangRowsProps) {
               </span>
               <StatusTag active={row.is_active} />
             </button>
-          </li>
+          </RevealRow>
         );
       })}
     </ul>

@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { Button } from "@/app/components/ui/button";
+import { TextField } from "@/app/components/ui/field";
 import { useTranslation } from "@/app/i18n";
 import { PinField } from "@/app/components/auth/PinField";
 import { PROFIL } from "@/app/lib/profil-ui";
@@ -13,8 +15,7 @@ import {
   type CodeMode,
   type ProfilErrorCode,
 } from "@/app/lib/profil-view";
-import { cn } from "@/app/lib/utils";
-import { FormError } from "./ProfilStates";
+import { ErrorNote } from "../Notes";
 import { ProfilSheet } from "./ProfilSheet";
 
 interface EmailReauthSheetProps {
@@ -70,18 +71,18 @@ export function EmailReauthSheet({
       initialFocusId="profil-reauth-pin"
       footer={
         <>
-          <button type="button" onClick={onClose} disabled={submitting} className={PROFIL.secondaryButton}>
+          <Button variant="outline" size="lg" onClick={onClose} disabled={submitting}>
             {t("profil.cancel")}
-          </button>
-          <button
+          </Button>
+          <Button
             type="submit"
+            size="lg"
             form={FORM_ID}
             disabled={!ready || submitting}
             aria-busy={submitting}
-            className={PROFIL.primaryButton}
           >
             {submitting ? t("profil.saving") : t("profil.reauth.submit")}
-          </button>
+          </Button>
         </>
       }
     >
@@ -119,42 +120,37 @@ export function EmailReauthSheet({
                 disabled={submitting}
               />
             ) : (
-              <div>
-                <label htmlFor="profil-reauth-backup" className={PROFIL.label}>
-                  {t("profil.twofa_off.backup")}
-                </label>
-                <input
-                  id="profil-reauth-backup"
-                  type="text"
-                  autoComplete="one-time-code"
-                  autoCapitalize="characters"
-                  autoCorrect="off"
-                  spellCheck={false}
-                  maxLength={BACKUP_CODE_LENGTH}
-                  value={code}
-                  onChange={(event) => setCode(sanitizeCode(event.target.value, "backup"))}
-                  aria-invalid={error === "reauth_failed" ? true : undefined}
-                  aria-describedby={errorId}
-                  disabled={submitting}
-                  className={cn(PROFIL.input, "font-mono tracking-widest uppercase")}
-                />
-              </div>
+              <TextField
+                id="profil-reauth-backup"
+                label={t("profil.twofa_off.backup")}
+                autoComplete="one-time-code"
+                autoCapitalize="characters"
+                autoCorrect="off"
+                spellCheck={false}
+                maxLength={BACKUP_CODE_LENGTH}
+                value={code}
+                onChange={(value) => setCode(sanitizeCode(value, "backup"))}
+                aria-invalid={error === "reauth_failed" ? true : undefined}
+                aria-describedby={errorId}
+                disabled={submitting}
+                className="font-mono tracking-widest uppercase"
+              />
             )}
-            <button
-              type="button"
+            <Button
+              variant="link"
               onClick={() => {
                 setMode((value) => (value === "totp" ? "backup" : "totp"));
                 setCode("");
               }}
               disabled={submitting}
-              className={PROFIL.linkButton}
+              className="self-start"
             >
               {mode === "totp" ? t("profil.twofa_off.use_backup") : t("profil.twofa_off.use_app")}
-            </button>
+            </Button>
           </>
         ) : null}
 
-        {error ? <FormError id={errorId}>{t(`profil.error.${error}`)}</FormError> : null}
+        {error ? <ErrorNote id={errorId}>{t(`profil.error.${error}`)}</ErrorNote> : null}
       </form>
     </ProfilSheet>
   );

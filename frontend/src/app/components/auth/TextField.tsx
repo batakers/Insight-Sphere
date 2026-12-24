@@ -1,6 +1,8 @@
 "use client";
 
 import type { InputHTMLAttributes, Ref } from "react";
+import { Input } from "@/app/components/ui/input";
+import { Label } from "@/app/components/ui/label";
 import { AUTH } from "@/app/lib/auth-screen";
 import { cn } from "@/app/lib/utils";
 
@@ -36,10 +38,8 @@ export function TextField({
 
   return (
     <div className={className}>
-      <label htmlFor={id} className={AUTH.label}>
-        {label}
-      </label>
-      <input
+      <Label htmlFor={id}>{label}</Label>
+      <Input
         id={id}
         ref={inputRef}
         aria-invalid={invalid || undefined}

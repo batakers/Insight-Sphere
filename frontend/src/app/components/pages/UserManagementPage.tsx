@@ -6,7 +6,9 @@
  * the branch list.
  */
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
-import { Check } from "lucide-react";
+import { RevealItem } from "@/app/components/motion/Reveal";
+import { useSortedRows } from "@/app/components/ui/data-table";
+import { Tabs, TabsContent } from "@/app/components/ui/tabs";
 import { useAuth } from "@/app/context/AuthContext";
 import { USER_ROLE_VALUES } from "@/app/domain/constants";
 import { usePenggunaActions, usePenggunaData, type PenggunaBranch } from "@/app/hooks/usePenggunaData";
@@ -31,19 +33,18 @@ import {
   summarize,
   tabCounts,
   type PenggunaFilter,
+  type PenggunaTab,
 } from "@/app/lib/pengguna-view";
 import { useBreakpoint } from "@/app/lib/responsive";
-import { SIZE } from "@/app/lib/spacing";
 import { cn } from "@/app/lib/utils";
+import { ListCard } from "../ListCard";
+import { SavedNote } from "../Notes";
 import { PenggunaHeader } from "../pengguna/PenggunaHeader";
 import { PenggunaPanel, type PanelView } from "../pengguna/PenggunaPanel";
-import { PenggunaEmpty, PenggunaErrorNote, PenggunaPager, PenggunaSkeleton } from "../pengguna/PenggunaStates";
+import { PenggunaEmpty, PenggunaErrorNote } from "../pengguna/PenggunaStates";
 import { PenggunaToolbar } from "../pengguna/PenggunaToolbar";
-import { roleLabel } from "../pengguna/UserTable";
 import { UserList } from "../pengguna/UserList";
-import { UserTable } from "../pengguna/UserTable";
-
-const RESULTS_ID = "pengguna-results";
+import { roleLabel, UserTable, useUserColumns } from "../pengguna/UserTable";
 
 interface DemoData {
   users: BackendUserListItem[];
@@ -105,7 +106,7 @@ export function UserManagementPage() {
   const [createdId, setCreatedId] = useState<string | null>(null);
   /** Server-confirmed message of a panel that closed itself. */
   const [notice, setNotice] = useState<string | null>(null);
-  const resultsRef = useRef<HTMLElement>(null);
+  const resultsRef = useRef<HTMLDivElement>(null);
 
   const updateFilter = (patch: Partial<PenggunaFilter>) => {
     setFilter((current) => ({ ...current, ...patch }));
@@ -120,7 +121,8 @@ export function UserManagementPage() {
   const deferredQuery = useDeferredValue(filter.query);
   const activeFilter = useMemo(() => ({ ...filter, query: deferredQuery }), [filter, deferredQuery]);
   const filtered = useMemo(() => filterUsers(rows, activeFilter), [rows, activeFilter]);
-  const slice = pageOf(filtered, page);
+  const sorted = useSortedRows(filtered, useUserColumns());
+  const slice = pageOf(sorted.rows, page);
   const emptyKind = users ? penggunaEmptyKind(rows, activeFilter, filtered.length) : null;
   const selectedRow = rows.find((row) => row.id === selectedId) ?? null;
   const panelView = useMemo<PanelView | null>(() => {
@@ -182,95 +184,74 @@ export function UserManagementPage() {
             onInvite={demo ? null : openInviteForm}
           />
 
-          {notice ? (
-            <p role="status" className={PENGGUNA.saved}>
-              <span aria-hidden="true" className={PENGGUNA.savedIcon}>
-                <Check className={SIZE.iconSm} />
-              </span>
-              {notice}
-            </p>
-          ) : null}
+          {notice ? <SavedNote>{notice}</SavedNote> : null}
 
           {showErrorNote ? (
             <PenggunaErrorNote lastUpdated={lastUpdated} onRetry={live.retry} retrying={isRetrying} />
           ) : null}
 
-          {screen === "data" ? (
-            <div aria-busy={isRetrying} className={cn(PENGGUNA.main, isRetrying && PENGGUNA.stale)}>
-              {emptyKind === "store" ? (
-                <section className={PENGGUNA.card}>
+          <Tabs
+            value={filter.tab}
+            onValueChange={(tab) => updateFilter({ tab: tab as PenggunaTab })}
+            className={PENGGUNA.main}
+          >
+            <PenggunaToolbar
+              filter={filter}
+              counts={screen === "data" ? counts : null}
+              roles={USER_ROLE_VALUES}
+              branches={options}
+              narrowed={narrowed}
+              onQuery={(query) => updateFilter({ query })}
+              onRole={(role) => updateFilter({ role })}
+              onBranch={(storeNbr) => updateFilter({ storeNbr })}
+            />
+            <TabsContent
+              ref={resultsRef}
+              value={filter.tab}
+              tabIndex={-1}
+              hidden={screen === "error"}
+              className="scroll-mt-2"
+            >
+              <ListCard
+                label={t("pengguna.page.label")}
+                loading={screen === "data" ? null : t("pengguna.loading")}
+                stale={isRetrying}
+                empty={
                   <PenggunaEmpty
-                    kind="store"
+                    kind={emptyKind ?? "store"}
                     tab={filter.tab}
-                    filterSummary={null}
+                    filterSummary={filterSummary || null}
                     onClearFilters={clearFilters}
                     onShowAll={() => updateFilter({ tab: "all" })}
                   />
-                </section>
-              ) : (
-                <>
-                  <PenggunaToolbar
-                    panelId={RESULTS_ID}
-                    filter={filter}
-                    counts={counts}
-                    roles={USER_ROLE_VALUES}
-                    branches={options}
-                    narrowed={narrowed}
-                    onTab={(tab) => updateFilter({ tab })}
-                    onQuery={(query) => updateFilter({ query })}
-                    onRole={(role) => updateFilter({ role })}
-                    onBranch={(storeNbr) => updateFilter({ storeNbr })}
+                }
+                slice={slice}
+                onPage={goToPage}
+              >
+                <RevealItem className="hidden md:block">
+                  <UserTable
+                    headers={sorted.headers}
+                    rows={slice.items}
+                    selectedId={selectedId}
+                    onSelect={openRow}
+                    onSort={() => setPage(1)}
                   />
-                  <section
-                    ref={resultsRef}
-                    id={RESULTS_ID}
-                    role="tabpanel"
-                    aria-labelledby={`${RESULTS_ID}-tab-${filter.tab}`}
-                    className={cn(PENGGUNA.card, "scroll-mt-2")}
-                  >
-                    {emptyKind ? (
-                      <PenggunaEmpty
-                        kind={emptyKind}
-                        tab={filter.tab}
-                        filterSummary={filterSummary || null}
-                        onClearFilters={clearFilters}
-                        onShowAll={() => updateFilter({ tab: "all" })}
-                      />
-                    ) : (
-                      <>
-                        <div className="hidden md:block">
-                          <UserTable rows={slice.items} selectedId={selectedId} onSelect={openRow} />
-                        </div>
-                        <div className="md:hidden">
-                          <UserList rows={slice.items} selectedId={selectedId} onSelect={openRow} />
-                        </div>
-                        <PenggunaPager
-                          from={slice.from}
-                          to={slice.to}
-                          total={slice.total}
-                          page={slice.page}
-                          pageCount={slice.pageCount}
-                          onPage={goToPage}
-                        />
-                      </>
-                    )}
-                  </section>
-                  <p className={PENGGUNA.help}>{t("pengguna.view_as.help")}</p>
-                </>
-              )}
-            </div>
-          ) : screen === "loading" ? (
-            <PenggunaSkeleton />
-          ) : null}
+                </RevealItem>
+                <div className="md:hidden">
+                  <UserList rows={slice.items} selectedId={selectedId} onSelect={openRow} />
+                </div>
+              </ListCard>
+            </TabsContent>
+          </Tabs>
+          <p className={PENGGUNA.help}>{t("pengguna.view_as.help")}</p>
         </div>
 
-        {docked ? <PenggunaPanel {...panel} docked /> : null}
+        <PenggunaPanel {...panel} docked={docked} />
       </div>
 
-      {!docked ? <PenggunaPanel {...panel} docked={false} /> : null}
       <span className="sr-only" aria-live="polite">
         {screen === "data" && !emptyKind
-          ? t("pengguna.page.range", { from: slice.from, to: slice.to, total: slice.total })
+          ? t("common.page.range", { from: slice.from, to: slice.to, total: slice.total })
           : ""}
       </span>
     </div>

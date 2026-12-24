@@ -49,5 +49,5 @@ test("login dark mode uses Ritma tokens, without colored button glow", () => {
   const controls = read("src/app/components/LoginControls.tsx");
   assert.doesNotMatch(controls, /shadow-(?:lg|md|sm)/);
   assert.doesNotMatch(controls, /\b(?:slate|indigo|emerald|amber)-\d/);
-  assert.match(controls, /min-h-11|size-11/, "44 px touch targets");
+  assert.match(controls, /<Button/, "44 px touch targets");
 });

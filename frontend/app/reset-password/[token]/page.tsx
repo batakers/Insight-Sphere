@@ -3,16 +3,18 @@
 import { useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { Check, Loader2 } from "lucide-react";
+import { SharpWords } from "@/app/components/motion/SharpWords";
+import { Button } from "@/app/components/ui/button";
 import { AuthNotice } from "@/app/components/auth/AuthNotice";
 import { AuthScreen } from "@/app/components/auth/AuthScreen";
+import { PinChecks } from "@/app/components/auth/PinChecks";
 import { PinField } from "@/app/components/auth/PinField";
+import { SubmitButton } from "@/app/components/auth/SubmitButton";
 import { useTranslation } from "@/app/i18n";
 import { describeAuthError, resetPin } from "@/app/lib/auth-client";
 import { AUTH } from "@/app/lib/auth-screen";
 import { LOGIN_PATH } from "@/app/lib/route-policy";
 import { canSaveNewPin, classifyResetPinError, newPinChecks, type ResetPinErrorCode } from "@/app/lib/sign-in";
-import { cn } from "@/app/lib/utils";
 
 const ERROR_ID = "newpin-error";
 type NewPinError = ResetPinErrorCode | "not_ready";
@@ -67,35 +69,25 @@ export default function ResetPinPage() {
     return (
       <AuthScreen tagline={t("auth.newpin.tagline")}>
         <div>
-          <h1 className={AUTH.title}>{t("auth.newpin.saved_title")}</h1>
+          <h1 className={AUTH.title}>
+            <SharpWords text={t("auth.newpin.saved_title")} />
+          </h1>
           <p className={AUTH.subtitle}>{t("auth.newpin.saved_body")}</p>
         </div>
         <AuthNotice tone="success" title={t("auth.newpin.saved_notice")} />
-        <Link href={LOGIN_PATH} className={AUTH.primary}>
-          {t("auth.newpin.to_login")}
-        </Link>
+        <Button asChild size="xl">
+          <Link href={LOGIN_PATH}>{t("auth.newpin.to_login")}</Link>
+        </Button>
       </AuthScreen>
     );
   }
 
-  const checkItem = (done: boolean, label: string) => (
-    <li className={cn(AUTH.check, done ? AUTH.checkDone : AUTH.checkTodo)}>
-      {done ? (
-        <span className={AUTH.checkIconDone} aria-hidden="true">
-          <Check className="size-2.75" strokeWidth={3} />
-        </span>
-      ) : (
-        <span className={AUTH.checkIconTodo} aria-hidden="true" />
-      )}
-      {label}
-      <span className="sr-only">{done ? t("auth.newpin.check_done") : t("auth.newpin.check_todo")}</span>
-    </li>
-  );
-
   return (
     <AuthScreen tagline={t("auth.newpin.tagline")}>
       <div>
-        <h1 className={AUTH.title}>{t("auth.newpin.title")}</h1>
+        <h1 className={AUTH.title}>
+          <SharpWords text={t("auth.newpin.title")} />
+        </h1>
         <p className={AUTH.subtitle}>{t("auth.newpin.subtitle")}</p>
       </div>
 
@@ -128,10 +120,13 @@ export default function ResetPinPage() {
           inputRef={confirmRef}
         />
 
-        <ul className={AUTH.checks} aria-label={t("auth.newpin.checks_label")}>
-          {checkItem(checks.length, t("auth.newpin.check_length"))}
-          {checkItem(checks.match, t("auth.newpin.check_match"))}
-        </ul>
+        <PinChecks
+          label={t("auth.newpin.checks_label")}
+          items={[
+            { done: checks.length, label: t("auth.newpin.check_length") },
+            { done: checks.match, label: t("auth.newpin.check_match") },
+          ]}
+        />
 
         {error && (
           <AuthNotice
@@ -139,9 +134,9 @@ export default function ResetPinPage() {
             id={ERROR_ID}
             action={
               linkProblem ? (
-                <Link href="/login/forgot-password" className={AUTH.noticeAction}>
-                  {t("auth.newpin.new_link")}
-                </Link>
+                <Button asChild variant="outline">
+                  <Link href="/login/forgot-password">{t("auth.newpin.new_link")}</Link>
+                </Button>
               ) : undefined
             }
           >
@@ -149,10 +144,9 @@ export default function ResetPinPage() {
           </AuthNotice>
         )}
 
-        <button type="submit" className={AUTH.primary} disabled={submitting}>
-          {submitting && <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />}
-          {submitting ? t("auth.newpin.saving") : t("auth.newpin.submit")}
-        </button>
+        <SubmitButton busy={submitting} busyLabel={t("auth.newpin.saving")}>
+          {t("auth.newpin.submit")}
+        </SubmitButton>
       </form>
 
       <p className={AUTH.info}>{t("auth.newpin.keep_secret")}</p>

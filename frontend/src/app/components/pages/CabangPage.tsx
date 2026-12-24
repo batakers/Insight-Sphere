@@ -6,6 +6,9 @@
  * there are no sample branches. Admin and owner (`routes.tsx`).
  */
 import { useMemo, useState } from "react";
+import { RevealItem } from "@/app/components/motion/Reveal";
+import { useSortedRows } from "@/app/components/ui/data-table";
+import { Tabs, TabsContent } from "@/app/components/ui/tabs";
 import { useAuth } from "@/app/context/AuthContext";
 import { ROLE_SETS, hasRole } from "@/app/domain/constants";
 import { useCabangActions, useCabangData } from "@/app/hooks/useCabangData";
@@ -20,16 +23,16 @@ import {
   summarize,
   tabCounts,
   type CabangFilter,
+  type CabangTab,
 } from "@/app/lib/cabang-view";
 import { useBreakpoint } from "@/app/lib/responsive";
 import { cn } from "@/app/lib/utils";
+import { ListCard } from "../ListCard";
 import { CabangHeader } from "../cabang/CabangHeader";
 import { CabangPanel, type CabangPanelView } from "../cabang/CabangPanel";
-import { CabangList, CabangTable } from "../cabang/CabangRows";
-import { CabangEmpty, CabangErrorNote, CabangSkeleton } from "../cabang/CabangStates";
+import { CabangList, CabangTable, useBranchColumns } from "../cabang/CabangRows";
+import { CabangEmpty, CabangErrorNote } from "../cabang/CabangStates";
 import { CabangToolbar } from "../cabang/CabangToolbar";
-
-const RESULTS_ID = "cabang-results";
 
 /** What the panel shows: a new branch, or one branch of the list. */
 type Opened = { kind: "new" } | { kind: "branch"; id: string; justCreated: boolean };
@@ -67,7 +70,8 @@ export function CabangPage() {
   };
   const lastUpdated =
     live.updatedAt != null ? formatClock(wibMinutes(new Date(live.updatedAt).toISOString()), lang) : null;
-  const list = { rows: shown, selectedId, onSelect: openBranch };
+  const sorted = useSortedRows(shown, useBranchColumns());
+  const list = { rows: sorted.rows, selectedId, onSelect: openBranch };
 
   return (
     <div className={CABANG.page}>
@@ -83,48 +87,44 @@ export function CabangPage() {
             <CabangErrorNote lastUpdated={lastUpdated} onRetry={live.retry} retrying={isRetrying} />
           ) : null}
 
-          {rows ? (
-            <div aria-busy={isRetrying} className={cn(CABANG.main, isRetrying && CABANG.stale)}>
-              <CabangToolbar
-                panelId={RESULTS_ID}
-                filter={filter}
-                counts={tabCounts(rows)}
-                onTab={(tab) => setFilter((current) => ({ ...current, tab }))}
-                onQuery={(query) => setFilter((current) => ({ ...current, query }))}
-              />
-              <section
-                id={RESULTS_ID}
-                role="tabpanel"
-                aria-labelledby={`${RESULTS_ID}-tab-${filter.tab}`}
-                className={CABANG.card}
-              >
-                {emptyKind ? (
+          <Tabs
+            value={filter.tab}
+            onValueChange={(tab) => setFilter((current) => ({ ...current, tab: tab as CabangTab }))}
+            className={CABANG.main}
+          >
+            <CabangToolbar
+              filter={filter}
+              counts={rows ? tabCounts(rows) : null}
+              onQuery={(query) => setFilter((current) => ({ ...current, query }))}
+            />
+            <TabsContent value={filter.tab} tabIndex={-1} hidden={!rows && live.isError}>
+              <ListCard
+                label={t("cabang.list.label")}
+                loading={rows ? null : t("cabang.loading")}
+                stale={isRetrying}
+                empty={
                   <CabangEmpty
-                    kind={emptyKind}
+                    kind={emptyKind ?? "store"}
                     tab={filter.tab}
                     query={filter.query}
                     onClear={() => setFilter(DEFAULT_CABANG_FILTER)}
                   />
-                ) : (
-                  <>
-                    <div className="hidden md:block">
-                      <CabangTable {...list} />
-                    </div>
-                    <div className="md:hidden">
-                      <CabangList {...list} />
-                    </div>
-                  </>
-                )}
-              </section>
-              <p className={CABANG.help}>{t("cabang.help")}</p>
-            </div>
-          ) : live.isError ? null : (
-            <CabangSkeleton />
-          )}
+                }
+                slice={{ total: shown.length }}
+              >
+                <RevealItem className="hidden md:block">
+                  <CabangTable {...list} headers={sorted.headers} />
+                </RevealItem>
+                <div className="md:hidden">
+                  <CabangList {...list} />
+                </div>
+              </ListCard>
+            </TabsContent>
+          </Tabs>
+          <p className={CABANG.help}>{t("cabang.help")}</p>
         </div>
-        {docked ? <CabangPanel {...panel} docked /> : null}
+        <CabangPanel {...panel} docked={docked} />
       </div>
-      {docked ? null : <CabangPanel {...panel} docked={false} />}
     </div>
   );
 }

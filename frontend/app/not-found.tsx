@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { House, MapPin } from "lucide-react";
+import { Button } from "@/app/components/ui/button";
 import { useTranslation } from "@/app/i18n";
 import { STATUS_PAGE } from "@/app/lib/status-page-ui";
 
@@ -20,10 +21,12 @@ export default function NotFound() {
         <h1 className={STATUS_PAGE.title}>{t("err.not_found.title")}</h1>
         <p className={STATUS_PAGE.desc}>{t("err.not_found.desc")}</p>
         <div className={STATUS_PAGE.actions}>
-          <Link href="/" className={STATUS_PAGE.primary}>
-            <House aria-hidden="true" />
-            {t("err.not_found.cta")}
-          </Link>
+          <Button asChild size="lg">
+            <Link href="/">
+              <House aria-hidden="true" />
+              {t("err.not_found.cta")}
+            </Link>
+          </Button>
         </div>
       </div>
     </div>

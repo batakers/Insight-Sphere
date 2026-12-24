@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "@/app/i18n";
 import type { PublicReceipt } from "@/app/lib/receipt-share";
 import { STRUK } from "@/app/lib/struk-ui";
+import { ErrorNote } from "../Notes";
 import { DigitalReceipt } from "./DigitalReceipt";
 
 /** null: kodenya salah atau sudah lewat 30 hari. */
@@ -23,17 +24,9 @@ export function DigitalReceiptPage({ code }: { code: string }) {
     <main className={STRUK.page}>
       <div className={STRUK.paper}>
         {receipt.isError ? (
-          <div role="alert" className="flex flex-col items-center gap-3">
-            <p className={STRUK.center}>{t("struk.load_error")}</p>
-            <button
-              type="button"
-              onClick={() => void receipt.refetch()}
-              disabled={receipt.isFetching}
-              className={STRUK.retry}
-            >
-              {t("struk.retry")}
-            </button>
-          </div>
+          <ErrorNote onRetry={() => void receipt.refetch()} retrying={receipt.isFetching}>
+            {t("struk.load_error")}
+          </ErrorNote>
         ) : (
           <p role="status" className={STRUK.center}>
             {t("struk.loading")}

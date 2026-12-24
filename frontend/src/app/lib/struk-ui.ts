@@ -19,7 +19,4 @@ export const STRUK = {
   footer: "flex flex-col items-center gap-2 border-t border-border-divider pt-4 text-center",
   madeWith: "m-0 flex items-center gap-1.5 text-caption text-text-secondary",
   logo: "h-4 w-auto",
-  retry:
-    "pressable flex min-h-11 items-center rounded-full border border-border-control bg-bg-panel px-5 text-body " +
-    "font-medium text-text-primary hover:bg-bg-muted",
 } as const;

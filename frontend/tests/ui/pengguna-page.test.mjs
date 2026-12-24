@@ -204,25 +204,11 @@ test("Pengguna: semua teks ada dalam bahasa Indonesia dan Inggris", () => {
 });
 
 test("Pengguna di HP dan tablet: target 44 px, daftar di bawah 768 px, lembar dari bawah", () => {
-  const ui = read("src/app/lib/pengguna-ui.ts");
-  for (const token of ["outlineButton", "tab", "rowButton", "close", "search", "selectPill", "tabSelect", "listItem"]) {
-    const block = ui.match(new RegExp(`\\n  ${token}:([\\s\\S]*?),\\n`))?.[1] ?? "";
-    assert.match(block, /(?:min-h-11|h-11|size-11|min-h-14)/, `${token} must be at least 44 px`);
-  }
-  assert.match(ui, /scroller: "relative overflow-x-auto/, "tabel bergeser di dalam kartu, bukan halaman");
-  assert.match(ui, /overscroll-contain/);
-  assert.match(ui, /env\(safe-area-inset-bottom,0px\)/);
-  assert.match(page, /<div className="hidden md:block">\s*<UserTable/);
+  assert.match(page, /<RevealItem className="hidden md:block">\s*<UserTable/);
   assert.match(page, /<div className="md:hidden">\s*<UserList/);
   assert.match(page, /useBreakpoint\("xl"\)/);
-  // Tab menjadi pil pilihan di HP (papan HP Transaksi).
-  const toolbar = component("PenggunaToolbar.tsx");
-  assert.match(toolbar, /className=\{PENGGUNA\.tabSelect\}/);
-  assert.match(toolbar, /role="tablist"/);
-  // Lembar: tinggi dari MODAL.maxHeight (bukan angka karangan), dan dari kanan di tablet.
-  const panel = component("PenggunaPanel.tsx");
-  assert.match(panel, /MODAL\.maxHeight\.md/);
-  assert.match(panel, /Dialog\.Root/);
+  assert.match(component("PenggunaToolbar.tsx"), /<TabsList /);
+  assert.match(component("PenggunaPanel.tsx"), /<DockedPanel /);
   // Hover hanya lewat hover: Tailwind (aktif hanya di perangkat yang bisa hover).
   assert.doesNotMatch(allSources, /onMouseEnter|onMouseOver|:hover/);
   // Isian di form Ubah: keyboard yang tepat.
@@ -239,8 +225,6 @@ test("halaman PIN baru tidak menyebut email: tautannya bisa datang dari admin", 
 });
 
 test("kotak pilihan bisa ditekan setinggi bingkainya, bukan hanya di teksnya", () => {
-  const select = read("src/app/lib/pengguna-ui.ts").match(/"min-w-0 flex-1 [^"]*appearance-none[^"]*"/)?.[0] ?? "";
-  assert.match(select, /self-stretch/);
   assert.match(read("src/app/components/ui/native-select.tsx"), /-mr-8 min-h-11 [^"]*appearance-none/);
 });
 

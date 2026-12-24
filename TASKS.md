@@ -147,7 +147,7 @@ Komponen buatan sendiri diganti shadcn/ui, Recharts, Motion, dan TanStack Table.
 - [x] **T8-04** Inventaris, Pergerakan stok, Opname, Impor, Saran restok, dan Layanan.
 - [x] **T8-05** Kasir, buka dan tutup shift, dan Antrian.
 - [x] **T8-06** Riwayat, refund, dan Shift & kas.
-- [ ] **T8-07** Pengguna, Cabang, Pengaturan, Profil, halaman masuk, dan struk digital.
+- [x] **T8-07** Pengguna, Cabang, Pengaturan, Profil, halaman masuk, dan struk digital.
 - [ ] **T8-08** Komponen dan token lama dihapus.
 
 **Selesai kalau:** semua layar memakai komponen di `src/app/components/ui/`, dan pemilik sudah melihatnya.

@@ -2,11 +2,12 @@
 
 import dynamic from "next/dynamic";
 import { useCallback, useState } from "react";
+import { RevealGroup, RevealTitle } from "@/app/components/motion/Reveal";
+import { Card, CardContent } from "@/app/components/ui/card";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/app/components/ui/tabs";
 import { useAuth } from "@/app/context/AuthContext";
 import { hasRole, ROLE_SETS } from "@/app/domain/constants";
 import { useTranslation } from "@/app/i18n";
-import { cn } from "@/app/lib/utils";
-import { PENGATURAN } from "@/app/lib/pengaturan-ui";
 import { PROFIL } from "@/app/lib/profil-ui";
 import { SettingsShellSkeleton } from "@/app/components/Skeletons";
 
@@ -64,38 +65,30 @@ export function PengaturanPage() {
   ];
 
   return (
-    <div className={PROFIL.page}>
-      <h1 className={PROFIL.title}>{t("set.header")}</h1>
+    <Tabs value={activeTab} onValueChange={(tab) => setActiveTab(tab as SettingsTab)} className={PROFIL.page}>
+      <RevealTitle text={t("set.header")} className={PROFIL.title} />
 
-      <div role="tablist" aria-label={t("set.aria.navigation")} className={PENGATURAN.tabs}>
+      <TabsList value={activeTab} aria-label={t("set.aria.navigation")}>
         {tabs.map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            id={`tab-${tab.id}`}
-            role="tab"
-            aria-selected={activeTab === tab.id}
-            aria-controls={`panel-${tab.id}`}
-            onClick={() => setActiveTab(tab.id)}
-            className={cn(PENGATURAN.tab, activeTab === tab.id && PENGATURAN.tabActive)}
-          >
+          <TabsTrigger key={tab.id} value={tab.id}>
             {tab.label}
-          </button>
+          </TabsTrigger>
         ))}
-      </div>
+      </TabsList>
 
-      <div
-        id={`panel-${activeTab}`}
-        role="tabpanel"
-        aria-labelledby={`tab-${activeTab}`}
-        className={PENGATURAN.card}
-      >
-        {activeTab === "store" && <TokoStrukPanel />}
-        {activeTab === "whatsapp" && <WhatsappPanel />}
-        {activeTab === "profile" && <ProfileSettingsPanel t={t} />}
-        {activeTab === "security" && <SecuritySettingsPanel t={t} />}
-        {activeTab === "logout" && <LogoutSettingsPanel t={t} onBack={handleGoBack} onLogout={logout} />}
-      </div>
-    </div>
+      <RevealGroup>
+        <Card>
+          <CardContent>
+            <TabsContent value={activeTab}>
+              {activeTab === "store" && <TokoStrukPanel />}
+              {activeTab === "whatsapp" && <WhatsappPanel />}
+              {activeTab === "profile" && <ProfileSettingsPanel />}
+              {activeTab === "security" && <SecuritySettingsPanel />}
+              {activeTab === "logout" && <LogoutSettingsPanel onBack={handleGoBack} onLogout={logout} />}
+            </TabsContent>
+          </CardContent>
+        </Card>
+      </RevealGroup>
+    </Tabs>
   );
 }

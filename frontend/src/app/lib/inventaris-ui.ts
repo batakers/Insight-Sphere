@@ -35,7 +35,6 @@ export const INVENTARIS = {
   headerTools: "flex flex-wrap items-center gap-2",
 
   /* ---------- Tabs (underline, with counts) ---------- */
-  tabs: "flex gap-5.5 overflow-x-auto overflow-y-hidden shadow-[inset_0_-1px_0_var(--ritma-border-divider)] no-scrollbar",
   /** Layanan, beside the tabs: services have no stock, so they have their own list. */
   tabLink: "pressable flex min-h-11 shrink-0 items-center px-0.5 text-body whitespace-nowrap text-text-strong hover:text-text-primary",
   tabCount: "font-normal text-text-secondary tabular-nums",

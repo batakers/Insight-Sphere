@@ -1,9 +1,12 @@
 "use client";
 
+import { CardTitle } from "@/app/components/ui/card";
 import { useWhatsappState } from "@/app/hooks/useQueue";
 import { useTranslation } from "@/app/i18n";
 import { formatNumber } from "@/app/lib/format";
 import { PENGATURAN } from "@/app/lib/pengaturan-ui";
+import { ListSkeleton } from "../ListCard";
+import { ErrorNote } from "../Notes";
 
 /**
  * Tab WhatsApp di Pengaturan (SPEC 4.8): apakah pesan antrian terkirim
@@ -14,17 +17,12 @@ export function WhatsappPanel() {
   const { data, isError, isFetching, refetch } = useWhatsappState();
 
   if (!data) {
-    return (
-      <div className={PENGATURAN.message}>
-        <p role={isError ? "alert" : "status"} className="m-0">
-          {t(isError ? "wa.load_error" : "wa.loading")}
-        </p>
-        {isError ? (
-          <button type="button" onClick={() => void refetch()} disabled={isFetching} className={PENGATURAN.retry}>
-            {t("wa.retry")}
-          </button>
-        ) : null}
-      </div>
+    return isError ? (
+      <ErrorNote onRetry={() => void refetch()} retrying={isFetching}>
+        {t("wa.load_error")}
+      </ErrorNote>
+    ) : (
+      <ListSkeleton label={t("wa.loading")} />
     );
   }
   const facts = [
@@ -34,7 +32,7 @@ export function WhatsappPanel() {
     ...(data.last_failure ? [{ label: t("wa.last_failure"), value: data.last_failure }] : []),
   ];
   return (
-    <div className="flex max-w-2xl flex-col gap-5 p-4 md:p-6">
+    <div className="flex max-w-2xl flex-col gap-5">
       <p className="m-0 text-body text-text-secondary">{t(data.enabled ? "wa.on_help" : "wa.off_help")}</p>
       <dl className="m-0">
         {facts.map((fact) => (
@@ -45,7 +43,7 @@ export function WhatsappPanel() {
         ))}
       </dl>
       <div className="flex flex-col gap-2">
-        <h3 className="m-0 text-body font-medium">{t("wa.examples")}</h3>
+        <CardTitle>{t("wa.examples")}</CardTitle>
         {data.examples.map((example) => (
           <p key={example} className={PENGATURAN.example}>
             {example}
