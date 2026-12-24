@@ -1,8 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Dialog } from "radix-ui";
-import { ChevronDown, Plus, X } from "lucide-react";
+import { useState, type FormEvent } from "react";
+import { Plus, X } from "lucide-react";
+import { Button } from "@/app/components/ui/button";
+import { Checkbox } from "@/app/components/ui/checkbox";
+import { FieldNote, SelectField, TextField } from "@/app/components/ui/field";
+import { Input } from "@/app/components/ui/input";
+import { Label } from "@/app/components/ui/label";
 import type { LayananResult } from "@/app/hooks/useLayanan";
 import { useTranslation } from "@/app/i18n";
 import { LAYANAN } from "@/app/lib/layanan-ui";
@@ -16,17 +20,16 @@ import {
   type LayananForm as FormValues,
 } from "@/app/lib/layanan-view";
 import type { ServiceItem, ServiceUpdateRequest } from "@/app/lib/services-client";
-import { SIZE } from "@/app/lib/spacing";
+import { ErrorNote } from "../Notes";
+import { PanelHead, PanelMeta, type PanelFrame } from "../PanelHead";
 
-export interface LayananFormProps {
+export interface LayananFormProps extends PanelFrame {
   /** null for a new service. */
   service: ServiceItem | null;
   categories: string[];
   save: (id: string | null, sku: string, body: ServiceUpdateRequest) => Promise<LayananResult>;
   onSaved: (service: ServiceItem) => void;
   onClose: () => void;
-  inDialog: boolean;
-  titleId: string;
 }
 
 type TextName = "name" | "sku" | "category" | "price" | "cost" | "minutes";
@@ -38,14 +41,9 @@ export function LayananForm({ service, categories, save, onSaved, onClose, inDia
   const [showErrors, setShowErrors] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<LayananFailure | null>(null);
-  const headingRef = useRef<HTMLHeadingElement>(null);
   const isNew = service == null;
   const errors = showErrors ? layananErrors(form, isNew) : {};
   const id = (name: string) => `${titleId}-${name}`;
-
-  useEffect(() => {
-    if (!inDialog) headingRef.current?.focus();
-  }, [inDialog]);
 
   const edit = (patch: Partial<FormValues>) => setForm((current) => ({ ...current, ...patch }));
   const editTier = (index: number, patch: Partial<FormValues["tiers"][number]>) =>
@@ -68,64 +66,37 @@ export function LayananForm({ service, categories, save, onSaved, onClose, inDia
     name: TextName,
     options: { label: string; maxLength: number; numeric?: boolean; help?: string; error?: string; list?: string; mono?: boolean },
   ) => {
-    const note = options.error ?? options.help;
     return (
-      <div className="min-w-0">
-        <label htmlFor={id(name)} className={LAYANAN.label}>
-          {options.label}
-        </label>
-        <input
-          id={id(name)}
-          type="text"
-          autoComplete="off"
-          inputMode={options.numeric ? "numeric" : undefined}
-          maxLength={options.maxLength}
-          list={options.list}
-          value={form[name]}
-          onChange={(event) => edit({ [name]: event.target.value })}
-          aria-invalid={options.error ? true : undefined}
-          aria-describedby={note ? id(`${name}-note`) : undefined}
-          className={`${LAYANAN.input} ${options.mono ? "font-mono" : ""}`}
-        />
-        {note ? (
-          <p id={id(`${name}-note`)} className={options.error ? LAYANAN.fieldError : LAYANAN.fieldHelp}>
-            {note}
-          </p>
-        ) : null}
-      </div>
+      <TextField
+        id={id(name)}
+        label={options.label}
+        error={options.error}
+        help={options.help}
+        inputMode={options.numeric ? "numeric" : undefined}
+        maxLength={options.maxLength}
+        list={options.list}
+        value={form[name]}
+        onChange={(value) => edit({ [name]: value })}
+        className={options.mono ? "font-mono" : undefined}
+      />
     );
   };
   const required = (name: TextName) => (errors[name] ? t("layanan.form.required") : undefined);
   const units: string[] = LAYANAN_UNITS.some((unit) => unit === form.unit) ? [...LAYANAN_UNITS] : [form.unit, ...LAYANAN_UNITS];
 
-  const heading = (
-    <h2
-      ref={headingRef}
-      tabIndex={-1}
-      {...(inDialog ? {} : { id: titleId })}
-      className={`${LAYANAN.panelTitle} outline-none`}
-    >
-      {t(isNew ? "layanan.new" : "layanan.edit")}
-    </h2>
-  );
-
   return (
     <>
-      <div className={LAYANAN.panelHead}>
-        <div className="min-w-0">
-          {inDialog ? <Dialog.Title asChild>{heading}</Dialog.Title> : heading}
-          <p className={LAYANAN.panelMeta}>{t("layanan.form.everywhere")}</p>
-        </div>
-        <button type="button" onClick={onClose} aria-label={t("layanan.close")} className={LAYANAN.close}>
-          <X className={SIZE.iconMd} aria-hidden="true" />
-        </button>
-      </div>
+      <PanelHead
+        title={t(isNew ? "layanan.new" : "layanan.edit")}
+        onClose={onClose}
+        takesFocus
+        inDialog={inDialog}
+        titleId={titleId}
+      >
+        <PanelMeta>{t("layanan.form.everywhere")}</PanelMeta>
+      </PanelHead>
 
-      {failure ? (
-        <p role="alert" className={`${LAYANAN.formError} m-0`}>
-          {t(`layanan.error.${failure}`)}
-        </p>
-      ) : null}
+      {failure ? <ErrorNote>{t(`layanan.error.${failure}`)}</ErrorNote> : null}
 
       <form noValidate onSubmit={handleSubmit} className={LAYANAN.form} aria-labelledby={titleId}>
         {field("name", { label: t("layanan.form.name"), maxLength: LAYANAN_RULES.maxName, error: required("name") })}
@@ -150,26 +121,13 @@ export function LayananForm({ service, categories, save, onSaved, onClose, inDia
               <option key={category} value={category} />
             ))}
           </datalist>
-          <div className="min-w-0">
-            <label htmlFor={id("unit")} className={LAYANAN.label}>
-              {t("layanan.form.unit")}
-            </label>
-            <div className={LAYANAN.selectField}>
-              <select
-                id={id("unit")}
-                value={form.unit}
-                onChange={(event) => edit({ unit: event.target.value })}
-                className={LAYANAN.selectInput}
-              >
-                {units.map((unit) => (
-                  <option key={unit} value={unit}>
-                    {unit}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown className={LAYANAN.selectInputIcon} aria-hidden="true" />
-            </div>
-          </div>
+          <SelectField id={id("unit")} label={t("layanan.form.unit")} value={form.unit} onChange={(unit) => edit({ unit })}>
+            {units.map((unit) => (
+              <option key={unit} value={unit}>
+                {unit}
+              </option>
+            ))}
+          </SelectField>
         </div>
         <div className={LAYANAN.formPair}>
           {field("price", {
@@ -197,10 +155,10 @@ export function LayananForm({ service, categories, save, onSaved, onClose, inDia
                 <div className={LAYANAN.tier}>
                   {(["quantity", "price"] as const).map((name) => (
                     <div key={name} className="min-w-0">
-                      <label htmlFor={id(`tier-${index}-${name}`)} className={LAYANAN.label}>
+                      <Label htmlFor={id(`tier-${index}-${name}`)}>
                         {t(name === "quantity" ? "layanan.form.tier_from" : "layanan.form.price", { unit: form.unit })}
-                      </label>
-                      <input
+                      </Label>
+                      <Input
                         id={id(`tier-${index}-${name}`)}
                         type="text"
                         autoComplete="off"
@@ -209,48 +167,38 @@ export function LayananForm({ service, categories, save, onSaved, onClose, inDia
                         value={tier[name]}
                         onChange={(event) => editTier(index, { [name]: event.target.value })}
                         aria-invalid={error === name || error === "order" ? true : undefined}
-                        aria-describedby={error ? id(`tier-${index}-error`) : undefined}
-                        className={LAYANAN.input}
+                        aria-describedby={error ? id(`tier-${index}-note`) : undefined}
                       />
                     </div>
                   ))}
-                  <button
-                    type="button"
+                  <Button
+                    variant="secondary"
+                    size="icon"
                     onClick={() => edit({ tiers: form.tiers.filter((_, position) => position !== index) })}
                     aria-label={t("layanan.form.tier_remove")}
-                    className={LAYANAN.close}
                   >
-                    <X className={SIZE.iconMd} aria-hidden="true" />
-                  </button>
+                    <X aria-hidden="true" />
+                  </Button>
                 </div>
-                {error ? (
-                  <p id={id(`tier-${index}-error`)} className={LAYANAN.fieldError}>
-                    {t(`layanan.form.tier_${error}`)}
-                  </p>
-                ) : null}
+                <FieldNote id={id(`tier-${index}`)} error={error ? t(`layanan.form.tier_${error}`) : null} />
               </div>
             );
           })}
           {form.tiers.length < LAYANAN_RULES.maxTiers ? (
-            <button
-              type="button"
+            <Button
+              variant="outline"
               onClick={() => edit({ tiers: [...form.tiers, { quantity: "", price: "" }] })}
-              className={`${LAYANAN.outlineButton} self-start`}
+              className="self-start"
             >
-              <Plus className="size-4" aria-hidden="true" />
+              <Plus aria-hidden="true" />
               {t("layanan.form.tier_add")}
-            </button>
+            </Button>
           ) : null}
         </fieldset>
 
         <label className={LAYANAN.check}>
           {t("layanan.form.waiting")}
-          <input
-            type="checkbox"
-            checked={form.waiting}
-            onChange={(event) => edit({ waiting: event.target.checked })}
-            className={LAYANAN.checkbox}
-          />
+          <Checkbox checked={form.waiting} onCheckedChange={(checked) => edit({ waiting: checked === true })} />
         </label>
         {form.waiting
           ? field("minutes", {
@@ -263,12 +211,12 @@ export function LayananForm({ service, categories, save, onSaved, onClose, inDia
           : null}
 
         <div className={LAYANAN.formActions}>
-          <button type="button" disabled={busy} onClick={onClose} className={LAYANAN.actionButton}>
+          <Button variant="outline" size="lg" disabled={busy} onClick={onClose}>
             {t("layanan.form.cancel")}
-          </button>
-          <button type="submit" disabled={busy} className={LAYANAN.primaryButton}>
+          </Button>
+          <Button type="submit" size="lg" disabled={busy}>
             {t(busy ? "layanan.form.saving" : "layanan.form.save")}
-          </button>
+          </Button>
         </div>
       </form>
     </>

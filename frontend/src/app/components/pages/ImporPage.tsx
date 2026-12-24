@@ -8,7 +8,10 @@
  */
 import { useState, type ChangeEvent } from "react";
 import Link from "next/link";
-import { ArrowLeft, Check, Download, Upload } from "lucide-react";
+import { ArrowLeft, Download, Upload } from "lucide-react";
+import { RevealGroup, RevealTitle } from "@/app/components/motion/Reveal";
+import { Button } from "@/app/components/ui/button";
+import { Card, CardContent } from "@/app/components/ui/card";
 import { useImpor } from "@/app/hooks/useImpor";
 import { useTranslation } from "@/app/i18n";
 import { formatNumber } from "@/app/lib/format";
@@ -21,9 +24,9 @@ import {
 } from "@/app/lib/inventory-client";
 import { OPNAME } from "@/app/lib/opname-ui";
 import { saveBlobAsFile } from "@/app/lib/reporting-client";
-import { SIZE } from "@/app/lib/spacing";
 import { cn } from "@/app/lib/utils";
 import { ImporRows } from "../impor/ImporRows";
+import { ErrorNote, SavedNote } from "../Notes";
 import { ShiftNote } from "../shift-kas/ShiftStates";
 
 export function ImporPage() {
@@ -90,74 +93,74 @@ export function ImporPage() {
       <div className={OPNAME.column}>
         <div className={OPNAME.header}>
           <div className="min-w-0">
-            <h1 className={OPNAME.title}>{t("impor.title")}</h1>
+            <RevealTitle text={t("impor.title")} className={OPNAME.title} />
             {file && !failure ? <p className={OPNAME.facts}>{file.name}</p> : null}
           </div>
-          <Link href="/inventaris" className={OPNAME.outlineButton}>
-            <ArrowLeft className="size-4" aria-hidden="true" />
-            {t("inventaris.title")}
-          </Link>
+          <Button asChild variant="outline">
+            <Link href="/inventaris">
+              <ArrowLeft aria-hidden="true" />
+              {t("inventaris.title")}
+            </Link>
+          </Button>
         </div>
 
         {isSaved && report ? (
-          <p role="status" className={cn(OPNAME.saved, OPNAME.message)}>
-            <span aria-hidden="true" className={OPNAME.savedIcon}>
-              <Check className={SIZE.iconSm} />
-            </span>
-            {t("impor.saved", { count: formatNumber(report.saved) })}
-          </p>
+          <SavedNote className={OPNAME.message}>{t("impor.saved", { count: formatNumber(report.saved) })}</SavedNote>
         ) : null}
 
-        <section className={OPNAME.card}>
-          <div className="flex flex-col gap-3 p-2 md:p-3">
-            <p className={OPNAME.help}>
-              {isSaved && counts && counts.error > 0
-                ? t("impor.failed.help", { count: formatNumber(counts.error) })
-                : t("impor.help")}
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {isSaved && report?.job_id && counts && counts.error > 0 ? (
-                <button
-                  type="button"
-                  onClick={() => void download(() => downloadFailedImportRows(report.job_id ?? ""), "barang-gagal.xlsx")}
-                  className={OPNAME.outlineButton}
+        <RevealGroup>
+          <Card>
+            <CardContent className="flex flex-col gap-3">
+              <p className={OPNAME.help}>
+                {isSaved && counts && counts.error > 0
+                  ? t("impor.failed.help", { count: formatNumber(counts.error) })
+                  : t("impor.help")}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {isSaved && report?.job_id && counts && counts.error > 0 ? (
+                  <Button
+                    variant="outline"
+                    onClick={() => void download(() => downloadFailedImportRows(report.job_id ?? ""), "barang-gagal.xlsx")}
+                  >
+                    <Download aria-hidden="true" />
+                    {t("impor.failed.download")}
+                  </Button>
+                ) : (
+                  <Button variant="outline" onClick={() => void download(downloadImportTemplate, "template-barang.xlsx")}>
+                    <Download aria-hidden="true" />
+                    {t("impor.template")}
+                  </Button>
+                )}
+                <Button
+                  asChild
+                  variant="outline"
+                  className={cn(OPNAME.filePicker, busy && "pointer-events-none opacity-60")}
                 >
-                  <Download className="size-4" aria-hidden="true" />
-                  {t("impor.failed.download")}
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => void download(downloadImportTemplate, "template-barang.xlsx")}
-                  className={OPNAME.outlineButton}
-                >
-                  <Download className="size-4" aria-hidden="true" />
-                  {t("impor.template")}
-                </button>
-              )}
-              <label className={cn(OPNAME.outlineButton, OPNAME.filePicker, busy && "pointer-events-none opacity-60")}>
-                <Upload className="size-4" aria-hidden="true" />
-                {busy === "check" ? t("impor.checking") : t(file ? "impor.pick_other" : "impor.pick")}
-                <input
-                  type="file"
-                  accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-                  disabled={busy != null}
-                  onChange={(event) => void handlePick(event)}
-                  className="sr-only"
-                />
-              </label>
-            </div>
-            {downloadFailed ? <p role="alert" className={cn(OPNAME.fieldError, "mt-0")}>{t("impor.download_error")}</p> : null}
-          </div>
-        </section>
+                  <label>
+                    <Upload aria-hidden="true" />
+                    {busy === "check" ? t("impor.checking") : t(file ? "impor.pick_other" : "impor.pick")}
+                    <input
+                      type="file"
+                      accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                      disabled={busy != null}
+                      onChange={(event) => void handlePick(event)}
+                      className="sr-only"
+                    />
+                  </label>
+                </Button>
+              </div>
+              {downloadFailed ? <ErrorNote>{t("impor.download_error")}</ErrorNote> : null}
+            </CardContent>
+          </Card>
+        </RevealGroup>
 
         {failure ? (
-          <p role="alert" className={cn(OPNAME.formError, "m-0")}>
+          <ErrorNote>
             {t(`impor.error.${failure.code}`, {
               columns: failure.columns.join(", "),
               rows: formatNumber(IMPOR_RULES.maxRows),
             })}
-          </p>
+          </ErrorNote>
         ) : null}
         {report && report.unknown_columns.length > 0 ? (
           <ShiftNote text={t("impor.unknown", { columns: report.unknown_columns.join(", ") })} />
@@ -179,17 +182,12 @@ export function ImporPage() {
 
         {report && counts && !isSaved ? (
           <div className={OPNAME.bar}>
-            <p role="status" className={cn(OPNAME.progress, "m-0")}>
+            <p role="status" className={OPNAME.progress}>
               {counts.new === 0 ? t("impor.none_new") : t("impor.ready")}
             </p>
-            <button
-              type="button"
-              disabled={busy != null || counts.new === 0}
-              onClick={() => void handleSave()}
-              className={OPNAME.primaryButton}
-            >
+            <Button size="lg" disabled={busy != null || counts.new === 0} onClick={() => void handleSave()}>
               {busy === "save" ? t("gerak.form.saving") : t("impor.save", { count: formatNumber(counts.new) })}
-            </button>
+            </Button>
           </div>
         ) : null}
       </div>

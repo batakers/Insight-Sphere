@@ -8,6 +8,8 @@
  */
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { RevealItem } from "@/app/components/motion/Reveal";
+import { Tabs, TabsContent } from "@/app/components/ui/tabs";
 import { useAuth } from "@/app/context/AuthContext";
 import { usePageOfBranch, useScopedFilter } from "@/app/hooks/useBranchScope";
 import { hasRole, ROLE_SETS } from "@/app/domain/constants";
@@ -39,21 +41,20 @@ import {
   pickProduct,
   visibleTabs,
   type GerakFilter,
+  type GerakTab,
   type MovementForm,
 } from "@/app/lib/pergerakan-view";
 import { useBreakpoint } from "@/app/lib/responsive";
 import { shiftScreen } from "@/app/lib/shift-kas-view";
 import { cn } from "@/app/lib/utils";
-import { PenggunaPager } from "../pengguna/PenggunaStates";
+import { ListCard } from "../ListCard";
 import { GerakHeader } from "../pergerakan/GerakHeader";
 import { GerakList } from "../pergerakan/GerakList";
-import { GerakEmpty, GerakSkeleton } from "../pergerakan/GerakStates";
+import { GerakEmpty } from "../pergerakan/GerakStates";
 import { GerakTable } from "../pergerakan/GerakTable";
 import { GerakToolbar } from "../pergerakan/GerakToolbar";
 import { RecordPanel } from "../pergerakan/RecordPanel";
 import { ShiftErrorNote, ShiftNote } from "../shift-kas/ShiftStates";
-
-const RESULTS_ID = "gerak-results";
 
 interface DemoData {
   list: (query: StockMovementQuery) => StockMovementList;
@@ -234,61 +235,53 @@ export function StockMovementPage() {
             <ShiftNote text={t("gerak.without_cost", { count: formatNumber(facts.withoutCost) })} />
           ) : null}
 
-          {hasBranch ? (
-            <GerakToolbar
-              panelId={RESULTS_ID}
-              filter={filter}
-              counts={counts}
-              branches={branches}
-              day={day}
-              today={today}
-              onChange={updateFilter}
-              onDay={showDay}
-            />
-          ) : null}
-
-          <section
-            id={RESULTS_ID}
-            role={hasTabs ? "tabpanel" : "region"}
-            {...(hasTabs
-              ? { "aria-labelledby": `${RESULTS_ID}-tab-${filter.tab}` }
-              : { "aria-label": t("gerak.table.label") })}
-            aria-busy={isStale}
-            hidden={screen === "error" && hasBranch}
-            className={cn(GERAK.card, isStale && GERAK.stale)}
-          >
-            {!hasBranch || emptyKind ? (
-              <GerakEmpty
-                kind={hasBranch ? (emptyKind ?? "day") : "no_branch"}
-                tab={filter.tab}
-                source={filter.source}
-                isToday={day === today}
-                filterSummary={filterSummary || null}
-                onClearFilters={() => updateFilter({ query: "", storeNbr: null })}
-                onShowAll={() => updateFilter({ tab: "all" })}
+          <Tabs value={filter.tab} onValueChange={(tab) => updateFilter({ tab: tab as GerakTab })} className={GERAK.main}>
+            {hasBranch ? (
+              <GerakToolbar
+                filter={filter}
+                counts={counts}
+                branches={branches}
+                day={day}
+                today={today}
+                onChange={updateFilter}
+                onDay={showDay}
               />
-            ) : screen !== "data" ? (
-              <GerakSkeleton />
-            ) : (
-              <>
-                <div className="hidden md:block">
+            ) : null}
+
+            <TabsContent
+              value={filter.tab}
+              tabIndex={-1}
+              hidden={screen === "error" && hasBranch}
+              // Cashier sales have no tabs, so the list names itself.
+              {...(hasTabs ? {} : { role: "region", "aria-labelledby": undefined, "aria-label": t("gerak.table.label") })}
+            >
+              <ListCard
+                label={t("gerak.page.label")}
+                loading={screen === "data" || !hasBranch ? null : t("gerak.loading")}
+                stale={isStale}
+                empty={
+                  <GerakEmpty
+                    kind={hasBranch ? (emptyKind ?? "day") : "no_branch"}
+                    tab={filter.tab}
+                    source={filter.source}
+                    isToday={day === today}
+                    filterSummary={filterSummary || null}
+                    onClearFilters={() => updateFilter({ query: "", storeNbr: null })}
+                    onShowAll={() => updateFilter({ tab: "all" })}
+                  />
+                }
+                slice={slice}
+                onPage={setPage}
+              >
+                <RevealItem className="hidden md:block">
                   <GerakTable rows={rows} compact={!docked || recording} />
-                </div>
+                </RevealItem>
                 <div className="md:hidden">
                   <GerakList rows={rows} />
                 </div>
-                <PenggunaPager
-                  label={t("gerak.page.label")}
-                  from={slice.from}
-                  to={slice.to}
-                  total={slice.total}
-                  page={slice.page}
-                  pageCount={slice.pageCount}
-                  onPage={setPage}
-                />
-              </>
-            )}
-          </section>
+              </ListCard>
+            </TabsContent>
+          </Tabs>
         </div>
 
         {/* One place for both layouts, so turning a tablet keeps what was typed. */}

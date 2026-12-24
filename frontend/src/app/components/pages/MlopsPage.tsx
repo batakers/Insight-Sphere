@@ -5,12 +5,9 @@
  * demo model? Every number is measured; the shop's own model comes later.
  */
 import { useState } from "react";
-import { RevealGroup, RevealItem, RevealTitle } from "@/app/components/motion/Reveal";
+import { RevealTitle } from "@/app/components/motion/Reveal";
 import { Badge } from "@/app/components/ui/badge";
-import { Button } from "@/app/components/ui/button";
-import { Card } from "@/app/components/ui/card";
 import { useSortedRows } from "@/app/components/ui/data-table";
-import { Skeleton } from "@/app/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/app/components/ui/tabs";
 import { useBatches } from "@/app/hooks/useBatches";
 import { useNow } from "@/app/hooks/useNow";
@@ -22,10 +19,11 @@ import { RUN_TABS, filterRuns, isLate, runCounts, trainedOn, type RunTab } from 
 import { useBreakpoint } from "@/app/lib/responsive";
 import { cn } from "@/app/lib/utils";
 import { DockedPanel } from "../DockedPanel";
+import { ListCard } from "../ListCard";
+import { ErrorNote } from "../Notes";
 import { AccuracyCards } from "../ai/AccuracyCards";
 import { BatchDetail } from "../ai/BatchDetail";
 import { BatchRows, useBatchColumns } from "../ai/BatchRows";
-import { PenggunaPager } from "../pengguna/PenggunaStates";
 
 /** Months of the shop's own sales before its own model can be trained (SPEC 4.7). */
 const MONTHS_NEEDED = 6;
@@ -65,12 +63,9 @@ export function MlopsPage() {
           </div>
 
           {isError ? (
-            <div role="alert" className={AI.formError}>
-              <span className="min-w-0 flex-1">{t("mlops.load_error")}</span>
-              <Button variant="outline" onClick={retry} disabled={isRetrying}>
-                {t("ai.retry")}
-              </Button>
-            </div>
+            <ErrorNote onRetry={retry} retrying={isRetrying}>
+              {t("mlops.load_error")}
+            </ErrorNote>
           ) : null}
           {isLate(runs, now) ? (
             <p role="status" className={AI.formError}>
@@ -105,46 +100,21 @@ export function MlopsPage() {
 
             {batches || !isError ? (
               <TabsContent value={tab} tabIndex={-1}>
-                <RevealGroup>
-                  <Card aria-label={t("mlops.runs")} className="px-2 pt-2 pb-3 sm:px-2 md:px-4">
-                    {!batches ? (
-                      <div role="status" aria-label={t("mlops.loading")} className="appear-late flex flex-col gap-3 p-2">
-                        {[0, 1, 2, 3].map((row) => (
-                          <Skeleton key={row} aria-hidden="true" className="h-11 w-full" />
-                        ))}
-                      </div>
-                    ) : (
-                      <RevealGroup>
-                        {slice.total === 0 ? (
-                          <p role="status" className="m-0 px-2 py-8 text-center text-body text-text-secondary">
-                            {t(runs.length > 0 ? "mlops.no_match" : "mlops.empty")}
-                          </p>
-                        ) : (
-                          <>
-                            <BatchRows
-                              headers={sorted.headers}
-                              runs={slice.items}
-                              selectedId={selectedId}
-                              onSelect={setSelectedId}
-                              onSort={() => setPage(1)}
-                            />
-                            <RevealItem>
-                              <PenggunaPager
-                                label={t("mlops.runs")}
-                                from={slice.from}
-                                to={slice.to}
-                                total={slice.total}
-                                page={slice.page}
-                                pageCount={slice.pageCount}
-                                onPage={setPage}
-                              />
-                            </RevealItem>
-                          </>
-                        )}
-                      </RevealGroup>
-                    )}
-                  </Card>
-                </RevealGroup>
+                <ListCard
+                  label={t("mlops.runs")}
+                  loading={batches ? null : t("mlops.loading")}
+                  empty={t(runs.length > 0 ? "mlops.no_match" : "mlops.empty")}
+                  slice={slice}
+                  onPage={setPage}
+                >
+                  <BatchRows
+                    headers={sorted.headers}
+                    runs={slice.items}
+                    selectedId={selectedId}
+                    onSelect={setSelectedId}
+                    onSort={() => setPage(1)}
+                  />
+                </ListCard>
               </TabsContent>
             ) : null}
           </Tabs>

@@ -19,6 +19,10 @@ function SearchInput({ label, className, ...props }: Omit<React.ComponentProps<"
       <input
         type="search"
         autoComplete="off"
+        autoCorrect="off"
+        autoCapitalize="none"
+        spellCheck={false}
+        enterKeyHint="search"
         placeholder={label}
         className="min-w-0 flex-1 border-0 bg-transparent text-body text-text-primary outline-none placeholder:text-text-secondary [&::-webkit-search-cancel-button]:hidden"
         {...props}

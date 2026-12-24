@@ -2,6 +2,8 @@
 
 import { useRef, useState } from "react";
 import { ChevronDown, Search } from "lucide-react";
+import { FieldNote } from "@/app/components/ui/field";
+import { Input } from "@/app/components/ui/input";
 import { useTranslation } from "@/app/i18n";
 import { formatNumber } from "@/app/lib/format";
 import type { StockMatrixResponse } from "@/app/lib/inventory-client";
@@ -78,7 +80,7 @@ export function ProductPicker({ id, matrix, value, error, onPick }: ProductPicke
           className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-text-strong"
           aria-hidden="true"
         />
-        <input
+        <Input
           ref={takeFocus}
           id={id}
           type="search"
@@ -95,15 +97,11 @@ export function ProductPicker({ id, matrix, value, error, onPick }: ProductPicke
           autoCapitalize="none"
           spellCheck={false}
           aria-invalid={error ? true : undefined}
-          aria-describedby={error ? `${id}-error` : undefined}
-          className={`${GERAK.input} pl-10`}
+          aria-describedby={error ? `${id}-note` : undefined}
+          className="pl-10"
         />
       </div>
-      {error ? (
-        <p id={`${id}-error`} className={GERAK.fieldError}>
-          {error}
-        </p>
-      ) : null}
+      <FieldNote id={id} error={error} />
       <ul aria-label={t("gerak.form.matches")} className={GERAK.matches}>
         {matches.slice(0, GERAK_RULES.maxMatches).map((product) => (
           <li key={product.id}>

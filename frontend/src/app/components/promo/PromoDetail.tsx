@@ -1,25 +1,24 @@
 "use client";
 
 import { useState } from "react";
-import { Pencil, X } from "lucide-react";
+import { Pencil } from "lucide-react";
 import { Button } from "@/app/components/ui/button";
-import { SheetTitle } from "@/app/components/ui/sheet";
 import type { PromoResult } from "@/app/hooks/usePromos";
 import { useTranslation } from "@/app/i18n";
 import { formatNumber, formatRupiah } from "@/app/lib/format";
 import { formatWib, type PromoFailure } from "@/app/lib/promo-view";
 import { PROMO } from "@/app/lib/promo-ui";
 import type { PromoItem } from "@/app/lib/promos-client";
+import { ErrorNote } from "../Notes";
+import { PanelHead, type PanelFrame } from "../PanelHead";
 import { PromoStatus, useCutText } from "./PromoStatus";
 
-export interface PromoDetailProps {
+export interface PromoDetailProps extends PanelFrame {
   promo: PromoItem;
   branchText: (storeNbrs: readonly number[]) => string;
   stop: (id: string) => Promise<PromoResult<void>>;
   onEdit: () => void;
   onClose: () => void;
-  inDialog: boolean;
-  titleId: string;
 }
 
 /** Everything about one promo. A finished promo can only be read. */
@@ -42,11 +41,6 @@ export function PromoDetail({ promo, branchText, stop, onEdit, onClose, inDialog
     else if (!running) onClose();
   };
 
-  const heading = (
-    <h2 {...(inDialog ? {} : { id: titleId })} className={PROMO.panelTitle}>
-      {promo.name}
-    </h2>
-  );
   const rows = [
     {
       label: t("promo.form.value"),
@@ -62,15 +56,9 @@ export function PromoDetail({ promo, branchText, stop, onEdit, onClose, inDialog
 
   return (
     <>
-      <div className={PROMO.panelHead}>
-        <div className="flex min-w-0 flex-col items-start gap-1.5">
-          {inDialog ? <SheetTitle asChild>{heading}</SheetTitle> : heading}
-          <PromoStatus status={promo.status} />
-        </div>
-        <Button variant="secondary" size="icon" onClick={onClose} aria-label={t("promo.close")}>
-          <X aria-hidden="true" />
-        </Button>
-      </div>
+      <PanelHead title={promo.name} onClose={onClose} inDialog={inDialog} titleId={titleId}>
+        <PromoStatus status={promo.status} />
+      </PanelHead>
 
       <dl className="m-0 flex flex-col">
         {rows.map((row) => (
@@ -81,9 +69,7 @@ export function PromoDetail({ promo, branchText, stop, onEdit, onClose, inDialog
         ))}
       </dl>
       {failure ? (
-        <p role="alert" className={`${PROMO.formError} m-0`}>
-          {t(`promo.error.${failure}`)}
-        </p>
+        <ErrorNote>{t(`promo.error.${failure}`)}</ErrorNote>
       ) : null}
 
       {promo.status === "finished" ? null : confirming ? (

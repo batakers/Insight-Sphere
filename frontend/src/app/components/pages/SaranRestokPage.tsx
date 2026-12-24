@@ -5,7 +5,11 @@
  * the shop's own sales of the last four. Advice only: nothing is ordered here.
  */
 import { useMemo, useState } from "react";
-import { ChevronDown, Search } from "lucide-react";
+import { RevealTitle } from "@/app/components/motion/Reveal";
+import { useSortedRows } from "@/app/components/ui/data-table";
+import { NativeSelect } from "@/app/components/ui/native-select";
+import { SearchInput } from "@/app/components/ui/search-input";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/app/components/ui/tabs";
 import { useAuth } from "@/app/context/AuthContext";
 import { useBranchScope, usePageOfBranch } from "@/app/hooks/useBranchScope";
 import { useRestock } from "@/app/hooks/useRestock";
@@ -28,10 +32,11 @@ import {
 import { todayWib } from "@/app/lib/shift-kas-view";
 import { cn } from "@/app/lib/utils";
 import { DockedPanel } from "../DockedPanel";
-import { PenggunaPager } from "../pengguna/PenggunaStates";
+import { ListCard } from "../ListCard";
+import { ErrorNote } from "../Notes";
 import { RestokBasket } from "../restok/RestokBasket";
 import { RestokDetail } from "../restok/RestokDetail";
-import { RestokRows } from "../restok/RestokRows";
+import { RestokRows, useRestokColumns } from "../restok/RestokRows";
 
 const ALL = "";
 const fileName = () => `daftar-belanja-${todayWib(Date.now())}.xlsx`;
@@ -56,7 +61,9 @@ export function SaranRestokPage() {
   const advised = useMemo(() => advice?.items ?? [], [advice]);
   const items = useMemo(() => advised.map((item) => withQuantity(item, amounts[restokKey(item)])), [advised, amounts]);
   const counts = restokCounts(items);
-  const slice = paginate(filterRestok(items, { tab, query }), page);
+  const showBranch = canChoose && storeNbr === null;
+  const sorted = useSortedRows(filterRestok(items, { tab, query }), useRestokColumns(showBranch));
+  const slice = paginate(sorted.rows, page);
   const selected = items.find((item) => restokKey(item) === selectedKey) ?? null;
   const total = shoppingTotal(items);
   const basket = items.filter((item) => chosen.has(restokKey(item)));
@@ -93,65 +100,52 @@ export function SaranRestokPage() {
         <div className={RESTOK.main}>
           <div className={RESTOK.header}>
             <div className="min-w-0">
-              <h1 className={RESTOK.title}>{t("restok.title")}</h1>
+              <RevealTitle text={t("restok.title")} className={RESTOK.title} />
               {items.length > 0 ? <p className={RESTOK.facts}>{facts.join(" · ")}</p> : null}
             </div>
           </div>
 
           {isError ? (
-            <div role="alert" className={RESTOK.formError}>
-              <span className="min-w-0 flex-1">{t("restok.load_error")}</span>
-              <button type="button" onClick={retry} disabled={isRetrying} className={RESTOK.outlineButton}>
-                {t("restok.retry")}
-              </button>
-            </div>
+            <ErrorNote onRetry={retry} retrying={isRetrying}>
+              {t("restok.load_error")}
+            </ErrorNote>
           ) : null}
 
-          {items.length > 0 ? (
-            <div role="group" aria-label={t("restok.tabs")} className={RESTOK.tabs}>
-              {RESTOK_TABS.map((value) => (
-                <button
-                  key={value}
-                  type="button"
-                  aria-pressed={tab === value}
-                  onClick={() => {
-                    setTab(value);
-                    setPage(1);
-                  }}
-                  className={cn(RESTOK.tab, tab === value && RESTOK.tabActive)}
-                >
-                  {t(`restok.tab.${value}`)} <span className={RESTOK.tabCount}>{formatNumber(counts[value])}</span>
-                </button>
-              ))}
-            </div>
-          ) : null}
-
-          <div className={RESTOK.filters}>
+          <Tabs
+            value={tab}
+            onValueChange={(value) => {
+              setTab(value as RestokTab);
+              setPage(1);
+            }}
+            className={RESTOK.main}
+          >
             {items.length > 0 ? (
-              <label className={RESTOK.search}>
-                <Search className="size-4 shrink-0" aria-hidden="true" />
-                <span className="sr-only">{t("restok.search")}</span>
-                <input
-                  type="search"
+              <TabsList value={tab} aria-label={t("restok.tabs")}>
+                {RESTOK_TABS.map((value) => (
+                  <TabsTrigger key={value} value={value}>
+                    {t(`restok.tab.${value}`)} <span className={RESTOK.tabCount}>{formatNumber(counts[value])}</span>
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            ) : null}
+
+            <div className={RESTOK.filters}>
+              {items.length > 0 ? (
+                <SearchInput
+                  label={t("restok.search")}
                   value={query}
                   onChange={(event) => {
                     setQuery(event.target.value);
                     setPage(1);
                   }}
-                  placeholder={t("restok.search")}
-                  enterKeyHint="search"
-                  autoComplete="off"
-                  className={RESTOK.searchInput}
+                  className="md:max-w-72"
                 />
-              </label>
-            ) : null}
-            {canChoose && branches && branches.length > 1 ? (
-              <label className={RESTOK.selectPill}>
-                <span className={RESTOK.selectLabel}>{t("restok.col.branch")}</span>
-                <select
+              ) : null}
+              {canChoose && branches && branches.length > 1 ? (
+                <NativeSelect
+                  label={t("restok.col.branch")}
                   value={picked ?? ALL}
                   onChange={(event) => choose(event.target.value === ALL ? null : Number(event.target.value))}
-                  className={RESTOK.select}
                 >
                   <option value={ALL}>{t("restok.every_branch")}</option>
                   {branches.map((branch) => (
@@ -159,47 +153,33 @@ export function SaranRestokPage() {
                       {branch.name}
                     </option>
                   ))}
-                </select>
-                <ChevronDown className={RESTOK.selectIcon} aria-hidden="true" />
-              </label>
-            ) : null}
-          </div>
+                </NativeSelect>
+              ) : null}
+            </div>
 
-          {advice || !isError ? (
-            <section aria-label={t("restok.title")} className={RESTOK.card}>
-              {!advice ? (
-                <div role="status" aria-label={t("restok.loading")} className="flex flex-col gap-3 p-2">
-                  {[0, 1, 2, 3].map((row) => (
-                    <span key={row} aria-hidden="true" className={cn(RESTOK.skeletonBlock, "h-11 w-full")} />
-                  ))}
-                </div>
-              ) : slice.total === 0 ? (
-                <p role="status" className="m-0 px-2 py-8 text-center text-body text-text-secondary">
-                  {t(items.length > 0 ? "restok.no_match" : "restok.empty")}
-                </p>
-              ) : (
-                <>
+            {advice || !isError ? (
+              <TabsContent value={tab} tabIndex={-1}>
+                <ListCard
+                  label={t("restok.title")}
+                  loading={advice ? null : t("restok.loading")}
+                  empty={t(items.length > 0 ? "restok.no_match" : "restok.empty")}
+                  slice={slice}
+                  onPage={setPage}
+                >
                   <RestokRows
+                    headers={sorted.headers}
                     items={slice.items}
                     selectedKey={selectedKey}
                     onSelect={setSelectedKey}
+                    onSort={() => setPage(1)}
                     chosen={chosen}
                     onChoose={mark}
-                    showBranch={canChoose && storeNbr === null}
+                    showBranch={showBranch}
                   />
-                  <PenggunaPager
-                    label={t("restok.title")}
-                    from={slice.from}
-                    to={slice.to}
-                    total={slice.total}
-                    page={slice.page}
-                    pageCount={slice.pageCount}
-                    onPage={setPage}
-                  />
-                </>
-              )}
-            </section>
-          ) : null}
+                </ListCard>
+              </TabsContent>
+            ) : null}
+          </Tabs>
           {basket.length > 0 ? (
             <RestokBasket
               count={basket.length}

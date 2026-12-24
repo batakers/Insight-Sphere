@@ -8,14 +8,12 @@
 import { useDeferredValue, useState } from "react";
 import Link from "next/link";
 import { Download } from "lucide-react";
-import { RevealGroup, RevealItem, RevealTitle } from "@/app/components/motion/Reveal";
+import { RevealTitle } from "@/app/components/motion/Reveal";
 import { Badge } from "@/app/components/ui/badge";
 import { Button } from "@/app/components/ui/button";
-import { Card } from "@/app/components/ui/card";
 import { useSortedRows } from "@/app/components/ui/data-table";
 import { NativeSelect } from "@/app/components/ui/native-select";
 import { SearchInput } from "@/app/components/ui/search-input";
-import { Skeleton } from "@/app/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/app/components/ui/tabs";
 import { ToggleGroup, ToggleGroupItem } from "@/app/components/ui/toggle-group";
 import { useBranchScope, usePageOfBranch } from "@/app/hooks/useBranchScope";
@@ -31,9 +29,10 @@ import { saveBlobAsFile } from "@/app/lib/reporting-client";
 import { useBreakpoint } from "@/app/lib/responsive";
 import { cn } from "@/app/lib/utils";
 import { DockedPanel } from "../DockedPanel";
+import { ListCard } from "../ListCard";
+import { ErrorNote } from "../Notes";
 import { ForecastDetail } from "../ai/ForecastDetail";
 import { ForecastRows, useForecastColumns } from "../ai/ForecastRows";
-import { PenggunaPager } from "../pengguna/PenggunaStates";
 
 const ALL = "";
 
@@ -116,17 +115,12 @@ export function PenjelasanAiPage() {
           </p>
 
           {download === "failed" ? (
-            <p role="alert" className={AI.formError}>
-              {t("ai.download_error")}
-            </p>
+            <ErrorNote>{t("ai.download_error")}</ErrorNote>
           ) : null}
           {isError ? (
-            <div role="alert" className={AI.formError}>
-              <span className="min-w-0 flex-1">{t("ai.load_error")}</span>
-              <Button variant="outline" onClick={retry} disabled={isRetrying}>
-                {t("ai.retry")}
-              </Button>
-            </div>
+            <ErrorNote onRetry={retry} retrying={isRetrying}>
+              {t("ai.load_error")}
+            </ErrorNote>
           ) : null}
 
           <Tabs
@@ -156,7 +150,6 @@ export function PenjelasanAiPage() {
                     setQuery(event.target.value);
                     setPage(1);
                   }}
-                  enterKeyHint="search"
                   className="md:max-w-72"
                 />
               ) : null}
@@ -165,7 +158,6 @@ export function PenjelasanAiPage() {
                   label={t("ai.col.branch")}
                   value={picked ?? ALL}
                   onChange={(event) => choose(event.target.value === ALL ? null : Number(event.target.value))}
-                  className="flex-auto md:flex-none"
                 >
                   <option value={ALL}>{t("ai.every_branch")}</option>
                   {branches.map((branch) => (
@@ -191,47 +183,22 @@ export function PenjelasanAiPage() {
 
             {forecasts || !isError ? (
               <TabsContent value={tab} tabIndex={-1}>
-                <RevealGroup>
-                  <Card aria-label={t("ai.title")} className="px-2 pt-2 pb-3 sm:px-2 md:px-4">
-                    {!forecasts ? (
-                      <div role="status" aria-label={t("ai.loading")} className="appear-late flex flex-col gap-3 p-2">
-                        {[0, 1, 2, 3].map((row) => (
-                          <Skeleton key={row} aria-hidden="true" className="h-11 w-full" />
-                        ))}
-                      </div>
-                    ) : (
-                      <RevealGroup>
-                        {slice.total === 0 ? (
-                          <p role="status" className="m-0 px-2 py-8 text-center text-body text-text-secondary">
-                            {t(items.length > 0 ? "ai.no_match" : "ai.empty")}
-                          </p>
-                        ) : (
-                          <>
-                            <ForecastRows
-                              headers={sorted.headers}
-                              items={slice.items}
-                              selectedKey={selectedKey}
-                              onSelect={setSelectedKey}
-                              onSort={() => setPage(1)}
-                              showBranch={showBranch}
-                            />
-                            <RevealItem>
-                              <PenggunaPager
-                                label={t("ai.title")}
-                                from={slice.from}
-                                to={slice.to}
-                                total={slice.total}
-                                page={slice.page}
-                                pageCount={slice.pageCount}
-                                onPage={setPage}
-                              />
-                            </RevealItem>
-                          </>
-                        )}
-                      </RevealGroup>
-                    )}
-                  </Card>
-                </RevealGroup>
+                <ListCard
+                  label={t("ai.title")}
+                  loading={forecasts ? null : t("ai.loading")}
+                  empty={t(items.length > 0 ? "ai.no_match" : "ai.empty")}
+                  slice={slice}
+                  onPage={setPage}
+                >
+                  <ForecastRows
+                    headers={sorted.headers}
+                    items={slice.items}
+                    selectedKey={selectedKey}
+                    onSelect={setSelectedKey}
+                    onSort={() => setPage(1)}
+                    showBranch={showBranch}
+                  />
+                </ListCard>
               </TabsContent>
             ) : null}
           </Tabs>

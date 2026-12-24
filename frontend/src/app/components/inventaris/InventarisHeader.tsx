@@ -3,11 +3,15 @@
 import { useId, useState, type RefObject } from "react";
 import Link from "next/link";
 import { Download, Plus, Upload } from "lucide-react";
+import { RevealTitle } from "@/app/components/motion/Reveal";
+import { Badge } from "@/app/components/ui/badge";
+import { Button } from "@/app/components/ui/button";
+import { Skeleton } from "@/app/components/ui/skeleton";
 import { useTranslation } from "@/app/i18n";
 import { formatNumber, formatRupiahJuta } from "@/app/lib/format";
 import { INVENTARIS } from "@/app/lib/inventaris-ui";
 import type { InventarisView } from "@/app/lib/inventaris-view";
-import { cn } from "@/app/lib/utils";
+import { RefreshingBadge } from "../Notes";
 
 interface InventarisHeaderProps {
   /** null while loading or without data: never zeros. */
@@ -81,7 +85,7 @@ export function InventarisHeader({
   return (
     <div className={INVENTARIS.header}>
       <div className="min-w-0">
-        <h1 className={INVENTARIS.title}>{t("inventaris.title")}</h1>
+        <RevealTitle text={t("inventaris.title")} className={INVENTARIS.title} />
         {facts.length > 0 ? (
           <>
             <p className={INVENTARIS.facts}>
@@ -112,38 +116,29 @@ export function InventarisHeader({
             ) : null}
           </>
         ) : factsPending ? (
-          <span aria-hidden="true" className={cn(INVENTARIS.skeletonBlock, "mt-2 h-4 w-56")} />
+          <Skeleton aria-hidden="true" className="appear-late mt-2 h-4 w-56" />
         ) : null}
       </div>
       {refreshing || showDemoChip || canAdd ? (
         <div className={INVENTARIS.headerTools}>
-          {refreshing ? (
-            <span role="status" className={INVENTARIS.refreshing}>
-              <span aria-hidden="true" className={INVENTARIS.refreshingDot} />
-              {t("inventaris.refreshing")}
-            </span>
-          ) : null}
-          {showDemoChip ? <span className={INVENTARIS.chip}>{t("inventaris.demo_chip")}</span> : null}
+          {refreshing ? <RefreshingBadge /> : null}
+          {showDemoChip ? <Badge className="px-3 py-1.5 text-text-primary">{t("inventaris.demo_chip")}</Badge> : null}
           {canAdd ? (
             <>
-              <button type="button" disabled={exporting} onClick={onExport} className={INVENTARIS.outlineButton}>
-                <Download className="size-4" aria-hidden="true" />
+              <Button variant="outline" disabled={exporting} onClick={onExport}>
+                <Download aria-hidden="true" />
                 {t(exporting ? "inventaris.exporting" : "inventaris.export")}
-              </button>
-              <Link href="/inventaris/impor" className={INVENTARIS.outlineButton}>
-                <Upload className="size-4" aria-hidden="true" />
-                {t("impor.open")}
-              </Link>
-              <button
-                ref={addButtonRef}
-                type="button"
-                onClick={onAdd}
-                aria-expanded={adding}
-                className={INVENTARIS.outlineButton}
-              >
-                <Plus className="size-4" aria-hidden="true" />
+              </Button>
+              <Button asChild variant="outline">
+                <Link href="/inventaris/impor">
+                  <Upload aria-hidden="true" />
+                  {t("impor.open")}
+                </Link>
+              </Button>
+              <Button ref={addButtonRef} variant="outline" onClick={onAdd} aria-expanded={adding}>
+                <Plus aria-hidden="true" />
                 {t("inventaris.new")}
-              </button>
+              </Button>
             </>
           ) : null}
         </div>

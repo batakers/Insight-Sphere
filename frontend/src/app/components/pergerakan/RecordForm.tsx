@@ -1,8 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Dialog } from "radix-ui";
-import { Check, ChevronDown, Minus, Plus, X } from "lucide-react";
+import { useState, type FormEvent } from "react";
+import { Button } from "@/app/components/ui/button";
+import { FieldNote, SelectField, TextField } from "@/app/components/ui/field";
+import { Label } from "@/app/components/ui/label";
+import { Skeleton } from "@/app/components/ui/skeleton";
+import { Stepper } from "@/app/components/ui/stepper";
+import { ToggleGroup, ToggleGroupItem } from "@/app/components/ui/toggle-group";
 import type { InventarisMatrixState } from "@/app/hooks/useInventarisMatrix";
 import type { RecordMovement, TransferDestinationsState } from "@/app/hooks/usePergerakanData";
 import { useTranslation } from "@/app/i18n";
@@ -24,8 +28,9 @@ import {
   type MovementFailure,
   type MovementForm,
 } from "@/app/lib/pergerakan-view";
-import { SIZE } from "@/app/lib/spacing";
 import { cn } from "@/app/lib/utils";
+import { ErrorNote, SavedNote } from "../Notes";
+import { PanelHead, PanelMeta, type PanelFrame } from "../PanelHead";
 import { amountLabel } from "./gerak-text";
 import { ProductPicker } from "./ProductPicker";
 
@@ -43,11 +48,8 @@ export interface RecordFormProps {
   onClose: () => void;
 }
 
-interface RecordFormInternalProps extends RecordFormProps {
+interface RecordFormInternalProps extends RecordFormProps, PanelFrame {
   draft: RecordDraft;
-  /** Inside the sheet the heading is the dialog title. */
-  inDialog: boolean;
-  titleId: string;
 }
 
 type Message = { kind: "done"; text: string } | { kind: "error"; failure: MovementFailure; product: string; unit: string | null } | null;
@@ -64,44 +66,34 @@ interface TransferTargetProps {
 /** "Ke": the other branches that sell the item, with its stock there. */
 function TransferTarget({ id, state, value, unit, error, onPick }: TransferTargetProps) {
   const { t } = useTranslation();
+  const note = state.isError ? (
+    <button type="button" onClick={state.retry} className="underline">
+      {t("gerak.form.to_error")}
+    </button>
+  ) : state.branches?.length === 0 ? (
+    t("gerak.form.to_none")
+  ) : error ? (
+    t("gerak.form.to_required")
+  ) : value ? (
+    t("gerak.form.stock_now", { stock: amountLabel(value.current_stock, unit) })
+  ) : null;
   return (
-    <div className="min-w-0">
-      <label htmlFor={id} className={GERAK.label}>
-        {t("gerak.form.to")}
-      </label>
-      <div className={GERAK.selectField}>
-        <select
-          id={id}
-          value={value ? String(value.store_nbr) : ""}
-          disabled={!state.branches?.length}
-          onChange={(event) => onPick(event.target.value ? Number(event.target.value) : null)}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={`${id}-help`}
-          className={GERAK.selectInput}
-        >
-          <option value="">{t("gerak.form.choose_branch")}</option>
-          {(state.branches ?? []).map((option) => (
-            <option key={option.store_nbr} value={String(option.store_nbr)}>
-              {option.name}
-            </option>
-          ))}
-        </select>
-        <ChevronDown className={GERAK.selectInputIcon} aria-hidden="true" />
-      </div>
-      <p id={`${id}-help`} className={error ? GERAK.fieldError : GERAK.fieldHelp}>
-        {state.isError ? (
-          <button type="button" onClick={state.retry} className="underline">
-            {t("gerak.form.to_error")}
-          </button>
-        ) : state.branches?.length === 0 ? (
-          t("gerak.form.to_none")
-        ) : error ? (
-          t("gerak.form.to_required")
-        ) : value ? (
-          t("gerak.form.stock_now", { stock: amountLabel(value.current_stock, unit) })
-        ) : null}
-      </p>
-    </div>
+    <SelectField
+      id={id}
+      label={t("gerak.form.to")}
+      error={error ? note : null}
+      help={note}
+      value={value ? String(value.store_nbr) : ""}
+      disabled={!state.branches?.length}
+      onChange={(next) => onPick(next ? Number(next) : null)}
+    >
+      <option value="">{t("gerak.form.choose_branch")}</option>
+      {(state.branches ?? []).map((option) => (
+        <option key={option.store_nbr} value={String(option.store_nbr)}>
+          {option.name}
+        </option>
+      ))}
+    </SelectField>
   );
 }
 
@@ -140,12 +132,6 @@ export function RecordForm({
 }: RecordFormInternalProps) {
   const { t, lang } = useTranslation();
   const { form, setForm, clientId, setClientId, showErrors, setShowErrors, busy, setBusy, message, setMessage } = draft;
-  const headingRef = useRef<HTMLHeadingElement>(null);
-
-  // The sheet moves the focus itself; the docked panel starts at its title.
-  useEffect(() => {
-    if (!inDialog) headingRef.current?.focus();
-  }, [inDialog]);
 
   const { matrix } = stock;
   const branches = matrix ? branchStock(matrix, form.productId) : [];
@@ -205,90 +191,53 @@ export function RecordForm({
     onSaved(saved);
   };
 
-  const heading = (
-    <h2
-      ref={headingRef}
-      tabIndex={-1}
-      {...(inDialog ? {} : { id: titleId })}
-      className={cn(GERAK.panelTitle, "outline-none")}
-    >
-      {t("gerak.record")}
-    </h2>
-  );
-
   return (
     <>
-      <div className={GERAK.panelHead}>
-        <div className="min-w-0">
-          {inDialog ? <Dialog.Title asChild>{heading}</Dialog.Title> : heading}
-          <p className={GERAK.panelMeta}>
-            {t("gerak.form.by", { date: formatFactsDate(`${today}T12:00:00+07:00`, lang), name: recorder })}
-          </p>
-        </div>
-        <button type="button" onClick={onClose} aria-label={t("gerak.form.close")} className={GERAK.close}>
-          <X className={SIZE.iconMd} aria-hidden="true" />
-        </button>
-      </div>
+      <PanelHead title={t("gerak.record")} onClose={onClose} takesFocus inDialog={inDialog} titleId={titleId}>
+        <PanelMeta>
+          {t("gerak.form.by", { date: formatFactsDate(`${today}T12:00:00+07:00`, lang), name: recorder })}
+        </PanelMeta>
+      </PanelHead>
 
-      {message?.kind === "done" ? (
-        <p role="status" className={cn(GERAK.saved, "m-0")}>
-          <span aria-hidden="true" className={GERAK.savedIcon}>
-            <Check className={SIZE.iconSm} />
-          </span>
-          {message.text}
-        </p>
-      ) : null}
+      {message?.kind === "done" ? <SavedNote>{message.text}</SavedNote> : null}
       {message?.kind === "error" ? (
-        <p role="alert" className={cn(GERAK.formError, "m-0")}>
+        <ErrorNote>
           {message.failure.code === "not_enough"
             ? t("gerak.error.not_enough", {
                 product: message.product,
                 stock: amountLabel(message.failure.available, message.unit),
               })
             : t(`gerak.error.${message.failure.code}`)}
-        </p>
+        </ErrorNote>
       ) : null}
 
       {!matrix ? (
         stock.isError ? (
-          <div role="alert" className={GERAK.formError}>
-            <span className="min-w-0 flex-1">{t("gerak.form.stock_error")}</span>
-            <button type="button" onClick={stock.retry} disabled={stock.isRetrying} className={GERAK.outlineButton}>
-              {t("gerak.form.retry")}
-            </button>
-          </div>
+          <ErrorNote onRetry={stock.retry} retrying={stock.isRetrying}>
+            {t("gerak.form.stock_error")}
+          </ErrorNote>
         ) : (
           <div role="status" aria-label={t("gerak.form.stock_loading")} className="flex flex-col gap-3">
             {[0, 1, 2].map((row) => (
-              <span key={row} aria-hidden="true" className={cn(GERAK.skeletonBlock, "h-12 w-full")} />
+              <Skeleton key={row} aria-hidden="true" className="h-12 w-full" />
             ))}
           </div>
         )
       ) : (
         <form noValidate onSubmit={handleSubmit} className={GERAK.form} aria-labelledby={titleId}>
-          <fieldset className="m-0 min-w-0 border-0 p-0">
-            <legend className={cn(GERAK.label, "p-0")}>{t("gerak.form.kind")}</legend>
-            <div className={GERAK.kinds}>
+          <div className="min-w-0">
+            <span className={GERAK.label}>{t("gerak.form.kind")}</span>
+            <ToggleGroup aria-label={t("gerak.form.kind")} value={form.kind} onValueChange={(kind) => edit({ kind })}>
               {RECORD_KINDS.map((kind) => (
-                <label key={kind} className={GERAK.kind}>
-                  <input
-                    type="radio"
-                    name={fieldId("kind")}
-                    value={kind}
-                    checked={form.kind === kind}
-                    onChange={() => edit({ kind })}
-                    className="sr-only"
-                  />
+                <ToggleGroupItem key={kind} value={kind} className="px-1">
                   {t(`gerak.kind.${kind}`)}
-                </label>
+                </ToggleGroupItem>
               ))}
-            </div>
-          </fieldset>
+            </ToggleGroup>
+          </div>
 
           <div>
-            <label htmlFor={fieldId("product")} className={GERAK.label}>
-              {t("gerak.form.product")}
-            </label>
+            <Label htmlFor={fieldId("product")}>{t("gerak.form.product")}</Label>
             <ProductPicker
               id={fieldId("product")}
               matrix={matrix}
@@ -300,46 +249,32 @@ export function RecordForm({
 
           {form.productId ? (
             <div className={transfer ? GERAK.pair : undefined}>
-              <div className="min-w-0">
-                <label htmlFor={fieldId("branch")} className={GERAK.label}>
-                  {t(transfer ? "gerak.form.from" : "gerak.form.branch")}
-                </label>
-                {matrix.branches.length === 1 && branch ? (
-                  <p id={fieldId("branch")} className={cn(GERAK.readonly, "m-0")}>
-                    {branch.name}
-                  </p>
-                ) : (
-                  <div className={GERAK.selectField}>
-                    <select
-                      id={fieldId("branch")}
-                      value={form.storeNbr == null ? "" : String(form.storeNbr)}
-                      onChange={(event) =>
-                        edit({ storeNbr: event.target.value ? Number(event.target.value) : null, toStore: null })
-                      }
-                      aria-invalid={errors.storeNbr ? true : undefined}
-                      aria-describedby={errors.storeNbr ? fieldId("branch-error") : undefined}
-                      className={GERAK.selectInput}
-                    >
-                      <option value="">{t("gerak.form.choose_branch")}</option>
-                      {branches.map((option) => (
-                        <option key={option.storeNbr} value={String(option.storeNbr)}>
-                          {option.name}
-                        </option>
-                      ))}
-                    </select>
-                    <ChevronDown className={GERAK.selectInputIcon} aria-hidden="true" />
-                  </div>
-                )}
-                {errors.storeNbr ? (
-                  <p id={fieldId("branch-error")} className={GERAK.fieldError}>
-                    {t("gerak.form.branch_required")}
-                  </p>
-                ) : branch ? (
-                  <p className={GERAK.fieldHelp}>
-                    {t("gerak.form.stock_now", { stock: amountLabel(branch.current, unit) })}
-                  </p>
-                ) : null}
-              </div>
+              {matrix.branches.length === 1 && branch ? (
+                <div className="min-w-0">
+                  <Label>{t(transfer ? "gerak.form.from" : "gerak.form.branch")}</Label>
+                  <p className={cn(GERAK.readonly, "m-0")}>{branch.name}</p>
+                  <FieldNote
+                    id={fieldId("branch")}
+                    help={t("gerak.form.stock_now", { stock: amountLabel(branch.current, unit) })}
+                  />
+                </div>
+              ) : (
+                <SelectField
+                  id={fieldId("branch")}
+                  label={t(transfer ? "gerak.form.from" : "gerak.form.branch")}
+                  error={errors.storeNbr ? t("gerak.form.branch_required") : null}
+                  help={branch ? t("gerak.form.stock_now", { stock: amountLabel(branch.current, unit) }) : null}
+                  value={form.storeNbr == null ? "" : String(form.storeNbr)}
+                  onChange={(next) => edit({ storeNbr: next ? Number(next) : null, toStore: null })}
+                >
+                  <option value="">{t("gerak.form.choose_branch")}</option>
+                  {branches.map((option) => (
+                    <option key={option.storeNbr} value={String(option.storeNbr)}>
+                      {option.name}
+                    </option>
+                  ))}
+                </SelectField>
+              )}
               {transfer && branch ? (
                 <TransferTarget
                   id={fieldId("target")}
@@ -354,75 +289,33 @@ export function RecordForm({
           ) : null}
 
           <div>
-            <label htmlFor={fieldId("quantity")} className={GERAK.label}>
-              {t("gerak.form.quantity")}
-            </label>
-            <div className={GERAK.stepper}>
-              <button
-                type="button"
-                aria-label={t("gerak.form.less")}
-                disabled={(quantity ?? 0) <= 1}
-                onClick={() => edit({ quantity: stepQuantity(form.quantity, -1) })}
-                className={cn(GERAK.close, "disabled:opacity-50")}
-              >
-                <Minus className={SIZE.iconMd} aria-hidden="true" />
-              </button>
-              <span className={GERAK.stepperValue}>
-                <input
-                  id={fieldId("quantity")}
-                  type="text"
-                  inputMode="numeric"
-                  autoComplete="off"
-                  maxLength={9}
-                  value={form.quantity}
-                  onChange={(event) => edit({ quantity: event.target.value })}
-                  aria-invalid={errors.quantity ? true : undefined}
-                  aria-describedby={errors.quantity ? fieldId("quantity-error") : undefined}
-                  className={GERAK.stepperInput}
-                />
-                <span className={GERAK.stepperUnit}>{unit}</span>
-              </span>
-              <button
-                type="button"
-                aria-label={t("gerak.form.more")}
-                onClick={() => edit({ quantity: stepQuantity(form.quantity, 1) })}
-                className={GERAK.close}
-              >
-                <Plus className={SIZE.iconMd} aria-hidden="true" />
-              </button>
-            </div>
-            {errors.quantity ? (
-              <p id={fieldId("quantity-error")} className={GERAK.fieldError}>
-                {t("gerak.form.quantity_invalid")}
-              </p>
-            ) : null}
+            <Label htmlFor={fieldId("quantity")}>{t("gerak.form.quantity")}</Label>
+            <Stepper
+              id={fieldId("quantity")}
+              value={form.quantity}
+              onChange={(next) => edit({ quantity: next })}
+              unit={unit}
+              onStep={(direction) => edit({ quantity: stepQuantity(form.quantity, direction) })}
+              canStepDown={(quantity ?? 0) > 1}
+              lessLabel={t("gerak.form.less")}
+              moreLabel={t("gerak.form.more")}
+              aria-invalid={errors.quantity ? true : undefined}
+              aria-describedby={errors.quantity ? `${fieldId("quantity")}-note` : undefined}
+            />
+            <FieldNote id={fieldId("quantity")} error={errors.quantity ? t("gerak.form.quantity_invalid") : null} />
           </div>
 
-          <div>
-            <label htmlFor={fieldId("note")} className={GERAK.label}>
-              {t("gerak.form.note")}
-            </label>
-            <input
-              id={fieldId("note")}
-              type="text"
-              autoComplete="off"
-              maxLength={GERAK_RULES.maxNote}
-              value={form.note}
-              onChange={(event) => edit({ note: event.target.value })}
-              aria-invalid={errors.note ? true : undefined}
-              aria-describedby={errors.note ? fieldId("note-error") : fieldId("note-help")}
-              className={GERAK.input}
-            />
-            {errors.note ? (
-              <p id={fieldId("note-error")} className={GERAK.fieldError}>
-                {t(errors.note === "too_long" ? "gerak.form.note_too_long" : "gerak.form.note_required")}
-              </p>
-            ) : (
-              <p id={fieldId("note-help")} className={GERAK.fieldHelp}>
-                {t(`gerak.form.note_${form.kind}`)}
-              </p>
-            )}
-          </div>
+          <TextField
+            id={fieldId("note")}
+            label={t("gerak.form.note")}
+            error={
+              errors.note ? t(errors.note === "too_long" ? "gerak.form.note_too_long" : "gerak.form.note_required") : null
+            }
+            help={t(`gerak.form.note_${form.kind}`)}
+            maxLength={GERAK_RULES.maxNote}
+            value={form.note}
+            onChange={(note) => edit({ note })}
+          />
 
           {branch && quantity != null && preview ? (
             <div className={GERAK.preview}>
@@ -451,12 +344,12 @@ export function RecordForm({
           ) : null}
 
           <div className={GERAK.formActions}>
-            <button type="button" disabled={busy} onClick={onClose} className={GERAK.actionButton}>
+            <Button variant="outline" size="lg" disabled={busy} onClick={onClose}>
               {t("gerak.form.cancel")}
-            </button>
-            <button type="submit" disabled={busy} className={GERAK.primaryButton}>
+            </Button>
+            <Button type="submit" size="lg" disabled={busy}>
               {busy ? t("gerak.form.saving") : t(transfer ? "gerak.form.save_transfer" : "gerak.form.save")}
-            </button>
+            </Button>
           </div>
         </form>
       )}

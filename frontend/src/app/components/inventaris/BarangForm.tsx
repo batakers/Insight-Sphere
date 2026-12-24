@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent, type HTMLAttributes, type ReactNode } from "react";
-import { Dialog } from "radix-ui";
-import { ChevronDown, X } from "lucide-react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Button } from "@/app/components/ui/button";
+import { SelectField, TextField } from "@/app/components/ui/field";
+import { Input } from "@/app/components/ui/input";
+import { Skeleton } from "@/app/components/ui/skeleton";
 import { DEFAULT_INVENTORY_UNIT, INVENTORY_UNITS } from "@/app/domain/constants";
 import type { SaveBarang } from "@/app/hooks/useBarangSave";
 import { useTranslation } from "@/app/i18n";
@@ -22,8 +24,9 @@ import {
 import { INVENTARIS } from "@/app/lib/inventaris-ui";
 import { formatRange, type ProductRow } from "@/app/lib/inventaris-view";
 import { PENGGUNA } from "@/app/lib/pengguna-ui";
-import { SIZE } from "@/app/lib/spacing";
 import { cn } from "@/app/lib/utils";
+import { ErrorNote } from "../Notes";
+import { PanelHead, PanelMeta, type PanelFrame } from "../PanelHead";
 
 export interface BarangFormProps {
   /** Branches that can get a start stock; null while the table is still loading. */
@@ -39,11 +42,8 @@ export interface BarangFormProps {
   onClose: () => void;
 }
 
-interface BarangFormInternalProps extends BarangFormProps {
+interface BarangFormInternalProps extends BarangFormProps, PanelFrame {
   draft: BarangFormDraft;
-  /** Inside the sheet the heading is the dialog title. */
-  inDialog: boolean;
-  titleId: string;
 }
 
 type Message = { kind: "unchanged" } | { kind: "error"; failure: BarangFailure; sku: string; holder: string } | null;
@@ -61,63 +61,6 @@ export function useBarangDraft(row: ProductRow | null) {
 export type BarangFormDraft = ReturnType<typeof useBarangDraft>;
 
 type TextField = Exclude<keyof BarangFormValues, "stock" | "unit">;
-
-interface FieldProps {
-  id: string;
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  onBlur?: () => void;
-  error?: string | null;
-  help?: ReactNode;
-  maxLength?: number;
-  inputMode?: HTMLAttributes<HTMLInputElement>["inputMode"];
-  list?: string;
-  mono?: boolean;
-  /** A scanner ends with Enter, which would save a half-filled form. */
-  scanned?: boolean;
-}
-
-function Field({ id, label, value, onChange, onBlur, error, help, maxLength, inputMode, list, mono, scanned }: FieldProps) {
-  const note = error ? `${id}-error` : help ? `${id}-help` : undefined;
-  return (
-    <div className="min-w-0">
-      <label htmlFor={id} className={PENGGUNA.label}>
-        {label}
-      </label>
-      <input
-        id={id}
-        type="text"
-        autoComplete="off"
-        inputMode={inputMode}
-        maxLength={maxLength}
-        list={list}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        onBlur={onBlur}
-        onKeyDown={
-          scanned
-            ? (event) => {
-                if (event.key === "Enter") event.preventDefault();
-              }
-            : undefined
-        }
-        aria-invalid={error ? true : undefined}
-        aria-describedby={note}
-        className={cn(PENGGUNA.input, inputMode === "numeric" && "tabular-nums", mono && "font-mono")}
-      />
-      {error ? (
-        <p id={note} className={PENGGUNA.fieldError}>
-          {error}
-        </p>
-      ) : help ? (
-        <p id={note} className={PENGGUNA.fieldHelp}>
-          {help}
-        </p>
-      ) : null}
-    </div>
-  );
-}
 
 /**
  * The product form (SPEC 4.6). The cost price is what the owner types, never a
@@ -140,16 +83,11 @@ export function BarangForm({
 }: BarangFormInternalProps) {
   const { t } = useTranslation();
   const { row, start, form, setForm, showErrors, setShowErrors, busy, setBusy, message, setMessage } = draft;
-  const headingRef = useRef<HTMLHeadingElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
-  const messageRef = useRef<HTMLParagraphElement>(null);
+  const messageRef = useRef<HTMLDivElement & HTMLParagraphElement>(null);
   // Counts refused submits, so the first wrong field gets the focus each time.
   const [refused, setRefused] = useState(0);
 
-  // The sheet moves the focus itself; the docked panel starts at its title.
-  useEffect(() => {
-    if (!inDialog) headingRef.current?.focus();
-  }, [inDialog]);
   useEffect(() => {
     if (refused > 0) formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
   }, [refused]);
@@ -210,64 +148,45 @@ export function BarangForm({
     onSaved(result.product.id, start.mode);
   };
 
-  const heading = (
-    <h2
-      ref={headingRef}
-      tabIndex={-1}
-      {...(inDialog ? {} : { id: titleId })}
-      className={cn(INVENTARIS.panelTitle, "outline-none")}
-    >
-      {t(isEdit ? "inventaris.edit" : "inventaris.new")}
-    </h2>
-  );
-
   return (
     <>
-      <div className={INVENTARIS.panelHead}>
-        <div className="min-w-0">
-          {inDialog ? <Dialog.Title asChild>{heading}</Dialog.Title> : heading}
-          {row ? (
-            <p className={INVENTARIS.panelMeta}>
-              <span className={INVENTARIS.panelSku}>{row.sku}</span> · {row.name}
-            </p>
-          ) : null}
-        </div>
-        <button type="button" onClick={onClose} aria-label={t("inventaris.form.close")} className={INVENTARIS.close}>
-          <X className={SIZE.iconMd} aria-hidden="true" />
-        </button>
-      </div>
+      <PanelHead
+        title={t(isEdit ? "inventaris.edit" : "inventaris.new")}
+        onClose={onClose}
+        takesFocus
+        inDialog={inDialog}
+        titleId={titleId}
+      >
+        {row ? (
+          <PanelMeta>
+            <span className={INVENTARIS.panelSku}>{row.sku}</span> · {row.name}
+          </PanelMeta>
+        ) : null}
+      </PanelHead>
 
-      {message ? (
-        <p
-          ref={messageRef}
-          tabIndex={-1}
-          role="alert"
-          className={cn(message.kind === "error" ? PENGGUNA.formError : PENGGUNA.readonly, "m-0 outline-none")}
-        >
-          {message.kind === "error"
-            ? t(`inventaris.save_error.${message.failure}`, { sku: message.sku, product: message.holder })
-            : t("inventaris.form.unchanged")}
+      {message?.kind === "error" ? (
+        <ErrorNote ref={messageRef} tabIndex={-1}>
+          {t(`inventaris.save_error.${message.failure}`, { sku: message.sku, product: message.holder })}
+        </ErrorNote>
+      ) : message ? (
+        <p ref={messageRef} tabIndex={-1} role="alert" className={cn(PENGGUNA.readonly, "m-0 outline-none")}>
+          {t("inventaris.form.unchanged")}
         </p>
       ) : null}
 
       {!branches ? (
         loadError ? (
-          <div role="alert" className={PENGGUNA.formError}>
-            <span className="min-w-0 flex-1">{t("inventaris.form.branches_error")}</span>
-            <button type="button" onClick={onRetry} className={INVENTARIS.outlineButton}>
-              {t("inventaris.error.retry")}
-            </button>
-          </div>
+          <ErrorNote onRetry={onRetry}>{t("inventaris.form.branches_error")}</ErrorNote>
         ) : (
           <div role="status" aria-label={t("inventaris.loading")} className="flex flex-col gap-3">
             {[0, 1, 2].map((line) => (
-              <span key={line} aria-hidden="true" className={cn(INVENTARIS.skeletonBlock, "h-12 w-full")} />
+              <Skeleton key={line} aria-hidden="true" className="h-12 w-full" />
             ))}
           </div>
         )
       ) : (
         <form ref={formRef} noValidate onSubmit={handleSubmit} className={PENGGUNA.form} aria-labelledby={titleId}>
-          <Field
+          <TextField
             id={fieldId("name")}
             label={t("inventaris.form.name")}
             value={form.name}
@@ -276,7 +195,7 @@ export function BarangForm({
             maxLength={BARANG_RULES.maxName}
           />
           {isEdit ? null : (
-            <Field
+            <TextField
               id={fieldId("sku")}
               label={t("inventaris.form.sku")}
               value={form.sku}
@@ -284,10 +203,10 @@ export function BarangForm({
               error={required("sku")}
               help={t("inventaris.form.sku_help")}
               maxLength={BARANG_RULES.maxSku}
-              mono
+              className="font-mono"
             />
           )}
-          <Field
+          <TextField
             id={fieldId("barcode")}
             label={t("inventaris.form.barcode")}
             value={form.barcode}
@@ -295,11 +214,14 @@ export function BarangForm({
             error={errors.barcode ? t("inventaris.form.barcode_invalid") : null}
             help={t("inventaris.form.barcode_help")}
             maxLength={BARANG_RULES.maxBarcode}
-            mono
-            scanned
+            className="font-mono"
+            // A scanner ends with Enter, which would save a half-filled form.
+            onKeyDown={(event) => {
+              if (event.key === "Enter") event.preventDefault();
+            }}
           />
           <div className={INVENTARIS.formPair}>
-            <Field
+            <TextField
               id={fieldId("category")}
               label={t("inventaris.form.category")}
               value={form.category}
@@ -313,30 +235,22 @@ export function BarangForm({
                 <option key={category} value={category} />
               ))}
             </datalist>
-            <div className="min-w-0">
-              <label htmlFor={fieldId("unit")} className={PENGGUNA.label}>
-                {t("inventaris.form.unit")}
-              </label>
-              <div className={PENGGUNA.selectField}>
-                <select
-                  id={fieldId("unit")}
-                  value={form.unit}
-                  onChange={(event) => setForm((current) => ({ ...current, unit: event.target.value }))}
-                  className={PENGGUNA.selectInput}
-                >
-                  {units.map((unit) => (
-                    <option key={unit} value={unit}>
-                      {unit}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown className={PENGGUNA.selectInputIcon} aria-hidden="true" />
-              </div>
-            </div>
+            <SelectField
+              id={fieldId("unit")}
+              label={t("inventaris.form.unit")}
+              value={form.unit}
+              onChange={(unit) => setForm((current) => ({ ...current, unit }))}
+            >
+              {units.map((unit) => (
+                <option key={unit} value={unit}>
+                  {unit}
+                </option>
+              ))}
+            </SelectField>
           </div>
 
           <div className={INVENTARIS.formPair}>
-            <Field
+            <TextField
               id={fieldId("price")}
               label={t("inventaris.form.price")}
               value={form.price}
@@ -345,7 +259,7 @@ export function BarangForm({
               error={errors.price ? t("inventaris.form.price_invalid") : null}
               inputMode="numeric"
             />
-            <Field
+            <TextField
               id={fieldId("cost")}
               label={t("inventaris.form.cost")}
               value={form.cost}
@@ -356,7 +270,7 @@ export function BarangForm({
               inputMode="numeric"
             />
           </div>
-          <Field
+          <TextField
             id={fieldId("supplier")}
             label={t("inventaris.form.supplier")}
             value={form.supplier}
@@ -369,7 +283,7 @@ export function BarangForm({
               <option key={supplier} value={supplier} />
             ))}
           </datalist>
-          <Field
+          <TextField
             id={fieldId("pack")}
             label={t("inventaris.form.pack")}
             value={form.pack}
@@ -381,7 +295,7 @@ export function BarangForm({
 
           <div>
             <div className={INVENTARIS.formPair}>
-              <Field
+              <TextField
                 id={fieldId("min")}
                 label={t("inventaris.form.min")}
                 value={form.min}
@@ -389,7 +303,7 @@ export function BarangForm({
                 error={wrongNumber("min")}
                 inputMode="numeric"
               />
-              <Field
+              <TextField
                 id={fieldId("reorder")}
                 label={t("inventaris.form.reorder")}
                 value={form.reorder}
@@ -427,7 +341,7 @@ export function BarangForm({
                         ) : null}
                       </label>
                       <span className={INVENTARIS.startStock}>
-                        <input
+                        <Input
                           id={id}
                           type="text"
                           inputMode="numeric"
@@ -441,7 +355,7 @@ export function BarangForm({
                           }
                           aria-invalid={error ? true : undefined}
                           aria-describedby={error ? `${id}-error` : undefined}
-                          className={cn(PENGGUNA.input, "text-right tabular-nums")}
+                          className="text-right tabular-nums"
                         />
                         <span className="w-8 shrink-0 text-small text-text-secondary">{form.unit}</span>
                       </span>
@@ -453,12 +367,12 @@ export function BarangForm({
           ) : null}
 
           <div className={PENGGUNA.formActions}>
-            <button type="button" disabled={busy} onClick={onClose} className={PENGGUNA.actionButton}>
+            <Button variant="outline" size="lg" disabled={busy} onClick={onClose}>
               {t("inventaris.form.cancel")}
-            </button>
-            <button type="submit" disabled={busy} className={PENGGUNA.primaryButton}>
+            </Button>
+            <Button type="submit" size="lg" disabled={busy}>
               {t(busy ? "inventaris.form.saving" : "inventaris.form.save")}
-            </button>
+            </Button>
           </div>
         </form>
       )}

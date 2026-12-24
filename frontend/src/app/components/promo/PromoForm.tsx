@@ -1,12 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { X } from "lucide-react";
+import { useMemo, useState, type FormEvent } from "react";
 import { Button } from "@/app/components/ui/button";
 import { Checkbox } from "@/app/components/ui/checkbox";
 import { Input } from "@/app/components/ui/input";
 import { Label } from "@/app/components/ui/label";
-import { SheetTitle } from "@/app/components/ui/sheet";
 import { ToggleGroup, ToggleGroupItem } from "@/app/components/ui/toggle-group";
 import type { PromoOption } from "@/app/hooks/usePromoChoices";
 import type { PromoResult } from "@/app/hooks/usePromos";
@@ -24,11 +22,13 @@ import {
 } from "@/app/lib/promo-view";
 import { PROMO } from "@/app/lib/promo-ui";
 import type { PromoItem, PromoRequest } from "@/app/lib/promos-client";
+import { ErrorNote } from "../Notes";
+import { PanelHead, PanelMeta, type PanelFrame } from "../PanelHead";
 import { TargetPicker } from "./TargetPicker";
 
 const PREVIEW_ROWS = 3;
 
-export interface PromoFormProps {
+export interface PromoFormProps extends PanelFrame {
   /** null for a new promo. */
   promo: PromoItem | null;
   choices: { product: PromoOption[]; service: PromoOption[] } | null;
@@ -36,8 +36,6 @@ export interface PromoFormProps {
   save: (id: string | null, body: PromoRequest) => Promise<PromoResult<PromoItem>>;
   onSaved: (promo: PromoItem) => void;
   onClose: () => void;
-  inDialog: boolean;
-  titleId: string;
 }
 
 /** Promo baru or Ubah promo. Runs by itself on the schedule; the times are WIB. */
@@ -56,13 +54,8 @@ export function PromoForm({
   const [showErrors, setShowErrors] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<PromoFailure | null>(null);
-  const headingRef = useRef<HTMLHeadingElement>(null);
   const errors = showErrors ? promoErrors(form) : {};
   const id = (name: string) => `${titleId}-${name}`;
-
-  useEffect(() => {
-    if (!inDialog) headingRef.current?.focus();
-  }, [inDialog]);
 
   const edit = (patch: Partial<FormValues>) => setForm((current) => ({ ...current, ...patch }));
   const everything = useMemo(() => (choices ? [...choices.product, ...choices.service] : []), [choices]);
@@ -118,34 +111,19 @@ export function PromoForm({
   const invalid = (field: PromoField) =>
     errors[field] ? { "aria-invalid": true, "aria-describedby": id(`${field}-error`) } : {};
 
-  const heading = (
-    <h2
-      ref={headingRef}
-      tabIndex={-1}
-      {...(inDialog ? {} : { id: titleId })}
-      className={`${PROMO.panelTitle} outline-none`}
-    >
-      {t(promo ? "promo.edit" : "promo.new")}
-    </h2>
-  );
-
   return (
     <>
-      <div className={PROMO.panelHead}>
-        <div className="min-w-0">
-          {inDialog ? <SheetTitle asChild>{heading}</SheetTitle> : heading}
-          <p className={PROMO.panelMeta}>{t("promo.form.automatic")}</p>
-        </div>
-        <Button variant="secondary" size="icon" onClick={onClose} aria-label={t("promo.close")}>
-          <X aria-hidden="true" />
-        </Button>
-      </div>
+      <PanelHead
+        title={t(promo ? "promo.edit" : "promo.new")}
+        onClose={onClose}
+        takesFocus
+        inDialog={inDialog}
+        titleId={titleId}
+      >
+        <PanelMeta>{t("promo.form.automatic")}</PanelMeta>
+      </PanelHead>
 
-      {failure ? (
-        <p role="alert" className={`${PROMO.formError} m-0`}>
-          {t(`promo.error.${failure}`)}
-        </p>
-      ) : null}
+      {failure ? <ErrorNote>{t(`promo.error.${failure}`)}</ErrorNote> : null}
 
       <form noValidate onSubmit={handleSubmit} className={PROMO.form} aria-labelledby={titleId}>
         <div>

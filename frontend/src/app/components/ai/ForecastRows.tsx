@@ -1,10 +1,9 @@
 "use client";
 
-import type { ComponentProps } from "react";
 import { ArrowDownRight, ArrowUpRight } from "lucide-react";
 import { RevealItem, RevealRow } from "@/app/components/motion/Reveal";
 import { Badge } from "@/app/components/ui/badge";
-import { DataTable, type DataColumn } from "@/app/components/ui/data-table";
+import { DataTable, type DataColumn, type SortedHeader } from "@/app/components/ui/data-table";
 import { useTranslation } from "@/app/i18n";
 import type { Forecast, ForecastDriver } from "@/app/lib/ai-client";
 import { AI } from "@/app/lib/ai-ui";
@@ -86,7 +85,7 @@ export function useForecastColumns(horizon: number, showBranch: boolean): DataCo
 }
 
 interface ForecastRowsProps {
-  headers: ComponentProps<typeof DataTable<Forecast>>["headers"];
+  headers: SortedHeader<Forecast>[];
   items: Forecast[];
   selectedKey: string | null;
   onSelect: (key: string) => void;

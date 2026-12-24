@@ -1,20 +1,18 @@
 "use client";
 
-import { ExternalLink, X } from "lucide-react";
+import { ExternalLink } from "lucide-react";
 import { Button } from "@/app/components/ui/button";
-import { SheetTitle } from "@/app/components/ui/sheet";
 import { useTranslation } from "@/app/i18n";
 import { AI } from "@/app/lib/ai-ui";
 import { formatNumber } from "@/app/lib/format";
 import type { BatchRun } from "@/app/lib/mlops-client";
 import { formatDay, runMoment, trainedOn } from "@/app/lib/mlops-view";
+import { PanelHead, PanelMeta, type PanelFrame } from "../PanelHead";
 import { RunStatus, useRunLength } from "./BatchRows";
 
-interface BatchDetailProps {
+interface BatchDetailProps extends PanelFrame {
   run: BatchRun;
   onClose: () => void;
-  inDialog: boolean;
-  titleId: string;
 }
 
 /** One nightly run: what it read and wrote, or why it stopped. */
@@ -22,11 +20,6 @@ export function BatchDetail({ run, onClose, inDialog, titleId }: BatchDetailProp
   const { t, lang } = useTranslation();
   const length = useRunLength();
   const start = runMoment(run.started_at, lang);
-  const heading = (
-    <h2 {...(inDialog ? {} : { id: titleId })} className={AI.panelTitle}>
-      {t("mlops.run", { day: start.day })}
-    </h2>
-  );
   const trained = trainedOn(run.model_version, lang);
   const rows: [string, string][] = [
     [t("mlops.col.length"), length(run)],
@@ -43,20 +36,12 @@ export function BatchDetail({ run, onClose, inDialog, titleId }: BatchDetailProp
 
   return (
     <>
-      <div className={AI.panelHead}>
-        <div className="min-w-0">
-          {inDialog ? <SheetTitle asChild>{heading}</SheetTitle> : heading}
-          <p className={AI.panelMeta}>
-            {start.time}–{runMoment(run.finished_at, lang).time} WIB
-          </p>
-          <p className={AI.chips}>
-            <RunStatus run={run} />
-          </p>
-        </div>
-        <Button variant="secondary" size="icon" onClick={onClose} aria-label={t("mlops.close")}>
-          <X aria-hidden="true" />
-        </Button>
-      </div>
+      <PanelHead title={t("mlops.run", { day: start.day })} onClose={onClose} inDialog={inDialog} titleId={titleId}>
+        <PanelMeta>
+          {start.time}–{runMoment(run.finished_at, lang).time} WIB
+        </PanelMeta>
+        <RunStatus run={run} />
+      </PanelHead>
 
       {run.error !== null ? (
         <div className={AI.box}>

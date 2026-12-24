@@ -3,12 +3,16 @@
 import type { Ref } from "react";
 import Link from "next/link";
 import { ClipboardCheck, Plus } from "lucide-react";
+import { RevealTitle } from "@/app/components/motion/Reveal";
+import { Badge } from "@/app/components/ui/badge";
+import { Button } from "@/app/components/ui/button";
 import { useTranslation } from "@/app/i18n";
 import { formatFactsDate } from "@/app/lib/beranda-view";
 import { formatNumber, formatRupiahJuta } from "@/app/lib/format";
 import type { StockMovementSource } from "@/app/lib/inventory-client";
 import { GERAK } from "@/app/lib/pergerakan-ui";
 import type { GerakFacts } from "@/app/lib/pergerakan-view";
+import { RefreshingBadge } from "../Notes";
 
 interface GerakHeaderProps {
   /** The WIB day on screen (YYYY-MM-DD). */
@@ -59,33 +63,24 @@ export function GerakHeader({
   return (
     <div className={GERAK.header}>
       <div className="min-w-0">
-        <h1 className={GERAK.title}>{t("gerak.title")}</h1>
+        <RevealTitle text={t("gerak.title")} className={GERAK.title} />
         <p className={GERAK.facts}>{parts.join(" · ")}</p>
       </div>
       <div className={GERAK.headerTools}>
-        {refreshing ? (
-          <span role="status" className={GERAK.refreshing}>
-            <span aria-hidden="true" className={GERAK.refreshingDot} />
-            {t("gerak.refreshing")}
-          </span>
-        ) : null}
-        {showDemoChip ? <span className={GERAK.chip}>{t("gerak.demo_chip")}</span> : null}
+        {refreshing ? <RefreshingBadge /> : null}
+        {showDemoChip ? <Badge className="px-3 py-1.5 text-text-primary">{t("gerak.demo_chip")}</Badge> : null}
         {canRecord ? (
           <>
-            <Link href="/pergerakan-stok/opname" className={GERAK.outlineButton}>
-              <ClipboardCheck className="size-4" aria-hidden="true" />
-              {t("opname.open")}
-            </Link>
-            <button
-              ref={recordButtonRef}
-              type="button"
-              onClick={onRecord}
-              aria-expanded={recording}
-              className={GERAK.outlineButton}
-            >
-              <Plus className="size-4" aria-hidden="true" />
+            <Button asChild variant="outline">
+              <Link href="/pergerakan-stok/opname">
+                <ClipboardCheck aria-hidden="true" />
+                {t("opname.open")}
+              </Link>
+            </Button>
+            <Button ref={recordButtonRef} variant="outline" onClick={onRecord} aria-expanded={recording}>
+              <Plus aria-hidden="true" />
               {t("gerak.record")}
-            </button>
+            </Button>
           </>
         ) : null}
       </div>

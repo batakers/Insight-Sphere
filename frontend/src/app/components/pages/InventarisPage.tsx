@@ -3,6 +3,10 @@
 import { Suspense, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
+import { RevealItem } from "@/app/components/motion/Reveal";
+import { Card } from "@/app/components/ui/card";
+import { useSortedRows } from "@/app/components/ui/data-table";
+import { Tabs, TabsContent } from "@/app/components/ui/tabs";
 import { useAuth } from "@/app/context/AuthContext";
 import { useBranchScope } from "@/app/hooks/useBranchScope";
 import { INVENTORY_UNITS, ROLE_SETS, hasRole } from "@/app/domain/constants";
@@ -25,28 +29,30 @@ import {
   paginate,
   type InventarisAccess,
   type InventarisFilter,
+  type InventarisTab,
   type ProductRow,
 } from "@/app/lib/inventaris-view";
 import {
   downloadProductList,
+  type StockMatrixBranch,
   type StockMatrixResponse,
   type StockMovementList,
   type StockMovementQuery,
 } from "@/app/lib/inventory-client";
 import { GERAK_RULES } from "@/app/lib/pergerakan-view";
-import { PENGGUNA } from "@/app/lib/pengguna-ui";
 import { saveBlobAsFile } from "@/app/lib/reporting-client";
 import { useBreakpoint } from "@/app/lib/responsive";
 import { todayWib } from "@/app/lib/shift-kas-view";
 import { cn } from "@/app/lib/utils";
 import { BarangPanel } from "../inventaris/BarangPanel";
 import { InventarisHeader } from "../inventaris/InventarisHeader";
-import { InventarisPager } from "../inventaris/InventarisPager";
-import { InventarisEmpty, InventarisErrorNote, InventarisSkeleton } from "../inventaris/InventarisStates";
+import { InventarisEmpty, InventarisSkeleton } from "../inventaris/InventarisStates";
 import { InventarisToolbar } from "../inventaris/InventarisToolbar";
 import { ProductPanel } from "../inventaris/ProductDetail";
-import { StockMatrixTable } from "../inventaris/StockMatrixTable";
+import { StockMatrixTable, useStockColumns } from "../inventaris/StockMatrixTable";
 import { StockProductList } from "../inventaris/StockProductList";
+import { LIST_CARD, ListCard } from "../ListCard";
+import { ErrorNote } from "../Notes";
 
 interface DemoMovements {
   list: (query: StockMovementQuery) => StockMovementList;
@@ -54,7 +60,7 @@ interface DemoMovements {
 
 /** A product without a unit shows the backend column default (`products.unit`, "pcs"). */
 const FALLBACK_UNIT = INVENTORY_UNITS[0];
-const RESULTS_ID = "inventaris-results";
+const NO_BRANCHES: StockMatrixBranch[] = [];
 
 /**
  * Ctrl K "Tambah produk baru" comes here as `?barang=baru`. The panel opens and
@@ -159,7 +165,7 @@ export function InventarisPage() {
   const [filter, setFilter] = useState<InventarisFilter>(DEFAULT_INVENTARIS_FILTER);
   const [page, setPage] = useState(1);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const resultsRef = useRef<HTMLElement>(null);
+  const resultsRef = useRef<HTMLDivElement>(null);
 
   // Barang baru and Ubah barang share the right panel with the detail. The
   // number makes every opening start with a fresh form.
@@ -216,7 +222,8 @@ export function InventarisPage() {
   const deferredQuery = useDeferredValue(filter.query);
   const activeFilter = useMemo(() => ({ ...filter, query: deferredQuery }), [filter, deferredQuery]);
   const filtered = useMemo(() => (view ? filterRows(view.rows, activeFilter) : []), [view, activeFilter]);
-  const slice = paginate(filtered, page);
+  const sorted = useSortedRows(filtered, useStockColumns(view?.branches ?? NO_BRANCHES));
+  const slice = paginate(sorted.rows, page);
   const emptyKind = view ? inventarisEmptyKind(view, activeFilter, filtered.length) : null;
   const selectedRow = view?.rows.find((row) => row.id === selectedId) ?? null;
   const { advice } = useRestock(scopeStore, !demo && Boolean(user));
@@ -252,6 +259,11 @@ export function InventarisPage() {
   const filterSummary = [filter.query.trim() ? `“${filter.query.trim()}”` : null, filter.category]
     .filter((part): part is string => Boolean(part))
     .join(" · ");
+  const emptyActions = {
+    filterSummary: filterSummary || null,
+    onClearFilters: () => updateFilter({ query: "", category: null }),
+    onShowAll: () => updateFilter({ tab: "all" }),
+  };
   const lastUpdated =
     view && live.updatedAt != null ? formatClock(wibMinutes(new Date(live.updatedAt).toISOString()), lang) : null;
 
@@ -274,94 +286,68 @@ export function InventarisPage() {
           />
 
           {exportState === "failed" ? (
-            <p role="alert" className={cn(PENGGUNA.formError, "m-0")}>
-              {t("inventaris.export_error")}
-            </p>
+            <ErrorNote>{t("inventaris.export_error")}</ErrorNote>
           ) : null}
 
           {showErrorNote ? (
-            <InventarisErrorNote lastUpdated={lastUpdated} onRetry={live.retry} retrying={isRetrying} />
+            <ErrorNote onRetry={live.retry} retrying={isRetrying}>
+              <span className="font-medium">{t("inventaris.error.title")}</span>
+              {lastUpdated ? <> {t("inventaris.error.since", { time: lastUpdated })}</> : null}
+            </ErrorNote>
           ) : null}
 
-          {screen === "no_branches" ? (
-            <section className={INVENTARIS.card}>
-              <InventarisEmpty
-                kind="no_branches"
-                filterSummary={null}
-                onClearFilters={() => updateFilter({ query: "", category: null })}
-                onShowAll={() => updateFilter({ tab: "all" })}
-              />
-            </section>
+          {screen === "no_branches" || emptyKind === "store" || emptyKind === "no_branches" ? (
+            <Card className={LIST_CARD}>
+              <InventarisEmpty kind={emptyKind === "store" ? "store" : "no_branches"} {...emptyActions} />
+            </Card>
           ) : screen === "data" && view ? (
-            <div aria-busy={isRetrying} className={cn(INVENTARIS.main, isRetrying && INVENTARIS.stale)}>
-              {emptyKind === "store" || emptyKind === "no_branches" ? (
-                <section className={INVENTARIS.card}>
-                  <InventarisEmpty
-                    kind={emptyKind}
-                    filterSummary={null}
-                    onClearFilters={() => updateFilter({ query: "", category: null })}
-                    onShowAll={() => updateFilter({ tab: "all" })}
-                  />
-                </section>
-              ) : (
-                <>
-                  <InventarisToolbar
-                    panelId={RESULTS_ID}
-                    filter={filter}
-                    counts={view.counts}
-                    categories={view.categories}
-                    onTab={(tab) => updateFilter({ tab })}
-                    onQuery={(query) => updateFilter({ query })}
-                    onCategory={(category) => updateFilter({ category })}
-                    onSort={(sort) => updateFilter({ sort })}
-                  />
-                  <section
-                    ref={resultsRef}
-                    id={RESULTS_ID}
-                    role="tabpanel"
-                    aria-labelledby={`${RESULTS_ID}-tab-${filter.tab}`}
-                    className={cn(INVENTARIS.card, "scroll-mt-2")}
-                  >
-                    {emptyKind ? (
-                      <InventarisEmpty
-                        kind={emptyKind}
-                        filterSummary={filterSummary || null}
-                        onClearFilters={() => updateFilter({ query: "", category: null })}
-                        onShowAll={() => updateFilter({ tab: "all" })}
-                      />
-                    ) : (
-                      <>
-                        <div className="hidden md:block">
-                          <StockMatrixTable
-                            branches={view.branches}
-                            rows={slice.items}
-                            selectedId={selectedId}
-                            onSelect={selectProduct}
-                          />
-                        </div>
-                        <div className="md:hidden">
-                          <StockProductList rows={slice.items} selectedId={selectedId} onSelect={selectProduct} />
-                        </div>
-                        <InventarisPager
-                          from={slice.from}
-                          to={slice.to}
-                          total={slice.total}
-                          page={slice.page}
-                          pageCount={slice.pageCount}
-                          onPage={goToPage}
-                        />
-                      </>
-                    )}
-                  </section>
-                </>
-              )}
-            </div>
+            <Tabs
+              value={filter.tab}
+              onValueChange={(tab) => updateFilter({ tab: tab as InventarisTab })}
+              className={INVENTARIS.main}
+            >
+              <InventarisToolbar
+                filter={filter}
+                counts={view.counts}
+                categories={view.categories}
+                onQuery={(query) => updateFilter({ query })}
+                onCategory={(category) => updateFilter({ category })}
+                onSort={(sort) => {
+                  // The order of this list wins from the order of a column.
+                  sorted.reset();
+                  updateFilter({ sort });
+                }}
+              />
+              <TabsContent ref={resultsRef} value={filter.tab} tabIndex={-1} className="scroll-mt-2">
+                <ListCard
+                  label={t("inventaris.page.label")}
+                  loading={null}
+                  stale={isRetrying}
+                  empty={<InventarisEmpty kind={emptyKind ?? "filter"} {...emptyActions} />}
+                  slice={slice}
+                  onPage={goToPage}
+                >
+                  <RevealItem className="hidden md:block">
+                    <StockMatrixTable
+                      headers={sorted.headers}
+                      rows={slice.items}
+                      selectedId={selectedId}
+                      onSelect={selectProduct}
+                      onSort={() => setPage(1)}
+                    />
+                  </RevealItem>
+                  <div className="md:hidden">
+                    <StockProductList rows={slice.items} selectedId={selectedId} onSelect={selectProduct} />
+                  </div>
+                </ListCard>
+              </TabsContent>
+            </Tabs>
           ) : screen === "loading" ? (
             <InventarisSkeleton />
           ) : null}
         </div>
 
-        {docked ? <ProductPanel {...detail} docked /> : null}
+        <ProductPanel {...detail} docked={docked} />
         {/* One place for both layouts, so turning a tablet keeps what was typed. */}
         <BarangPanel
           key={editor.number}
@@ -383,13 +369,12 @@ export function InventarisPage() {
         />
       </div>
 
-      {!docked ? <ProductPanel {...detail} docked={false} /> : null}
       <Suspense fallback={null}>
         <OpenFromAddress onOpen={() => openEditor(null)} />
       </Suspense>
       <span className="sr-only" aria-live="polite">
         {screen === "data" && view && !emptyKind
-          ? t("inventaris.page.range", { from: slice.from, to: slice.to, total: slice.total })
+          ? t("common.page.range", { from: slice.from, to: slice.to, total: slice.total })
           : ""}
       </span>
     </div>

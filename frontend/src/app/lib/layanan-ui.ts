@@ -18,7 +18,6 @@ export const LAYANAN = {
   priceEnd: "flex shrink-0 flex-col items-end gap-0.5 text-right text-body tabular-nums",
   tierLine: "text-caption text-text-secondary",
   tags: "mt-1.5 flex flex-wrap gap-1.5",
-  tagWait: "rounded-full bg-bg-muted px-2 py-0.5 text-caption text-text-strong",
   tagOff: "rounded-full bg-warning-bg px-2 py-0.5 text-caption text-warning-text",
 
   priceRow: "flex min-h-11 items-center justify-between gap-3 border-b border-border-divider text-body last:border-b-0",

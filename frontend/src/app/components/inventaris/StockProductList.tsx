@@ -1,5 +1,6 @@
 "use client";
 
+import { RevealRow } from "@/app/components/motion/Reveal";
 import { useTranslation } from "@/app/i18n";
 import { formatNumber } from "@/app/lib/format";
 import { INVENTARIS } from "@/app/lib/inventaris-ui";
@@ -23,7 +24,7 @@ export function StockProductList({ rows, selectedId, onSelect }: StockProductLis
   return (
     <ul aria-label={t("inventaris.list.label")} className={INVENTARIS.list}>
       {rows.map((row) => (
-        <li key={row.id}>
+        <RevealRow key={row.id}>
           <button
             type="button"
             onClick={() => onSelect(row.id)}
@@ -41,7 +42,7 @@ export function StockProductList({ rows, selectedId, onSelect }: StockProductLis
             </span>
             <ProblemChips chips={problemChips(row)} variant="list" />
           </button>
-        </li>
+        </RevealRow>
       ))}
     </ul>
   );

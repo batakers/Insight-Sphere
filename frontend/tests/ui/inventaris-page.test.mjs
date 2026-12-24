@@ -102,16 +102,13 @@ test("R8 every Inventaris string exists in Indonesian and English", () => {
 
 test("R8 phone and tablet: 44 px targets, list below 768 px, sideways scroll inside the card only", () => {
   const ui = read("src/app/lib/inventaris-ui.ts");
-  for (const token of ["outlineButton", "tab", "rowButton", "close", "search", "selectPill"]) {
-    const block = ui.match(new RegExp(`\\n  ${token}:\\s*\\n?\\s*([^,]+),`))?.[1] ?? "";
-    assert.match(block, /(?:min-h-11|h-11|size-11)/, `${token} must be at least 44 px`);
-  }
+  // Buttons, tabs, search, and filters are the shared ones, 44 px (komponen-dasar.test.mjs).
+  assert.match(ui, /rowButton:\s*\n?\s*"pressable flex min-h-11/);
+  assert.match(ui, /tabLink: "pressable flex min-h-11/);
   assert.match(ui, /listItem:\s*\n?\s*"pressable flex min-h-14/);
-  assert.match(ui, /scroller: "relative overflow-x-auto/);
+  assert.match(read("src/app/components/ui/table.tsx"), /relative w-full overflow-x-auto overscroll-x-contain/);
   assert.match(ui, /sticky: "sticky left-0/);
-  assert.match(ui, /overscroll-contain/);
-  assert.match(ui, /pb-\[env\(safe-area-inset-bottom,0px\)\]/);
-  assert.match(page, /<div className="hidden md:block">\s*<StockMatrixTable/);
+  assert.match(page, /<RevealItem className="hidden md:block">\s*<StockMatrixTable/);
   assert.match(page, /<div className="md:hidden">\s*<StockProductList/);
   assert.match(page, /useBreakpoint\("xl"\)/);
   // Hover only through Tailwind's hover: (applies only where the device can hover).
@@ -157,11 +154,11 @@ test("R8 review: search is deferred and sorting uses one collator", () => {
   assert.doesNotMatch(viewSource, /localeCompare/);
 });
 
-test("R8 review: tabs support arrow keys with a roving tabindex", () => {
-  const toolbar = read("src/app/components/inventaris/InventarisToolbar.tsx");
-  assert.match(toolbar, /tabIndex=\{selected \? 0 : -1\}/);
-  assert.match(toolbar, /onKeyDown=/);
-  assert.match(toolbar, /tabKeyTarget\(/);
+test("R8 review: tabs support arrow keys, and sorting a column covers every page", () => {
+  // Radix tabs: one tab stop, arrows, Home, and End.
+  assert.match(read("src/app/components/inventaris/InventarisToolbar.tsx"), /<TabsList\b/);
+  assert.match(page, /paginate\(sorted\.rows, page\)/);
+  assert.match(page, /onSort=\{\(\) => setPage\(1\)\}/);
 });
 
 test("R8 review: small copy and dead-code fixes", () => {
@@ -178,11 +175,7 @@ test("R8 review: small copy and dead-code fixes", () => {
 });
 
 test("R8 review: filter pills never push the page wider than a 375 px phone", () => {
-  const ui = read("src/app/lib/inventaris-ui.ts");
-  const pill = ui.match(/selectPill:\s*\n?\s*((?:"[^"]*"\s*\+?\s*)+),/)?.[1] ?? "";
-  assert.match(pill, /min-w-0/);
-  assert.match(pill, /max-w-full/);
-  assert.doesNotMatch(pill, /shrink-0/);
-  assert.match(pill, /flex-\[1_1_/, "Kategori and Urut share a row on phones when they fit");
-  assert.match(ui, /select:\s*\n?\s*"[^"]*truncate/);
+  const pill = read("src/app/components/ui/native-select.tsx");
+  assert.match(pill, /max-w-full min-w-0 flex-\[1_1_9\.5rem\]/, "Kategori and Urut share a row on phones when they fit");
+  assert.match(pill, /appearance-none truncate/);
 });

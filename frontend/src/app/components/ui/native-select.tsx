@@ -3,23 +3,28 @@ import { ChevronDown } from "lucide-react";
 
 import { cn } from "@/app/lib/utils";
 
-/** Filter pill around the browser's own select, so a phone opens its own picker. */
+/**
+ * Filter pill around the browser's own select, so a phone opens its own
+ * picker. On phones two pills share a row when they fit; a long name is cut
+ * off instead of widening the page.
+ */
 function NativeSelect({ label, className, ...props }: React.ComponentProps<"select"> & { label: string }) {
   return (
     <label
       data-slot="native-select"
       className={cn(
-        "relative flex min-h-11 min-w-0 items-center gap-2 rounded-full border border-border-control bg-bg-field pr-9 pl-4 text-body",
-        "hover:bg-bg-muted focus-within:outline-2 focus-within:outline-focus-ring",
+        "relative flex min-h-11 max-w-full min-w-0 flex-[1_1_9.5rem] items-center gap-1 rounded-full border border-border-control bg-bg-field pr-8 pl-3 text-body md:gap-2 md:pr-9 md:pl-4",
+        "hover:bg-bg-muted focus-within:outline-2 focus-within:outline-focus-ring md:flex-none",
         className,
       )}
     >
       <span className="shrink-0 text-small text-text-secondary">{label}</span>
       <select
-        className="min-h-11 max-w-48 min-w-0 flex-1 appearance-none truncate border-0 bg-transparent text-text-primary outline-none"
+        // Reaches under the arrow, so a tap there opens the picker too.
+        className="-mr-8 min-h-11 min-w-0 flex-1 appearance-none truncate border-0 bg-transparent pr-8 text-text-primary outline-none md:-mr-9 md:max-w-56 md:pr-9"
         {...props}
       />
-      <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3.5 size-3.5 text-text-strong" />
+      <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-2.5 size-3.5 text-text-strong md:right-3.5" />
     </label>
   );
 }

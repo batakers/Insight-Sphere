@@ -1,17 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { Dialog } from "radix-ui";
-import { ArrowLeftRight, X } from "lucide-react";
+import { ArrowLeftRight } from "lucide-react";
+import { Button } from "@/app/components/ui/button";
+import { WindowBars } from "@/app/components/ui/window-bars";
 import { useTranslation } from "@/app/i18n";
 import { formatNumber, formatRupiah } from "@/app/lib/format";
 import type { RestockItem } from "@/app/lib/restock-client";
 import { RESTOK } from "@/app/lib/restok-ui";
 import { runsOut, transferAmount, transferHref, weekBars } from "@/app/lib/restok-view";
-import { SIZE } from "@/app/lib/spacing";
+import { PanelHead, PanelMeta, type PanelFrame } from "../PanelHead";
 import { RestokBuy } from "./RestokBuy";
+import { StateBadge } from "./RestokRows";
 
-interface RestokDetailProps {
+interface RestokDetailProps extends PanelFrame {
   /** The advice of the server, for the sum. */
   advised: RestockItem;
   /** The same item with the amount the user wants. */
@@ -22,8 +24,6 @@ interface RestokDetailProps {
   /** First day of the four weeks. */
   dateFrom: string;
   onClose: () => void;
-  inDialog: boolean;
-  titleId: string;
 }
 
 /** Why this much: the sales per week, the sum in words, and what it costs. */
@@ -41,28 +41,14 @@ export function RestokDetail({
   const { t, lang } = useTranslation();
   const amount = (count: number) => `${formatNumber(count)} ${item.unit}`;
   const left = runsOut(item);
-  const heading = (
-    <h2 {...(inDialog ? {} : { id: titleId })} className={RESTOK.panelTitle}>
-      {item.name}
-    </h2>
-  );
-
   return (
     <>
-      <div className={RESTOK.panelHead}>
-        <div className="min-w-0">
-          {inDialog ? <Dialog.Title asChild>{heading}</Dialog.Title> : heading}
-          <p className={RESTOK.panelMeta}>
-            {item.branch_name} · {item.sku}
-          </p>
-          <p className="mt-1.5 mb-0">
-            <span className={RESTOK.state[item.state]}>{t(`restok.state.${item.state}`)}</span>
-          </p>
-        </div>
-        <button type="button" onClick={onClose} aria-label={t("restok.close")} className={RESTOK.close}>
-          <X className={SIZE.iconMd} aria-hidden="true" />
-        </button>
-      </div>
+      <PanelHead title={item.name} onClose={onClose} inDialog={inDialog} titleId={titleId}>
+        <PanelMeta>
+          {item.branch_name} · {item.sku}
+        </PanelMeta>
+        <StateBadge state={item.state} />
+      </PanelHead>
 
       <dl className={RESTOK.facts3}>
         {[
@@ -79,20 +65,13 @@ export function RestokDetail({
 
       <div className={RESTOK.box}>
         <h3 className={RESTOK.boxTitle}>{t("restok.weeks", { average: formatNumber(item.weekly_average) })}</h3>
-        <ol className={RESTOK.bars}>
-          {weekBars(item.weeks, dateFrom, lang).map((bar) => (
-            <li key={bar.label} className={RESTOK.barColumn}>
-              <span className={RESTOK.barSold}>{formatNumber(bar.sold)}</span>
-              <span aria-hidden="true" className={RESTOK.barTrack}>
-                <span
-                  className={bar.percent === 0 ? RESTOK.barEmpty : RESTOK.bar}
-                  style={{ height: `${bar.percent}%` }}
-                />
-              </span>
-              <span>{bar.label}</span>
-            </li>
-          ))}
-        </ol>
+        <WindowBars
+          bars={weekBars(item.weeks, dateFrom, lang).map(({ label, sold, percent }) => ({
+            label,
+            value: formatNumber(sold),
+            percent,
+          }))}
+        />
       </div>
 
       <div>
@@ -147,10 +126,12 @@ export function RestokDetail({
                     {t("restok.transfer.stock", { stock: amount(branch.current_stock), spare: amount(branch.spare) })}
                   </span>
                 </span>
-                <Link href={transferHref(item, branch)} className={RESTOK.outlineButton}>
-                  <ArrowLeftRight className="size-4" aria-hidden="true" />
-                  {t("restok.transfer.send", { amount: amount(transferAmount(item, branch)) })}
-                </Link>
+                <Button asChild variant="outline">
+                  <Link href={transferHref(item, branch)}>
+                    <ArrowLeftRight aria-hidden="true" />
+                    {t("restok.transfer.send", { amount: amount(transferAmount(item, branch)) })}
+                  </Link>
+                </Button>
               </li>
             ))}
           </ul>

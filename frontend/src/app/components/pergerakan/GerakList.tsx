@@ -1,5 +1,7 @@
 "use client";
 
+import { RevealRow } from "@/app/components/motion/Reveal";
+import { Badge } from "@/app/components/ui/badge";
 import { useTranslation } from "@/app/i18n";
 import { formatClock } from "@/app/lib/beranda-view";
 import { GERAK, GERAK_TAG } from "@/app/lib/pergerakan-ui";
@@ -12,7 +14,7 @@ export function GerakList({ rows }: { rows: GerakRow[] }) {
   return (
     <ul aria-label={t("gerak.table.label")} className={GERAK.list}>
       {rows.map((row) => (
-        <li key={row.id} className={GERAK.listRow}>
+        <RevealRow key={row.id} className={GERAK.listRow}>
           <span className={GERAK.listTime}>{formatClock(row.minutes, lang)}</span>
           <span className={GERAK.listText}>
             <span className="block text-body leading-tight">{row.product}</span>
@@ -21,14 +23,14 @@ export function GerakList({ rows }: { rows: GerakRow[] }) {
               {row.branch} · {personLabel(t, row)}
             </span>
             <span className="mt-1.5 block">
-              <span className={GERAK_TAG[row.kind]}>{t(`gerak.kind.${row.kind}`)}</span>
+              <Badge className={GERAK_TAG[row.kind]}>{t(`gerak.kind.${row.kind}`)}</Badge>
             </span>
           </span>
           <span className={GERAK.listEnd}>
             <span className="font-medium whitespace-nowrap">{quantityLabel(row)}</span>
             <span className={GERAK.listStock}>{t("gerak.list.stock", { stock: stockLabel(row) })}</span>
           </span>
-        </li>
+        </RevealRow>
       ))}
     </ul>
   );
