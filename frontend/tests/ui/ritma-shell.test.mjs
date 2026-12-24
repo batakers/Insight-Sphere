@@ -381,7 +381,7 @@ test("R2 command palette quick actions follow the route rules per role", () => {
     "/inventaris?barang=baru",
   );
 
-  const palette = read("src/app/components/CommandPalette.tsx");
+  const palette = read("src/app/components/CommandMenu.tsx");
   assert.match(palette, /buildQuickActions\(routes, role\)/);
   assert.doesNotMatch(palette, /router\.push\("\/(?:inventaris|kasir|laporan|saran-restok|pengaturan)"\)/);
 });

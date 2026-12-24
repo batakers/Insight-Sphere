@@ -10,7 +10,6 @@ import { AuthProvider } from "./context/AuthContext";
 import { createQueryClient } from "./lib/query-client";
 import { LoadingBar } from "./components/ui/LoadingBar";
 import { Toaster } from "./components/ui/sonner";
-import { TooltipProvider } from "./components/ui/tooltip";
 
 interface AppProps {
   children: ReactNode;
@@ -57,9 +56,7 @@ function AppContent({ children }: { children: ReactNode }) {
           disableTransitionOnChange
         >
           <LoadingBar isLoading={isFetching > 0} />
-          <TooltipProvider>
-            <MotionRoot>{children}</MotionRoot>
-          </TooltipProvider>
+          <MotionRoot>{children}</MotionRoot>
           {/* Outside the pages: a message stays when the page behind it changes, such as "your session ended". */}
           <Toaster />
         </ThemeProvider>

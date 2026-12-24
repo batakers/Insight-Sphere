@@ -109,7 +109,7 @@ test("baris daftar memakai Item: tombol yang ditulis sendiri hanya di tempat yan
 });
 
 test("pencarian yang memilih memakai Command: panah dan Enter jalan, dan Enter tidak mengirim formulir", () => {
-  for (const file of ["CommandPalette", "pergerakan/ProductPicker", "promo/TargetPicker"]) {
+  for (const file of ["CommandMenu", "pergerakan/ProductPicker", "promo/TargetPicker"]) {
     const source = read(`src/app/components/${file}.tsx`);
     assert.match(source, /<Command\b[^>]*label=\{t\(/, file);
     const field = source.match(/<CommandInput\b[\s\S]*?<\/CommandInput>/)?.[0];
@@ -128,7 +128,8 @@ test("keterangan memakai Tip, bukan title bawaan browser yang tidak muncul lewat
     // Of a component the word is a heading; an iframe needs its title.
     assert.doesNotMatch(read(`${folder}/${file}`), /<(?:a|button|div|li|p|span|Button|Link|CardContent|RevealRow)\s(?:[^<>]|=>)*?\stitle=/, file);
   }
-  assert.match(read("src/app/App.tsx"), /<TooltipProvider>/);
+  // Around the whole app it would load the tooltip on every page, the till included.
+  assert.doesNotMatch(read("src/app/App.tsx"), /ooltip/);
 });
 
 test("semua gerak mati kalau pengguna memilih kurangi gerak", () => {
