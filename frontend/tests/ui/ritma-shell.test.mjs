@@ -413,7 +413,7 @@ test("R2 landscape notch: left and right safe areas on the shell", () => {
   assert.match(layoutTokens, sides);
   assert.match(layoutTokens, /pl-\[max\(1rem,env\(safe-area-inset-left,0px\)\)\]/);
   assert.match(layoutTokens, /pr-\[max\(1rem,env\(safe-area-inset-right,0px\)\)\]/);
-  assert.match(layoutTokens, /page: `\$\{SAFE_X\} \$\{SAFE_X_MD\} \$\{SAFE_X_LG\}`/);
+  assert.match(layoutTokens, /page:\s*`\$\{SAFE_X\} md:pl-[\s\S]*?lg:pl-/);
 
   assert.equal((layout.match(/<main\s+id="main-content"/g) ?? []).length, 2, "app and fullscreen <main>");
   const appMain = layout.slice(layout.lastIndexOf('<main'));

@@ -9,7 +9,6 @@ import { useStockAlertCount } from "@/app/hooks/useStockAlertCount";
 import { buildNavMenu, type NavMenuItem } from "@/app/lib/nav-menu";
 import { matchesRoutePrefix } from "@/app/lib/route-policy";
 import { SIDEBAR } from "@/app/lib/nav";
-import { SIZE } from "@/app/lib/spacing";
 import { cn } from "@/app/lib/utils";
 import { ActivePill } from "./motion/ActivePill";
 import { NAV_ICONS } from "./navIcons";
@@ -72,7 +71,7 @@ export function SidebarNav({ collapsed = false, onNavigate }: SidebarNavProps) {
                   )}
                 >
                   <span className={cn(SIDEBAR.tile, active ? SIDEBAR.tileActive : SIDEBAR.tileInactive)}>
-                    {Icon && <Icon className={SIZE.iconMd} aria-hidden="true" />}
+                    {Icon && <Icon className="size-4.5" aria-hidden="true" />}
                   </span>
                   <span className={collapsed ? "sr-only" : "min-w-0 flex-1 truncate"}>{label}</span>
                   {count !== null && (

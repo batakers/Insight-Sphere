@@ -427,7 +427,7 @@ Daftar tugas ada di [`TASKS.md`](TASKS.md). Satu tahap dikerjakan setelah tahap 
 | 5 | Rapikan repo dan staging | Langkah 1–9 di staging | Berjalan |
 | 6 | Saran restok dan AI | Langkah 10 | Berjalan |
 | 7 | Siap dipakai toko | Diputuskan saat persiapan toko | |
-| 8 | Komponen shadcn/ui dan gerak | Semua layar memakai komponen baru dan sudah dilihat pemilik | Berjalan, sebelum Tahap 7 |
+| 8 | Komponen shadcn/ui dan gerak | Semua layar memakai komponen baru dan sudah dilihat pemilik | Kode selesai, layarnya belum dilihat pemilik |
 
 ## 8. Cara membuktikan pekerjaan selesai
 

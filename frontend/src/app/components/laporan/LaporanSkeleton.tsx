@@ -25,7 +25,7 @@ export function LaporanSkeleton({ label }: { label: string }) {
       <div className={card}>
         <span className={cn(block, "h-4 w-36")} />
         <span className={cn(block, "mt-2 h-3.5 w-56 max-w-full")} />
-        <div className="mt-4 flex items-end gap-1.5" style={{ height: CHART_HEIGHT.sm }}>
+        <div className="mt-4 flex items-end gap-1.5" style={{ height: CHART_HEIGHT }}>
           {[62, 70, 58, 74, 81, 49, 66, 72, 69, 75, 84, 55, 68, 40].map((height, index) => (
             <span key={index} className={cn(block, "flex-1 rounded-t-sm rounded-b-xs")} style={{ height: `${height}%` }} />
           ))}

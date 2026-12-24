@@ -4,7 +4,7 @@ Satu-satunya acuan tampilan: merek, warna, huruf, navigasi, pola halaman, dan ke
 
 - **Tanda "(usulan)":** belum diputuskan pemilik project, boleh diubah.
 - **Papan desain:** semua contoh layar ada di canvas "Ritma — Dashboard pemilik" di claude.ai (https://claude.ai/artifact/BP3suPA12SN1mU1aXikcRv), yang baru bisa dibuka pemilik project.
-- **Nilai di kode:** `frontend/src/styles/theme.css` (warna terang dan gelap, ukuran huruf, sudut) dan `frontend/src/app/lib/` (token).
+- **Nilai di kode:** `frontend/src/styles/theme.css` (warna terang dan gelap, ukuran huruf, sudut) dan `frontend/src/app/components/ui/` (komponen).
 
 ## 1. Merek dan logo
 
@@ -43,11 +43,7 @@ Satu-satunya acuan tampilan: merek, warna, huruf, navigasi, pola halaman, dan ke
   - Kepala halaman: judul (di Beranda berupa sapaan "Selamat siang, Sari" berukuran 28 px, supaya tidak mengalahkan angka), lalu satu baris keterangan seperti tanggal dan status cabang. Status sinkron hanya ada di sidebar. Di kanan ada rentang waktu dan tombol halaman.
   - Filter daftar memakai tab berangka (misalnya Semua 1.284, Tunai 872), lalu satu baris filter: cari, cabang, kasir, dan tanggal.
   - Detail data yang dipilih tampil di panel kanan setinggi halaman. Panel ini berisi linimasa status, daftar barang, total, orang yang terlibat, dan tombol aksi.
-  - Usulan gerak, untuk tahap kode:
-    - Pil menu aktif bergeser ke menu baru.
-    - Kartu halaman lama memudar dengan blur, lalu kartu halaman baru masuk bergantian.
-    - Angka KPI menghitung naik.
-    - Semua gerak dimatikan saat pengguna memilih kurangi gerak.
+  - Pil menu aktif bergeser ke menu baru, dan halaman lama memudar dengan blur. Gerak lainnya ada di bagian 8.
   - Di ponsel dan tablet, sidebar yang sama bergeser masuk dari kiri lewat tombol menu, dengan isi dan urutan yang sama (keputusan pemilik project, 23 Des 2026).
   - Halaman Kasir tetap layar penuh tanpa navigasi.
   - Kelompok di sidebar, disetujui pemilik project pada 18 Des 2026:
@@ -75,6 +71,7 @@ Satu-satunya acuan tampilan: merek, warna, huruf, navigasi, pola halaman, dan ke
 - Aksi yang berulang di banyak kartu memakai tombol bulat arang berikon, bukan pil bertulisan, supaya tidak bersaing dengan aksi utama.
 - Target sentuh minimal 44 px.
 - Lime tidak dipakai untuk tombol yang bersebelahan dengan chip lime, supaya tombol dan label tidak tertukar.
+- Menonaktifkan, membatalkan, atau membuang sesuatu butuh dua langkah: tombol garis berteks merah, lalu kotak konfirmasi dengan tombol merah.
 
 ## 5. Gaya bahasa
 
@@ -128,10 +125,11 @@ Satu-satunya acuan tampilan: merek, warna, huruf, navigasi, pola halaman, dan ke
 - Sudut: 4, 8, 12, 16, 24, 28 px, dan bulat penuh. Jarak memakai kelipatan 4, ditambah 2 dan 6 untuk dalam komponen.
 - Pembeda utama adalah garis, bukan bayangan. Tiga tingkat bayangan hanya untuk menu aktif, popover, dan modal.
 - Gerak: 120, 200, dan 320 ms, pil menu 360/550 ms, dan angka naik 950 ms. Semua gerak mati saat pengguna memilih kurangi gerak.
-- Halaman membentuk dirinya sendiri: judul menajam kata demi kata, kartu kosong naik bergantian 70 ms, lalu isinya menajam. Ini hanya terjadi saat halaman dibuka, tidak saat ganti filter, tab, atau halaman daftar.
+- Halaman membentuk dirinya sendiri: judul menajam kata demi kata, kartu kosong naik bergantian 70 ms, lalu isinya menajam. Ini hanya terjadi saat halaman dibuka, tidak saat ganti filter, tab, hari, atau halaman daftar.
 - Paling banyak satu kartu lime per layar, yaitu angka utamanya. Limenya menyapu dari sudut kiri atas.
 - Batang grafik tumbuh dari kiri ke kanan. Tema baru menyebar dari tombolnya seperti cairan dalam 1 detik.
 - Kasir, refund, dan tutup shift memakai gerak yang singkat saja, supaya pekerjaan tidak menunggu animasi.
+- Halaman publik (masuk, lupa PIN, PIN baru, undangan) memakai gerak CSS (`enter-sharp`), karena teksnya harus terbaca sebelum JavaScript siap. Struk digital tidak bergerak.
 - Kerangka "memuat" baru muncul setelah 400 ms, jadi data yang datang cepat tidak didahului kedipan abu.
 
 ## 9. Angka dan grafik
@@ -158,8 +156,9 @@ Hasil audit dengan skill dashboard-design, disetujui 20 Des 2026.
 ## 10. Pola halaman
 
 - Judul dan satu baris keterangan, lalu tab berangka, satu baris filter, tabel, dan panel kanan dengan tombol tutup. Angka tab berwarna merah kalau menandai masalah, misalnya Ada selisih.
+- Tabel yang semua barisnya sudah dimuat bisa diurutkan lewat judul kolom, dan klik ketiga kembali ke urutan semula. Tabel yang dibagi halaman oleh server (Riwayat, Pergerakan stok) tetap urut terbaru dulu.
 - Formulir dibuka di panel kanan. Tombolnya ada di kepala halaman. Mengubah satu data memakai panel yang sama dengan rinciannya.
-- Panel ada di kanan mulai 1280 px. Di bawahnya menjadi lembar: dari kanan di tablet, dari bawah atau layar penuh di HP. Kotak konfirmasi di dalam lembar harus langsung terlihat utuh.
+- Panel ada di kanan mulai 1280 px. Di bawahnya menjadi lembar: dari kanan di tablet, dari bawah di HP. Tugas di kasir (diskon, refund, buka dan tutup shift) memakai jendela tengah, yang di HP memenuhi layar. Kotak konfirmasi di dalam lembar harus langsung terlihat utuh.
 - Status stok: habis merah, kritis kuning, pesan ulang abu. Habis dan kritis juga ditandai ▾, dan habis diberi lingkaran garis.
 - Baris yang bisa dipilih memakai kotak centang di kiri. Jumlah pilihan dan tombolnya ada di satu bilah yang menempel di bawah daftar, dan hanya tampil kalau ada yang dipilih.
 - Halaman yang memakai data contoh memberi label kuning di kepala halaman dan di panelnya, ditambah satu kalimat tentang asal datanya. Di grafik, batang perkiraan berwarna lime dan batang yang sudah terjadi abu.
@@ -189,10 +188,10 @@ Hasil audit dengan skill dashboard-design, disetujui 20 Des 2026.
 
 - Warna dipakai lewat kelas token (`bg-bg-panel`, `text-text-secondary`, `text-danger-text`), yang berganti sendiri di mode gelap tanpa `dark:`. Untuk grafik pakai `COLOR_TOKENS`. Test `ritma-tokens` menjaga keduanya sama.
 - Ukuran huruf memakai kelas `text-display-lg`, `text-body`, `text-caption`, dan seterusnya. Judul halaman memakai `T.pageTitle`.
-- Kontrol dasar (tombol, isian, pilihan, tab, tabel, kartu, panel) memakai komponen di `src/app/components/ui/`, dan gerak halaman memakai `src/app/components/motion/`. Jangan menulis tombol atau isian sendiri di halaman yang sudah dipindahkan (TASKS Tahap 8).
+- Kontrol dasar (tombol, isian, pilihan, tab, tabel, kartu, panel) memakai komponen di `src/app/components/ui/`, dan gerak halaman memakai `src/app/components/motion/`. Jangan menulis tombol atau isian sendiri di halaman.
 - Komponen shadcn/ui baru diambil kodenya saja (`npx shadcn view <nama>`), lalu warna dan ukurannya diganti ke token Ritma.
-- Kode baru memakai `C.ink`, `C.lime`, `C.danger`, dan `RITMA`. Bayangan hanya `shadow-e1`, `shadow-e2`, dan `shadow-e3`.
-- Semua halaman sudah memakai desain Ritma. Token lama jangan dipakai di komponen baru: `data.ts` (`TABLE`, `BADGE`), `containers.ts`, `feedback.ts`, `TABS` di `nav.ts`, dan cincin fokus di `a11y.ts`.
+- Bayangan hanya `shadow-e1`, `shadow-e2`, dan `shadow-e3`. Urutan lapisan memakai `Z` di `elevation.ts`, dan jarak aman layar berponi memakai `SAFE_AREA` di `layout.ts`.
+- Gaya yang hanya dipakai satu halaman ada di `src/app/lib/<halaman>-ui.ts`. Gaya yang tidak dipakai lagi dihapus.
 
 ## 14. Layar yang sudah didesain tetapi belum dibangun
 

@@ -51,7 +51,7 @@ test("Phase 4 code-splits Pengaturan tab panels into dynamic chunks", () => {
     );
   }
 
-  assert.match(settings, /SettingsShellSkeleton/);
+  assert.match(settings, /loading: PanelLoading/);
 });
 
 test("Phase 4 adds page skeleton loading states to audited pages", () => {

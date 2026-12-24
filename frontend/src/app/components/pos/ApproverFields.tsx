@@ -10,7 +10,6 @@ import { useTranslation } from "@/app/i18n";
 import { AUTH } from "@/app/lib/auth-screen";
 import { DEMO_APPROVER, DEMO_PIN } from "@/app/lib/demo-account";
 import { KASIR } from "@/app/lib/kasir-ui";
-import { SIZE } from "@/app/lib/spacing";
 
 interface ApproverFieldsProps {
   /** Awalan id, dari `useId()` dialognya. */
@@ -59,7 +58,7 @@ export function ApproverFields({
   return (
     <div role="group" aria-labelledby={`${ids}-approver`} className={KASIR.discount.approver} onKeyDown={onKeyDown}>
       <h3 id={`${ids}-approver`} className={KASIR.discount.approverTitle}>
-        <LockKeyhole className={SIZE.iconSm} aria-hidden="true" />
+        <LockKeyhole className="size-4" aria-hidden="true" />
         {t("kasir.discount.approver")}
       </h3>
       <div>

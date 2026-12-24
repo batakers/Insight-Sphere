@@ -4,8 +4,7 @@ import { useId, useState } from "react";
 import { RevealGroup } from "@/app/components/motion/Reveal";
 import { Button } from "@/app/components/ui/button";
 import { Card, CardContent } from "@/app/components/ui/card";
-import { SelectField } from "@/app/components/ui/field";
-import { Label } from "@/app/components/ui/label";
+import { ReadonlyField, SelectField } from "@/app/components/ui/field";
 import { useTranslation } from "@/app/i18n";
 import { formatNumber } from "@/app/lib/format";
 import type { StockMatrixResponse } from "@/app/lib/inventory-client";
@@ -57,10 +56,7 @@ export function OpnameSetup({ matrix, initialStore, productId, starting, failed,
             <p className={OPNAME.help}>{t("opname.setup.help")}</p>
             <div>
               {single ? (
-                <>
-                  <Label>{t("gerak.form.branch")}</Label>
-                  <p className={`${OPNAME.readonly} m-0`}>{single.name}</p>
-                </>
+                <ReadonlyField label={t("gerak.form.branch")}>{single.name}</ReadonlyField>
               ) : (
                 <SelectField
                   id={`${id}-branch`}

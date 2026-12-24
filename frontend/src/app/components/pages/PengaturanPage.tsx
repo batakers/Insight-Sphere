@@ -9,31 +9,34 @@ import { useAuth } from "@/app/context/AuthContext";
 import { hasRole, ROLE_SETS } from "@/app/domain/constants";
 import { useTranslation } from "@/app/i18n";
 import { PROFIL } from "@/app/lib/profil-ui";
-import { SettingsShellSkeleton } from "@/app/components/Skeletons";
+import { ListSkeleton } from "../ListCard";
 
 type SettingsTab = "store" | "whatsapp" | "profile" | "security" | "logout";
 
-const settingsPanelLoading = () => <SettingsShellSkeleton />;
+function PanelLoading() {
+  const { t } = useTranslation();
+  return <ListSkeleton label={t("common.loading")} />;
+}
 
 const TokoStrukPanel = dynamic(
   () => import("@/app/components/settings/TokoStrukPanel").then((mod) => mod.TokoStrukPanel),
-  { loading: settingsPanelLoading }
+  { loading: PanelLoading }
 );
 const WhatsappPanel = dynamic(
   () => import("@/app/components/settings/WhatsappPanel").then((mod) => mod.WhatsappPanel),
-  { loading: settingsPanelLoading }
+  { loading: PanelLoading }
 );
 const ProfileSettingsPanel = dynamic(
   () => import("@/app/components/settings/ProfileSettingsPanel").then((mod) => mod.ProfileSettingsPanel),
-  { loading: settingsPanelLoading }
+  { loading: PanelLoading }
 );
 const SecuritySettingsPanel = dynamic(
   () => import("@/app/components/settings/SecuritySettingsPanel").then((mod) => mod.SecuritySettingsPanel),
-  { loading: settingsPanelLoading }
+  { loading: PanelLoading }
 );
 const LogoutSettingsPanel = dynamic(
   () => import("@/app/components/settings/LogoutSettingsPanel").then((mod) => mod.LogoutSettingsPanel),
-  { loading: settingsPanelLoading }
+  { loading: PanelLoading }
 );
 
 /**

@@ -66,7 +66,7 @@ export function MirrorModeBanner() {
               <Eye className="size-4" />
             </span>
             <div className="min-w-0">
-              <p className={cn(T.bodySm, "truncate font-medium")}>
+              <p className={cn(T.small, "truncate font-medium")}>
                 {t("mirror.banner.viewing_as", { role: roleLabel })}
               </p>
               <p className={cn(T.caption, "hidden truncate text-warning-text/80 sm:block")}>
