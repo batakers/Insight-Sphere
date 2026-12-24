@@ -56,7 +56,7 @@ test("kontrol dasar setinggi 44 px atau lebih, dan semuanya punya cincin fokus",
 });
 
 test("komponen dasar memakai token Ritma, bukan warna bawaan shadcn/ui", () => {
-  const files = ["alert", "alert-dialog", "badge", "button", "card", "chart", "checkbox", "command", "empty", "field", "input", "item", "label", "native-select", "radio-group", "search-input", "sheet", "table", "tabs", "toggle-group"];
+  const files = ["alert", "alert-dialog", "badge", "button", "card", "chart", "checkbox", "command", "empty", "field", "input", "item", "label", "native-select", "radio-group", "search-input", "sheet", "table", "tabs", "toggle-group", "tooltip"];
   for (const name of files) {
     assert.doesNotMatch(ui(name), /(?<![\w-])(?:bg|text|border|ring)-(?:primary|secondary|muted|accent|destructive|card|popover|input|ring|foreground|background)\b/, name);
     assert.doesNotMatch(ui(name), /#[0-9a-fA-F]{6}\b/, name);
@@ -119,6 +119,16 @@ test("pencarian yang memilih memakai Command: panah dan Enter jalan, dan Enter t
     assert.match(source, /<CommandItem\b/, file);
     assert.doesNotMatch(source, /ArrowDown|role="(?:option|listbox|combobox)"/, file);
   }
+});
+
+test("keterangan memakai Tip, bukan title bawaan browser yang tidak muncul lewat keyboard", () => {
+  const folder = "src/app/components";
+  for (const file of readdirSync(join(root, folder), { recursive: true }).map((path) => path.replaceAll("\\", "/"))) {
+    if (!file.endsWith(".tsx")) continue;
+    // Of a component the word is a heading; an iframe needs its title.
+    assert.doesNotMatch(read(`${folder}/${file}`), /<(?:a|button|div|li|p|span|Button|Link|CardContent|RevealRow)\s(?:[^<>]|=>)*?\stitle=/, file);
+  }
+  assert.match(read("src/app/App.tsx"), /<TooltipProvider>/);
 });
 
 test("semua gerak mati kalau pengguna memilih kurangi gerak", () => {

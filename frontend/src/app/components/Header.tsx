@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Monitor, Moon, Sun } from "lucide-react";
 import { RevealGroup, RevealItem } from "@/app/components/motion/Reveal";
 import { Button } from "@/app/components/ui/button";
+import { Tip } from "@/app/components/ui/tooltip";
 import { routes } from "@/app/routes";
 import { useTranslation } from "@/app/i18n";
 import { useAuth } from "@/app/context/AuthContext";
@@ -57,17 +58,18 @@ export function Header() {
           <CommandPalette triggerClassName={TOPBAR.search} />
 
           <div className={TOPBAR.tools}>
-            <Button
-              variant="outline"
-              size="icon"
-              aria-label={t("common.toggle_dark_mode")}
-              aria-pressed={isDark}
-              title={t("common.toggle_dark_mode")}
-              onClick={(event) => toggle(event.currentTarget)}
-              className="hidden lg:inline-flex"
-            >
-              {isDark ? <Sun className="size-4.5" aria-hidden="true" /> : <Moon className="size-4.5" aria-hidden="true" />}
-            </Button>
+            <Tip text={t("common.toggle_dark_mode")}>
+              <Button
+                variant="outline"
+                size="icon"
+                aria-label={t("common.toggle_dark_mode")}
+                aria-pressed={isDark}
+                onClick={(event) => toggle(event.currentTarget)}
+                className="hidden lg:inline-flex"
+              >
+                {isDark ? <Sun className="size-4.5" aria-hidden="true" /> : <Moon className="size-4.5" aria-hidden="true" />}
+              </Button>
+            </Tip>
             <HelpButton className="hidden lg:inline-flex" />
 
             {/* Phones and tablets: Kasir sits before the bell (HP and tablet boards). */}

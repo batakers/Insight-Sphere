@@ -2,6 +2,7 @@
 
 import { RevealBar, RevealRow } from "@/app/components/motion/Reveal";
 import { Card, CardContent, CardTitle } from "@/app/components/ui/card";
+import { Tip } from "@/app/components/ui/tooltip";
 import { cn } from "@/app/lib/utils";
 import { T } from "@/app/lib/typography";
 import type { TopProductView } from "@/app/lib/laporan-view";
@@ -27,22 +28,22 @@ export function TopProductsCard({ rows, title, formatMoney, soldText, emptyText 
       ) : (
         <ol className="m-0 mt-1.5 list-none p-0">
           {rows.map((row) => (
-            <RevealRow
-              key={row.productId}
-              title={soldText(row.quantity)}
-              className="flex flex-col gap-1.5 border-b border-border-divider py-2.5 last:border-b-0"
-            >
-              <span className={cn(T.body, "flex justify-between gap-3")}>
-                <span className="min-w-0 text-text-primary">
-                  <span className="mr-2 tabular-nums text-text-secondary">{row.rank}</span>
-                  {row.name}
+            <Tip key={row.productId} text={soldText(row.quantity)}>
+              <RevealRow
+                className="flex flex-col gap-1.5 border-b border-border-divider py-2.5 last:border-b-0"
+              >
+                <span className={cn(T.body, "flex justify-between gap-3")}>
+                  <span className="min-w-0 text-text-primary">
+                    <span className="mr-2 tabular-nums text-text-secondary">{row.rank}</span>
+                    {row.name}
+                  </span>
+                  <span className="shrink-0 tabular-nums text-text-primary">{formatMoney(row.revenue)}</span>
                 </span>
-                <span className="shrink-0 tabular-nums text-text-primary">{formatMoney(row.revenue)}</span>
-              </span>
-              <span aria-hidden="true" className="block h-[3px] rounded-full bg-chart-track">
-                <RevealBar className="h-[3px] rounded-full bg-chart-series" style={{ width: `${row.widthPct}%` }} />
-              </span>
-            </RevealRow>
+                <span aria-hidden="true" className="block h-[3px] rounded-full bg-chart-track">
+                  <RevealBar className="h-[3px] rounded-full bg-chart-series" style={{ width: `${row.widthPct}%` }} />
+                </span>
+              </RevealRow>
+            </Tip>
           ))}
         </ol>
       )}

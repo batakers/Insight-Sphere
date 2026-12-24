@@ -13,6 +13,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/app/components/ui/dropdown-menu";
+import { Tip } from "@/app/components/ui/tooltip";
 import { useTranslation } from "@/app/i18n";
 import { useAuth } from "@/app/context/AuthContext";
 import { ROLE_CODES, ROLE_SETS, isRoleCode } from "@/app/domain/constants";
@@ -52,15 +53,16 @@ export function AccountMenu({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label={t("shell.account.menu")}
-          title={t("shell.account.menu")}
-          className="hover:bg-bg-muted"
-        >
-          <Ellipsis className="size-4.5" aria-hidden="true" />
-        </Button>
+        <Tip text={t("shell.account.menu")}>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={t("shell.account.menu")}
+            className="hover:bg-bg-muted"
+          >
+            <Ellipsis className="size-4.5" aria-hidden="true" />
+          </Button>
+        </Tip>
       </DropdownMenuTrigger>
 
       <DropdownMenuContent side={side} align={align}>

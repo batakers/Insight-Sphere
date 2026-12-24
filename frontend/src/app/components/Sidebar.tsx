@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { RevealGroup, RevealItem } from "@/app/components/motion/Reveal";
+import { Tip } from "@/app/components/ui/tooltip";
 import { useTranslation } from "@/app/i18n";
 import { useAuth } from "@/app/context/AuthContext";
 import { NAV_PROFILE } from "@/app/lib/nav-menu";
@@ -77,11 +78,13 @@ export function Sidebar() {
 
           {collapsed ? (
             <div className={SIDEBAR.profileCollapsed}>
-              <Link href={NAV_PROFILE.path} aria-label={profileLabel} title={profileLabel} className={SIDEBAR.avatarLink}>
-                <span className={SIDEBAR.avatar} aria-hidden="true">
-                  {initial}
-                </span>
-              </Link>
+              <Tip side="right" text={profileLabel}>
+                <Link href={NAV_PROFILE.path} aria-label={profileLabel} className={SIDEBAR.avatarLink}>
+                  <span className={SIDEBAR.avatar} aria-hidden="true">
+                    {initial}
+                  </span>
+                </Link>
+              </Tip>
               <AccountMenu
                 collapsed
                 side="right"

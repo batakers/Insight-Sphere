@@ -38,7 +38,7 @@ test("Cabang: nomor terkunci saat mengubah, dan acuan AI dipilih dari daftar ser
 test("Cabang: menonaktifkan lewat konfirmasi, dan tertutup selama masih ada pegawai aktif", () => {
   const detail = files["CabangDetail.tsx"];
   assert.match(detail, /disabled=\{busy \|\| staff == null \|\| staff > 0\}/);
-  assert.match(detail, /<ConfirmBox/);
+  assert.match(detail, /<ConfirmDialog/);
   assert.match(detail, /cabang\.deactivate\.blocked/);
 });
 

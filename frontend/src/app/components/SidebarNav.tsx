@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Tip } from "@/app/components/ui/tooltip";
 import { routes } from "@/app/routes";
 import { useTranslation } from "@/app/i18n";
 import { useAuth } from "@/app/context/AuthContext";
@@ -58,34 +59,34 @@ export function SidebarNav({ collapsed = false, onNavigate }: SidebarNavProps) {
               const label = t(item.labelKey);
               const count = badgeFor(item);
               return (
-                <Link
-                  key={item.id}
-                  href={item.path}
-                  onClick={onNavigate}
-                  aria-current={active ? "page" : undefined}
-                  title={collapsed ? label : undefined}
-                  className={cn(
-                    SIDEBAR.item,
-                    collapsed && SIDEBAR.itemCollapsed,
-                    active ? SIDEBAR.itemActive : SIDEBAR.itemInactive,
-                  )}
-                >
-                  <span className={cn(SIDEBAR.tile, active ? SIDEBAR.tileActive : SIDEBAR.tileInactive)}>
-                    {Icon && <Icon className="size-4.5" aria-hidden="true" />}
-                  </span>
-                  <span className={collapsed ? "sr-only" : "min-w-0 flex-1 truncate"}>{label}</span>
-                  {count !== null && (
-                    <>
-                      <span
-                        aria-hidden="true"
-                        className={cn(collapsed ? SIDEBAR.badgeCollapsed : SIDEBAR.badge, SIDEBAR.badgeWarning)}
-                      >
-                        {count}
-                      </span>
-                      <span className="sr-only">{`, ${t("shell.badge.stock_alerts", { count })}`}</span>
-                    </>
-                  )}
-                </Link>
+                <Tip key={item.id} side="right" text={collapsed ? label : undefined}>
+                  <Link
+                    href={item.path}
+                    onClick={onNavigate}
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      SIDEBAR.item,
+                      collapsed && SIDEBAR.itemCollapsed,
+                      active ? SIDEBAR.itemActive : SIDEBAR.itemInactive,
+                    )}
+                  >
+                    <span className={cn(SIDEBAR.tile, active ? SIDEBAR.tileActive : SIDEBAR.tileInactive)}>
+                      {Icon && <Icon className="size-4.5" aria-hidden="true" />}
+                    </span>
+                    <span className={collapsed ? "sr-only" : "min-w-0 flex-1 truncate"}>{label}</span>
+                    {count !== null && (
+                      <>
+                        <span
+                          aria-hidden="true"
+                          className={cn(collapsed ? SIDEBAR.badgeCollapsed : SIDEBAR.badge, SIDEBAR.badgeWarning)}
+                        >
+                          {count}
+                        </span>
+                        <span className="sr-only">{`, ${t("shell.badge.stock_alerts", { count })}`}</span>
+                      </>
+                    )}
+                  </Link>
+                </Tip>
               );
             })}
           </div>

@@ -7,6 +7,7 @@ import { RevealTitle } from "@/app/components/motion/Reveal";
 import { Badge } from "@/app/components/ui/badge";
 import { Button } from "@/app/components/ui/button";
 import { Skeleton } from "@/app/components/ui/skeleton";
+import { Tip } from "@/app/components/ui/tooltip";
 import { useTranslation } from "@/app/i18n";
 import { formatNumber, formatRupiahJuta } from "@/app/lib/format";
 import { INVENTARIS } from "@/app/lib/inventaris-ui";
@@ -93,16 +94,17 @@ export function InventarisHeader({
                 <span key={fact.text}>
                   {index > 0 ? " · " : null}
                   {fact.tip ? (
-                    <button
-                      type="button"
-                      title={fact.tip}
-                      aria-expanded={showTip}
-                      aria-controls={tipId}
-                      onClick={() => setShowTip((open) => !open)}
-                      className={INVENTARIS.factsPartial}
-                    >
-                      {fact.text}
-                    </button>
+                    <Tip text={fact.tip}>
+                      <button
+                        type="button"
+                        aria-expanded={showTip}
+                        aria-controls={tipId}
+                        onClick={() => setShowTip((open) => !open)}
+                        className={INVENTARIS.factsPartial}
+                      >
+                        {fact.text}
+                      </button>
+                    </Tip>
                   ) : (
                     fact.text
                   )}

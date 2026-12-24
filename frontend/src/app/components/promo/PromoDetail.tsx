@@ -1,16 +1,7 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Pencil } from "lucide-react";
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/app/components/ui/alert-dialog";
 import { Button } from "@/app/components/ui/button";
 import type { PromoResult } from "@/app/hooks/usePromos";
 import { useTranslation } from "@/app/i18n";
@@ -18,6 +9,7 @@ import { formatNumber, formatRupiah } from "@/app/lib/format";
 import { formatWib, type PromoFailure } from "@/app/lib/promo-view";
 import { PROMO } from "@/app/lib/promo-ui";
 import type { PromoItem } from "@/app/lib/promos-client";
+import { ConfirmDialog } from "../ConfirmDialog";
 import { ErrorNote, SavedNote } from "../Notes";
 import { PanelHead, type PanelFrame } from "../PanelHead";
 import { PromoStatus, useCutText } from "./PromoStatus";
@@ -36,19 +28,13 @@ export interface PromoDetailProps extends PanelFrame {
 export function PromoDetail({ promo, justSaved, branchText, stop, onEdit, onClose, inDialog, titleId }: PromoDetailProps) {
   const { t, lang } = useTranslation();
   const cutText = useCutText();
-  const stopRef = useRef<HTMLButtonElement>(null);
-  const [confirming, setConfirming] = useState(false);
-  const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<PromoFailure | null>(null);
   const names = promo.target === "category" ? promo.categories : promo.products.map((product) => product.name);
   const running = promo.status === "running";
 
   const handleStop = async () => {
-    setBusy(true);
     setFailure(null);
     const result = await stop(promo.id);
-    setBusy(false);
-    setConfirming(false);
     if (!result.ok) setFailure(result.failure);
     else if (!running) onClose();
   };
@@ -67,12 +53,7 @@ export function PromoDetail({ promo, justSaved, branchText, stop, onEdit, onClos
   ];
 
   return (
-    <AlertDialog
-      open={confirming}
-      onOpenChange={(next) => {
-        if (!busy) setConfirming(next);
-      }}
-    >
+    <>
       <PanelHead title={promo.name} onClose={onClose} inDialog={inDialog} titleId={titleId}>
         <PromoStatus status={promo.status} />
       </PanelHead>
@@ -92,38 +73,24 @@ export function PromoDetail({ promo, justSaved, branchText, stop, onEdit, onClos
 
       {promo.status === "finished" ? null : (
         <div className={PROMO.formActions}>
-          <AlertDialogTrigger asChild>
-            <Button ref={stopRef} variant="outline" size="lg">
+          <ConfirmDialog
+            title={t(running ? "promo.stop_title" : "promo.cancel_title", { name: promo.name })}
+            description={t(running ? "promo.stop_confirm" : "promo.cancel_confirm")}
+            confirmLabel={t(running ? "promo.stop" : "promo.cancel")}
+            cancelLabel={t("promo.keep")}
+            onConfirm={handleStop}
+            fallbackId={titleId}
+          >
+            <Button variant="outline" size="lg">
               {t(running ? "promo.stop" : "promo.cancel")}
             </Button>
-          </AlertDialogTrigger>
+          </ConfirmDialog>
           <Button variant="outline" size="lg" onClick={onEdit}>
             <Pencil aria-hidden="true" />
             {t("promo.edit")}
           </Button>
         </div>
       )}
-      <AlertDialogContent
-        onCloseAutoFocus={(event) => {
-          // Once the promo has ended, the button that opened this is gone.
-          if (stopRef.current) return;
-          event.preventDefault();
-          document.getElementById(titleId)?.focus();
-        }}
-      >
-        <AlertDialogTitle>{t(running ? "promo.stop_title" : "promo.cancel_title", { name: promo.name })}</AlertDialogTitle>
-        <AlertDialogDescription>{t(running ? "promo.stop_confirm" : "promo.cancel_confirm")}</AlertDialogDescription>
-        <AlertDialogFooter>
-          <AlertDialogCancel asChild>
-            <Button variant="outline" size="lg" disabled={busy}>
-              {t("promo.keep")}
-            </Button>
-          </AlertDialogCancel>
-          <Button size="lg" disabled={busy} onClick={() => void handleStop()}>
-            {t(running ? "promo.stop" : "promo.cancel")}
-          </Button>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+    </>
   );
 }

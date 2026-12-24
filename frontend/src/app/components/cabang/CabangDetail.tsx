@@ -6,7 +6,6 @@ import { Button } from "@/app/components/ui/button";
 import { Field, FieldNote, ReadonlyField, SelectField, TextField } from "@/app/components/ui/field";
 import { Label } from "@/app/components/ui/label";
 import { Textarea } from "@/app/components/ui/textarea";
-import { ConfirmBox } from "@/app/components/pengguna/ConfirmBox";
 import { useMlStores, type CabangActions, type CabangResult } from "@/app/hooks/useCabangData";
 import { useRefusedForm } from "@/app/hooks/useRefusedForm";
 import { useTranslation } from "@/app/i18n";
@@ -23,6 +22,7 @@ import {
   type CabangForm,
 } from "@/app/lib/cabang-view";
 import { formatNumber } from "@/app/lib/format";
+import { ConfirmDialog } from "../ConfirmDialog";
 import { ErrorNote, SavedNote } from "../Notes";
 import { PanelHead, PanelMeta, type PanelFrame } from "../PanelHead";
 import { CabangHistory } from "./CabangHistory";
@@ -63,7 +63,6 @@ export function CabangDetail({
   const [form, setForm] = useState<CabangForm>(() => (branch ? formOf(branch) : blank));
   const [showErrors, setShowErrors] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<CabangErrorCode | null>(null);
   /** Which part of the panel the last answer belongs to. */
   const [from, setFrom] = useState<"form" | "status">("form");
@@ -89,7 +88,6 @@ export function CabangDetail({
     setSaved(null);
     const result = await call();
     setBusy(false);
-    setConfirming(false);
     if (!result.ok) setError(result.error);
     else if (done === "created") onCreated(result.data.id);
     else setSaved(done);
@@ -278,27 +276,27 @@ export function CabangDetail({
               >
                 {t("cabang.reactivate")}
               </Button>
-            ) : confirming ? (
-              <ConfirmBox
-                question={t("cabang.deactivate.confirm", { name: branch.name })}
-                confirmLabel={t("cabang.deactivate.yes")}
-                cancelLabel={t("cabang.form.cancel")}
-                disabled={busy}
-                onConfirm={() => void send(() => server.deactivate(branch.id), "deactivated")}
-                onCancel={() => setConfirming(false)}
-              />
             ) : (
               <>
-                <Button
-                  variant="outline"
-                  size="lg"
-                  disabled={busy || staff == null || staff > 0}
-                  aria-describedby={fieldId("deactivate-help")}
-                  onClick={() => setConfirming(true)}
-                  className="text-danger-text"
+                <ConfirmDialog
+                  title={t("cabang.deactivate.title", { name: branch.name })}
+                  description={t("cabang.deactivate.confirm")}
+                  confirmLabel={t("cabang.deactivate.yes")}
+                  cancelLabel={t("cabang.form.cancel")}
+                  danger
+                  onConfirm={() => send(() => server.deactivate(branch.id), "deactivated")}
+                  fallbackId={titleId}
                 >
-                  {t("cabang.deactivate")}
-                </Button>
+                  <Button
+                    variant="outline"
+                    size="lg"
+                    disabled={busy || staff == null || staff > 0}
+                    aria-describedby={fieldId("deactivate-help")}
+                    className="text-danger-text"
+                  >
+                    {t("cabang.deactivate")}
+                  </Button>
+                </ConfirmDialog>
                 <p id={fieldId("deactivate-help")} className={CABANG.actionHelp}>
                   {staff ? t("cabang.deactivate.blocked", { count: formatNumber(staff) }) : t("cabang.deactivate.help")}
                 </p>

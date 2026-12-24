@@ -2,6 +2,7 @@
 
 import { RevealBar } from "@/app/components/motion/Reveal";
 import { Card, CardContent, CardTitle } from "@/app/components/ui/card";
+import { Tip } from "@/app/components/ui/tooltip";
 import { cn } from "@/app/lib/utils";
 import { T } from "@/app/lib/typography";
 import type { MixShare, PaymentKey, ServiceKey } from "@/app/lib/laporan-view";
@@ -57,19 +58,19 @@ export function MixCard<Key extends PaymentKey | ServiceKey>({
             </RevealBar>
             <ul className="m-0 flex list-none flex-col gap-2 p-0">
               {mix.map((part) => (
-                <li
-                  key={part.key}
-                  className={cn(T.body, "flex justify-between gap-2")}
-                  title={part.count === undefined ? undefined : countText?.(part.count)}
-                >
-                  <span className="flex items-center text-text-primary">
-                    <span aria-hidden="true" className={cn("mr-2 inline-block size-2.5 rounded-xs", SEGMENT[part.key])} />
-                    {labels[part.key]}
-                  </span>
-                  <span className="tabular-nums text-text-primary">
-                    {formatMoney(part.total)} · {part.shareLabel}
-                  </span>
-                </li>
+                <Tip key={part.key} text={part.count === undefined ? undefined : countText?.(part.count)}>
+                  <li
+                    className={cn(T.body, "flex justify-between gap-2")}
+                  >
+                    <span className="flex items-center text-text-primary">
+                      <span aria-hidden="true" className={cn("mr-2 inline-block size-2.5 rounded-xs", SEGMENT[part.key])} />
+                      {labels[part.key]}
+                    </span>
+                    <span className="tabular-nums text-text-primary">
+                      {formatMoney(part.total)} · {part.shareLabel}
+                    </span>
+                  </li>
+                </Tip>
               ))}
             </ul>
           </>

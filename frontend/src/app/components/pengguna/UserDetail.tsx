@@ -26,10 +26,10 @@ import {
 } from "@/app/lib/pengguna-view";
 import { formatHistoryTime } from "@/app/lib/profil-view";
 import { routes } from "@/app/routes";
+import { ConfirmDialog } from "../ConfirmDialog";
 import { ErrorNote, SavedNote } from "../Notes";
 import { PanelHead, PanelMeta, type PanelFrame } from "../PanelHead";
 import { BranchField, RoleField } from "./AccessFields";
-import { ConfirmBox } from "./ConfirmBox";
 import { InfoBox, InfoValue } from "./InfoBox";
 import { ShareLink } from "./ShareLink";
 import { branchLabel, roleLabel, scopeLabel, UserAvatar } from "./UserTable";
@@ -85,7 +85,6 @@ export function UserDetail({
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState<EditForm>(() => editFormFrom(row));
   const [showErrors, setShowErrors] = useState(false);
-  const [confirmingDeactivate, setConfirmingDeactivate] = useState(false);
   const [busy, setBusy] = useState<Busy>(null);
   const [message, setMessage] = useState<Message>(null);
   const [resetLink, setResetLink] = useState<PinResetLink | null>(null);
@@ -116,7 +115,6 @@ export function UserDetail({
   const startEdit = () => {
     setForm(editFormFrom(row));
     setShowErrors(false);
-    setConfirmingDeactivate(false);
     setMessage(null);
     setEditing(true);
   };
@@ -138,10 +136,8 @@ export function UserDetail({
     }
   };
 
-  const deactivate = async () => {
-    const done = await perform("deactivate", () => server.deactivate(row.id), t("pengguna.done.deactivated", { name: row.name }));
-    if (done) setConfirmingDeactivate(false);
-  };
+  const deactivate = () =>
+    perform("deactivate", () => server.deactivate(row.id), t("pengguna.done.deactivated", { name: row.name }));
 
   const resetPin = async () => {
     setBusy("reset");
@@ -290,15 +286,6 @@ export function UserDetail({
 
           {demo ? (
             <p className={PENGGUNA.actionHelp}>{t("pengguna.panel.demo_note")}</p>
-          ) : confirmingDeactivate ? (
-            <ConfirmBox
-              question={t("pengguna.deactivate.confirm", { name: row.name })}
-              confirmLabel={busy === "deactivate" ? t("pengguna.busy") : t("pengguna.deactivate.yes")}
-              cancelLabel={t("pengguna.deactivate.cancel")}
-              disabled={busy != null}
-              onConfirm={() => void deactivate()}
-              onCancel={() => setConfirmingDeactivate(false)}
-            />
           ) : (
             <div className={PENGGUNA.actions}>
               {actions.canEdit ? (
@@ -323,18 +310,19 @@ export function UserDetail({
                 </Button>
               ) : null}
               {actions.canDeactivate ? (
-                <Button
-                  variant="outline"
-                  size="lg"
-                  disabled={busy != null}
-                  onClick={() => {
-                    setMessage(null);
-                    setConfirmingDeactivate(true);
-                  }}
-                  className="text-danger-text"
+                <ConfirmDialog
+                  title={t("pengguna.deactivate.title", { name: row.name })}
+                  description={t("pengguna.deactivate.confirm")}
+                  confirmLabel={t("pengguna.deactivate.yes")}
+                  cancelLabel={t("pengguna.deactivate.cancel")}
+                  danger
+                  onConfirm={deactivate}
+                  fallbackId={titleId}
                 >
-                  {t("pengguna.action.deactivate")}
-                </Button>
+                  <Button variant="outline" size="lg" disabled={busy != null} className="text-danger-text">
+                    {t("pengguna.action.deactivate")}
+                  </Button>
+                </ConfirmDialog>
               ) : null}
               {actions.canResetPin ? (
                 <>

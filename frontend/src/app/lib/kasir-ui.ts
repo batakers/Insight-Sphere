@@ -84,17 +84,8 @@ const card = {
   priceMuted: "text-text-secondary",
   /** Baris harga + tombol "+". */
   footer: "mt-auto flex items-center justify-between gap-2",
-  /** Tombol bulat arang 44 px. */
-  add:
-    "pressable flex size-11 shrink-0 items-center justify-center rounded-full bg-action-ink text-on-ink " +
-    "hover:opacity-90",
-  /** "+" mati (stok habis atau sudah semua di keranjang). */
-  addDisabled: "flex size-11 shrink-0 cursor-not-allowed items-center justify-center rounded-full bg-bg-readonly text-text-display",
   /** Baris − / + di bawah harga, untuk barang yang sudah di keranjang. */
   stepper: "flex items-center justify-between rounded-full bg-bg-muted",
-  stepMinus:
-    "pressable flex size-11 shrink-0 items-center justify-center rounded-full border border-border-control " +
-    "bg-bg-panel text-text-primary hover:bg-bg-field disabled:cursor-not-allowed disabled:opacity-40",
   stepQty: "min-w-8 text-center text-body-lg font-medium tabular-nums",
 
   /** Kerangka abu seukuran kartu saat memuat. */
@@ -239,9 +230,6 @@ const success = {
   qr: "size-29 shrink-0 rounded-lg",
   queueCode: "font-display text-display-md font-extrabold text-text-primary tabular-nums",
   actions: "grid grid-cols-1 gap-2.5 sm:grid-cols-2",
-  next:
-    "pressable flex min-h-13 items-center justify-center gap-2 rounded-full border border-border-control bg-bg-panel px-5 " +
-    "text-body-lg text-text-primary hover:bg-bg-muted",
 
   /** Pratinjau struk 58 mm (219 px) di kartunya sendiri; kertasnya selalu putih (pos-receipt). */
   figure: "m-0 flex flex-col items-center gap-2.5 rounded-3xl bg-bg-panel p-4 shadow-e3",
@@ -253,24 +241,9 @@ const success = {
  * Minta diskon (papan "MintaDiskon")
  * -----------------------------------------------------------------------*/
 const discount = {
-  overlay:
-    "fixed inset-0 bg-bg-page md:bg-on-lime/50 " +
-    "data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0",
-  /** HP: satu layar penuh, supaya kolom PIN tidak terjepit keyboard. Dari 768 px: kartu 480 px di tengah. */
-  dialog:
-    "fixed inset-0 flex flex-col bg-bg-panel text-text-primary outline-none " +
-    "pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] " +
-    SAFE_AREA.x +
-    " md:m-auto md:h-fit md:max-h-[calc(100dvh-2rem)] md:w-120 md:rounded-4xl md:px-6 md:shadow-e3 " +
-    "data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:duration-200 " +
-    "data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:duration-120",
-  head: "flex shrink-0 items-start justify-between gap-3 pt-3 pb-3 md:pt-6",
   title: "font-display text-display-md font-extrabold leading-tight",
-  meta: "mt-1 text-small text-text-secondary tabular-nums",
   close:
     "pressable flex size-11 shrink-0 items-center justify-center rounded-full bg-bg-muted text-action-ink hover:opacity-90",
-  /** Jarak tepi 4 px supaya cincin fokus tidak terpotong saat digulir. */
-  body: "-mx-1 flex min-h-0 flex-1 flex-col gap-4.5 overflow-y-auto overscroll-contain px-1 py-1",
   label: "mb-1.5 block text-caption text-text-strong",
   percentRow: "flex flex-wrap items-center gap-2.5",
   percentLarge: "h-16 w-32 gap-1 font-display text-display-md font-extrabold",
@@ -280,11 +253,6 @@ const discount = {
   total: "font-display text-display-md font-extrabold tabular-nums",
   approver: "flex flex-col gap-3.5 border-t border-border-divider pt-4",
   approverTitle: "flex items-center gap-2 text-body font-medium",
-  foot: "grid shrink-0 grid-cols-[auto_minmax(0,1fr)] gap-2.5 pt-4 pb-4 md:pb-6",
-  submit:
-    "pressable flex min-h-13 items-center justify-center gap-2 rounded-full bg-action-ink px-5 " +
-    "text-body-lg font-medium text-on-ink hover:opacity-90 " +
-    "disabled:cursor-not-allowed disabled:bg-bg-readonly disabled:text-text-display",
 } as const;
 
 /* -------------------------------------------------------------------------
