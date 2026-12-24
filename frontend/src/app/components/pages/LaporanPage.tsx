@@ -82,7 +82,6 @@ import {
 } from "@/app/lib/laporan-view";
 import { useLaporanData } from "@/app/hooks/useLaporanData";
 import { RevealGroup, RevealTitle } from "@/app/components/motion/Reveal";
-import { Badge } from "@/app/components/ui/badge";
 import { Button } from "@/app/components/ui/button";
 import { NativeSelect } from "@/app/components/ui/native-select";
 import { Skeleton } from "@/app/components/ui/skeleton";
@@ -94,6 +93,7 @@ import { MixCard } from "@/app/components/laporan/MixCard";
 import { TopProductsCard } from "@/app/components/laporan/TopProductsCard";
 import { DownloadPanel, type DownloadHistoryRow } from "@/app/components/laporan/DownloadPanel";
 import { LaporanSkeleton } from "@/app/components/laporan/LaporanSkeleton";
+import { ErrorNote, RefreshingBadge } from "../Notes";
 
 const PERIODS: ReportPeriod[] = ["week", "month", "quarter", "year"];
 /** Export types with a real file behind them that belong to this page. */
@@ -365,25 +365,16 @@ export function LaporanPage() {
           </NativeSelect>
         )}
         {isStale && (
-          <Badge role="status" className="gap-2 px-3 py-1.5 text-text-primary">
-            <span aria-hidden="true" className="size-2 rounded-full bg-action-ink ring-3 ring-brand-lime" />
-            {t("lap.status.loading", { period: t(`lap.preset.${period}`) })}
-          </Badge>
+          <RefreshingBadge>{t("lap.status.loading", { period: t(`lap.preset.${period}`) })}</RefreshingBadge>
         )}
       </div>
 
       {/* Keadaan "Gagal tersambung": one note for the whole page. */}
       {error && (
-        <div role="alert" className="flex items-center gap-3 rounded-2xl bg-danger-bg py-2 pr-2 pl-4">
-          <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-danger-text" />
-          <p className={cn(T.body, "m-0 min-w-0 flex-1 text-text-primary")}>
-            <span className="font-medium">{t(`lap.error.${error}`)}</span>
-            {overview && <> {t("lap.error.since", { time: lastTime })}</>}
-          </p>
-          <Button variant="outline" onClick={retry}>
-            {t("lap.error.retry")}
-          </Button>
-        </div>
+        <ErrorNote onRetry={retry}>
+          <span className="font-medium">{t(`lap.error.${error}`)}</span>
+          {overview && <> {t("lap.error.since", { time: lastTime })}</>}
+        </ErrorNote>
       )}
 
       <div className="flex flex-wrap items-start gap-4">

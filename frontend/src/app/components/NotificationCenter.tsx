@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { Badge } from "@/app/components/ui/badge";
 import { Button } from "@/app/components/ui/button";
+import { Empty, EmptyDescription, EmptyMedia, EmptyTitle } from "@/app/components/ui/empty";
 import { Popover, PopoverContent, PopoverTrigger } from "@/app/components/ui/popover";
 import { ToggleGroup, ToggleGroupItem } from "@/app/components/ui/toggle-group";
 import { cn } from "@/app/lib/utils";
@@ -236,13 +237,13 @@ function NotificationPanel({
             ))}
           </ul>
         ) : (
-          <div className="flex flex-col items-center px-8 py-16 text-center">
-            <span className="mb-5 flex size-16 items-center justify-center rounded-full bg-bg-muted">
-              <Bell className="size-7 text-text-secondary" aria-hidden="true" />
-            </span>
-            <p className={cn(T.bodyEmphasis, "m-0 text-text-primary")}>{t("notif.empty")}</p>
-            <p className={cn(T.caption, "m-0 mt-2 text-text-secondary")}>{t("notif.empty.desc")}</p>
-          </div>
+          <Empty className="px-8 py-16">
+            <EmptyMedia>
+              <Bell />
+            </EmptyMedia>
+            <EmptyTitle>{t("notif.empty")}</EmptyTitle>
+            <EmptyDescription>{t("notif.empty.desc")}</EmptyDescription>
+          </Empty>
         )}
       </div>
 

@@ -1,10 +1,10 @@
 "use client";
 
-import { Button } from "@/app/components/ui/button";
 import { Skeleton } from "@/app/components/ui/skeleton";
 import { useTranslation } from "@/app/i18n";
 import { BERANDA } from "@/app/lib/beranda-ui";
 import { cn } from "@/app/lib/utils";
+import { ErrorNote } from "../Notes";
 
 interface BerandaErrorNoteProps {
   /** Time of the dashboard numbers still on screen ("14.12"); null when they are fresh or never loaded. */
@@ -19,17 +19,11 @@ interface BerandaErrorNoteProps {
 export function BerandaErrorNote({ lastUpdated, partial, onRetry, retrying }: BerandaErrorNoteProps) {
   const { t } = useTranslation();
   return (
-    <div role="alert" className={BERANDA.errorNote}>
-      <span aria-hidden="true" className={BERANDA.errorDot} />
-      <span className="min-w-0 flex-1">
-        <span className="font-medium">{t("beranda.error.title")}</span>
-        {lastUpdated ? <> {t("beranda.error.since", { time: lastUpdated })}</> : null}
-        {!lastUpdated && partial ? <> {t("beranda.error.partial")}</> : null}
-      </span>
-      <Button variant="outline" onClick={onRetry} disabled={retrying}>
-        {t("beranda.error.retry")}
-      </Button>
-    </div>
+    <ErrorNote onRetry={onRetry} retrying={retrying}>
+      <span className="font-medium">{t("beranda.error.title")}</span>
+      {lastUpdated ? <> {t("beranda.error.since", { time: lastUpdated })}</> : null}
+      {!lastUpdated && partial ? <> {t("beranda.error.partial")}</> : null}
+    </ErrorNote>
   );
 }
 

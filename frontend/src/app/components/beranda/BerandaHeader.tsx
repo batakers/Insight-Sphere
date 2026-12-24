@@ -9,6 +9,7 @@ import { Skeleton } from "@/app/components/ui/skeleton";
 import { useTranslation } from "@/app/i18n";
 import { BERANDA } from "@/app/lib/beranda-ui";
 import type { greetingPeriod } from "@/app/lib/beranda-view";
+import { RefreshingBadge } from "../Notes";
 
 interface BerandaHeaderProps {
   /** First name of the signed-in user; empty = greeting without a name. */
@@ -70,10 +71,7 @@ export function BerandaHeader({
       </div>
       <div className={BERANDA.headerTools}>
         {refreshing ? (
-          <Badge role="status" className="gap-2 px-3 py-1.5 text-text-primary">
-            <span aria-hidden="true" className="size-2 rounded-full bg-action-ink ring-3 ring-brand-lime" />
-            {t("beranda.refreshing")}
-          </Badge>
+          <RefreshingBadge>{t("beranda.refreshing")}</RefreshingBadge>
         ) : null}
         {showDemoChip ? <Badge className="px-3 py-1.5 text-text-primary">{t("beranda.demo_chip")}</Badge> : null}
         {reportHref ? (

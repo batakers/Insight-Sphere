@@ -10,8 +10,8 @@ import { useTranslation } from "@/app/i18n";
 import { cn } from "@/app/lib/utils";
 
 interface NoteProps extends ComponentProps<"div"> {
-  /** Red: it did not work. Yellow: something to know first. */
-  tone?: "danger" | "warning";
+  /** Red: it did not work. Yellow: something to know first. Grey: nothing changed. */
+  tone?: "danger" | "warning" | "info";
   /** Buttons at the end of the line. */
   action?: ReactNode;
 }
@@ -86,12 +86,12 @@ export function SavedNote({ children, className }: { children: ReactNode; classN
 }
 
 /** Old numbers stay on screen while new ones are on their way. */
-export function RefreshingBadge() {
+export function RefreshingBadge({ children }: { children?: ReactNode }) {
   const { t } = useTranslation();
   return (
     <Badge role="status" className="gap-2 px-3 py-1.5 text-text-primary">
       <span aria-hidden="true" className="size-2 rounded-full bg-action-ink ring-3 ring-brand-lime" />
-      {t("common.refreshing")}
+      {children ?? t("common.refreshing")}
     </Badge>
   );
 }

@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { Check, Mail } from "lucide-react";
 import { Note } from "@/app/components/Notes";
+import { Alert, AlertDescription } from "@/app/components/ui/alert";
 import { AUTH } from "@/app/lib/auth-screen";
 
 interface AuthNoticeProps {
@@ -39,11 +40,11 @@ export function AuthNotice({ tone, title, children, action, icon, id }: AuthNoti
   }
   const Icon = tone === "success" ? Check : Mail;
   return (
-    <div id={id} role="status" className={AUTH.noticeInfo}>
+    <Alert id={id} role="status" variant="outline">
       <span className={AUTH.noticeIcon} aria-hidden="true">
         {icon ?? <Icon className="size-4.5" strokeWidth={2} />}
       </span>
-      <span className="min-w-0 flex-1">{text}</span>
-    </div>
+      <AlertDescription>{text}</AlertDescription>
+    </Alert>
   );
 }

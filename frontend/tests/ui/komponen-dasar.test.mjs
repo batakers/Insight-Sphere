@@ -66,6 +66,19 @@ test("komponen dasar memakai token Ritma, bukan warna bawaan shadcn/ui", () => {
   for (const variant of ["data-open", "data-closed", "data-checked"]) assert.match(css, new RegExp(`@custom-variant ${variant} `));
 });
 
+test("pesan dan daftar kosong memakai Alert dan Empty, bukan kotak yang ditulis sendiri", () => {
+  const folder = "src/app/components";
+  // Not a message box: the line under a count, and the note under a field.
+  const lines = ["opname/OpnameSheet.tsx", "shift/CloseShiftDialog.tsx"];
+  for (const file of readdirSync(join(root, folder), { recursive: true }).map((path) => path.replaceAll("\\", "/"))) {
+    if (!file.endsWith(".tsx") || file.startsWith("ui/") || lines.includes(file)) continue;
+    assert.doesNotMatch(read(`${folder}/${file}`), /<(?:div|p|span)[^>]*role="alert"/, file);
+  }
+  for (const file of readdirSync(join(root, "src/app/lib")).filter((name) => name.endsWith("-ui.ts"))) {
+    assert.doesNotMatch(read(`src/app/lib/${file}`), /\b(?:empty|error|notice)[A-Za-z]*: "[^"]*rounded-2xl/, file);
+  }
+});
+
 test("semua gerak mati kalau pengguna memilih kurangi gerak", () => {
   const folder = "src/app/components/motion";
   for (const file of readdirSync(join(root, folder))) {

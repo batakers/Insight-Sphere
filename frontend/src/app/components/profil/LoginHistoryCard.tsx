@@ -8,6 +8,7 @@ import { useTranslation } from "@/app/i18n";
 import { PROFIL } from "@/app/lib/profil-ui";
 import type { LoginHistoryRow } from "@/app/lib/profil-view";
 import { HistorySkeletonRows } from "./ProfilStates";
+import { EmptyNote } from "../Notes";
 
 interface LoginHistoryCardProps {
   /** Null while loading or when the rows could not be loaded. */
@@ -42,10 +43,8 @@ export function LoginHistoryCard({ rows, loading, failed }: LoginHistoryCardProp
   let body: ReactNode;
   if (loading && !rows) {
     body = <HistorySkeletonRows />;
-  } else if (!rows) {
-    body = <p className={PROFIL.empty}>{failed ? t("profil.history.unavailable") : t("profil.history.empty")}</p>;
-  } else if (rows.length === 0) {
-    body = <p className={PROFIL.empty}>{t("profil.history.empty")}</p>;
+  } else if (!rows || rows.length === 0) {
+    body = <EmptyNote title={t(!rows && failed ? "profil.history.unavailable" : "profil.history.empty")} />;
   } else {
     body = (
       <div className={failed ? PROFIL.stale : undefined}>

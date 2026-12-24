@@ -12,6 +12,7 @@ import { formatNumber } from "@/app/lib/format";
 import { OPNAME } from "@/app/lib/opname-ui";
 import { filterLines, parseCount, sheetProgress, type CountLine } from "@/app/lib/opname-view";
 import { LIST_CARD } from "../ListCard";
+import { EmptyNote } from "../Notes";
 
 interface CountRowProps {
   line: CountLine;
@@ -114,9 +115,7 @@ export function OpnameSheet({ lines, onCount, onReview, onDiscard }: OpnameSheet
         <Card aria-label={t("opname.sheet.label")} className={LIST_CARD}>
           <CardContent>
             {shown.length === 0 ? (
-              <p role="status" className={OPNAME.empty}>
-                {t("gerak.form.no_match")}
-              </p>
+              <EmptyNote title={t("gerak.form.no_match")} />
             ) : (
               <ul onKeyDown={handleKeyDown} className={OPNAME.rows}>
                 {shown.map((line) => (

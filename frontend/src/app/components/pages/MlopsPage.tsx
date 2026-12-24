@@ -20,7 +20,7 @@ import { useBreakpoint } from "@/app/lib/responsive";
 import { cn } from "@/app/lib/utils";
 import { DockedPanel } from "../DockedPanel";
 import { ListCard } from "../ListCard";
-import { ErrorNote } from "../Notes";
+import { ErrorNote, Note } from "../Notes";
 import { AccuracyCards } from "../ai/AccuracyCards";
 import { BatchDetail } from "../ai/BatchDetail";
 import { BatchRows, useBatchColumns } from "../ai/BatchRows";
@@ -68,9 +68,7 @@ export function MlopsPage() {
             </ErrorNote>
           ) : null}
           {isLate(runs, now) ? (
-            <p role="status" className={AI.formError}>
-              {t("mlops.late")}
-            </p>
+            <Note tone="danger">{t("mlops.late")}</Note>
           ) : null}
 
           {accuracy.length > 0 ? (

@@ -27,7 +27,7 @@ import { afterSave, buildSheet, countPayload, reviewSheet, type CountScope } fro
 import type { MovementFailure } from "@/app/lib/pergerakan-view";
 import { cn } from "@/app/lib/utils";
 import { LIST_CARD, ListSkeleton } from "../ListCard";
-import { ErrorNote, SavedNote } from "../Notes";
+import { EmptyNote, ErrorNote, SavedNote } from "../Notes";
 import { OpnameReview } from "../opname/OpnameReview";
 import { OpnameSetup } from "../opname/OpnameSetup";
 import { OpnameSheet } from "../opname/OpnameSheet";
@@ -175,9 +175,7 @@ export function OpnamePage() {
             }}
           />
         ) : user && !shouldFetchMatrix(access) ? (
-          <p role="status" className={OPNAME.empty}>
-            {t("inventaris.empty.no_branches")}
-          </p>
+          <EmptyNote title={t("inventaris.empty.no_branches")} />
         ) : stock.matrix ? (
           <OpnameSetup
             matrix={stock.matrix}

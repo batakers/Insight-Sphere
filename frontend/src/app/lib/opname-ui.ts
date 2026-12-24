@@ -21,7 +21,6 @@ export const OPNAME = {
   countInput: "w-24 shrink-0 text-right text-body-lg font-medium tabular-nums",
   unit: "w-11 shrink-0 truncate text-small text-text-secondary",
   rowError: "m-0 w-full text-right text-caption text-danger-text",
-  empty: "m-0 px-2 py-4 text-body text-text-secondary",
 
   /** A button that is the label of a hidden file field: the field gets the focus, the label shows it. */
   filePicker:

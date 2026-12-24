@@ -157,7 +157,7 @@ Komponen buatan sendiri diganti shadcn/ui, Recharts, Motion, dan TanStack Table.
 Susunan yang masih buatan sendiri diganti shadcn/ui. Warna, ukuran, uang, hak akses, dan backend tidak berubah. Tetap seperti sekarang: sidebar, kolom PIN, pemilih tanggal, dan pindah halaman daftar.
 
 - [x] **T9-01** Contoh di Promo: `Alert`, `Empty`, `Field`, `Item`, dan `AlertDialog`. Pemilik menilai contohnya sebelum T9-02.
-- [ ] **T9-02** Pesan dan daftar kosong di semua halaman.
+- [x] **T9-02** Pesan dan daftar kosong di semua halaman.
 - [ ] **T9-03** Semua formulir.
 - [ ] **T9-04** Semua baris daftar.
 - [ ] **T9-05** Pencarian Ctrl+K, pemilih barang, dan pemilih sasaran promo memakai `Command`.

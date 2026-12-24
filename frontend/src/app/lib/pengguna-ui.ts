@@ -93,7 +93,4 @@ export const PENGGUNA = {
   fieldHelp: "mt-1.5 mb-0 text-caption leading-snug text-text-secondary",
   fieldError: "mt-1.5 mb-0 text-caption text-danger-text",
   formActions: "flex flex-wrap gap-2 [&>*]:flex-1",
-
-  /* ---------- Messages ---------- */
-  formError: "flex items-start gap-3 rounded-2xl bg-danger-bg px-4 py-2.5 text-body text-text-primary",
 } as const;
