@@ -144,7 +144,6 @@ test("Riwayat di HP dan tablet: daftar di bawah 768 px, lembar dari bawah, targe
 });
 
 test("daftar HP menulis metode bayar utuh: baris keterangan boleh turun, tidak dipotong", () => {
-  const source = read("src/app/lib/riwayat-ui.ts").match(/listMeta:\s*"([^"]+)"/)?.[1];
-  assert.ok(source, "riwayat-ui.ts punya listMeta sendiri");
-  assert.doesNotMatch(source, /truncate|line-clamp/);
+  assert.match(read("src/app/components/riwayat/RiwayatList.tsx"), /<ItemDescription>\{meta\.join\(" · "\)\}<\/ItemDescription>/);
+  assert.doesNotMatch(read("src/app/components/ui/item.tsx"), /truncate|line-clamp/);
 });

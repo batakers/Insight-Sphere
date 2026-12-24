@@ -5,13 +5,11 @@
  * the weekly bars, and the sum are added here.
  */
 import { PROMO } from "./promo-ui";
-import { SHIFT_KAS } from "./shift-kas-ui";
 
 export const RESTOK = {
   ...PROMO,
   strong: "font-medium",
   stock: "flex items-center justify-end gap-2 tabular-nums",
-  listEnd: SHIFT_KAS.listEnd,
   listChoose: "flex shrink-0 cursor-pointer items-start border-b border-border-divider py-3.5 pr-2 pl-3",
 
   /* ---------- Panel ---------- */

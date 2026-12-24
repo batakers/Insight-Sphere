@@ -13,8 +13,6 @@ export const RIWAYAT = {
   /** Transaction number (board `.mono`). */
   code: "font-mono text-mono",
   listTime: "w-11 shrink-0 self-start pt-px text-small text-text-secondary tabular-nums",
-  /** Wraps instead of cutting off: the payment method is the last part. */
-  listMeta: "mt-0.5 block text-caption text-text-secondary",
   listTotal: "shrink-0 self-start text-body font-medium whitespace-nowrap tabular-nums",
 
   total: "m-0 font-display text-display-md font-extrabold whitespace-nowrap tabular-nums",

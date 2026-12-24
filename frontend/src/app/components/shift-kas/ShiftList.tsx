@@ -2,6 +2,7 @@
 
 import { RevealRow } from "@/app/components/motion/Reveal";
 import { Badge } from "@/app/components/ui/badge";
+import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from "@/app/components/ui/item";
 import { useTranslation } from "@/app/i18n";
 import { formatRupiah } from "@/app/lib/format";
 import { SHIFT_KAS } from "@/app/lib/shift-kas-ui";
@@ -25,35 +26,32 @@ export function ShiftList({ rows, day, selectedId, onSelect }: ShiftRowsProps) {
         const difference = differenceLabel(t, row.difference);
         return (
           <RevealRow key={row.id} className="last:[&>button]:border-b-0">
-            <button
-              type="button"
-              onClick={() => onSelect(row.id)}
-              aria-current={selected ? "true" : undefined}
-              className={cn(SHIFT_KAS.listItem, selected && SHIFT_KAS.listItemSelected)}
-            >
-              <span aria-hidden="true" className={SHIFT_KAS.avatar}>
-                {row.initial}
-              </span>
-              <span className={SHIFT_KAS.listText}>
-                <span className={cn(SHIFT_KAS.name, row.cashier == null && SHIFT_KAS.muted)}>
-                  {cashierLabel(t, row)}
+            <Item asChild>
+              <button type="button" onClick={() => onSelect(row.id)} aria-current={selected ? "true" : undefined}>
+                <span aria-hidden="true" className={SHIFT_KAS.avatar}>
+                  {row.initial}
                 </span>
-                <span className={SHIFT_KAS.listMeta}>
-                  {branchLabel(t, { storeNbr: row.storeNbr, name: row.branch })}
-                </span>
-                <span className={SHIFT_KAS.listMeta}>{dayNote ? `${time} · ${dayNote}` : time}</span>
-              </span>
-              <span className={SHIFT_KAS.listEnd}>
-                {row.counted != null ? <span className="whitespace-nowrap">{formatRupiah(row.counted)}</span> : null}
-                {difference ? (
-                  <Badge variant="danger" className="font-normal">
-                    {difference}
-                  </Badge>
-                ) : (
-                  <Badge variant={row.open ? "muted" : "outline"}>{statusLabel(t, row)}</Badge>
-                )}
-              </span>
-            </button>
+                <ItemContent>
+                  <ItemTitle className={cn("leading-tight", row.cashier == null && SHIFT_KAS.muted)}>
+                    {cashierLabel(t, row)}
+                  </ItemTitle>
+                  <ItemDescription className="truncate">
+                    {branchLabel(t, { storeNbr: row.storeNbr, name: row.branch })}
+                  </ItemDescription>
+                  <ItemDescription className="truncate">{dayNote ? `${time} · ${dayNote}` : time}</ItemDescription>
+                </ItemContent>
+                <ItemActions className="gap-1">
+                  {row.counted != null ? <span className="whitespace-nowrap">{formatRupiah(row.counted)}</span> : null}
+                  {difference ? (
+                    <Badge variant="danger" className="font-normal">
+                      {difference}
+                    </Badge>
+                  ) : (
+                    <Badge variant={row.open ? "muted" : "outline"}>{statusLabel(t, row)}</Badge>
+                  )}
+                </ItemActions>
+              </button>
+            </Item>
           </RevealRow>
         );
       })}

@@ -1,11 +1,11 @@
 "use client";
 
 import { RevealRow } from "@/app/components/motion/Reveal";
+import { Item, ItemContent, ItemDescription, ItemTitle } from "@/app/components/ui/item";
 import { useTranslation } from "@/app/i18n";
 import { formatClock } from "@/app/lib/beranda-view";
 import { formatRupiah } from "@/app/lib/format";
 import { RIWAYAT } from "@/app/lib/riwayat-ui";
-import { cn } from "@/app/lib/utils";
 import { branchLabel, cashierLabel, shortDate } from "../shift-kas/shift-text";
 import { methodLabel } from "./riwayat-text";
 import type { RiwayatRowsProps } from "./RiwayatTable";
@@ -26,20 +26,17 @@ export function RiwayatList({ rows, day, mine, selectedId, onSelect }: RiwayatRo
         ];
         return (
           <RevealRow key={row.id} className="last:[&>button]:border-b-0">
-            <button
-              type="button"
-              onClick={() => onSelect(row.id)}
-              aria-current={selected ? "true" : undefined}
-              className={cn(RIWAYAT.listItem, selected && RIWAYAT.listItemSelected)}
-            >
-              <span className={RIWAYAT.listTime}>{formatClock(row.minutes, lang)}</span>
-              <span className={RIWAYAT.listText}>
-                <span className={cn(RIWAYAT.code, "block")}>{row.code}</span>
-                <span className={RIWAYAT.listMeta}>{meta.join(" · ")}</span>
-                <RiwayatTags row={row} selected={selected} className="mt-1.5" />
-              </span>
-              <span className={RIWAYAT.listTotal}>{formatRupiah(row.total)}</span>
-            </button>
+            <Item asChild>
+              <button type="button" onClick={() => onSelect(row.id)} aria-current={selected ? "true" : undefined}>
+                <span className={RIWAYAT.listTime}>{formatClock(row.minutes, lang)}</span>
+                <ItemContent>
+                  <ItemTitle className={RIWAYAT.code}>{row.code}</ItemTitle>
+                  <ItemDescription>{meta.join(" · ")}</ItemDescription>
+                  <RiwayatTags row={row} selected={selected} className="mt-1.5" />
+                </ItemContent>
+                <span className={RIWAYAT.listTotal}>{formatRupiah(row.total)}</span>
+              </button>
+            </Item>
           </RevealRow>
         );
       })}

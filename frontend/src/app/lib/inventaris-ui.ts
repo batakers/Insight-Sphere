@@ -63,9 +63,6 @@ export const INVENTARIS = {
 
   /** Phone list (< 768 px). */
   list: "flex flex-col",
-  listItem:
-    "pressable flex min-h-14 w-full flex-col gap-1.5 border-b border-border-divider px-2 py-3 text-left last:border-b-0 " +
-    "outline-none focus-visible:outline-2 focus-visible:outline-focus-ring hover:bg-bg-readonly",
   listHead: "flex items-start justify-between gap-3",
   listTotal: "shrink-0 text-body-lg font-medium tabular-nums",
 

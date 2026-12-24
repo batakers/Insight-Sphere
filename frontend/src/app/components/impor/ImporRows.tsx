@@ -1,6 +1,7 @@
 "use client";
 
 import { RevealRow } from "@/app/components/motion/Reveal";
+import { Item, ItemActions, ItemContent, ItemDescription } from "@/app/components/ui/item";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/app/components/ui/tabs";
 import { useTranslation } from "@/app/i18n";
 import { formatNumber, formatRupiah } from "@/app/lib/format";
@@ -8,7 +9,6 @@ import { IMPORT_TABS, type ImportCounts } from "@/app/lib/impor-view";
 import type { ImportedRow, ImportRowStatus } from "@/app/lib/inventory-client";
 import { paginate } from "@/app/lib/inventaris-view";
 import { OPNAME } from "@/app/lib/opname-ui";
-import { cn } from "@/app/lib/utils";
 import { ListCard } from "../ListCard";
 
 interface ImporRowsProps {
@@ -43,26 +43,28 @@ export function ImporRows({ rows, counts, tab, page, onTab, onPage }: ImporRowsP
         <ListCard label={t("impor.tabs")} loading={null} empty={t("impor.none")} slice={slice} onPage={onPage}>
           <ul className={OPNAME.rows}>
             {slice.items.map((row) => (
-              <RevealRow key={row.row} className={OPNAME.row}>
-                <span className={OPNAME.rowText}>
-                  {row.name ?? "—"}
-                  <span className={OPNAME.sku}>
-                    {t("impor.row", { row: row.row })}
-                    {row.sku ? ` · ${row.sku}` : null}
-                  </span>
-                  {row.problems.map((problem) => (
-                    <span key={`${problem.column}-${problem.code}`} className={cn(OPNAME.fieldError, "block")}>
-                      {t(`impor.problem.${problem.code}`, { column: problem.column, detail: problem.detail ?? "" })}
+              <Item key={row.row} asChild variant="static" className="flex-wrap items-center gap-y-1 py-2">
+                <RevealRow>
+                  <ItemContent className="text-body leading-tight break-words">
+                    {row.name ?? "—"}
+                    <span className={OPNAME.sku}>
+                      {t("impor.row", { row: row.row })}
+                      {row.sku ? ` · ${row.sku}` : null}
                     </span>
-                  ))}
-                </span>
-                {row.status === "new" ? (
-                  <span className={OPNAME.listEnd}>
-                    {formatRupiah(row.price ?? 0)}
-                    <span className={OPNAME.listStock}>{t("impor.stock", { count: formatNumber(row.stock ?? 0) })}</span>
-                  </span>
-                ) : null}
-              </RevealRow>
+                    {row.problems.map((problem) => (
+                      <ItemDescription key={`${problem.column}-${problem.code}`} className="mt-1.5 text-danger-text">
+                        {t(`impor.problem.${problem.code}`, { column: problem.column, detail: problem.detail ?? "" })}
+                      </ItemDescription>
+                    ))}
+                  </ItemContent>
+                  {row.status === "new" ? (
+                    <ItemActions>
+                      {formatRupiah(row.price ?? 0)}
+                      <span className={OPNAME.listStock}>{t("impor.stock", { count: formatNumber(row.stock ?? 0) })}</span>
+                    </ItemActions>
+                  ) : null}
+                </RevealRow>
+              </Item>
             ))}
           </ul>
         </ListCard>

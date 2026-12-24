@@ -91,6 +91,24 @@ test("isian memakai Field: tidak ada label atau kelompok isian yang ditulis send
   }
 });
 
+test("baris daftar memakai Item: tombol yang ditulis sendiri hanya di tempat yang bukan baris daftar", () => {
+  const folder = "src/app/components";
+  // A search result, a cell of the wide table, a card of the board, and the facts line above it.
+  const own = [
+    "CommandPalette.tsx",
+    "antrian/QueueColumns.tsx",
+    "inventaris/InventarisHeader.tsx",
+    "inventaris/StockMatrixTable.tsx",
+    "pergerakan/ProductPicker.tsx",
+    "promo/TargetPicker.tsx",
+  ];
+  for (const file of readdirSync(join(root, folder), { recursive: true }).map((path) => path.replaceAll("\\", "/"))) {
+    if (!file.endsWith(".tsx") || file.startsWith("ui/") || own.includes(file)) continue;
+    const source = read(`${folder}/${file}`).replace(/<Item asChild[^>]*>\s*<button\b/g, "").replace(/asChild[^>]*>\s*<button\b/g, "");
+    assert.doesNotMatch(source, /<button\b/, file);
+  }
+});
+
 test("semua gerak mati kalau pengguna memilih kurangi gerak", () => {
   const folder = "src/app/components/motion";
   for (const file of readdirSync(join(root, folder))) {

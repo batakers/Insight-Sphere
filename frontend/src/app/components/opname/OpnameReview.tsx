@@ -6,6 +6,7 @@ import { Badge } from "@/app/components/ui/badge";
 import { Button } from "@/app/components/ui/button";
 import { Card } from "@/app/components/ui/card";
 import { TextField } from "@/app/components/ui/field";
+import { Item, ItemContent, ItemDescription } from "@/app/components/ui/item";
 import { useTranslation } from "@/app/i18n";
 import { formatNumber } from "@/app/lib/format";
 import { OPNAME } from "@/app/lib/opname-ui";
@@ -43,18 +44,20 @@ export function OpnameReview({ review, note, busy, failure, onNote, onBack, onSa
           {review.differences.length > 0 ? (
             <ul className={OPNAME.rows}>
               {review.differences.map(({ line, counted, difference }) => (
-                <RevealRow key={line.productId} className={OPNAME.row}>
-                  <span className={OPNAME.rowText}>
-                    {line.name}
-                    <span className={OPNAME.note}>
-                      {t("opname.review.numbers", {
-                        system: amountLabel(line.system, null),
-                        counted: amountLabel(counted, line.unit),
-                      })}
-                    </span>
-                  </span>
-                  <Badge variant="danger">{quantityLabel({ quantity: difference, unit: line.unit })}</Badge>
-                </RevealRow>
+                <Item key={line.productId} asChild variant="static" className="flex-wrap items-center gap-y-1 py-2">
+                  <RevealRow>
+                    <ItemContent className="text-body leading-tight break-words">
+                      {line.name}
+                      <ItemDescription>
+                        {t("opname.review.numbers", {
+                          system: amountLabel(line.system, null),
+                          counted: amountLabel(counted, line.unit),
+                        })}
+                      </ItemDescription>
+                    </ItemContent>
+                    <Badge variant="danger">{quantityLabel({ quantity: difference, unit: line.unit })}</Badge>
+                  </RevealRow>
+                </Item>
               ))}
             </ul>
           ) : null}

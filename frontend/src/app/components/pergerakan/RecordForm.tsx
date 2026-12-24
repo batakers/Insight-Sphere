@@ -68,9 +68,9 @@ interface TransferTargetProps {
 function TransferTarget({ id, state, value, unit, error, onPick }: TransferTargetProps) {
   const { t } = useTranslation();
   const note = state.isError ? (
-    <button type="button" onClick={state.retry} className="underline">
+    <Button variant="link" onClick={state.retry} className="px-0 text-caption">
       {t("gerak.form.to_error")}
-    </button>
+    </Button>
   ) : state.branches?.length === 0 ? (
     t("gerak.form.to_none")
   ) : error ? (

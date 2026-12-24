@@ -12,13 +12,10 @@ export const LAYANAN = {
   sectionLabel: INVENTARIS.sectionLabel,
   formPair: INVENTARIS.formPair,
 
-  sku: "mt-0.5 block text-caption text-text-secondary",
-  priceEnd: "flex shrink-0 flex-col items-end gap-0.5 text-right text-body tabular-nums",
   tierLine: "text-caption text-text-secondary",
   tags: "mt-1.5 flex flex-wrap gap-1.5",
 
   priceRow: "flex min-h-11 items-center justify-between gap-3 border-b border-border-divider text-body last:border-b-0",
   priceValue: "m-0 font-medium tabular-nums",
-  check: "flex min-h-11 cursor-pointer items-center justify-between gap-3 text-body",
   tier: "grid grid-cols-[1fr_1fr_auto] items-end gap-2",
 } as const;

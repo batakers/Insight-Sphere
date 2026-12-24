@@ -19,9 +19,7 @@ export const GERAK = {
   quantity: "text-right font-medium whitespace-nowrap tabular-nums",
   person: "flex items-center gap-2",
 
-  listRow: "flex items-start gap-3 border-b border-border-divider px-2 py-3 last:border-b-0",
   listTime: "w-11 shrink-0 pt-1 text-small text-text-secondary tabular-nums",
-  listEnd: "flex shrink-0 flex-col items-end gap-0.5 text-body tabular-nums",
   listStock: "text-caption text-text-secondary",
 
   /* ---------- Form ---------- */
