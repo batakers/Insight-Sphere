@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { Button } from "@/app/components/ui/button";
-import { FieldNote, SelectField, TextField } from "@/app/components/ui/field";
+import { FieldNote, ReadonlyField, SelectField, TextField } from "@/app/components/ui/field";
 import { Label } from "@/app/components/ui/label";
 import { Skeleton } from "@/app/components/ui/skeleton";
 import { Stepper } from "@/app/components/ui/stepper";
@@ -250,14 +250,12 @@ export function RecordForm({
           {form.productId ? (
             <div className={transfer ? GERAK.pair : undefined}>
               {matrix.branches.length === 1 && branch ? (
-                <div className="min-w-0">
-                  <Label>{t(transfer ? "gerak.form.from" : "gerak.form.branch")}</Label>
-                  <p className={cn(GERAK.readonly, "m-0")}>{branch.name}</p>
-                  <FieldNote
-                    id={fieldId("branch")}
-                    help={t("gerak.form.stock_now", { stock: amountLabel(branch.current, unit) })}
-                  />
-                </div>
+                <ReadonlyField
+                  label={t(transfer ? "gerak.form.from" : "gerak.form.branch")}
+                  help={t("gerak.form.stock_now", { stock: amountLabel(branch.current, unit) })}
+                >
+                  {branch.name}
+                </ReadonlyField>
               ) : (
                 <SelectField
                   id={fieldId("branch")}

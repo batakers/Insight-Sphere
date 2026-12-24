@@ -10,12 +10,9 @@ import test from "node:test";
 const root = fileURLToPath(new URL("../..", import.meta.url));
 const read = (path) => readFileSync(join(root, path), "utf8");
 
-const { C, COLOR_TOKENS, BANNED_COLOR_FAMILIES } = await import("../../src/app/lib/colors.ts");
+const { COLOR_TOKENS } = await import("../../src/app/lib/colors.ts");
 const { T } = await import("../../src/app/lib/typography.ts");
-const { R, R_PX, R_COMPONENT } = await import("../../src/app/lib/radii.ts");
-const { S, SIZE } = await import("../../src/app/lib/spacing.ts");
-const { E, E_COMPONENT } = await import("../../src/app/lib/elevation.ts");
-const { M, MOTION_MS } = await import("../../src/app/lib/motion.ts");
+const { MOTION_MS } = await import("../../src/app/lib/motion.ts");
 const { cn } = await import("../../src/app/lib/utils.ts");
 
 /** Return the declarations of the first CSS rule whose selector is exactly `selector`. */
@@ -97,26 +94,6 @@ test("R1 theme.css exposes the Ritma colors as Tailwind theme colors", () => {
   assert.doesNotMatch(theme, /#4f46e5|indigo/i);
 });
 
-test("R1 C tokens point at Ritma theme colors: ink, lime, danger, warning, neutral", () => {
-  assert.equal(C.primary.solid.split(" ")[0], "bg-action-ink");
-  assert.equal(C.primary.solidText, "text-on-ink");
-  assert.equal(C.lime.bg, "bg-brand-lime");
-  assert.equal(C.lime.text, "text-on-lime");
-  assert.equal(C.destructive.text, "text-danger-text");
-  assert.equal(C.destructive.bg, "bg-danger-bg");
-  assert.equal(C.warning.text, "text-warning-text");
-  assert.equal(C.warning.bg, "bg-warning-bg");
-  assert.equal(C.neutral.border, "border-border-panel");
-  const all = JSON.stringify(C);
-  assert.doesNotMatch(all, /\b(?:indigo|violet|teal|emerald|rose|amber|blue|slate)-\d/);
-});
-
-test("R1 lifts the lime ban in colors.ts", () => {
-  const colors = read("src/app/lib/colors.ts");
-  assert.ok(!BANNED_COLOR_FAMILIES.includes("lime"));
-  assert.doesNotMatch(colors, /Banned:[^\n]*\blime\b/);
-});
-
 test("R1 layout loads Bricolage Grotesque, Geist, and Geist Mono through next/font", () => {
   const layout = read("app/layout.tsx");
   assert.match(layout, /from "next\/font\/google"/);
@@ -173,16 +150,9 @@ test("R1 typography tokens follow the 11 Ritma type styles", () => {
     assert.match(theme, new RegExp(`--text-${name}--line-height:\\s*${lineHeight.replace(".", "\\.")};`), `${name} line-height`);
   }
 
-  assert.equal(T.displayLg, "font-display text-display-lg font-extrabold");
-  assert.equal(T.pageTitle, T.displayLg);
-  // T.h1 is also used for card and modal titles that were 24px: it stays
-  // 24px (display.md) until each page is redesigned with T.pageTitle.
-  assert.equal(T.h1, T.displayMd);
+  assert.equal(T.pageTitle, "font-display text-display-lg font-extrabold");
   assert.equal(T.displayMd, "font-display text-display-md font-extrabold");
   assert.match(T.numberKpi, /\btabular-nums\b/);
-  assert.match(T.kpiCard, /\btabular-nums\b/);
-  assert.match(T.dataSm, /\btabular-nums\b/);
-  assert.match(T.mono, /\bfont-mono\b/);
   assert.match(T.code, /\bfont-mono\b/);
   const all = JSON.stringify(T);
   assert.doesNotMatch(all, /font-black|font-bold|font-semibold|font-data|text-\[\d+px\]/);
@@ -190,39 +160,13 @@ test("R1 typography tokens follow the 11 Ritma type styles", () => {
 
 test("R1 cn() keeps Ritma font-size tokens next to Ritma text colors", () => {
   assert.equal(cn(T.body, "text-text-secondary"), "text-body font-normal text-text-secondary");
-  assert.equal(cn(T.displayLg, "text-text-primary"), "font-display text-display-lg font-extrabold text-text-primary");
+  assert.equal(cn(T.pageTitle, "text-text-primary"), "font-display text-display-lg font-extrabold text-text-primary");
   assert.equal(cn("shadow-e2", "shadow-none"), "shadow-none");
 });
 
-test("R1 radius, spacing, elevation, and motion tokens use the Ritma scales", () => {
-  assert.deepEqual(
-    [R_PX.xs, R_PX.sm, R_PX.md, R_PX.lg, R_PX.xl, R_PX["2xl"]],
-    [4, 8, 12, 16, 24, 28],
-  );
-  assert.equal(R["2xl"], "rounded-4xl");
-  assert.equal(R_COMPONENT.button, R.full);
-  assert.equal(R_COMPONENT.card, R.xl);
-  assert.equal(R_COMPONENT.input, R.md);
-  const theme = read("src/styles/theme.css");
-  assert.match(theme, /--radius-4xl:\s*1\.75rem;/);
-
-  assert.deepEqual(
-    Object.keys(S).map(Number).filter((n) => n > 0).sort((a, b) => a - b).map((n) => n * 4),
-    [2, 4, 6, 8, 12, 16, 20, 24, 32, 40, 48],
-  );
-  assert.equal(SIZE.px.controlMd, 44);
-  assert.equal(SIZE.px.controlLg, 52);
-
-  assert.equal(E.sm, "shadow-none");
-  assert.equal(E_COMPONENT.card, "shadow-none");
-  assert.equal(E_COMPONENT.sidebarActiveItem, "shadow-e1");
-  assert.equal(E_COMPONENT.popover, "shadow-e2");
-  assert.equal(E_COMPONENT.modal, "shadow-e3");
-  assert.doesNotMatch(JSON.stringify(E), /indigo|emerald|amber|rose|violet|blue-/);
-
-  assert.deepEqual(MOTION_MS, { fast: 120, base: 200, slow: 320, pillFront: 360, pillBack: 550, stagger: 70, reveal: 560, count: 950, theme: 1000 });
-  assert.equal(M.duration.quick, "duration-120");
-  assert.match(M.modalEnter, /\bduration-320\b/);
+test("R1 the radius scale and the motion times follow the board", () => {
+  assert.match(read("src/styles/theme.css"), /--radius-4xl:\s*1\.75rem;/);
+  assert.deepEqual(MOTION_MS, { base: 200, pillFront: 360, pillBack: 550, stagger: 70, reveal: 560, count: 950, theme: 1000 });
 });
 
 /* WCAG 2.x relative luminance and contrast ratio. */

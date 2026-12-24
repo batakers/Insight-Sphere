@@ -7,7 +7,6 @@ import { ROLE_SETS } from "@/app/domain/constants";
 import { useBranchScope } from "@/app/hooks/useBranchScope";
 import { branchLabel } from "@/app/lib/nav-menu";
 import { SIDEBAR } from "@/app/lib/nav";
-import { SIZE } from "@/app/lib/spacing";
 import { T } from "@/app/lib/typography";
 import { cn } from "@/app/lib/utils";
 
@@ -53,7 +52,7 @@ export function BranchLabel({ collapsed = false, className }: { collapsed?: bool
     return (
       <div title={label} className={cn("flex justify-center", picker && SIDEBAR.branchPickerMini, className)}>
         <span className={SIDEBAR.branchTile} aria-hidden="true">
-          <Store className={SIZE.iconMd} />
+          <Store className="size-4.5" />
         </span>
         {picker ?? <span className="sr-only">{`${t("shell.branch.label")}: ${label}`}</span>}
       </div>
@@ -63,13 +62,13 @@ export function BranchLabel({ collapsed = false, className }: { collapsed?: bool
   return (
     <div className={cn(SIDEBAR.branch, picker && SIDEBAR.branchPicker, className)}>
       <span className={SIDEBAR.branchTile} aria-hidden="true">
-        <Store className={SIZE.iconMd} />
+        <Store className="size-4.5" />
       </span>
       <span className="min-w-0 flex-1" aria-hidden={picker ? true : undefined}>
         {picker ? null : <span className="sr-only">{`${t("shell.branch.label")}: `}</span>}
         <span className="block truncate text-body font-medium">{label}</span>
       </span>
-      {picker ? <ChevronsUpDown aria-hidden="true" className={cn(SIZE.iconSm, "shrink-0 text-text-secondary")} /> : null}
+      {picker ? <ChevronsUpDown aria-hidden="true" className="size-4 shrink-0 text-text-secondary" /> : null}
       {picker}
     </div>
   );

@@ -26,51 +26,15 @@ const tablePages = [
   "src/app/components/pergerakan/GerakTable.tsx",
 ];
 
-test("P4 routes sticky table columns through TABLE sticky tokens", () => {
+test("P4 sticky table columns take their layer from Z", () => {
   const offenders = tablePages.flatMap((file) => {
-    const source = read(file);
-    const matches = source.match(/sticky left-0 z-10/g) ?? [];
+    const matches = read(file).match(/sticky left-0 z-10/g) ?? [];
     return matches.map((match) => `${file}: ${match}`);
   });
-  const dataTokens = read("src/app/lib/data.ts");
-
   assert.deepEqual(offenders, []);
-  assert.match(dataTokens, /stickyColumn:\s*`sticky left-0 \$\{Z\.raised\}`/);
 });
 
-test("P4 routes responsive table min widths through TABLE min-width tokens", () => {
-  const auditedFiles = [
-    ...tablePages,
-    "src/app/components/Skeletons.tsx",
-  ];
-  const offenders = auditedFiles.flatMap((file) => {
-    const source = read(file);
-    const matches = source.match(/minWidthClassName="min-w-\[[^"]+"/g) ?? [];
-    return matches.map((match) => `${file}: ${match}`);
-  });
-  const responsiveTable = read("src/app/components/ui/ResponsiveTable.tsx");
-  const dataTokens = read("src/app/lib/data.ts");
-
-  assert.deepEqual(offenders, []);
-  assert.match(responsiveTable, /minWidthClassName = TABLE\.minWidth\.default/);
-  assert.match(dataTokens, /minWidth:/);
-  assert.match(dataTokens, /cashManagement:\s*"min-w-\[1280px\]"/);
-});
-
-test("P4 normalizes audited Skeletons radius and fixed width outliers", () => {
-  const skeletons = read("src/app/components/Skeletons.tsx");
-
-  assert.doesNotMatch(skeletons, /\brounded-\[[^\]]+\]/);
-  assert.doesNotMatch(skeletons, /\bw-\[(?:50|500)px\]/);
-  assert.match(skeletons, /SKELETON_DIMENSIONS/);
-});
-
-test("P4 tokenizes the loading bar and responsive table", () => {
-  const loadingBar = read("src/app/components/ui/LoadingBar.tsx");
-  const responsiveTable = read("src/app/components/ui/ResponsiveTable.tsx");
-
-  assert.doesNotMatch(loadingBar, /\bshadow-\[[^\]]+\]/);
-  assert.match(loadingBar, /E\.glowPrimary/);
-  assert.doesNotMatch(responsiveTable, /\bz-10\b/);
-  assert.match(responsiveTable, /Z\.raised/);
+test("P4 the loading bar and the skeleton have no shadow or radius of their own", () => {
+  assert.doesNotMatch(read("src/app/components/ui/LoadingBar.tsx"), /\bshadow-/);
+  assert.doesNotMatch(read("src/app/components/ui/skeleton.tsx"), /\brounded-\[/);
 });

@@ -11,7 +11,6 @@ const read = (path) => readFileSync(join(root, path), "utf8");
 test("Phase 2 removes hardcoded aria-label strings from audited app components", () => {
   const auditedFiles = [
     "src/app/components/Header.tsx",
-    "src/app/components/Skeletons.tsx",
     "src/app/components/pages/DashboardPage.tsx",
     "src/app/components/pages/LaporanPage.tsx",
     "src/app/components/laporan/DownloadPanel.tsx",

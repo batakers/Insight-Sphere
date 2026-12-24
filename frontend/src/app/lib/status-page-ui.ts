@@ -30,7 +30,7 @@ export const STATUS_PAGE = {
   icon: `${ICON_BOX} bg-bg-muted text-text-strong`,
   /** Problem icon square (403, error). */
   iconDanger: `${ICON_BOX} bg-danger-bg text-danger-text`,
-  title: `${T.h1} text-text-primary`,
+  title: `${T.displayMd} text-text-primary`,
   desc: `${T.body} mt-2 text-text-secondary`,
   /** Error reference for support, e.g. "ID error: 3f9c…". */
   digest: `${T.code} mt-3 text-text-secondary break-all`,

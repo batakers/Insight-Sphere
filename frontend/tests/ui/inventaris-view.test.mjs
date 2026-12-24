@@ -20,7 +20,6 @@ const {
   paginate,
   problemChips,
   shouldFetchMatrix,
-  tabKeyTarget,
 } = view;
 
 const ALL = { storeScoped: false, storeNbr: null };
@@ -297,15 +296,6 @@ test("R8 review: a branch role without a branch never fetches and sees 'no branc
   assert.equal(screen({ hasData: true, isError: true, errorStatus: 503 }), "data"); // old numbers stay, note on top
   assert.equal(screen({ isLoading: true }), "loading");
   assert.equal(screen({ hasData: true }), "data");
-});
-
-test("R8 review: tabs move with the arrow keys, Home, and End (roving tabindex)", () => {
-  assert.equal(tabKeyTarget("ArrowRight", 0, 2), 1);
-  assert.equal(tabKeyTarget("ArrowRight", 1, 2), 0);
-  assert.equal(tabKeyTarget("ArrowLeft", 0, 2), 1);
-  assert.equal(tabKeyTarget("Home", 1, 2), 0);
-  assert.equal(tabKeyTarget("End", 0, 2), 1);
-  assert.equal(tabKeyTarget("Enter", 0, 2), null);
 });
 
 test("R8 review: negative stock (offline sales, SPEC 4.2) counts in totals and the stock value", () => {

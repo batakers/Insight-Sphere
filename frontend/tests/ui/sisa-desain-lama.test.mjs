@@ -26,8 +26,10 @@ test("garis loading global memakai token Ritma, bukan indigo", () => {
   assert.match(loadingBar, /bg-brand-lime|bg-action-ink/);
 });
 
-test("kotak memuat (Skeletons) memakai token Ritma", () => {
-  assert.deepEqual(rawPalette(read("src/app/components/Skeletons.tsx")), []);
+test("kotak memuat dan tautan Lompat ke konten memakai token Ritma", () => {
+  for (const file of ["src/app/components/ui/skeleton.tsx", "src/app/components/SkipLink.tsx"]) {
+    assert.deepEqual(rawPalette(read(file)), [], file);
+  }
 });
 
 test("spanduk Mode Cermin memakai token peringatan Ritma", () => {
@@ -35,7 +37,6 @@ test("spanduk Mode Cermin memakai token peringatan Ritma", () => {
   assert.deepEqual(rawPalette(banner), []);
   assert.match(banner, /bg-warning-bg/);
   assert.match(banner, /text-warning-text/);
-  assert.doesNotMatch(banner, /A11Y\.focusRing\.default/, "cincin fokus indigo lama");
 });
 
 const STATUS_PAGES =["app/not-found.tsx", "app/forbidden.tsx", "app/error.tsx"];

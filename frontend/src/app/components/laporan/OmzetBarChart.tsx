@@ -158,7 +158,7 @@ export function OmzetBarChart({
             <span ref={chipRef} aria-hidden="true" className={cn(chipClass, "invisible absolute top-0 left-0")}>
               {partialChip}
             </span>
-            <div ref={plotRef} aria-hidden="true" className="touch-pan-y" style={{ height: CHART_HEIGHT.sm + CHART_AXIS_PX }}>
+            <div ref={plotRef} aria-hidden="true" className="touch-pan-y" style={{ height: CHART_HEIGHT + CHART_AXIS_PX }}>
               <OmzetBars
                 chart={chart}
                 labels={labels}

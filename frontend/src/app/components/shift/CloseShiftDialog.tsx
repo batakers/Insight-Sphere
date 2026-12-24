@@ -21,7 +21,6 @@ import {
   type ShiftFailure,
 } from "@/app/lib/shift-cash";
 import { SHIFT_DIALOG } from "@/app/lib/shift-ui";
-import { SIZE } from "@/app/lib/spacing";
 import { cn } from "@/app/lib/utils";
 import { ErrorNote } from "../Notes";
 import { TaskBody, TaskDialog, TaskFoot } from "../TaskDialog";
@@ -157,7 +156,7 @@ function CountStep({ count, onChange, busy, alert, onSave }: CountStepProps) {
         <CashCounter count={count} onChange={onChange} autoFocus />
         <CountedTotal total={total} />
         <p className={SHIFT_DIALOG.hint}>
-          <EyeOff className={cn(SIZE.iconSm, "shrink-0")} aria-hidden="true" />
+          <EyeOff className="size-4 shrink-0" aria-hidden="true" />
           {t("shift.close.blind")}
         </p>
       </TaskBody>
