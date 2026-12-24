@@ -2,8 +2,10 @@
 
 import type { ComponentProps, ReactNode } from "react";
 import { Check } from "lucide-react";
+import { Alert, AlertAction, AlertDescription } from "@/app/components/ui/alert";
 import { Badge } from "@/app/components/ui/badge";
 import { Button } from "@/app/components/ui/button";
+import { Empty, EmptyDescription, EmptyTitle } from "@/app/components/ui/empty";
 import { useTranslation } from "@/app/i18n";
 import { cn } from "@/app/lib/utils";
 
@@ -15,20 +17,12 @@ interface NoteProps extends ComponentProps<"div"> {
 }
 
 /** One line in a colored box. */
-export function Note({ tone = "warning", action, className, children, ...props }: NoteProps) {
+export function Note({ tone, action, children, ...props }: NoteProps) {
   return (
-    <div
-      role="status"
-      className={cn(
-        "flex items-center gap-3 rounded-2xl px-4 py-2.5 text-body text-text-primary outline-none",
-        tone === "danger" ? "bg-danger-bg" : "bg-warning-bg",
-        className,
-      )}
-      {...props}
-    >
-      <span className="min-w-0 flex-1">{children}</span>
-      {action}
-    </div>
+    <Alert role="status" variant={tone} {...props}>
+      <AlertDescription>{children}</AlertDescription>
+      {action ? <AlertAction>{action}</AlertAction> : null}
+    </Alert>
   );
 }
 
@@ -67,15 +61,15 @@ interface EmptyNoteProps {
 /** An empty list: one short sentence and at most one button. */
 export function EmptyNote({ title, detail, action }: EmptyNoteProps) {
   return (
-    <div role="status" className="flex flex-col items-center gap-3 px-4 py-12 text-center">
-      <p className="m-0 text-body-lg font-medium">{title}</p>
-      {detail ? <p className="m-0 text-small text-text-secondary">{detail}</p> : null}
+    <Empty role="status">
+      <EmptyTitle>{title}</EmptyTitle>
+      {detail ? <EmptyDescription>{detail}</EmptyDescription> : null}
       {action ? (
         <Button variant="outline" onClick={action.onClick}>
           {action.label}
         </Button>
       ) : null}
-    </div>
+    </Empty>
   );
 }
 

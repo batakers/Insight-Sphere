@@ -189,6 +189,7 @@ Hasil audit dengan skill dashboard-design, disetujui 20 Des 2026.
 - Warna dipakai lewat kelas token (`bg-bg-panel`, `text-text-secondary`, `text-danger-text`), yang berganti sendiri di mode gelap tanpa `dark:`. Untuk grafik pakai `COLOR_TOKENS`. Test `ritma-tokens` menjaga keduanya sama.
 - Ukuran huruf memakai kelas `text-display-lg`, `text-body`, `text-caption`, dan seterusnya. Judul halaman memakai `T.pageTitle`.
 - Kontrol dasar (tombol, isian, pilihan, tab, tabel, kartu, panel) memakai komponen di `src/app/components/ui/`, dan gerak halaman memakai `src/app/components/motion/`. Jangan menulis tombol atau isian sendiri di halaman.
+- "Yakin?" untuk tindakan yang tidak bisa dibatalkan memakai `AlertDialog`: judulnya menyebut nama barangnya, fokus mulai di tombol batal, dan jendela tetap terbuka sampai server menjawab.
 - Komponen shadcn/ui baru diambil kodenya saja (`npx shadcn view <nama>`), lalu warna dan ukurannya diganti ke token Ritma.
 - Bayangan hanya `shadow-e1`, `shadow-e2`, dan `shadow-e3`. Urutan lapisan memakai `Z` di `elevation.ts`, dan jarak aman layar berponi memakai `SAFE_AREA` di `layout.ts`.
 - Gaya yang hanya dipakai satu halaman ada di `src/app/lib/<halaman>-ui.ts`. Gaya yang tidak dipakai lagi dihapus.
