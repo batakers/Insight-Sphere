@@ -6,6 +6,7 @@ import { ReadonlyField, SelectField, TextField } from "@/app/components/ui/field
 import { ToggleGroup, ToggleGroupItem } from "@/app/components/ui/toggle-group";
 import { SHIFT_KAS } from "@/app/lib/shift-kas-ui";
 import type { ShiftActions } from "@/app/hooks/useShift";
+import { useRefusedForm } from "@/app/hooks/useRefusedForm";
 import { useTranslation } from "@/app/i18n";
 import { formatNumber } from "@/app/lib/format";
 import {
@@ -66,14 +67,15 @@ export function PettyForm({ shifts, record, onClose, draft, inDialog, titleId }:
     `${cashierLabel(t, row)} · ${branchLabel(t, { storeNbr: row.storeNbr, name: row.branch })}`;
   const edit = (patch: Partial<PettyFields>) => setForm((old) => ({ ...old, ...patch }));
 
+  const { formRef, refuse } = useRefusedForm();
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (busy) return;
     const payload = pettyPayload(current, clientId);
     setShowErrors(true);
-    if (!payload) return;
-    setBusy(true);
     setMessage(null);
+    if (!payload) return refuse();
+    setBusy(true);
     const answer = await record(payload);
     setBusy(false);
     if (!answer.ok) {
@@ -100,7 +102,7 @@ export function PettyForm({ shifts, record, onClose, draft, inDialog, titleId }:
         <ErrorNote>{t(`shift.error.${message}`)}</ErrorNote>
       ) : null}
 
-      <form noValidate onSubmit={handleSubmit} className={SHIFT_KAS.form} aria-labelledby={titleId}>
+      <form ref={formRef} noValidate onSubmit={handleSubmit} className={SHIFT_KAS.form} aria-labelledby={titleId}>
         <div className="min-w-0">
           <span className={SHIFT_KAS.label}>{t("shiftkas.petty.form.type")}</span>
           <ToggleGroup

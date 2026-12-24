@@ -13,8 +13,10 @@ import { cn } from "@/app/lib/utils";
 
 const STATE = { out: "danger", critical: "warning", reorder: "muted" } as const;
 
+/** Nothing for a stock that is still safe, as in Inventaris. */
 export function StateBadge({ state, className }: { state: RestockItem["state"]; className?: string }) {
   const { t } = useTranslation();
+  if (state === "safe") return null;
   return (
     <Badge variant={STATE[state]} className={cn("font-normal", className)}>
       {t(`restok.state.${state}`)}
@@ -32,22 +34,37 @@ function useLeftText() {
   };
 }
 
-/** The columns from 768 px; without a click the most urgent comes first, in the order of the server. */
-export function useRestokColumns(showBranch: boolean): DataColumn<RestockItem>[] {
+/**
+ * The columns from 768 px; without a click the most urgent comes first, in the order of the server.
+ * `compact`: the detail panel is open beside the table, so the branch moves under the item
+ * and the weekly sales (which the panel shows) go.
+ */
+export function useRestokColumns(showBranch: boolean, compact: boolean): DataColumn<RestockItem>[] {
   const { t } = useTranslation();
   const left = useLeftText();
   return [
-    { id: "item", title: t("restok.col.item"), sortBy: (item) => item.name, cell: (item) => item.name },
-    ...(showBranch
-      ? [
-          {
-            id: "branch",
-            title: t("restok.col.branch"),
-            sortBy: (item: RestockItem) => item.branch_name,
-            cell: (item: RestockItem) => item.branch_name,
-          },
-        ]
-      : []),
+    {
+      id: "item",
+      title: t("restok.col.item"),
+      sortBy: (item) => item.name,
+      className: compact ? undefined : "min-w-44",
+      cell: (item) =>
+        compact && showBranch ? (
+          <span className="min-w-0">
+            {item.name}
+            <span className={RESTOK.meta}>{item.branch_name}</span>
+          </span>
+        ) : (
+          item.name
+        ),
+    },
+    {
+      id: "branch",
+      title: t("restok.col.branch"),
+      sortBy: (item) => item.branch_name,
+      cell: (item) => item.branch_name,
+      hidden: !showBranch || compact,
+    },
     {
       id: "stock",
       title: t("restok.col.stock"),
@@ -66,6 +83,7 @@ export function useRestokColumns(showBranch: boolean): DataColumn<RestockItem>[]
       title: t("restok.col.weekly"),
       numeric: true,
       sortBy: (item) => item.weekly_average,
+      hidden: compact,
       cell: (item) => formatNumber(item.weekly_average),
     },
     {
@@ -104,10 +122,11 @@ interface RestokRowsProps {
   onChoose: (keys: string[], chosen: boolean) => void;
   /** False while the page shows one branch. */
   showBranch: boolean;
+  compact: boolean;
 }
 
 /** Table from 768 px, one list row per item on phones. */
-export function RestokRows({ headers, items, selectedKey, onSelect, onSort, chosen, onChoose, showBranch }: RestokRowsProps) {
+export function RestokRows({ headers, items, selectedKey, onSelect, onSort, chosen, onChoose, showBranch, compact }: RestokRowsProps) {
   const { t } = useTranslation();
   const left = useLeftText();
 
@@ -141,7 +160,7 @@ export function RestokRows({ headers, items, selectedKey, onSelect, onSort, chos
             ),
             cell: choose,
           }}
-          className="min-w-150"
+          className={compact ? undefined : "min-w-150"}
         />
       </RevealItem>
 

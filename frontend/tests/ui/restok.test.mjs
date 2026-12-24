@@ -18,8 +18,9 @@ const item = (over = {}) => ({
 });
 
 test("Restok: tab Kritis berisi yang habis dan yang kritis", () => {
-  const items = [item({ state: "out" }), item(), item({ state: "reorder" })];
-  assert.deepEqual(restok.restokCounts(items), { all: 3, critical: 2, reorder: 1 });
+  // Status yang masih aman tidak disebut "pesan ulang": artinya sama dengan di Inventaris (SPEC 4.6).
+  const items = [item({ state: "out" }), item(), item({ state: "reorder" }), item({ state: "safe" })];
+  assert.deepEqual(restok.restokCounts(items), { all: 4, critical: 2, reorder: 1 });
   assert.deepEqual(restok.filterRestok(items, { tab: "critical", query: "" }).map((row) => row.state), ["out", "critical"]);
   assert.deepEqual(restok.filterRestok(items, { tab: "reorder", query: "" }).map((row) => row.state), ["reorder"]);
 });

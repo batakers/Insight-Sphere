@@ -149,7 +149,7 @@ export function formOf(branch: BranchListItem): CabangForm {
 
 export type CabangFormError = "required" | "invalid" | "pair" | "same";
 export type CabangFormErrors = Partial<
-  Record<"storeNbr" | "code" | "name" | "address" | "hours" | "email", CabangFormError>
+  Record<"storeNbr" | "code" | "name" | "address" | "phone" | "hours" | "email", CabangFormError>
 >;
 
 export function formErrors(form: CabangForm): CabangFormErrors {
@@ -158,6 +158,9 @@ export function formErrors(form: CabangForm): CabangFormErrors {
   for (const field of ["code", "name", "address"] as const) {
     if (!form[field].trim()) errors[field] = "required";
   }
+  const phone = form.phone.trim();
+  const digits = phone.replace(/\D/g, "").length;
+  if (phone && (!/^[0-9 ()+-]+$/.test(phone) || digits < 8 || digits > 15)) errors.phone = "invalid";
   if (Boolean(form.opening) !== Boolean(form.closing)) errors.hours = "pair";
   else if (form.opening && form.opening === form.closing) errors.hours = "same";
   if (form.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) errors.email = "invalid";

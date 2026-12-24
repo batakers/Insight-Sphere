@@ -9,11 +9,13 @@ const DAY_MS = 86_400_000;
 /** Satu barang bisa muncul sekali di setiap cabang. */
 export const restokKey = (item: Pick<RestockItem, "product_id" | "store_nbr">) => `${item.product_id}:${item.store_nbr}`;
 
-const isCritical = (item: RestockItem) => item.state !== "reorder";
+/** Status stok sama dengan di Inventaris (SPEC 4.6). Yang masih aman hanya ada di "Semua". */
+const inTab = { critical: ["out", "critical"], reorder: ["reorder"] } as const satisfies Record<string, readonly RestockItem["state"][]>;
+const belongs = (item: RestockItem, tab: RestokTab) => tab === "all" || inTab[tab].some((state) => state === item.state);
 
 export function restokCounts(items: readonly RestockItem[]): Record<RestokTab, number> {
-  const critical = items.filter(isCritical).length;
-  return { all: items.length, critical, reorder: items.length - critical };
+  const count = (tab: RestokTab) => items.filter((item) => belongs(item, tab)).length;
+  return { all: items.length, critical: count("critical"), reorder: count("reorder") };
 }
 
 export function filterRestok(
@@ -23,7 +25,7 @@ export function filterRestok(
   const wanted = query.trim().toLowerCase();
   return items.filter(
     (item) =>
-      (tab === "all" || (tab === "critical") === isCritical(item)) &&
+      belongs(item, tab) &&
       (!wanted ||
         [item.name, item.sku, item.supplier ?? "", item.branch_name].some((text) => text.toLowerCase().includes(wanted))),
   );

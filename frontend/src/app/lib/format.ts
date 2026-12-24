@@ -37,6 +37,19 @@ const ID_COMPACT_LABELS = {
   trillion: "T",  // triliun
 } as const;
 
+const numberFormats = new Map<string, Intl.NumberFormat>();
+
+/** One formatter per shape: making one is slow, and a number that counts up needs it every frame. */
+function numberFormat(locale: FormatLocale, minimumFractionDigits: number, maximumFractionDigits: number): Intl.NumberFormat {
+  const key = `${locale} ${minimumFractionDigits} ${maximumFractionDigits}`;
+  let format = numberFormats.get(key);
+  if (!format) {
+    format = new Intl.NumberFormat(locale, { minimumFractionDigits, maximumFractionDigits });
+    numberFormats.set(key, format);
+  }
+  return format;
+}
+
 /* -------------------------------------------------------------------------
  * RUPIAH (IDR)
  * -----------------------------------------------------------------------*/
@@ -84,14 +97,7 @@ export function formatRupiah(
     return formatRupiahCompact(amount, { signed, noPrefix, decimals: opts.decimals, unit: opts.unit });
   }
 
-  const formatter = new Intl.NumberFormat("id-ID", {
-    style: "decimal",
-    minimumFractionDigits: decimals,
-    maximumFractionDigits: decimals,
-  });
-
-  const abs = Math.abs(amount);
-  const formatted = formatter.format(abs);
+  const formatted = numberFormat("id-ID", decimals, decimals).format(Math.abs(amount));
   const sign = amount < 0 ? "-" : signed ? "+" : "";
   const prefix = noPrefix ? "" : "Rp ";
 
@@ -140,11 +146,8 @@ function formatRupiahCompact(
 
   // Format with Indonesian comma decimal
   const formatted = label
-    ? value.toLocaleString("id-ID", {
-        minimumFractionDigits: opts.decimals ?? 0,
-        maximumFractionDigits: opts.decimals ?? 1,
-      })
-    : value.toLocaleString("id-ID");
+    ? numberFormat("id-ID", opts.decimals ?? 0, opts.decimals ?? 1).format(value)
+    : numberFormat("id-ID", 0, 3).format(value);
 
   return `${sign}${prefix}${formatted}${label}`;
 }
@@ -204,10 +207,7 @@ export function formatNumber(
     return formatCompact(value, { signed, locale });
   }
 
-  const formatter = new Intl.NumberFormat(locale, {
-    minimumFractionDigits: decimals,
-    maximumFractionDigits: decimals,
-  });
+  const formatter = numberFormat(locale, decimals, decimals);
 
   const abs = Math.abs(value);
   const sign = value < 0 ? "-" : signed && value > 0 ? "+" : "";
@@ -276,10 +276,7 @@ export function formatPercent(
   const abs = Math.abs(percent);
   const sign = percent < 0 ? "-" : signed && percent > 0 ? "+" : "";
 
-  const formatter = new Intl.NumberFormat(locale, {
-    minimumFractionDigits: decimals,
-    maximumFractionDigits: decimals,
-  });
+  const formatter = numberFormat(locale, decimals, decimals);
 
   return `${sign}${formatter.format(abs)}%`;
 }

@@ -272,7 +272,8 @@ def test_refunding_every_job_cancels_the_order(shop):
 
     _refund(shop, ticket, {"FOTO": 1})
 
-    assert shop.board()["items"] == []
+    board = shop.board()
+    assert (board["items"], board["today_count"]) == ([], 0)
     order = shop.db.query(QueueOrder).one()
     shop.db.refresh(order)
     assert order.status == "cancelled"

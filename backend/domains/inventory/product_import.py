@@ -384,16 +384,13 @@ def failed_rows(db: Session, job_id: UUID) -> bytes:
         raise ImportJobNotFoundError("This import has no failed rows.")
     letters.sort(key=lambda letter: letter.raw_data["row"])
     headers = list(dict.fromkeys(label for letter in letters for label in letter.raw_data["cells"]))
-    headers.sort(key=lambda label: _column_order(label))
+    # JSONB tidak menyimpan urutan kunci, jadi urutannya mengikuti template.
+    # Kolom cabang yang sudah tidak ada tampil di belakang.
+    order = [*LABELS.values(), *stock_columns(db, None)]
+    headers.sort(key=lambda label: order.index(label) if label in order else len(order))
     book = new_book([*headers, PROBLEM_COLUMN])
     for number, letter in enumerate(letters, start=2):
         for index, header in enumerate(headers, start=1):
             write_text(book.active.cell(row=number, column=index), letter.raw_data["cells"].get(header))
         write_text(book.active.cell(row=number, column=len(headers) + 1), letter.error_reason)
     return book_bytes(book)
-
-
-def _column_order(label: str) -> int:
-    """JSONB tidak menyimpan urutan kunci, jadi urutannya mengikuti template; kolom stok di belakang."""
-    labels = list(LABELS.values())
-    return labels.index(label) if label in labels else len(labels)

@@ -12,7 +12,7 @@ interface ToggleGroupProps<Value extends string>
   onValueChange: (value: Value) => void;
 }
 
-/** Segmented control for one choice (period, format, kind). Arrow keys move between the options. */
+/** Segmented control for one choice (period, format, kind). Like radio buttons, an arrow key chooses the next option. */
 function ToggleGroup<Value extends string>({ value, onValueChange, className, children, ...props }: ToggleGroupProps<Value>) {
   return (
     <ToggleGroupPrimitive.Root
@@ -22,6 +22,10 @@ function ToggleGroup<Value extends string>({ value, onValueChange, className, ch
       // Radix reports "" when the chosen option is pressed again; one option always stays chosen.
       onValueChange={(next) => {
         if (next) onValueChange(next as Value);
+      }}
+      // Radix only moves the focus with the arrow keys.
+      onFocus={(event) => {
+        if (event.target.dataset.state === "off") event.target.click();
       }}
       className={cn("relative flex gap-1 rounded-full bg-bg-muted p-1", className)}
       {...props}

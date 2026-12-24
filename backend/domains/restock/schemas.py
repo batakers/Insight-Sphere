@@ -23,7 +23,7 @@ class RestockItem(BaseModel):
     supplier: Optional[str] = None
     store_nbr: int
     branch_name: str
-    state: Literal["out", "critical", "reorder"]
+    state: Literal["out", "critical", "reorder", "safe"]
     current_stock: int
     min_stock: int
     pack_size: Optional[int] = Field(None, description="Isi per dus; null = dibeli satuan")

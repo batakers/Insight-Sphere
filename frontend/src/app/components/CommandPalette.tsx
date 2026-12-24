@@ -152,7 +152,6 @@ export function CommandPalette({ triggerClassName }: { triggerClassName?: string
       <DialogTrigger asChild>
         <button
           type="button"
-          aria-label={t("shell.search.open")}
           aria-keyshortcuts="Control+K Meta+K"
           className={triggerClassName ?? TOPBAR.search}
         >

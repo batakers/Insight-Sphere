@@ -10,13 +10,25 @@ import { T } from "@/app/lib/typography";
 import { cn } from "@/app/lib/utils";
 import { LOGIN_PATH, isLoginPath, isPublicPath } from "@/app/lib/route-policy";
 
+/** Rute dan semua turunannya; rute tanpa `allowedRoles` terbuka untuk semua peran. */
+function mayOpen(pathname: string, role: string): boolean {
+  const route = routes.find((r) =>
+    r.path === "/" ? pathname === "/" : pathname === r.path || pathname.startsWith(r.path + "/")
+  );
+  return !route?.allowedRoles || (route.allowedRoles as readonly string[]).includes(role);
+}
+
 export function RouteGuard({ children }: { children: React.ReactNode }) {
-  const { user, role, isLoading } = useAuth();
+  const { user, role, actualRole, isLoading } = useAuth();
   const { t } = useTranslation();
   const pathname = usePathname();
   const router = useRouter();
   // Tanpa akun, halaman berdata tidak digambar: isinya hanya akan ditolak server.
   const signedOut = !user && !isPublicPath(pathname);
+  // Sama untuk halaman di luar akses perannya.
+  const refused = Boolean(user) && !mayOpen(pathname, role);
+  // Mode Cermin dari halaman yang tidak dimiliki peran itu: cukup pindah ke Beranda, bannernya sudah menjelaskan.
+  const mirroring = role !== actualRole;
 
   useEffect(() => {
     if (isLoading) return;
@@ -33,25 +45,19 @@ export function RouteGuard({ children }: { children: React.ReactNode }) {
       return;
     }
 
-    // 3. Deep RBAC Check — matches exact path AND all nested sub-routes
-    if (user) {
-      const currentRoute = routes.find(r =>
-        r.path === "/"
-          ? pathname === "/"
-          : pathname === r.path || pathname.startsWith(r.path + "/")
-      );
-      if (currentRoute && currentRoute.allowedRoles) {
-        if (!(currentRoute.allowedRoles as readonly string[]).includes(role)) {
-          toast.error(t("auth.accessDenied"), {
-            description: t("auth.access_denied_desc", { role }),
-          });
-          router.push("/");
-        }
+    // 3. Page outside the role. `replace`: otherwise the Back button returns to it, and here again.
+    if (refused) {
+      if (!mirroring) {
+        toast.error(t("auth.accessDenied"), {
+          id: "access-denied",
+          description: t("auth.access_denied_desc", { role: t(`um.role.${role}`) }),
+        });
       }
+      router.replace("/");
     }
-  }, [user, signedOut, role, pathname, isLoading, router, t]);
+  }, [user, signedOut, refused, mirroring, role, pathname, isLoading, router, t]);
 
-  if (isLoading || signedOut) {
+  if (isLoading || signedOut || refused) {
     return (
       <div className="h-dvh w-full flex items-center justify-center bg-bg-page" role="status" aria-live="polite">
         <div className="appear-late flex flex-col items-center gap-4">

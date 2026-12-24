@@ -42,6 +42,18 @@ function TableHead({ className, ...props }: React.ComponentProps<"th">) {
   );
 }
 
+/** The cell that names its row: a screen reader says it while the user walks through the other cells. */
+function TableRowHead({ className, ...props }: React.ComponentProps<"th">) {
+  return (
+    <th
+      data-slot="table-row-head"
+      scope="row"
+      className={cn("border-b border-border-divider px-2 py-2.5 text-left align-middle font-normal", className)}
+      {...props}
+    />
+  );
+}
+
 function TableCell({ className, ...props }: React.ComponentProps<"td">) {
   return (
     <td
@@ -78,4 +90,4 @@ function SortButton({ sorted, className, children, ...props }: React.ComponentPr
 const ariaSort = (sorted: SortDirection) =>
   sorted === "asc" ? ("ascending" as const) : sorted === "desc" ? ("descending" as const) : ("none" as const);
 
-export { Table, TableHeader, TableBody, TableRow, TableHead, TableCell, SortButton, ariaSort };
+export { Table, TableHeader, TableBody, TableRow, TableHead, TableRowHead, TableCell, SortButton, ariaSort };

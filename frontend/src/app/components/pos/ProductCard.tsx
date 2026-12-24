@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { Minus, Package, Plus } from "lucide-react";
 import { Badge } from "@/app/components/ui/badge";
 import { Button } from "@/app/components/ui/button";
@@ -38,6 +39,17 @@ export function ProductCard({ product, quantityInCart, promo, onAdd, onRemove, o
   const soldOut = state.status === "out_of_stock";
   const name = product.name;
   const promoText = promo ? t("kasir.promo.tag", { amount: formatRupiah(-promo.unit) }) : null;
+  // The first "+" and the last "−" change place with other buttons: the focus goes along.
+  const addRef = useRef<HTMLButtonElement>(null);
+  const pressed = useRef(false);
+  useEffect(() => {
+    if (pressed.current && document.activeElement === document.body) addRef.current?.focus({ preventScroll: true });
+    pressed.current = false;
+  }, [state.inCart]);
+  const press = (action: () => void) => () => {
+    pressed.current = true;
+    action();
+  };
   const price = (
     <>
       {formatRupiah(product.base_price - (promo?.unit ?? 0))}
@@ -70,7 +82,7 @@ export function ProductCard({ product, quantityInCart, promo, onAdd, onRemove, o
         </div>
       )}
 
-      <h3 className={cn(KASIR.card.name, soldOut && KASIR.card.nameMuted)}>{name}</h3>
+      <h2 className={cn(KASIR.card.name, soldOut && KASIR.card.nameMuted)}>{name}</h2>
       <p className={KASIR.card.stock}>
         {product.is_service
           ? t("kasir.product.per_unit", { unit: product.unit })
@@ -95,7 +107,7 @@ export function ProductCard({ product, quantityInCart, promo, onAdd, onRemove, o
             <Button
               variant="outline"
               size="icon"
-              onClick={onRemove}
+              onClick={press(onRemove)}
               disabled={!state.canDecrement}
               aria-label={t("kasir.product.remove_one", { name })}
             >
@@ -109,6 +121,7 @@ export function ProductCard({ product, quantityInCart, promo, onAdd, onRemove, o
               </span>
             )}
             <Button
+              ref={addRef}
               size="icon"
               onClick={onAdd}
               disabled={!state.canIncrement}
@@ -122,8 +135,9 @@ export function ProductCard({ product, quantityInCart, promo, onAdd, onRemove, o
         <div className={KASIR.card.footer}>
           <span className={cn(KASIR.card.price, soldOut && KASIR.card.priceMuted)}>{price}</span>
           <Button
+            ref={addRef}
             size="icon"
-            onClick={onAdd}
+            onClick={press(onAdd)}
             disabled={!state.canIncrement}
             aria-label={soldOut ? t("kasir.product.sold_out", { name }) : t("kasir.product.add", { name })}
           >

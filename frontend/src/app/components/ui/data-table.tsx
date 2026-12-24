@@ -11,8 +11,9 @@ import {
   useTable,
   type RowData,
 } from "@tanstack/react-table";
+import { useTranslation } from "@/app/i18n";
 import { cn } from "@/app/lib/utils";
-import { ariaSort, SortButton, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./table";
+import { ariaSort, SortButton, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableRowHead } from "./table";
 
 const features = tableFeatures({
   rowSortingFeature,
@@ -31,6 +32,8 @@ export interface DataColumn<Row> {
   sortBy?: (row: Row) => string | number | undefined;
   cell: (row: Row) => ReactNode;
   className?: string;
+  /** No room now. Leaving the column out instead would lose the order the user chose by it. */
+  hidden?: boolean;
 }
 
 export interface SortedHeader<Row> {
@@ -63,10 +66,13 @@ export function useSortedRows<Row extends RowData>(
       ),
     );
   }, [columns]);
+  // The table remembers what it sorted by; words such as a status are other words in another language.
+  const { lang } = useTranslation();
+  const data = useMemo(() => ({ lang, rows: [...rows] }), [lang, rows]);
   const table = useTable({
     features,
     columns: definitions,
-    data: rows,
+    data: data.rows,
     initialState: { sorting: first ? [first] : [] },
     enableSortingRemoval: !first,
   });
@@ -74,7 +80,7 @@ export function useSortedRows<Row extends RowData>(
     rows: table.getRowModel().rows.map((row) => row.original),
     /** Back to the order the rows came in. */
     reset: () => table.resetSorting(),
-    headers: columns.map((column) => {
+    headers: columns.filter((column) => !column.hidden).map((column) => {
       const state = table.getColumn(column.id);
       return {
         column,
@@ -119,6 +125,9 @@ export function SortHead<Row>({
   );
 }
 
+/** The box is 20 px, the place to tap 44. */
+const CHOOSE = "flex size-11 cursor-pointer items-center justify-center";
+
 interface DataTableProps<Row> {
   label: string;
   headers: SortedHeader<Row>[];
@@ -162,7 +171,7 @@ export function DataTable<Row>({
     <Table aria-label={label} className={className}>
       <TableHeader>
         <TableRow>
-          {choose ? <TableHead className="w-10 align-middle">{choose.head}</TableHead> : null}
+          {choose ? <TableHead className="w-11 p-0 align-middle"><label className={CHOOSE}>{choose.head}</label></TableHead> : null}
           {headers.map((header) => (
             <SortHead key={header.column.id} header={header} onSort={onSort} />
           ))}
@@ -180,21 +189,19 @@ export function DataTable<Row>({
               className={cn("cursor-pointer hover:bg-bg-readonly", quiet?.(row) && "text-text-secondary")}
             >
               {choose ? (
-                <TableCell onClick={(event) => event.stopPropagation()} className={cn("w-10 py-1.5", marked)}>
-                  {choose.cell(row)}
+                <TableCell onClick={(event) => event.stopPropagation()} className={cn("w-11 p-0", marked)}>
+                  <label className={CHOOSE}>{choose.cell(row)}</label>
                 </TableCell>
               ) : null}
-              {headers.map(({ column }) => (
-                <TableCell
-                  key={column.id}
-                  className={cn(
-                    "py-1.5",
-                    column.numeric && "text-right whitespace-nowrap tabular-nums",
-                    column.className,
-                    marked,
-                  )}
-                >
-                  {column.id === openColumn ? (
+              {headers.map(({ column }) => {
+                const className = cn(
+                  "py-1.5",
+                  column.numeric && "text-right whitespace-nowrap tabular-nums",
+                  column.className,
+                  marked,
+                );
+                return column.id === openColumn ? (
+                  <TableRowHead key={column.id} className={className}>
                     <button
                       type="button"
                       aria-pressed={selected}
@@ -203,11 +210,13 @@ export function DataTable<Row>({
                     >
                       {column.cell(row)}
                     </button>
-                  ) : (
-                    column.cell(row)
-                  )}
-                </TableCell>
-              ))}
+                  </TableRowHead>
+                ) : (
+                  <TableCell key={column.id} className={className}>
+                    {column.cell(row)}
+                  </TableCell>
+                );
+              })}
             </TableRow>
           );
         })}

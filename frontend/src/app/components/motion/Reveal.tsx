@@ -10,9 +10,9 @@
  * never waits for an animation. Reduced motion turns all of it off.
  */
 import { createContext, useContext, useState, type ComponentProps, type ReactNode } from "react";
-import { stagger, useReducedMotion, type Variants } from "motion/react";
+import { useReducedMotion, type Variants } from "motion/react";
 import * as m from "motion/react-m";
-import { EASE_OUT, MOTION_MS } from "@/app/lib/motion";
+import { EASE_OUT, MOTION_MS, staggerMs } from "@/app/lib/motion";
 import { cn } from "@/app/lib/utils";
 
 const sec = (ms: number) => ms / 1000;
@@ -20,7 +20,7 @@ const sharp = { filter: "none" };
 
 const GROUP: Variants = {
   hidden: {},
-  shown: { transition: { delayChildren: stagger(sec(MOTION_MS.stagger)) } },
+  shown: { transition: { delayChildren: (index: number, count: number) => sec(staggerMs(index, count)) } },
 };
 const WORD: Variants = {
   hidden: { opacity: 0, y: 16, filter: "blur(12px)" },
@@ -41,7 +41,7 @@ const CARD: Variants = {
     transition: {
       duration: sec(MOTION_MS.reveal),
       ease: EASE_OUT,
-      delayChildren: stagger(sec(MOTION_MS.stagger), { startDelay: sec(MOTION_MS.base) }),
+      delayChildren: (index: number, count: number) => sec(MOTION_MS.base + staggerMs(index, count)),
     },
   },
 };

@@ -1,37 +1,48 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { Product, CartItem, CartSummary } from "../types/pos";
 import { syncCartItems, withQuantity } from "../lib/cart-sync";
+import { cartStorageKey, parseSavedOrders, type HeldCart, type SavedOrders } from "../lib/cart-storage";
 import { canRestoreHeld, capHeldItems } from "../lib/pos-catalog";
 
-const STORAGE_KEY = "pos_cart_v1";
-
-interface HeldCart {
-  items: CartItem[];
-  time: string;
-  itemCount: number;
-}
-
-function loadSavedCartItems(): CartItem[] {
-  if (typeof window === "undefined") return [];
-  const saved = window.localStorage.getItem(STORAGE_KEY);
-  if (!saved) return [];
+function readOrders(key: string | null): SavedOrders {
+  if (!key || typeof window === "undefined") return { items: [], held: [] };
   try {
-    return JSON.parse(saved) as CartItem[];
+    return parseSavedOrders(window.localStorage.getItem(key));
   } catch {
-    return [];
+    return { items: [], held: [] };
   }
 }
 
-export function useCart() {
-  const [items, setItems] = useState<CartItem[]>(loadSavedCartItems);
-  const [heldCarts, setHeldCarts] = useState<HeldCart[]>([]);
+function writeOrders(key: string | null, orders: SavedOrders): void {
+  if (!key) return;
+  try {
+    window.localStorage.setItem(key, JSON.stringify(orders));
+  } catch {
+    // Penyimpanan penuh atau diblokir browser: pesanan tetap di memori.
+  }
+}
+
+/** Pesanan milik pengguna ini di cabang ini; `null` selama salah satunya belum diketahui. */
+export function useCart(userId: string | null, storeNbr: number | null) {
+  const storageKey = cartStorageKey(userId, storeNbr);
+  const [loadedKey, setLoadedKey] = useState(storageKey);
+  const [items, setItems] = useState<CartItem[]>(() => readOrders(storageKey).items);
+  const [heldCarts, setHeldCarts] = useState<HeldCart[]>(() => readOrders(storageKey).held);
   /** Nama barang yang tidak ikut dipulihkan karena habis; hilang saat pesanan diubah. */
   const [restoreRemoved, setRestoreRemoved] = useState<string[]>([]);
 
-  // Save to LocalStorage on change
+  // Pengguna atau cabang berganti: pakai pesanan miliknya. State disesuaikan saat render.
+  if (loadedKey !== storageKey) {
+    const saved = readOrders(storageKey);
+    setLoadedKey(storageKey);
+    setItems(saved.items);
+    setHeldCarts(saved.held);
+    setRestoreRemoved([]);
+  }
+
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
-  }, [items]);
+    writeOrders(storageKey, { items, held: heldCarts });
+  }, [storageKey, items, heldCarts]);
 
   const addItem = (product: Product) => {
     setRestoreRemoved([]);
@@ -99,7 +110,8 @@ export function useCart() {
   const clearCart = () => {
     setRestoreRemoved([]);
     setItems([]);
-    localStorage.removeItem(STORAGE_KEY);
+    // Langsung, tanpa menunggu render: pesanan yang sudah dibayar tidak boleh muncul lagi.
+    writeOrders(storageKey, { items: [], held: heldCarts });
   };
 
   // --- Hold / Restore ---

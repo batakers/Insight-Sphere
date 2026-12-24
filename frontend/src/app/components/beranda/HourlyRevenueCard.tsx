@@ -1,7 +1,9 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { WhenVisible } from "@/app/components/ui/when-visible";
 import { Card, CardContent, CardTitle } from "@/app/components/ui/card";
+import { ChartMissing } from "@/app/components/ui/chart-missing";
 import { useTranslation } from "@/app/i18n";
 import { BERANDA } from "@/app/lib/beranda-ui";
 import { formatClock, type HourBar, type HourlyView } from "@/app/lib/beranda-view";
@@ -11,7 +13,10 @@ import { useBreakpoint } from "@/app/lib/responsive";
 import { cn } from "@/app/lib/utils";
 
 /** Recharts comes after the page: the cards and their numbers do not wait for it. Its space is reserved below. */
-const HourlyBars = dynamic(() => import("./HourlyBars").then((module) => module.HourlyBars), { ssr: false });
+const HourlyBars = dynamic(
+  () => import("./HourlyBars").then((module) => module.HourlyBars, () => ChartMissing),
+  { ssr: false },
+);
 
 /** The tallest bar (px), and the room above it: more when the chip of the running hour stands there. */
 const PLOT_PX = 142;
@@ -91,14 +96,16 @@ export function HourlyRevenueCard({ hourly, lang }: HourlyRevenueCardProps) {
           className="relative mt-3.5"
           style={{ height: topPx + PLOT_PX + CHART_AXIS_PX }}
         >
-          <HourlyBars
-            bars={hourly.bars}
-            hours={hours}
-            currentHour={hourly.currentHour}
-            topPx={topPx}
-            hourLabel={hourLabel}
-            barText={barText}
-          />
+          <WhenVisible>
+            <HourlyBars
+              bars={hourly.bars}
+              hours={hours}
+              currentHour={hourly.currentHour}
+              topPx={topPx}
+              hourLabel={hourLabel}
+              barText={barText}
+            />
+          </WhenVisible>
           {running >= 0 ? (
             <span
               className="absolute z-1 animate-in rounded-full bg-action-ink px-2.5 py-0.75 text-micro whitespace-nowrap text-on-ink tabular-nums duration-320 fade-in"

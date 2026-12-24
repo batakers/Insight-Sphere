@@ -25,6 +25,7 @@ import { cn } from "@/app/lib/utils";
 import { DockedPanel } from "../DockedPanel";
 import { ListCard } from "../ListCard";
 import { ErrorNote } from "../Notes";
+import { PageFacts } from "../PageFacts";
 import { PromoDetail } from "../promo/PromoDetail";
 import { PromoForm } from "../promo/PromoForm";
 import { PromoRows } from "../promo/PromoRows";
@@ -41,6 +42,7 @@ export function PromoPage() {
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [savedId, setSavedId] = useState<string | null>(null);
   /** "new", the promo that is being changed, or closed. The number starts every opening with a fresh form. */
   const [editor, setEditor] = useState<{ id: string | "new"; number: number } | null>(null);
 
@@ -54,10 +56,12 @@ export function PromoPage() {
   const next = nextStart(promos);
 
   const openForm = (id: string | "new") => {
+    setSavedId(null);
     if (id === "new") setSelectedId(null);
     setEditor((current) => ({ id, number: (current?.number ?? 0) + 1 }));
   };
   const close = () => {
+    setSavedId(null);
     if (editor) setEditor(null);
     else setSelectedId(null);
   };
@@ -67,6 +71,8 @@ export function PromoPage() {
     const only = branches?.find((branch) => branch.store_nbr === storeNbrs[0]);
     return only?.name ?? t("shell.branch.own", { nbr: storeNbrs[0] });
   };
+  const loading = !list && !isError;
+  const sample = [t("promo.facts.running", { count: 2 }), t("promo.facts.month", { amount: formatRupiah(100_000) })].join(" · ");
   const facts = list
     ? [
         t("promo.facts.running", { count: formatNumber(counts.running) }),
@@ -83,7 +89,7 @@ export function PromoPage() {
           <div className={PROMO.header}>
             <div className="min-w-0">
               <RevealTitle text={t("promo.title")} className={PROMO.title} />
-              {promos.length > 0 ? <p className={PROMO.facts}>{facts.join(" · ")}</p> : null}
+              <PageFacts sample={loading ? sample : null}>{promos.length > 0 ? facts.join(" · ") : null}</PageFacts>
             </div>
             <div className={PROMO.headerTools}>
               <Button variant="outline" onClick={() => openForm("new")}>
@@ -107,12 +113,14 @@ export function PromoPage() {
             }}
             className={PROMO.main}
           >
-            {promos.length > 0 ? (
+            {/* There from the start, so the list does not jump down when it arrives. */}
+            {loading || promos.length > 0 ? (
               <>
                 <TabsList value={tab} aria-label={t("promo.tabs")}>
                   {PROMO_TABS.map((value) => (
                     <TabsTrigger key={value} value={value}>
-                      {t(`promo.tab.${value}`)} <span className={PROMO.tabCount}>{formatNumber(counts[value])}</span>
+                      {t(`promo.tab.${value}`)}{" "}
+                      {list ? <span className={PROMO.tabCount}>{formatNumber(counts[value])}</span> : null}
                     </TabsTrigger>
                   ))}
                 </TabsList>
@@ -164,6 +172,7 @@ export function PromoPage() {
                 onSaved={(promo) => {
                   setEditor(null);
                   setSelectedId(promo.id);
+                  setSavedId(promo.id);
                 }}
                 onClose={close}
                 {...frame}
@@ -172,6 +181,7 @@ export function PromoPage() {
               <PromoDetail
                 key={selected.id}
                 promo={selected}
+                justSaved={selected.id === savedId}
                 branchText={branchText}
                 stop={stop}
                 onEdit={() => openForm(selected.id)}

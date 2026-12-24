@@ -90,6 +90,170 @@ const mapApiNotification = (n: ApiNotification): Notification => ({
   linkText: undefined,
 });
 
+interface NotificationPanelProps {
+  notifications: Notification[];
+  unreadCount: number;
+  isMuted: boolean;
+  onMute: (muted: boolean) => void;
+  activeFilter: string;
+  onFilter: (filter: string) => void;
+  lastPolled: Date;
+  onMarkAllRead: () => void;
+  onRemove: (id: string) => void;
+  /** A link was followed: read, and the panel closes. */
+  onOpen: (id: string) => void;
+}
+
+/** The list itself, built only while it is open. */
+function NotificationPanel({
+  notifications,
+  unreadCount,
+  isMuted,
+  onMute,
+  activeFilter,
+  onFilter,
+  lastPolled,
+  onMarkAllRead,
+  onRemove,
+  onOpen,
+}: NotificationPanelProps) {
+  const { t } = useTranslation();
+
+  const filters = [
+    { label: t("notif.filter.all"), id: "Semua" },
+    { label: t("notif.filter.unread"), id: "Belum Dibaca" },
+    { label: t("notif.filter.anomaly"), id: "Anomali" },
+    { label: t("notif.filter.critical"), id: "Kritis" }
+  ];
+
+  const filteredNotifs = notifications.filter(n => {
+    if (activeFilter === "Semua") return true;
+    if (activeFilter === "Belum Dibaca") return !n.isRead;
+    if (activeFilter === "Anomali") return n.type === "anomali";
+    if (activeFilter === "Kritis") return n.type === "kritis";
+    return true;
+  });
+
+  // Status pairs from the Ritma palette (text on its own tinted background).
+  const urgencyBadge = { tinggi: "danger", sedang: "warning", rendah: "muted" } as const;
+
+  const getIcon = (type: NotifType) => {
+    switch (type) {
+      case "anomali": return <Zap className="size-4 text-warning-text" aria-hidden="true" />;
+      case "kritis": return <ShieldAlert className="size-4 text-danger-text" aria-hidden="true" />;
+      case "prediksi": return <BarChart3 className="size-4 text-action-ink" aria-hidden="true" />;
+      case "peluang": return <Lightbulb className="size-4 text-action-ink" aria-hidden="true" />;
+      case "sistem": return <Settings className="size-4 text-text-strong" aria-hidden="true" />;
+      default: return <Info className="size-4 text-text-strong" aria-hidden="true" />;
+    }
+  };
+
+  return (
+    <>
+      <div className="shrink-0 border-b border-border-divider px-4 py-4 sm:px-5">
+        <div className="mb-3 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <h2 className={cn(T.title, "m-0 text-text-primary")}>{t("notif.header")}</h2>
+            <Badge>
+              {unreadCount} {t("notif.new")}
+            </Badge>
+          </div>
+          <div className="flex items-center gap-1">
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => onMute(!isMuted)}
+              aria-label={isMuted ? t("notif.unmute") : t("notif.mute")}
+              aria-pressed={isMuted}
+              className="hover:bg-bg-muted"
+            >
+              {isMuted ? <VolumeX className="size-5" aria-hidden="true" /> : <Volume2 className="size-5" aria-hidden="true" />}
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={onMarkAllRead}
+              aria-label={t("notif.mark.all")}
+              title={t("notif.mark.all")}
+              className="hover:bg-bg-muted"
+            >
+              <CheckCheck className="size-5" aria-hidden="true" />
+            </Button>
+          </div>
+        </div>
+
+        <ToggleGroup aria-label={t("notif.header")} value={activeFilter} onValueChange={onFilter}>
+          {filters.map((f) => (
+            <ToggleGroupItem key={f.id} value={f.id} className="px-2">
+              {f.label}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+      </div>
+
+      <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        {filteredNotifs.length > 0 ? (
+          <ul className="m-0 list-none divide-y divide-border-divider p-0">
+            {filteredNotifs.map((n) => (
+              <li key={n.id} className={cn("group flex gap-3 px-4 py-4 sm:px-5", !n.isRead && "bg-bg-muted/40")}>
+                <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-bg-muted">
+                  {getIcon(n.type)}
+                </span>
+                <div className="min-w-0 flex-1 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className={cn(T.bodyEmphasis, "m-0 flex min-w-0 items-center gap-2 leading-tight text-text-primary")}>
+                      {n.title}
+                      {!n.isRead && <span className="size-2 shrink-0 rounded-full bg-action-ink" aria-hidden="true" />}
+                    </h3>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => onRemove(n.id)}
+                      aria-label={t("notif.delete")}
+                      className="-my-2 -mr-2 group-hover:opacity-100 hover:text-danger-text focus-visible:opacity-100 [@media(hover:hover)]:opacity-0"
+                    >
+                      <Trash2 aria-hidden="true" />
+                    </Button>
+                  </div>
+                  <p className={cn(T.caption, "m-0 line-clamp-2 text-text-secondary")}>{n.message}</p>
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                    <div className="flex items-center gap-3">
+                      <span className={cn(T.caption, "text-text-secondary")}>
+                        {n.time === "__just_now__" ? t("notif.just_now") : n.time}
+                      </span>
+                      <Badge variant={urgencyBadge[n.urgency]}>{t(`notif.urgency.${n.urgency}`)}</Badge>
+                    </div>
+                    {n.link && (
+                      <Button asChild variant="outline">
+                        <Link href={n.link} onClick={() => onOpen(n.id)}>
+                          {n.linkText || t("notif.view")}
+                        </Link>
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <div className="flex flex-col items-center px-8 py-16 text-center">
+            <span className="mb-5 flex size-16 items-center justify-center rounded-full bg-bg-muted">
+              <Bell className="size-7 text-text-secondary" aria-hidden="true" />
+            </span>
+            <p className={cn(T.bodyEmphasis, "m-0 text-text-primary")}>{t("notif.empty")}</p>
+            <p className={cn(T.caption, "m-0 mt-2 text-text-secondary")}>{t("notif.empty.desc")}</p>
+          </div>
+        )}
+      </div>
+
+      <p className={cn(T.caption, "m-0 flex shrink-0 items-center gap-2 border-t border-border-divider px-4 py-3 text-text-secondary sm:px-5")}>
+        <span className="size-1.5 rounded-full bg-action-ink" aria-hidden="true" />
+        {isDemoDataEnabled() ? t("notif.polling") : t("notif.live")} · {lastPolled.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
+      </p>
+    </>
+  );
+}
+
 export function NotificationCenter() {
   const { t } = useTranslation();
   const [isOpen, setIsOpen] = useState(false);
@@ -212,35 +376,6 @@ export function NotificationCenter() {
 
   const removeNotif = (id: string) => setNotifications(prev => prev.filter(n => n.id !== id));
 
-  const filters = [
-    { label: t("notif.filter.all"), id: "Semua" },
-    { label: t("notif.filter.unread"), id: "Belum Dibaca" },
-    { label: t("notif.filter.anomaly"), id: "Anomali" },
-    { label: t("notif.filter.critical"), id: "Kritis" }
-  ];
-
-  const filteredNotifs = notifications.filter(n => {
-    if (activeFilter === "Semua") return true;
-    if (activeFilter === "Belum Dibaca") return !n.isRead;
-    if (activeFilter === "Anomali") return n.type === "anomali";
-    if (activeFilter === "Kritis") return n.type === "kritis";
-    return true;
-  });
-
-  // Status pairs from the Ritma palette (text on its own tinted background).
-  const urgencyBadge = { tinggi: "danger", sedang: "warning", rendah: "muted" } as const;
-
-  const getIcon = (type: NotifType) => {
-    switch (type) {
-      case "anomali": return <Zap className="size-4 text-warning-text" aria-hidden="true" />;
-      case "kritis": return <ShieldAlert className="size-4 text-danger-text" aria-hidden="true" />;
-      case "prediksi": return <BarChart3 className="size-4 text-action-ink" aria-hidden="true" />;
-      case "peluang": return <Lightbulb className="size-4 text-action-ink" aria-hidden="true" />;
-      case "sistem": return <Settings className="size-4 text-text-strong" aria-hidden="true" />;
-      default: return <Info className="size-4 text-text-strong" aria-hidden="true" />;
-    }
-  };
-
   return (
     <Popover open={isOpen} onOpenChange={setIsOpen}>
       <PopoverTrigger asChild>
@@ -265,112 +400,21 @@ export function NotificationCenter() {
         aria-label={t("notif.title")}
         className="flex max-h-[min(43.75rem,var(--radix-popover-content-available-height))] w-110 flex-col overflow-hidden rounded-3xl p-0"
       >
-        <div className="shrink-0 border-b border-border-divider px-4 py-4 sm:px-5">
-          <div className="mb-3 flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <h2 className={cn(T.title, "m-0 text-text-primary")}>{t("notif.header")}</h2>
-              <Badge>
-                {unreadCount} {t("notif.new")}
-              </Badge>
-            </div>
-            <div className="flex items-center gap-1">
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => setIsMuted(!isMuted)}
-                aria-label={isMuted ? t("notif.unmute") : t("notif.mute")}
-                aria-pressed={isMuted}
-                className="hover:bg-bg-muted"
-              >
-                {isMuted ? <VolumeX className="size-5" aria-hidden="true" /> : <Volume2 className="size-5" aria-hidden="true" />}
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={markAllRead}
-                aria-label={t("notif.mark.all")}
-                title={t("notif.mark.all")}
-                className="hover:bg-bg-muted"
-              >
-                <CheckCheck className="size-5" aria-hidden="true" />
-              </Button>
-            </div>
-          </div>
-
-          <ToggleGroup aria-label={t("notif.header")} value={activeFilter} onValueChange={setActiveFilter}>
-            {filters.map((f) => (
-              <ToggleGroupItem key={f.id} value={f.id} className="px-2">
-                {f.label}
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
-        </div>
-
-        <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain">
-          {filteredNotifs.length > 0 ? (
-            <ul className="m-0 list-none divide-y divide-border-divider p-0">
-              {filteredNotifs.map((n) => (
-                <li key={n.id} className={cn("group flex gap-3 px-4 py-4 sm:px-5", !n.isRead && "bg-bg-muted/40")}>
-                  <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-bg-muted">
-                    {getIcon(n.type)}
-                  </span>
-                  <div className="min-w-0 flex-1 space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <h3 className={cn(T.bodyEmphasis, "m-0 flex min-w-0 items-center gap-2 leading-tight text-text-primary")}>
-                        {n.title}
-                        {!n.isRead && <span className="size-2 shrink-0 rounded-full bg-action-ink" aria-hidden="true" />}
-                      </h3>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => removeNotif(n.id)}
-                        aria-label={t("notif.delete")}
-                        className="-my-2 -mr-2 group-hover:opacity-100 hover:text-danger-text focus-visible:opacity-100 [@media(hover:hover)]:opacity-0"
-                      >
-                        <Trash2 aria-hidden="true" />
-                      </Button>
-                    </div>
-                    <p className={cn(T.caption, "m-0 line-clamp-2 text-text-secondary")}>{n.message}</p>
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                      <div className="flex items-center gap-3">
-                        <span className={cn(T.caption, "text-text-secondary")}>
-                          {n.time === "__just_now__" ? t("notif.just_now") : n.time}
-                        </span>
-                        <Badge variant={urgencyBadge[n.urgency]}>{t(`notif.urgency.${n.urgency}`)}</Badge>
-                      </div>
-                      {n.link && (
-                        <Button asChild variant="outline">
-                          <Link
-                            href={n.link}
-                            onClick={() => {
-                              toggleRead(n.id);
-                              setIsOpen(false);
-                            }}
-                          >
-                            {n.linkText || t("notif.view")}
-                          </Link>
-                        </Button>
-                      )}
-                    </div>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <div className="flex flex-col items-center px-8 py-16 text-center">
-              <span className="mb-5 flex size-16 items-center justify-center rounded-full bg-bg-muted">
-                <Bell className="size-7 text-text-secondary" aria-hidden="true" />
-              </span>
-              <p className={cn(T.bodyEmphasis, "m-0 text-text-primary")}>{t("notif.empty")}</p>
-              <p className={cn(T.caption, "m-0 mt-2 text-text-secondary")}>{t("notif.empty.desc")}</p>
-            </div>
-          )}
-        </div>
-
-        <p className={cn(T.caption, "m-0 flex shrink-0 items-center gap-2 border-t border-border-divider px-4 py-3 text-text-secondary sm:px-5")}>
-          <span className="size-1.5 rounded-full bg-action-ink" aria-hidden="true" />
-          {isDemoDataEnabled() ? t("notif.polling") : t("notif.live")} · {lastPolled.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
-        </p>
+        <NotificationPanel
+          notifications={notifications}
+          unreadCount={unreadCount}
+          isMuted={isMuted}
+          onMute={setIsMuted}
+          activeFilter={activeFilter}
+          onFilter={setActiveFilter}
+          lastPolled={lastPolled}
+          onMarkAllRead={markAllRead}
+          onRemove={removeNotif}
+          onOpen={(id) => {
+            toggleRead(id);
+            setIsOpen(false);
+          }}
+        />
       </PopoverContent>
     </Popover>
   );

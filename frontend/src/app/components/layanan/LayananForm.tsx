@@ -8,6 +8,7 @@ import { FieldNote, SelectField, TextField } from "@/app/components/ui/field";
 import { Input } from "@/app/components/ui/input";
 import { Label } from "@/app/components/ui/label";
 import type { LayananResult } from "@/app/hooks/useLayanan";
+import { useRefusedForm } from "@/app/hooks/useRefusedForm";
 import { useTranslation } from "@/app/i18n";
 import { LAYANAN } from "@/app/lib/layanan-ui";
 import {
@@ -49,11 +50,12 @@ export function LayananForm({ service, categories, save, onSaved, onClose, inDia
   const editTier = (index: number, patch: Partial<FormValues["tiers"][number]>) =>
     edit({ tiers: form.tiers.map((tier, position) => (position === index ? { ...tier, ...patch } : tier)) });
 
+  const { formRef, refuse } = useRefusedForm();
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     if (busy) return;
     setShowErrors(true);
-    if (Object.keys(layananErrors(form, isNew)).length > 0) return;
+    if (Object.keys(layananErrors(form, isNew)).length > 0) return refuse();
     setBusy(true);
     setFailure(null);
     const result = await save(service?.id ?? null, form.sku.trim(), layananPayload(form));
@@ -98,7 +100,7 @@ export function LayananForm({ service, categories, save, onSaved, onClose, inDia
 
       {failure ? <ErrorNote>{t(`layanan.error.${failure}`)}</ErrorNote> : null}
 
-      <form noValidate onSubmit={handleSubmit} className={LAYANAN.form} aria-labelledby={titleId}>
+      <form ref={formRef} noValidate onSubmit={handleSubmit} className={LAYANAN.form} aria-labelledby={titleId}>
         {field("name", { label: t("layanan.form.name"), maxLength: LAYANAN_RULES.maxName, error: required("name") })}
         {isNew
           ? field("sku", {

@@ -171,7 +171,7 @@ export const fetchDashboardBeranda = (params?: { store_nbr?: number }): Promise<
  * (setup steps) from a store with older sales.
  */
 export const fetchHasAnyTransaction = async (): Promise<boolean> => {
-  const latest = await api<Array<{ id: string }>>("/transactions/", { query: toQuery({ limit: 1 }) });
+  const latest = await api<Array<{ id: string }>>("/transactions", { query: toQuery({ limit: 1 }) });
   return latest.length > 0;
 };
 

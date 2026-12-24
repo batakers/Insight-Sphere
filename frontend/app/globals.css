@@ -74,6 +74,13 @@
   }
 }
 
+/* Cincin fokus. `outline-none` Tailwind mengosongkan variabel yang juga dibaca
+   `focus-visible:outline-2`, jadi tanpa baris ini cincinnya tidak tampil. Di luar
+   lapisan, supaya menang dari kelasnya. */
+:focus-visible {
+  --tw-outline-style: solid;
+}
+
 /* Isian yang memakai kelas ukuran kecil juga dinaikkan ke 16 px di layar
    sentuh. Selektor ini lebih spesifik dari kelas ukuran Tailwind. */
 @layer utilities {

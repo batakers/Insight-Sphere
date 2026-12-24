@@ -9,6 +9,7 @@ import { ThemeProvider } from "./components/theme-provider";
 import { AuthProvider } from "./context/AuthContext";
 import { createQueryClient } from "./lib/query-client";
 import { LoadingBar } from "./components/ui/LoadingBar";
+import { Toaster } from "./components/ui/sonner";
 
 interface AppProps {
   children: ReactNode;
@@ -56,6 +57,8 @@ function AppContent({ children }: { children: ReactNode }) {
         >
           <LoadingBar isLoading={isFetching > 0} />
           <MotionRoot>{children}</MotionRoot>
+          {/* Outside the pages: a message stays when the page behind it changes, such as "your session ended". */}
+          <Toaster />
         </ThemeProvider>
       </AuthProvider>
     </I18nProvider>

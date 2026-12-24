@@ -12,7 +12,7 @@ const branch = (patch) => ({
   branch_code: "CPT",
   name: "Cempaka Putih",
   address: "Jl. Letjen Suprapto 60",
-  phone: "021-4244",
+  phone: "(021) 424-4000",
   email: null,
   opening_time: "08:00:00",
   closing_time: "20:00:00",
@@ -82,6 +82,10 @@ test("formulir: yang wajib, jam berpasangan, email, dan nomor", () => {
   assert.deepEqual(view.formErrors({ ...form, opening: "08:00", closing: "08:00" }), { hours: "same" });
   assert.deepEqual(view.formErrors({ ...form, opening: "", closing: "" }), {});
   assert.deepEqual(view.formErrors({ ...form, email: "bukan-email" }), { email: "invalid" });
+  for (const phone of ["abc!!", "123", "0812 3456 7890 1234 5678"]) {
+    assert.deepEqual(view.formErrors({ ...form, phone }), { phone: "invalid" }, phone);
+  }
+  assert.deepEqual(view.formErrors({ ...form, phone: "+62 812-0000-0000" }), {});
   for (const storeNbr of ["", "0", "-1", "1.5", "a"]) {
     assert.deepEqual(view.formErrors({ ...form, storeNbr }), { storeNbr: "invalid" }, storeNbr);
   }

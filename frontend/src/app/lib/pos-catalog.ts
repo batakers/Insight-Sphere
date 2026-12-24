@@ -54,14 +54,14 @@ export function productCardState(product: CatalogProduct, quantityInCart: number
 
 /** Isi kisi: nama atau kode yang mengandung pencarian, dalam satu kategori ("all" = semua). */
 export function searchCatalog<P extends CatalogProduct>(products: readonly P[], query: string, category: string): P[] {
-  const q = query.toLowerCase();
+  const q = query.trim().toLowerCase();
   return products.filter(
     (product) =>
       (category === "all" || product.category === category) &&
       // Barcode hanya utuh: potongannya bisa sama dengan angka di nama barang lain.
       (product.name.toLowerCase().includes(q) ||
         product.sku.toLowerCase().includes(q) ||
-        product.barcode?.toLowerCase() === q.trim()),
+        product.barcode?.toLowerCase() === q),
   );
 }
 

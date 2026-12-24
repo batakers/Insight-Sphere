@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session, joinedload, selectinload
 
 from domains.branches.models import Branch
 from domains.queue.models import (
-    FAILED, OPEN, PENDING, READY, SENT, TAKEN, WAITING, QueueEvent, QueueJob, QueueMessage, QueueOrder,
+    CANCELLED, FAILED, OPEN, PENDING, READY, SENT, TAKEN, WAITING, QueueEvent, QueueJob, QueueMessage, QueueOrder,
 )
 from domains.sales.models import TransactionItem
 
@@ -62,7 +62,7 @@ def list_board(db: Session, store_nbr: Optional[int], start_of_day: datetime) ->
 
 
 def list_day_times(db: Session, store_nbr: Optional[int], day: date) -> list[tuple[datetime, Optional[datetime]]]:
-    """Jam masuk dan jam selesai pertama untuk setiap nomor yang keluar pada `day`."""
+    """Jam masuk dan jam selesai pertama untuk setiap nomor yang keluar pada `day`, tanpa yang batal."""
     def first(status: str):
         return (
             db.query(QueueEvent.order_id, func.min(QueueEvent.at).label("at"))
@@ -75,7 +75,7 @@ def list_day_times(db: Session, store_nbr: Optional[int], day: date) -> list[tup
         .select_from(QueueOrder)
         .join(entered, entered.c.order_id == QueueOrder.id)
         .outerjoin(ready, ready.c.order_id == QueueOrder.id)
-        .filter(QueueOrder.day == day)
+        .filter(QueueOrder.day == day, QueueOrder.status != CANCELLED)
     )
     if store_nbr is not None:
         query = query.filter(QueueOrder.store_nbr == store_nbr)

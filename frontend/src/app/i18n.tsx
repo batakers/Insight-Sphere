@@ -1,6 +1,7 @@
 "use client";
 
-import { createContext, useContext, useState, ReactNode } from "react";
+import { createContext, useContext, useEffect, useSyncExternalStore, ReactNode } from "react";
+import { chooseLanguage, onLanguageChange, readLanguage, serverLanguage, type Language } from "./lib/language";
 
 // Mock implementation of translation system
 // In a real scenario, this would load from a JSON file
@@ -28,6 +29,7 @@ const translations: Record<string, Record<string, string>> = {
     "auth.server.down": "Server belum menjawab. Muat ulang halaman ini beberapa menit lagi.",
     "auth.signin.error.invalid_credentials": "Username atau PIN salah.",
     "auth.signin.error.wrong_code": "Kode salah. Cek lagi kode di aplikasi authenticator.",
+    "auth.signin.error.wrong_backup": "Kode cadangan salah atau sudah pernah dipakai.",
     "auth.signin.error.expired": "Waktu verifikasi habis. Masukkan PIN lagi.",
     "auth.signin.error.rate_limited": "Terlalu banyak percobaan. Tunggu beberapa menit (paling lama 15 menit), lalu coba lagi.",
     "auth.signin.error.network": "Tidak tersambung ke server. Cek koneksi, lalu coba lagi.",
@@ -129,11 +131,11 @@ const translations: Record<string, Record<string, string>> = {
     "auth.join.error.pin_mismatch": "Kedua PIN belum sama.",
     "auth.join.error.network": "Tidak tersambung ke server. Cek koneksi, lalu coba lagi.",
     "auth.join.error.server": "Server sedang bermasalah. Coba lagi sebentar lagi.",
-    "auth.accessDenied": "Akses Ditolak",
+    "auth.accessDenied": "Halaman ini tidak bisa dibuka",
     "auth.session.expired": "Sesi berakhir",
     "auth.session.expired_desc": "Silakan login ulang untuk melanjutkan.",
     "auth.error.server": "Tidak dapat menghubungi server",
-    "auth.access_denied_desc": "Portal {role} tidak memiliki izin mengakses halaman ini.",
+    "auth.access_denied_desc": "Halaman itu tidak termasuk akses {role}.",
 
     // Navigation
     "nav.dashboard": "Dashboard",
@@ -248,7 +250,9 @@ const translations: Record<string, Record<string, string>> = {
     "common.retry": "Coba lagi",
     "common.day": "Tanggal",
     "common.today": "Hari ini",
+    "chart.missing": "Grafik belum bisa dimuat. Muat ulang halaman ini untuk mencoba lagi.",
     "common.refreshing": "Memuat ulang…",
+    "common.toasts": "Pesan aplikasi",
     "common.page.range": "{from}–{to} dari {total}",
     "common.page.prev": "Sebelumnya",
     "common.page.next": "Berikutnya",
@@ -304,7 +308,6 @@ const translations: Record<string, Record<string, string>> = {
     "shell.badge.stock_alerts": "{count} barang kritis atau habis",
     "shell.open_kasir": "Buka kasir",
     "shell.kasir_short": "Kasir",
-    "shell.search.open": "Cari halaman atau aksi (Ctrl K)",
     "shell.search.placeholder": "Cari halaman atau aksi",
     "shell.search.shortcut": "Ctrl K",
     "shell.help": "Bantuan",
@@ -390,7 +393,7 @@ const translations: Record<string, Record<string, string>> = {
     // Header
     "header.mirror": "Mirroring: {role} Portal",
     "mirror.banner.viewing_as": "Melihat sebagai: {role}",
-    "mirror.banner.description": "Ini tampilan {role}, bukan tampilan Admin asli Anda.",
+    "mirror.banner.description": "Ini tampilan {role}, bukan tampilan Admin kamu sendiri.",
     "mirror.banner.exit": "Keluar Mode Cermin",
     "mirror.read_only.toast": "Mode Cermin aktif: aksi tulis diblokir",
     "mirror.read_only.desc": "Keluarkan Mode Cermin dulu untuk melakukan perubahan.",
@@ -1102,6 +1105,7 @@ const translations: Record<string, Record<string, string>> = {
     "inventaris.filter.sort": "Urut",
     "inventaris.sort.critical": "Paling kritis",
     "inventaris.sort.name": "Nama A–Z",
+    "inventaris.sort.column": "Kolom {column}",
     "inventaris.legend.label": "Keterangan warna",
     "inventaris.legend.habis": "Habis",
     "inventaris.legend.kritis": "Kritis · ≤ min",
@@ -1118,7 +1122,6 @@ const translations: Record<string, Record<string, string>> = {
     "inventaris.table.product": "Barang",
     "inventaris.table.total": "Total",
     "inventaris.row.sub": "{unit} · min {min}",
-    "inventaris.row.open": "Lihat detail {name}",
     "inventaris.list.label": "Daftar barang",
     "inventaris.list.chip": "{state} · {branches}",
     "inventaris.page.label": "Halaman barang",
@@ -1266,6 +1269,7 @@ const translations: Record<string, Record<string, string>> = {
     "cabang.form.error.name": "Isi nama cabang.",
     "cabang.form.error.address": "Isi alamat cabang.",
     "cabang.form.error.email": "Format email belum benar.",
+    "cabang.form.error.phone": "Isi 8 sampai 15 angka. Boleh memakai spasi, +, -, dan kurung.",
     "cabang.form.error.hours_pair": "Isi jam buka dan jam tutup, atau kosongkan dua-duanya.",
     "cabang.form.error.hours_same": "Jam buka dan jam tutup tidak boleh sama.",
     "cabang.form.error.ml_load": "Daftar toko acuan gagal dimuat. Pilihan yang tersimpan tidak berubah.",
@@ -1463,6 +1467,7 @@ const translations: Record<string, Record<string, string>> = {
 
     // Stock opname (SPEC 4.6, Tahap 3)
     "layanan.title": "Layanan",
+    "layanan.saved": "Layanan tersimpan.",
     "layanan.facts": "{services} layanan · {categories} kategori",
     "layanan.new": "Layanan baru",
     "layanan.edit": "Ubah layanan",
@@ -1530,7 +1535,6 @@ const translations: Record<string, Record<string, string>> = {
     "restok.tab.critical": "Kritis",
     "restok.tab.reorder": "Pesan ulang",
     "restok.search": "Cari barang, SKU, atau supplier",
-    "restok.every_branch": "Semua",
     "restok.empty": "Stok semua barang cukup untuk 2 minggu ke depan.",
     "restok.no_match": "Tidak ada saran yang cocok.",
     "restok.help": "Dihitung dari penjualan 4 minggu terakhir, cukup untuk 2 minggu ke depan ditambah stok minimum. Ini saran saja; keputusannya tetap di kamu.",
@@ -1558,7 +1562,7 @@ const translations: Record<string, Record<string, string>> = {
     "restok.buy.more": "Tambah",
     "restok.buy.choose": "Masuk daftar belanja",
     "restok.basket.label": "Daftar belanja",
-    "restok.basket.chosen": "{count} dipilih · {amount}",
+    "restok.basket.chosen": "{count} dipilih",
     "restok.basket.failed": "Daftarnya gagal diunduh. Muat ulang halaman, lalu coba lagi.",
     "restok.basket.clear": "Kosongkan",
     "restok.basket.download": "Unduh daftar belanja",
@@ -1589,7 +1593,6 @@ const translations: Record<string, Record<string, string>> = {
     "ai.tab.down": "Turun",
     "ai.tab.flat": "Stabil",
     "ai.search": "Cari kelompok barang atau cabang",
-    "ai.every_branch": "Semua",
     "ai.horizon": "Jangka waktu",
     "ai.days": "{count} hari",
     "ai.col.family": "Kelompok barang",
@@ -1704,6 +1707,7 @@ const translations: Record<string, Record<string, string>> = {
     "restok.sum.line": "Penjualan 2 minggu {sold} + minimum {min} − stok {stock} = {needed}",
     "restok.sum.pack": "Dibeli per dus isi {pack}: {packs} dus = {amount}",
     "promo.title": "Promo",
+    "promo.saved": "Promo tersimpan.",
     "promo.new": "Promo baru",
     "promo.edit": "Ubah promo",
     "promo.search": "Cari promo",
@@ -1944,7 +1948,7 @@ const translations: Record<string, Record<string, string>> = {
     "um.role.owner": "Pemilik",
     "um.role.admin": "Admin",
     "um.role.cashier": "Kasir",
-    "um.role.inventory_manager": "Manajer Inventaris",
+    "um.role.inventory_manager": "Manajer stok",
     "um.empty.title": "Tidak ada hasil",
     "um.empty.desc": "Tidak ada pengguna yang cocok dengan kriteria filter.",
     "um.delete.confirm": "Hapus pengguna",
@@ -2512,6 +2516,7 @@ const translations: Record<string, Record<string, string>> = {
     "auth.server.down": "The server isn't answering. Reload this page in a few minutes.",
     "auth.signin.error.invalid_credentials": "Wrong username or PIN.",
     "auth.signin.error.wrong_code": "Wrong code. Check the code in your authenticator app.",
+    "auth.signin.error.wrong_backup": "This backup code is wrong or was used before.",
     "auth.signin.error.expired": "Verification timed out. Enter your PIN again.",
     "auth.signin.error.rate_limited": "Too many attempts. Wait a few minutes (at most 15), then try again.",
     "auth.signin.error.network": "Can't reach the server. Check your connection and try again.",
@@ -2613,11 +2618,11 @@ const translations: Record<string, Record<string, string>> = {
     "auth.join.error.pin_mismatch": "The two PINs don't match yet.",
     "auth.join.error.network": "Can't reach the server. Check your connection and try again.",
     "auth.join.error.server": "The server had a problem. Try again in a moment.",
-    "auth.accessDenied": "Access Denied",
+    "auth.accessDenied": "This page cannot be opened",
     "auth.session.expired": "Session expired",
     "auth.session.expired_desc": "Please log in again to continue.",
     "auth.error.server": "Unable to reach server",
-    "auth.access_denied_desc": "Portal {role} does not have permission to access this page.",
+    "auth.access_denied_desc": "That page is not part of the {role} access.",
 
     // Navigation
     "nav.dashboard": "Dashboard",
@@ -2728,7 +2733,9 @@ const translations: Record<string, Record<string, string>> = {
     "common.retry": "Try again",
     "common.day": "Date",
     "common.today": "Today",
+    "chart.missing": "The chart could not be loaded. Reload this page to try again.",
     "common.refreshing": "Reloading…",
+    "common.toasts": "Messages of the app",
     "common.page.range": "{from}–{to} of {total}",
     "common.page.prev": "Previous",
     "common.page.next": "Next",
@@ -2784,7 +2791,6 @@ const translations: Record<string, Record<string, string>> = {
     "shell.badge.stock_alerts": "{count} items critical or out of stock",
     "shell.open_kasir": "Open cashier",
     "shell.kasir_short": "Cashier",
-    "shell.search.open": "Search pages or actions (Ctrl K)",
     "shell.search.placeholder": "Search pages or actions",
     "shell.search.shortcut": "Ctrl K",
     "shell.help": "Help",
@@ -3581,6 +3587,7 @@ const translations: Record<string, Record<string, string>> = {
     "inventaris.filter.sort": "Sort",
     "inventaris.sort.critical": "Most critical",
     "inventaris.sort.name": "Name A–Z",
+    "inventaris.sort.column": "Column {column}",
     "inventaris.legend.label": "Colour key",
     "inventaris.legend.habis": "Out of stock",
     "inventaris.legend.kritis": "Critical · ≤ min",
@@ -3597,7 +3604,6 @@ const translations: Record<string, Record<string, string>> = {
     "inventaris.table.product": "Product",
     "inventaris.table.total": "Total",
     "inventaris.row.sub": "{unit} · min {min}",
-    "inventaris.row.open": "View details for {name}",
     "inventaris.list.label": "Product list",
     "inventaris.list.chip": "{state} · {branches}",
     "inventaris.page.label": "Product pages",
@@ -3745,6 +3751,7 @@ const translations: Record<string, Record<string, string>> = {
     "cabang.form.error.name": "Enter the branch name.",
     "cabang.form.error.address": "Enter the branch address.",
     "cabang.form.error.email": "The email format is not right.",
+    "cabang.form.error.phone": "Use 8 to 15 digits. Spaces, +, -, and brackets are allowed.",
     "cabang.form.error.hours_pair": "Fill in both times, or leave both empty.",
     "cabang.form.error.hours_same": "Opening and closing time cannot be the same.",
     "cabang.form.error.ml_load": "The reference stores could not be loaded. The saved choice does not change.",
@@ -3942,6 +3949,7 @@ const translations: Record<string, Record<string, string>> = {
 
     // Stock count (SPEC 4.6, Tahap 3)
     "layanan.title": "Services",
+    "layanan.saved": "Service saved.",
     "layanan.facts": "{services} services · {categories} categories",
     "layanan.new": "New service",
     "layanan.edit": "Edit service",
@@ -4009,7 +4017,6 @@ const translations: Record<string, Record<string, string>> = {
     "restok.tab.critical": "Critical",
     "restok.tab.reorder": "Reorder",
     "restok.search": "Search items, SKUs, or suppliers",
-    "restok.every_branch": "All",
     "restok.empty": "Every item has enough stock for the next 2 weeks.",
     "restok.no_match": "No suggestions match.",
     "restok.help": "Based on the last 4 weeks of sales, enough for the next 2 weeks plus the minimum stock. It is only advice; the decision stays yours.",
@@ -4037,7 +4044,7 @@ const translations: Record<string, Record<string, string>> = {
     "restok.buy.more": "More",
     "restok.buy.choose": "On the shopping list",
     "restok.basket.label": "Shopping list",
-    "restok.basket.chosen": "{count} chosen · {amount}",
+    "restok.basket.chosen": "{count} chosen",
     "restok.basket.failed": "The list could not be downloaded. Reload the page and try again.",
     "restok.basket.clear": "Clear",
     "restok.basket.download": "Download shopping list",
@@ -4068,7 +4075,6 @@ const translations: Record<string, Record<string, string>> = {
     "ai.tab.down": "Down",
     "ai.tab.flat": "Steady",
     "ai.search": "Search product group or branch",
-    "ai.every_branch": "All",
     "ai.horizon": "Period",
     "ai.days": "{count} days",
     "ai.col.family": "Product group",
@@ -4183,6 +4189,7 @@ const translations: Record<string, Record<string, string>> = {
     "restok.sum.line": "2 weeks of sales {sold} + minimum {min} − stock {stock} = {needed}",
     "restok.sum.pack": "Bought in packs of {pack}: {packs} × {pack} = {amount}",
     "promo.title": "Promos",
+    "promo.saved": "Promo saved.",
     "promo.new": "New promo",
     "promo.edit": "Edit promo",
     "promo.search": "Search promos",
@@ -4423,7 +4430,7 @@ const translations: Record<string, Record<string, string>> = {
     "um.role.owner": "Owner",
     "um.role.admin": "Admin",
     "um.role.cashier": "Cashier",
-    "um.role.inventory_manager": "Inventory Manager",
+    "um.role.inventory_manager": "Stock manager",
     "um.empty.title": "No results",
     "um.empty.desc": "No users match the filter criteria.",
     "um.delete.confirm": "Delete user",
@@ -4970,7 +4977,6 @@ const translations: Record<string, Record<string, string>> = {
   }
 };
 
-type Language = "ID" | "EN";
 
 /** Key-value pairs for string interpolation, e.g. { page: 3, name: "Faiz" } */
 type Params = Record<string, string | number>;
@@ -4984,7 +4990,10 @@ export interface I18nContextType {
 export const I18nContext = createContext<I18nContextType | undefined>(undefined);
 
 export function I18nProvider({ children }: { children: ReactNode }) {
-  const [lang, setLang] = useState<Language>("ID");
+  const lang = useSyncExternalStore(onLanguageChange, readLanguage, serverLanguage);
+  useEffect(() => {
+    document.documentElement.lang = lang === "EN" ? "en" : "id";
+  }, [lang]);
 
   const t = (key: string, params?: Params): string => {
     const raw = translations[lang]?.[key];
@@ -5005,7 +5014,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <I18nContext.Provider value={{ lang, setLang, t }}>
+    <I18nContext.Provider value={{ lang, setLang: chooseLanguage, t }}>
       {children}
     </I18nContext.Provider>
   );

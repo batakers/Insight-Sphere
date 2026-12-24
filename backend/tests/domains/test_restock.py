@@ -154,7 +154,17 @@ def test_above_the_minimum_but_not_enough_for_two_weeks(shop, login_as):
 
     (row,) = login_as("owner").get(URL).json()["items"]
 
-    assert (row["quantity"], row["state"], row["days_left"]) == (8, "reorder", 15)
+    # Statusnya sama dengan di Inventaris (SPEC 4.6): 30 masih di atas batas pesan 15.
+    assert (row["quantity"], row["state"], row["days_left"]) == (8, "safe", 15)
+
+
+def test_at_the_reorder_point(shop, login_as):
+    pen = shop.product("PULPEN", [(1, 15, 10)])
+    shop.sell(pen, 28, days_ago=2)
+
+    (row,) = login_as("owner").get(URL).json()["items"]
+
+    assert row["state"] == "reorder"
 
 
 def test_leaves_out_what_the_shop_does_not_restock(shop, login_as):

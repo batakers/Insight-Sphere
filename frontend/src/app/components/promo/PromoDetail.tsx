@@ -9,12 +9,14 @@ import { formatNumber, formatRupiah } from "@/app/lib/format";
 import { formatWib, type PromoFailure } from "@/app/lib/promo-view";
 import { PROMO } from "@/app/lib/promo-ui";
 import type { PromoItem } from "@/app/lib/promos-client";
-import { ErrorNote } from "../Notes";
+import { ErrorNote, SavedNote } from "../Notes";
 import { PanelHead, type PanelFrame } from "../PanelHead";
 import { PromoStatus, useCutText } from "./PromoStatus";
 
 export interface PromoDetailProps extends PanelFrame {
   promo: PromoItem;
+  /** Just saved with the form that was here. */
+  justSaved: boolean;
   branchText: (storeNbrs: readonly number[]) => string;
   stop: (id: string) => Promise<PromoResult<void>>;
   onEdit: () => void;
@@ -22,7 +24,7 @@ export interface PromoDetailProps extends PanelFrame {
 }
 
 /** Everything about one promo. A finished promo can only be read. */
-export function PromoDetail({ promo, branchText, stop, onEdit, onClose, inDialog, titleId }: PromoDetailProps) {
+export function PromoDetail({ promo, justSaved, branchText, stop, onEdit, onClose, inDialog, titleId }: PromoDetailProps) {
   const { t, lang } = useTranslation();
   const cutText = useCutText();
   const [confirming, setConfirming] = useState(false);
@@ -59,6 +61,7 @@ export function PromoDetail({ promo, branchText, stop, onEdit, onClose, inDialog
       <PanelHead title={promo.name} onClose={onClose} inDialog={inDialog} titleId={titleId}>
         <PromoStatus status={promo.status} />
       </PanelHead>
+      {justSaved ? <SavedNote>{t("promo.saved")}</SavedNote> : null}
 
       <dl className="m-0 flex flex-col">
         {rows.map((row) => (

@@ -8,6 +8,7 @@ import { Label } from "@/app/components/ui/label";
 import { ToggleGroup, ToggleGroupItem } from "@/app/components/ui/toggle-group";
 import type { PromoOption } from "@/app/hooks/usePromoChoices";
 import type { PromoResult } from "@/app/hooks/usePromos";
+import { useRefusedForm } from "@/app/hooks/useRefusedForm";
 import { useTranslation } from "@/app/i18n";
 import { formatRupiah } from "@/app/lib/format";
 import {
@@ -80,11 +81,12 @@ export function PromoForm({
           )
           .slice(0, PREVIEW_ROWS);
 
+  const { formRef, refuse } = useRefusedForm();
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     if (busy) return;
     setShowErrors(true);
-    if (Object.keys(promoErrors(form)).length > 0) return;
+    if (Object.keys(promoErrors(form)).length > 0) return refuse();
     setBusy(true);
     setFailure(null);
     const result = await save(promo?.id ?? null, promoPayload(form));
@@ -125,7 +127,7 @@ export function PromoForm({
 
       {failure ? <ErrorNote>{t(`promo.error.${failure}`)}</ErrorNote> : null}
 
-      <form noValidate onSubmit={handleSubmit} className={PROMO.form} aria-labelledby={titleId}>
+      <form ref={formRef} noValidate onSubmit={handleSubmit} className={PROMO.form} aria-labelledby={titleId}>
         <div>
           <Label htmlFor={id("name")}>{t("promo.form.name")}</Label>
           <Input

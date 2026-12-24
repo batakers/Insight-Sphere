@@ -357,12 +357,11 @@ test("R9 2FA setup and turn-off errors", () => {
   assert.equal(setup(500, "x"), "server");
 
   const off = (status, detail, code) => view.classifyDisableError({ status, detail, code });
-  assert.equal(off(401, "PIN incorrect"), "wrong_pin");
-  assert.equal(off(401, "Invalid 2FA code"), "wrong_code");
+  // The server answers a wrong PIN and a wrong code the same way, and so does the page.
+  assert.equal(off(401, "PIN atau kode 2FA salah"), "reauth_failed");
+  assert.equal(off(401, "Wrong PIN or 2FA code"), "reauth_failed");
   assert.equal(off(401, "Not authenticated"), "session");
   assert.equal(off(401, "Could not validate credentials"), "session");
-  // The security PR answers wrong PIN and wrong code the same way.
-  assert.equal(off(401, "Verification failed"), "reauth_failed");
   assert.equal(off(400, "2FA is not enabled"), "not_enabled");
   assert.equal(off(422, [{ loc: ["body", "code"], msg: "x", type: "x" }]), "invalid_input");
   assert.equal(off(403, "x", "MIRROR_READ_ONLY"), "read_only");

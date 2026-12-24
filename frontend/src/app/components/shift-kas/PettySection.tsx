@@ -5,7 +5,7 @@ import { RevealGroup, RevealRow } from "@/app/components/motion/Reveal";
 import { Button } from "@/app/components/ui/button";
 import { Card, CardContent } from "@/app/components/ui/card";
 import { Skeleton } from "@/app/components/ui/skeleton";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/app/components/ui/table";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableRowHead } from "@/app/components/ui/table";
 import { useTranslation } from "@/app/i18n";
 import { formatClock } from "@/app/lib/beranda-view";
 import { formatNumber, formatRupiah } from "@/app/lib/format";
@@ -87,7 +87,7 @@ export function PettySection({ titleId, day, isToday, rows, onRecord }: PettySec
                   {rows.map((row) => (
                     <TableRow key={row.id}>
                       <TableCell className={GERAK.time}>{formatClock(row.minutes, lang)}</TableCell>
-                      <TableCell className="break-words">{row.description}</TableCell>
+                      <TableRowHead className="break-words">{row.description}</TableRowHead>
                       <TableCell>{branch(row)}</TableCell>
                       <TableCell>{by(row)}</TableCell>
                       <TableCell className={GERAK.money}>{amount(row)}</TableCell>

@@ -7,6 +7,7 @@ import { Input } from "@/app/components/ui/input";
 import { Skeleton } from "@/app/components/ui/skeleton";
 import { DEFAULT_INVENTORY_UNIT, INVENTORY_UNITS } from "@/app/domain/constants";
 import type { SaveBarang } from "@/app/hooks/useBarangSave";
+import { useRefusedForm } from "@/app/hooks/useRefusedForm";
 import { useTranslation } from "@/app/i18n";
 import {
   BARANG_RULES,
@@ -83,14 +84,8 @@ export function BarangForm({
 }: BarangFormInternalProps) {
   const { t } = useTranslation();
   const { row, start, form, setForm, showErrors, setShowErrors, busy, setBusy, message, setMessage } = draft;
-  const formRef = useRef<HTMLFormElement>(null);
+  const { formRef, refuse } = useRefusedForm();
   const messageRef = useRef<HTMLDivElement & HTMLParagraphElement>(null);
-  // Counts refused submits, so the first wrong field gets the focus each time.
-  const [refused, setRefused] = useState(0);
-
-  useEffect(() => {
-    if (refused > 0) formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
-  }, [refused]);
   // Simpan is at the bottom of a long form and the message at its top.
   useEffect(() => {
     if (message) messageRef.current?.focus();
@@ -115,7 +110,7 @@ export function BarangForm({
     setMessage(null);
     setShowErrors(true);
     if (Object.keys(barangFormErrors(start, form)).length > 0) {
-      setRefused((current) => current + 1);
+      refuse();
       return;
     }
     // A branch may have gained the product meanwhile: only branches still on the form count.

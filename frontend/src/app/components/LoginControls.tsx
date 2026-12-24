@@ -50,7 +50,7 @@ export function LoginControls({ className }: LoginControlsProps) {
       <Button
         variant="outline"
         onClick={() => setLang(lang === "ID" ? "EN" : "ID")}
-        aria-label={`${t("common.language")}: ${lang === "ID" ? t("common.indonesian") : t("common.english")}`}
+        aria-label={`${t("common.language")}: ${lang === "ID" ? t("common.indonesian") : t("common.english")} (${lang})`}
         className={cn(BUTTON, "px-3.5")}
       >
         <Globe2 aria-hidden="true" />

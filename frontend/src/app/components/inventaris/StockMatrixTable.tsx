@@ -123,7 +123,6 @@ export function StockMatrixTable({ headers, rows, selectedId, onSelect, onSort }
                     onSelect(row.id);
                   }}
                   aria-current={selected ? "true" : undefined}
-                  aria-label={t("inventaris.row.open", { name: row.name })}
                   className={INVENTARIS.rowButton}
                 >
                   {row.imageUrl ? (

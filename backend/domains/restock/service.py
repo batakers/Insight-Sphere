@@ -14,7 +14,7 @@ from domains.restock.rules import WINDOW_DAYS, advise, sales_days, two_week_sale
 from domains.restock.schemas import ShoppingLine
 
 MOST_BRANCHES = 3
-_STATES = {"OUT_OF_STOCK": "out", "CRITICAL": "critical"}
+_STATES = {"OUT_OF_STOCK": "out", "CRITICAL": "critical", "LOW": "reorder"}
 _LIST_HEADERS = [
     "Supplier", "Barang", "SKU", "Cabang", "Jumlah", "Satuan", "Dus", "Harga modal", "Perkiraan biaya",
 ]
@@ -72,7 +72,7 @@ def list_advice(db: Session, store_nbr: Optional[int], *, compare_branches: bool
                 "product_id", "sku", "name", "category", "unit", "supplier", "store_nbr", "branch_name",
                 "current_stock", "min_stock", "pack_size",
             )},
-            "state": _STATES.get(status, "reorder"),
+            "state": _STATES.get(status, "safe"),
             "weeks": sold,
             "weekly_average": advice.weekly_average,
             "two_weeks": advice.two_weeks,
