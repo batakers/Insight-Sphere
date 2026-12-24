@@ -18,10 +18,9 @@ test("user management page: status as tabs, Peran and Cabang as Ritma select pil
   assert.match(page, /<PenggunaToolbar/);
   assert.doesNotMatch(page + toolbar, /FilterSelect/);
   assert.doesNotMatch(page + toolbar, /id="status-filter"/);
-  assert.match(toolbar, /role="tablist"/);
-  assert.match(toolbar, /<select[^>]*\bid="role-filter"/);
-  assert.match(toolbar, /<select[^>]*\bid="branch-filter"/);
-  assert.match(toolbar, /className=\{PENGGUNA\.selectPill\}/);
+  assert.match(toolbar, /<TabsList /);
+  assert.match(toolbar, /<NativeSelect\s+id="role-filter"/);
+  assert.match(toolbar, /<NativeSelect\s+id="branch-filter"/);
 });
 
 // Shift & kas (Tahap 2) was rebuilt in the Ritma design: the type, category, and

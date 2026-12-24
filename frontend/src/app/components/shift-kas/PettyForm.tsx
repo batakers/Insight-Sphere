@@ -2,8 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { Button } from "@/app/components/ui/button";
-import { SelectField, TextField } from "@/app/components/ui/field";
-import { Label } from "@/app/components/ui/label";
+import { ReadonlyField, SelectField, TextField } from "@/app/components/ui/field";
 import { ToggleGroup, ToggleGroupItem } from "@/app/components/ui/toggle-group";
 import { SHIFT_KAS } from "@/app/lib/shift-kas-ui";
 import type { ShiftActions } from "@/app/hooks/useShift";
@@ -21,7 +20,6 @@ import {
   type ShiftFailure,
 } from "@/app/lib/shift-cash";
 import type { ShiftRow } from "@/app/lib/shift-kas-view";
-import { cn } from "@/app/lib/utils";
 import { ErrorNote, SavedNote } from "../Notes";
 import { PanelHead, PanelMeta, type PanelFrame } from "../PanelHead";
 import { branchLabel, cashierLabel } from "./shift-text";
@@ -119,10 +117,7 @@ export function PettyForm({ shifts, record, onClose, draft, inDialog, titleId }:
         </div>
 
         {shifts.length === 1 && shift ? (
-          <div>
-            <Label>{t("shiftkas.petty.form.shift")}</Label>
-            <p className={cn(SHIFT_KAS.readonly, "m-0")}>{shiftLabel(shift)}</p>
-          </div>
+          <ReadonlyField label={t("shiftkas.petty.form.shift")}>{shiftLabel(shift)}</ReadonlyField>
         ) : (
           <SelectField
             id={fieldId("shift")}

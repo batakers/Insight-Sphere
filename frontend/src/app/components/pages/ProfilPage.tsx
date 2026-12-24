@@ -2,6 +2,7 @@
 
 import { useCallback, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { RevealGroup } from "@/app/components/motion/Reveal";
 import { useAuth } from "@/app/context/AuthContext";
 import { ROLE_SETS } from "@/app/domain/constants";
 import { useBranchName } from "@/app/hooks/useBranchName";
@@ -112,7 +113,7 @@ export function ProfilPage() {
       {me?.is_demo ? <p className={PROFIL.help}>{t("profil.demo.locked")}</p> : null}
 
       {me ? (
-        <div className={PROFIL.cards}>
+        <RevealGroup className={PROFIL.cards}>
           <DataDiriCard
             user={me}
             twoFactorEnabled={me.two_factor_enabled}
@@ -128,7 +129,7 @@ export function ProfilPage() {
             onDisableTwoFactor={() => openSheet("twofa_off")}
           />
           <LoginHistoryCard rows={rows} loading={historyQuery.isPending} failed={historyQuery.isError} />
-        </div>
+        </RevealGroup>
       ) : meQuery.isPending ? (
         <ProfilSkeleton />
       ) : null}

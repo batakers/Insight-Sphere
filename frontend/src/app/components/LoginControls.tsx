@@ -1,6 +1,7 @@
 "use client";
 
 import { Globe2, Moon, Sun } from "lucide-react";
+import { Button } from "@/app/components/ui/button";
 import { useTranslation } from "@/app/i18n";
 import { useHydrated } from "@/app/hooks/useHydrated";
 import { useThemeSwitch } from "@/app/hooks/useThemeSwitch";
@@ -10,10 +11,8 @@ interface LoginControlsProps {
   className?: string;
 }
 
-const BUTTON =
-  "pressable flex min-h-11 shrink-0 items-center justify-center rounded-full border border-border-input " +
-  "text-text-primary hover:bg-text-primary/10 " +
-  "outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring";
+/** On the charcoal panel: only the line, no white fill. */
+const BUTTON = "border-border-input bg-transparent hover:bg-text-primary/10";
 
 /**
  * Mode gelap dan bahasa di layar publik (masuk, lupa PIN, PIN baru,
@@ -32,30 +31,31 @@ export function LoginControls({ className }: LoginControlsProps) {
 
   return (
     <div className={cn("flex items-center gap-2", className)}>
-      <button
-        type="button"
+      <Button
+        variant="outline"
+        size="icon"
         onClick={(event) => theme.toggle(event.currentTarget)}
         aria-label={t("common.toggle_dark_mode")}
         aria-pressed={hydrated ? isDark : undefined}
         title={t("common.toggle_dark_mode")}
-        className={cn(BUTTON, "size-11")}
+        className={BUTTON}
       >
         {hydrated ? (
           isDark ? <Sun className="size-4.5" aria-hidden="true" /> : <Moon className="size-4.5" aria-hidden="true" />
         ) : (
           <span className="size-4.5" aria-hidden="true" />
         )}
-      </button>
+      </Button>
 
-      <button
-        type="button"
+      <Button
+        variant="outline"
         onClick={() => setLang(lang === "ID" ? "EN" : "ID")}
         aria-label={`${t("common.language")}: ${lang === "ID" ? t("common.indonesian") : t("common.english")}`}
-        className={cn(BUTTON, "gap-2 px-3.5")}
+        className={cn(BUTTON, "px-3.5")}
       >
-        <Globe2 className="size-4" aria-hidden="true" />
-        <span className="text-small font-medium leading-none">{lang}</span>
-      </button>
+        <Globe2 aria-hidden="true" />
+        {lang}
+      </Button>
     </div>
   );
 }

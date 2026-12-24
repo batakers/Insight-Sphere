@@ -1,12 +1,15 @@
 "use client";
 
 import { UserPlus } from "lucide-react";
+import { RevealTitle } from "@/app/components/motion/Reveal";
+import { Badge } from "@/app/components/ui/badge";
+import { Button } from "@/app/components/ui/button";
+import { Skeleton } from "@/app/components/ui/skeleton";
 import { useTranslation } from "@/app/i18n";
 import { formatNumber } from "@/app/lib/format";
 import { PENGGUNA } from "@/app/lib/pengguna-ui";
 import type { PenggunaSummary } from "@/app/lib/pengguna-view";
-import { SIZE } from "@/app/lib/spacing";
-import { cn } from "@/app/lib/utils";
+import { RefreshingBadge } from "../Notes";
 import { ViewAsMenu } from "./ViewAsMenu";
 
 interface PenggunaHeaderProps {
@@ -63,27 +66,22 @@ export function PenggunaHeader({ summary, truncatedAt, factsPending, showDemoChi
   return (
     <div className={PENGGUNA.header}>
       <div className="min-w-0">
-        <h1 className={PENGGUNA.title}>{t("pengguna.title")}</h1>
+        <RevealTitle text={t("pengguna.title")} className={PENGGUNA.title} />
         {facts.length > 0 ? (
           <p className={PENGGUNA.facts}>{facts.join(" · ")}</p>
         ) : factsPending ? (
-          <span aria-hidden="true" className={cn(PENGGUNA.skeletonBlock, "mt-2 h-4 w-56")} />
+          <Skeleton aria-hidden="true" className="mt-2 h-4 w-56" />
         ) : null}
       </div>
       <div className={PENGGUNA.headerTools}>
-        {refreshing ? (
-          <span role="status" className={PENGGUNA.refreshing}>
-            <span aria-hidden="true" className={PENGGUNA.refreshingDot} />
-            {t("pengguna.refreshing")}
-          </span>
-        ) : null}
-        {showDemoChip ? <span className={PENGGUNA.chip}>{t("pengguna.demo_chip")}</span> : null}
+        {refreshing ? <RefreshingBadge /> : null}
+        {showDemoChip ? <Badge className="px-3 py-1.5 text-text-primary">{t("pengguna.demo_chip")}</Badge> : null}
         <ViewAsMenu />
         {onInvite ? (
-          <button type="button" onClick={onInvite} className={PENGGUNA.primaryButton}>
-            <UserPlus className={SIZE.iconMd} aria-hidden="true" />
+          <Button onClick={onInvite}>
+            <UserPlus aria-hidden="true" />
             {t("pengguna.invite.button")}
-          </button>
+          </Button>
         ) : null}
       </div>
     </div>

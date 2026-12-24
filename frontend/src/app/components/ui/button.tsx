@@ -18,6 +18,10 @@ const buttonVariants = cva(
         outline: "border border-border-control bg-bg-panel text-text-primary not-disabled:hover:bg-bg-muted",
         secondary: "bg-bg-muted text-action-ink not-disabled:hover:bg-border-control",
         ghost: "text-text-secondary not-disabled:hover:text-text-primary",
+        /** Underlined words with a 44 px target. */
+        link: "text-text-primary underline underline-offset-4 not-disabled:hover:text-text-strong",
+        /** The second click of something that takes away. */
+        danger: "bg-danger-bg text-danger-text ring-1 ring-danger-text ring-inset not-disabled:hover:opacity-90",
       },
       size: {
         default: "min-h-11 px-4 text-small",
@@ -27,6 +31,7 @@ const buttonVariants = cva(
         icon: "size-11",
       },
     },
+    compoundVariants: [{ variant: "link", className: "px-0 text-body font-normal" }],
     defaultVariants: { variant: "default", size: "default" },
   },
 );

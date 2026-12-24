@@ -3,10 +3,13 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { Loader2 } from "lucide-react";
+import { SharpWords } from "@/app/components/motion/SharpWords";
+import { Button } from "@/app/components/ui/button";
+import { Skeleton } from "@/app/components/ui/skeleton";
 import { AuthNotice } from "@/app/components/auth/AuthNotice";
 import { AuthScreen } from "@/app/components/auth/AuthScreen";
 import { PinField } from "@/app/components/auth/PinField";
+import { SubmitButton } from "@/app/components/auth/SubmitButton";
 import { TextField } from "@/app/components/auth/TextField";
 import { useTranslation } from "@/app/i18n";
 import { acceptInvite, describeAuthError, fetchInvitePreview, type InvitePreview } from "@/app/lib/auth-client";
@@ -119,12 +122,12 @@ export default function AcceptInvitePage() {
     return (
       <AuthScreen tagline={tagline}>
         <div role="status" aria-label={t("auth.join.loading")} className="flex flex-col gap-5">
-          <div className={cn(AUTH.skeleton, "h-10 w-3/5")} />
-          <div className={cn(AUTH.skeleton, "h-5 w-4/5")} />
-          <div className={cn(AUTH.skeleton, "h-24 w-full rounded-2xl")} />
-          <div className={cn(AUTH.skeleton, "h-13 w-full")} />
-          <div className={cn(AUTH.skeleton, "h-13.5 w-full")} />
-          <div className={cn(AUTH.skeleton, "h-13 w-full rounded-full")} />
+          <Skeleton aria-hidden="true" className="h-10 w-3/5" />
+          <Skeleton aria-hidden="true" className="h-5 w-4/5" />
+          <Skeleton aria-hidden="true" className="h-24 w-full rounded-2xl" />
+          <Skeleton aria-hidden="true" className="h-13 w-full" />
+          <Skeleton aria-hidden="true" className="h-13.5 w-full" />
+          <Skeleton aria-hidden="true" className="h-13 w-full rounded-full" />
         </div>
       </AuthScreen>
     );
@@ -135,23 +138,25 @@ export default function AcceptInvitePage() {
     return (
       <AuthScreen tagline={tagline}>
         <div>
-          <h1 className={AUTH.title}>{t("auth.join.unavailable_title")}</h1>
+          <h1 className={AUTH.title}>
+            <SharpWords text={t("auth.join.unavailable_title")} />
+          </h1>
         </div>
         <AuthNotice
           tone="danger"
           action={
             canRetry ? (
-              <button type="button" onClick={retry} className={AUTH.noticeAction}>
-                {t("auth.join.retry")}
-              </button>
+              <Button variant="outline" onClick={retry}>
+                {t("common.retry")}
+              </Button>
             ) : undefined
           }
         >
           {t(`auth.join.error.${preview.error}`)}
         </AuthNotice>
-        <Link href={LOGIN_PATH} className={AUTH.secondary}>
-          {t("auth.join.to_login")}
-        </Link>
+        <Button asChild variant="outline" size="xl">
+          <Link href={LOGIN_PATH}>{t("auth.join.to_login")}</Link>
+        </Button>
       </AuthScreen>
     );
   }
@@ -166,13 +171,15 @@ export default function AcceptInvitePage() {
     return (
       <AuthScreen tagline={tagline}>
         <div>
-          <h1 className={AUTH.title}>{t("auth.join.created_title")}</h1>
+          <h1 className={AUTH.title}>
+            <SharpWords text={t("auth.join.created_title")} />
+          </h1>
           <p className={AUTH.subtitle}>{t("auth.join.created_body", { username: created })}</p>
         </div>
         <AuthNotice tone="success" title={t("auth.join.created_notice")} />
-        <Link href={LOGIN_PATH} className={AUTH.primary}>
-          {t("auth.join.to_login")}
-        </Link>
+        <Button asChild size="xl">
+          <Link href={LOGIN_PATH}>{t("auth.join.to_login")}</Link>
+        </Button>
       </AuthScreen>
     );
   }
@@ -183,7 +190,7 @@ export default function AcceptInvitePage() {
     <AuthScreen tagline={tagline}>
       <div>
         <h1 className={AUTH.title}>
-          {firstName ? t("auth.join.title_named", { name: firstName }) : t("auth.join.title")}
+          <SharpWords text={firstName ? t("auth.join.title_named", { name: firstName }) : t("auth.join.title")} />
         </h1>
         <p className={AUTH.subtitle}>{t("auth.join.subtitle", { name: invite.inviter_name })}</p>
       </div>
@@ -259,17 +266,16 @@ export default function AcceptInvitePage() {
           </AuthNotice>
         )}
 
-        <button type="submit" className={AUTH.primary} disabled={submitting}>
-          {submitting && <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />}
-          {submitting ? t("auth.join.creating") : t("auth.join.submit")}
-        </button>
+        <SubmitButton busy={submitting} busyLabel={t("auth.join.creating")}>
+          {t("auth.join.submit")}
+        </SubmitButton>
       </form>
 
       <p className="m-0 text-center text-body text-text-strong">
         {t("auth.join.have_account")}{" "}
-        <Link href={LOGIN_PATH} className={AUTH.link}>
-          {t("auth.join.sign_in")}
-        </Link>
+        <Button asChild variant="link">
+          <Link href={LOGIN_PATH}>{t("auth.join.sign_in")}</Link>
+        </Button>
       </p>
     </AuthScreen>
   );

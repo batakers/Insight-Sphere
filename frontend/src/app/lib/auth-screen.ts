@@ -22,9 +22,6 @@
 import { SAFE_AREA } from "@/app/lib/layout";
 import { T } from "@/app/lib/typography";
 
-/** Keyboard focus ring (lime inside the brand panel, charcoal elsewhere). */
-const FOCUS = "outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring";
-
 export const AUTH = {
   /* ---------- Frame ---------- */
   /** Whole screen: all four safe-area insets (public pages had none in R2). */
@@ -58,19 +55,14 @@ export const AUTH = {
   title: `m-0 ${T.displayXl} text-text-primary`,
   /** Line under the title (15 px, text.strong). */
   subtitle: "mt-2 mb-0 text-body-lg font-normal text-text-strong",
-  /** Field label (12 px). */
-  label: "mb-1.5 block text-caption text-text-strong",
   /** Hint under a field (12 px). */
   hint: "mt-2 mb-0 text-caption text-text-secondary",
   /** Tabular secondary text, e.g. the 2FA countdown. */
   meta: "text-small text-text-secondary tabular-nums",
 
   /* ---------- Fields ---------- */
-  /** 52 px text input (16 px on touch screens from globals.css). */
-  input:
-    "block h-13 w-full rounded-xl border border-border-input bg-bg-field px-3.5 text-body-lg font-normal text-text-primary " +
-    "placeholder:text-text-secondary aria-invalid:border-danger-text " +
-    FOCUS,
+  /** On top of `Input`: 52 px. */
+  input: "h-13 text-body-lg font-normal",
 
   /** PIN or code: real input stretched invisibly over the boxes. */
   pinWrap: "relative",
@@ -88,35 +80,6 @@ export const AUTH = {
   pinDot: "size-2.75 rounded-full bg-text-primary",
 
   /* ---------- Buttons and links ---------- */
-  /** The one charcoal button per screen (52 px). */
-  primary:
-    "pressable flex min-h-13 w-full items-center justify-center gap-1.5 rounded-full bg-action-ink px-4.5 " +
-    "text-body-lg text-on-ink hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 " +
-    FOCUS,
-  /** Outline button (Kirim ulang, Coba lagi). */
-  secondary:
-    "pressable flex min-h-13 w-full items-center justify-center gap-1.5 rounded-full border border-border-control " +
-    "bg-bg-panel px-4 text-body text-text-primary hover:bg-bg-muted disabled:cursor-not-allowed disabled:text-text-secondary " +
-    FOCUS,
-  /** Small outline action inside a notice (44 px). */
-  noticeAction:
-    "pressable flex min-h-11 shrink-0 items-center justify-center rounded-full border border-border-control bg-bg-panel " +
-    "px-3.5 text-small font-medium text-text-primary hover:bg-bg-muted " +
-    FOCUS,
-  /** Underlined text link with a 44 px touch area. */
-  link:
-    "inline-flex min-h-11 items-center text-body text-text-primary underline underline-offset-3 hover:text-text-strong " +
-    FOCUS,
-  /** Same look, as a <button>. */
-  linkButton:
-    "inline-flex min-h-11 cursor-pointer items-center border-0 bg-transparent p-0 text-body text-text-primary underline " +
-    "underline-offset-3 hover:text-text-strong " +
-    FOCUS,
-  /** "Kembali ke Masuk" / "Ganti akun". */
-  back:
-    "inline-flex min-h-11 cursor-pointer items-center gap-1.5 self-start border-0 bg-transparent p-0 text-body " +
-    "text-text-primary no-underline hover:text-text-strong " +
-    FOCUS,
   /** Row under the main button: link left, countdown right. */
   linkRow: "flex flex-wrap items-center justify-between gap-3",
 
@@ -134,12 +97,8 @@ export const AUTH = {
   accountAvatar:
     "flex size-8 items-center justify-center rounded-full bg-brand-lime font-medium text-on-lime uppercase",
 
-  /** Notices (AuthNotice). */
-  noticeDanger: "flex items-center gap-3 rounded-2xl bg-danger-bg py-2.5 pr-3 pl-4 text-body text-text-primary",
-  noticeDangerDot: "size-2 shrink-0 rounded-full bg-danger-text",
   noticeInfo: "flex items-start gap-3 rounded-2xl border border-border-panel bg-bg-panel px-4 py-3.5 text-body",
   noticeIcon: "flex size-8 shrink-0 items-center justify-center rounded-full bg-brand-lime text-on-lime",
-  noticeTitle: "block font-medium",
 
   /** Tombol masuk demo (SPEC 4.14), di atas formulir. */
   demo: "flex flex-col gap-3 rounded-2xl border border-border-panel bg-bg-panel p-4",
@@ -154,7 +113,4 @@ export const AUTH = {
   checkTodo: "text-text-secondary",
   checkIconDone: "flex size-4.5 items-center justify-center rounded-full bg-on-lime text-brand-lime",
   checkIconTodo: "size-4.5 rounded-full border-[1.5px] border-border-input",
-
-  /** Loading skeleton (no spinner, no zeros; "Keadaan layar" board). */
-  skeleton: "animate-pulse rounded-xl bg-bg-muted motion-reduce:animate-none",
 } as const;

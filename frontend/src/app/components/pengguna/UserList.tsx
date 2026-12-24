@@ -1,10 +1,12 @@
 "use client";
 
+import { RevealRow } from "@/app/components/motion/Reveal";
+import { Badge } from "@/app/components/ui/badge";
 import { useTranslation } from "@/app/i18n";
 import { PENGGUNA } from "@/app/lib/pengguna-ui";
 import type { PenggunaRow } from "@/app/lib/pengguna-view";
 import { cn } from "@/app/lib/utils";
-import { branchLabel, roleLabel, rowStatus, UserAvatar } from "./UserTable";
+import { branchLabel, isInactive, roleLabel, rowStatus, UserAvatar } from "./UserTable";
 
 interface UserListProps {
   rows: PenggunaRow[];
@@ -24,10 +26,10 @@ export function UserList({ rows, selectedId, onSelect }: UserListProps) {
     <ul aria-label={t("pengguna.list.label")} className={PENGGUNA.list}>
       {rows.map((row) => {
         const selected = row.id === selectedId;
-        const inactive = row.kind === "user" && !row.active;
+        const inactive = isInactive(row);
         const status = rowStatus(t, row);
         return (
-          <li key={row.id} className="last:[&>button]:border-b-0">
+          <RevealRow key={row.id} className="last:[&>button]:border-b-0">
             <button
               type="button"
               onClick={() => onSelect(row.id)}
@@ -46,13 +48,9 @@ export function UserList({ rows, selectedId, onSelect }: UserListProps) {
                   {roleLabel(t, row.role)} · {branchLabel(t, row.branch)}
                 </span>
               </span>
-              <span
-                className={cn(PENGGUNA.statusTag, status.chip ?? (inactive ? PENGGUNA.statusInactive : PENGGUNA.statusActive))}
-              >
-                {status.label}
-              </span>
+              <Badge variant={status.tag ?? (inactive ? "outline" : "muted")}>{status.label}</Badge>
             </button>
-          </li>
+          </RevealRow>
         );
       })}
     </ul>

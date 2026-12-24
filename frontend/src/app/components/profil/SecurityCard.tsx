@@ -1,8 +1,11 @@
 "use client";
 
+import { Badge } from "@/app/components/ui/badge";
+import { Button } from "@/app/components/ui/button";
+import { Card, CardContent, CardTitle } from "@/app/components/ui/card";
 import { useTranslation } from "@/app/i18n";
 import { PROFIL } from "@/app/lib/profil-ui";
-import { SavedNote } from "./ProfilStates";
+import { SavedNote } from "../Notes";
 
 /** A change the server confirmed, shown once under the rows. */
 export type SecurityNotice = "pin_changed" | "twofa_on" | "twofa_off";
@@ -33,47 +36,41 @@ export function SecurityCard({
   const { t } = useTranslation();
 
   return (
-    <section aria-labelledby="profil-security-title" className={PROFIL.card}>
-      <h2 id="profil-security-title" className={PROFIL.cardTitle}>
-        {t("profil.security.title")}
-      </h2>
-      <div className={PROFIL.rows}>
-        <div className={PROFIL.row}>
-          <span className={PROFIL.rowText}>
-            {t("profil.security.pin")}
-            <span className={PROFIL.rowSub}>{t("profil.security.pin_help")}</span>
-          </span>
-          <button type="button" onClick={onChangePin} disabled={locked} className={PROFIL.outlineButton}>
-            {t("profil.security.change_pin")}
-          </button>
-        </div>
-
-        <div className={PROFIL.row}>
-          <span className={PROFIL.rowText}>
-            {t("profil.security.twofa")}
-            <span className={PROFIL.rowSub}>{t("profil.security.twofa_help")}</span>
-          </span>
-          <span className={PROFIL.rowEnd}>
-            <span className={twoFactorEnabled ? PROFIL.tagOn : PROFIL.tagOff}>
-              {twoFactorEnabled ? t("profil.security.twofa_on") : t("profil.security.twofa_off")}
+    <Card aria-labelledby="profil-security-title">
+      <CardContent>
+        <CardTitle id="profil-security-title">{t("profil.security.title")}</CardTitle>
+        <div className={PROFIL.rows}>
+          <div className={PROFIL.row}>
+            <span className={PROFIL.rowText}>
+              {t("profil.security.pin")}
+              <span className={PROFIL.rowSub}>{t("profil.security.pin_help")}</span>
             </span>
-            {twoFactorEnabled ? (
-              <button type="button" onClick={onDisableTwoFactor} disabled={locked} className={PROFIL.outlineButton}>
-                {t("profil.security.twofa_disable")}
-              </button>
-            ) : (
-              <button type="button" onClick={onEnableTwoFactor} disabled={locked} className={PROFIL.outlineButton}>
-                {t("profil.security.twofa_enable")}
-              </button>
-            )}
-          </span>
+            <Button variant="outline" onClick={onChangePin} disabled={locked}>
+              {t("profil.security.change_pin")}
+            </Button>
+          </div>
+
+          <div className={PROFIL.row}>
+            <span className={PROFIL.rowText}>
+              {t("profil.security.twofa")}
+              <span className={PROFIL.rowSub}>{t("profil.security.twofa_help")}</span>
+            </span>
+            <span className={PROFIL.rowEnd}>
+              <Badge variant={twoFactorEnabled ? "lime" : "muted"}>
+                {twoFactorEnabled ? t("profil.security.twofa_on") : t("profil.security.twofa_off")}
+              </Badge>
+              <Button
+                variant="outline"
+                onClick={twoFactorEnabled ? onDisableTwoFactor : onEnableTwoFactor}
+                disabled={locked}
+              >
+                {twoFactorEnabled ? t("profil.security.twofa_disable") : t("profil.security.twofa_enable")}
+              </Button>
+            </span>
+          </div>
         </div>
-      </div>
-      {notice ? (
-        <div className="mt-2">
-          <SavedNote>{t(`profil.security.notice.${notice}`)}</SavedNote>
-        </div>
-      ) : null}
-    </section>
+        {notice ? <SavedNote className="mt-2">{t(`profil.security.notice.${notice}`)}</SavedNote> : null}
+      </CardContent>
+    </Card>
   );
 }

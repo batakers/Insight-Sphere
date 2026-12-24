@@ -21,6 +21,8 @@ interface PanelHeadProps extends PanelFrame {
   /** A title in another size: the queue number. */
   titleClassName?: string;
   onClose: () => void;
+  /** Something here may not be lost yet: a save under way, codes not written down. */
+  closeDisabled?: boolean;
   /** A form beside the list takes the focus to its title; the sheet moves the focus itself. */
   takesFocus?: boolean;
   /** Facts and tags under the title. */
@@ -33,6 +35,7 @@ export function PanelHead({
   avatar,
   titleClassName,
   onClose,
+  closeDisabled,
   takesFocus = false,
   inDialog,
   titleId,
@@ -64,7 +67,7 @@ export function PanelHead({
           {children}
         </div>
       </div>
-      <Button variant="secondary" size="icon" onClick={onClose} aria-label={t("common.close")}>
+      <Button variant="secondary" size="icon" onClick={onClose} disabled={closeDisabled} aria-label={t("common.close")}>
         <X aria-hidden="true" />
       </Button>
     </div>

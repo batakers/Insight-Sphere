@@ -1,6 +1,9 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { Badge } from "@/app/components/ui/badge";
+import { Card, CardContent, CardTitle } from "@/app/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/app/components/ui/table";
 import { useTranslation } from "@/app/i18n";
 import { PROFIL } from "@/app/lib/profil-ui";
 import type { LoginHistoryRow } from "@/app/lib/profil-view";
@@ -17,10 +20,12 @@ interface LoginHistoryCardProps {
   failed: boolean;
 }
 
+const TITLE_ID = "profil-history-title";
+
 function Result({ row }: { row: LoginHistoryRow }) {
   const { t } = useTranslation();
   const label = t(`profil.history.result.${row.result}`);
-  if (row.tone === "warning") return <span className={PROFIL.resultWarning}>{label}</span>;
+  if (row.tone === "warning") return <Badge variant="warning">{label}</Badge>;
   return <span className={row.tone === "muted" ? PROFIL.resultMuted : PROFIL.resultPlain}>{label}</span>;
 }
 
@@ -44,41 +49,30 @@ export function LoginHistoryCard({ rows, loading, failed }: LoginHistoryCardProp
   } else {
     body = (
       <div className={failed ? PROFIL.stale : undefined}>
-        <div className={PROFIL.tableWrap}>
-          <table className={PROFIL.table}>
-            <caption className="sr-only">{t("profil.history.title")}</caption>
-            <thead>
-              <tr>
-                <th scope="col" className={`${PROFIL.th} w-[30%]`}>
-                  {t("profil.history.time")}
-                </th>
-                <th scope="col" className={`${PROFIL.th} w-[30%]`}>
-                  {t("profil.history.device")}
-                </th>
-                <th scope="col" className={`${PROFIL.th} w-[20%]`}>
-                  {t("profil.history.ip")}
-                </th>
-                <th scope="col" className={`${PROFIL.th} w-[20%]`}>
-                  {t("profil.history.result")}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => (
-                <tr key={row.id}>
-                  <td className={`${PROFIL.td} tabular-nums`}>{row.time}</td>
-                  <td className={PROFIL.td}>{device(row)}</td>
-                  <td className={`${PROFIL.td} tabular-nums`}>{ip(row)}</td>
-                  <td className={PROFIL.td}>
-                    <Result row={row} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <Table aria-labelledby={TITLE_ID} className="mt-2 hidden md:table">
+          <TableHeader>
+            <TableRow>
+              <TableHead className="w-[30%]">{t("profil.history.time")}</TableHead>
+              <TableHead className="w-[30%]">{t("profil.history.device")}</TableHead>
+              <TableHead className="w-[20%]">{t("profil.history.ip")}</TableHead>
+              <TableHead className="w-[20%]">{t("profil.history.result")}</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rows.map((row) => (
+              <TableRow key={row.id}>
+                <TableCell className="tabular-nums">{row.time}</TableCell>
+                <TableCell>{device(row)}</TableCell>
+                <TableCell className="tabular-nums">{ip(row)}</TableCell>
+                <TableCell>
+                  <Result row={row} />
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
 
-        <ul className={PROFIL.list}>
+        <ul aria-labelledby={TITLE_ID} className={PROFIL.list}>
           {rows.map((row) => (
             <li key={row.id} className={PROFIL.listItem}>
               <span className={PROFIL.listTop}>
@@ -96,16 +90,14 @@ export function LoginHistoryCard({ rows, loading, failed }: LoginHistoryCardProp
   }
 
   return (
-    <section aria-labelledby="profil-history-title" className={PROFIL.cardTight}>
-      <div className={PROFIL.cardHead}>
-        <h2 id="profil-history-title" className={PROFIL.cardTitle}>
-          {t("profil.history.title")}
-        </h2>
+    <Card aria-labelledby={TITLE_ID}>
+      <CardContent className={PROFIL.cardHead}>
+        <CardTitle id={TITLE_ID}>{t("profil.history.title")}</CardTitle>
         {rows && rows.length > 0 ? (
           <span className={PROFIL.cardNote}>{t("profil.history.latest", { count: rows.length })}</span>
         ) : null}
-      </div>
-      {body}
-    </section>
+      </CardContent>
+      <CardContent>{body}</CardContent>
+    </Card>
   );
 }

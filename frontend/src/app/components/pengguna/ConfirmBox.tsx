@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef } from "react";
+import { Button } from "@/app/components/ui/button";
 import { PENGGUNA } from "@/app/lib/pengguna-ui";
 import { cn } from "@/app/lib/utils";
 
@@ -33,12 +34,12 @@ export function ConfirmBox({ question, confirmLabel, cancelLabel, disabled, onCo
         {question}
       </p>
       <div className={PENGGUNA.confirmActions}>
-        <button type="button" disabled={disabled} onClick={onConfirm} className={PENGGUNA.dangerButton}>
+        <Button variant="danger" size="lg" disabled={disabled} onClick={onConfirm}>
           {confirmLabel}
-        </button>
-        <button type="button" disabled={disabled} onClick={onCancel} className={PENGGUNA.actionButton}>
+        </Button>
+        <Button variant="outline" size="lg" disabled={disabled} onClick={onCancel}>
           {cancelLabel}
-        </button>
+        </Button>
       </div>
     </div>
   );

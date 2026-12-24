@@ -1,22 +1,24 @@
 "use client";
 
 import { useState } from "react";
-import { Dialog } from "radix-ui";
-import { X } from "lucide-react";
+import { Badge } from "@/app/components/ui/badge";
+import { Button } from "@/app/components/ui/button";
 import type { PenggunaActions } from "@/app/hooks/usePenggunaData";
 import { useTranslation } from "@/app/i18n";
 import { buildNavMenu, NAV_PROFILE } from "@/app/lib/nav-menu";
 import { PENGGUNA } from "@/app/lib/pengguna-ui";
 import { classifyUserError, openablePages, type InviteRow, type PenggunaErrorCode } from "@/app/lib/pengguna-view";
 import { formatHistoryTime } from "@/app/lib/profil-view";
-import { SIZE } from "@/app/lib/spacing";
-import { cn } from "@/app/lib/utils";
 import { routes } from "@/app/routes";
+import { ErrorNote } from "../Notes";
+import { PanelHead, PanelMeta, type PanelFrame } from "../PanelHead";
+import { Timeline, TimelineStep } from "../Timeline";
 import { ConfirmBox } from "./ConfirmBox";
+import { InfoBox, InfoValue } from "./InfoBox";
 import { ShareLink } from "./ShareLink";
 import { branchLabel, roleLabel, scopeLabel, UserAvatar } from "./UserTable";
 
-interface InviteDetailProps {
+interface InviteDetailProps extends PanelFrame {
   row: InviteRow;
   server: Pick<PenggunaActions, "revokeInvite">;
   /** The form just made this invite: say so and move the focus to the link. */
@@ -24,8 +26,6 @@ interface InviteDetailProps {
   onClose: () => void;
   /** The server cancelled the invite, so its row is gone. */
   onRevoked: (name: string) => void;
-  inDialog: boolean;
-  titleId: string;
 }
 
 /**
@@ -54,39 +54,26 @@ export function InviteDetail({ row, server, justCreated, onClose, onRevoked, inD
     else setError(classifyUserError(result.failure));
   };
 
-  const heading = (
-    <h2 {...(inDialog ? {} : { id: titleId })} className={PENGGUNA.panelTitle}>
-      {row.name}
-    </h2>
-  );
-
   return (
     <>
-      <div className={PENGGUNA.panelHead}>
-        <div className={PENGGUNA.identity}>
-          <UserAvatar initial={row.initial} large />
-          <div className="min-w-0">
-            {inDialog ? <Dialog.Title asChild>{heading}</Dialog.Title> : heading}
-            <p className={PENGGUNA.panelMeta}>
-              {roleLabel(t, row.role)} · {branchLabel(t, row.branch)}
-            </p>
-          </div>
-        </div>
-        <button type="button" onClick={onClose} aria-label={t("pengguna.panel.close")} className={PENGGUNA.close}>
-          <X className={SIZE.iconMd} aria-hidden="true" />
-        </button>
-      </div>
+      <PanelHead
+        title={row.name}
+        avatar={<UserAvatar initial={row.initial} large />}
+        onClose={onClose}
+        inDialog={inDialog}
+        titleId={titleId}
+      >
+        <PanelMeta>
+          {roleLabel(t, row.role)} · {branchLabel(t, row.branch)}
+        </PanelMeta>
+      </PanelHead>
 
       <div className={PENGGUNA.chips}>
-        <span className={cn(PENGGUNA.chipBase, PENGGUNA.chipPlain)}>{t("pengguna.invite.waiting")}</span>
-        <span className={cn(PENGGUNA.chipBase, PENGGUNA.chipPlain)}>{t("pengguna.invite.valid_until", { time: expires })}</span>
+        <Badge>{t("pengguna.invite.waiting")}</Badge>
+        <Badge>{t("pengguna.invite.valid_until", { time: expires })}</Badge>
       </div>
 
-      {error ? (
-        <p role="alert" className={PENGGUNA.formError}>
-          {t(`pengguna.error.${error}`)}
-        </p>
-      ) : null}
+      {error ? <ErrorNote>{t(`pengguna.error.${error}`)}</ErrorNote> : null}
 
       <div className={PENGGUNA.boxes}>
         <ShareLink
@@ -102,40 +89,36 @@ export function InviteDetail({ row, server, justCreated, onClose, onRevoked, inD
           focusOnMount={justCreated}
         />
 
-        <ol aria-label={t("pengguna.invite.steps")} className={PENGGUNA.steps}>
-          <li className={PENGGUNA.step}>
-            <span aria-hidden="true" className={cn(PENGGUNA.stepDot, PENGGUNA.stepDone)} />
-            {row.inviterName
-              ? t("pengguna.invite.step_created_by", { time: created, name: row.inviterName })
-              : t("pengguna.invite.step_created", { time: created })}
-          </li>
-          <li className={PENGGUNA.step}>
-            <span aria-hidden="true" className={PENGGUNA.stepDot} />
-            {t("pengguna.invite.step_account", { name: firstName })}
-          </li>
-          <li className={cn(PENGGUNA.step, PENGGUNA.muted)}>
-            <span aria-hidden="true" className={PENGGUNA.stepDot} />
-            {t("pengguna.invite.step_expires", { time: expires })}
-          </li>
-        </ol>
+        <InfoBox>
+          <Timeline aria-label={t("pengguna.invite.steps")}>
+            <TimelineStep
+              title={
+                row.inviterName
+                  ? t("pengguna.invite.step_created_by", { time: created, name: row.inviterName })
+                  : t("pengguna.invite.step_created", { time: created })
+              }
+            />
+            <TimelineStep state="later" title={t("pengguna.invite.step_account", { name: firstName })} />
+            <TimelineStep state="later" title={t("pengguna.invite.step_expires", { time: expires })} last />
+          </Timeline>
+        </InfoBox>
 
-        <div className={PENGGUNA.box}>
-          <p className={PENGGUNA.boxLabel}>{t("pengguna.panel.email")}</p>
-          <p className={cn(PENGGUNA.boxValue, !row.email && PENGGUNA.noValue)}>
-            {row.email ?? t("pengguna.panel.not_filled")}
-          </p>
-          {row.emailStatus === "queued" ? (
-            <p className={PENGGUNA.boxHelp}>{t("pengguna.invite.email_queued")}</p>
-          ) : row.emailStatus === "not_configured" ? (
-            <p className={PENGGUNA.boxHelp}>{t("pengguna.invite.email_not_configured")}</p>
-          ) : null}
-        </div>
+        <InfoBox
+          label={t("pengguna.panel.email")}
+          help={
+            row.emailStatus === "queued"
+              ? t("pengguna.invite.email_queued")
+              : row.emailStatus === "not_configured"
+                ? t("pengguna.invite.email_not_configured")
+                : null
+          }
+        >
+          <InfoValue value={row.email} empty={t("pengguna.panel.not_filled")} />
+        </InfoBox>
 
-        <div className={PENGGUNA.box}>
-          <p className={PENGGUNA.boxLabel}>{t("pengguna.panel.pages", { name: firstName })}</p>
-          <p className={PENGGUNA.boxValue}>{pages.map((page) => t(page.labelKey)).join(", ")}</p>
-          <p className={PENGGUNA.boxHelp}>{scopeLabel(t, row.branch)}</p>
-        </div>
+        <InfoBox label={t("pengguna.panel.pages", { name: firstName })} help={scopeLabel(t, row.branch)}>
+          <InfoValue value={pages.map((page) => t(page.labelKey)).join(", ")} />
+        </InfoBox>
       </div>
 
       {confirming ? (
@@ -149,16 +132,17 @@ export function InviteDetail({ row, server, justCreated, onClose, onRevoked, inD
         />
       ) : (
         <div className={PENGGUNA.actions}>
-          <button
-            type="button"
+          <Button
+            variant="outline"
+            size="lg"
             onClick={() => {
               setError(null);
               setConfirming(true);
             }}
-            className={cn(PENGGUNA.actionButton, PENGGUNA.dangerText)}
+            className="text-danger-text"
           >
             {t("pengguna.invite.cancel")}
-          </button>
+          </Button>
         </div>
       )}
     </>

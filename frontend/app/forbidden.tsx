@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, House, ShieldOff } from "lucide-react";
+import { Button } from "@/app/components/ui/button";
 import { useTranslation } from "@/app/i18n";
 import { STATUS_PAGE } from "@/app/lib/status-page-ui";
 
@@ -28,14 +29,16 @@ export default function Forbidden() {
         <h1 className={STATUS_PAGE.title}>{t("err.forbidden.title")}</h1>
         <p className={STATUS_PAGE.desc}>{t("err.forbidden.desc")}</p>
         <div className={STATUS_PAGE.actions}>
-          <button type="button" onClick={() => router.back()} className={STATUS_PAGE.secondary}>
+          <Button variant="outline" size="lg" onClick={() => router.back()}>
             <ArrowLeft aria-hidden="true" />
             {t("err.forbidden.back")}
-          </button>
-          <Link href="/" className={STATUS_PAGE.primary}>
-            <House aria-hidden="true" />
-            {t("err.forbidden.home")}
-          </Link>
+          </Button>
+          <Button asChild size="lg">
+            <Link href="/">
+              <House aria-hidden="true" />
+              {t("err.forbidden.home")}
+            </Link>
+          </Button>
         </div>
       </div>
     </div>

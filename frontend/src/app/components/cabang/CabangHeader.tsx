@@ -1,12 +1,14 @@
 "use client";
 
 import { Plus } from "lucide-react";
+import { RevealTitle } from "@/app/components/motion/Reveal";
+import { Button } from "@/app/components/ui/button";
+import { Skeleton } from "@/app/components/ui/skeleton";
 import { useTranslation } from "@/app/i18n";
 import { CABANG } from "@/app/lib/cabang-ui";
 import type { CabangSummary } from "@/app/lib/cabang-view";
 import { formatNumber } from "@/app/lib/format";
-import { SIZE } from "@/app/lib/spacing";
-import { cn } from "@/app/lib/utils";
+import { RefreshingBadge } from "../Notes";
 
 interface CabangHeaderProps {
   summary: CabangSummary | null;
@@ -29,24 +31,19 @@ export function CabangHeader({ summary, factsPending, refreshing, onAdd }: Caban
   return (
     <div className={CABANG.header}>
       <div className="min-w-0">
-        <h1 className={CABANG.title}>{t("cabang.title")}</h1>
+        <RevealTitle text={t("cabang.title")} className={CABANG.title} />
         {facts.length > 0 ? (
           <p className={CABANG.facts}>{facts.join(" · ")}</p>
         ) : factsPending ? (
-          <span aria-hidden="true" className={cn(CABANG.skeletonBlock, "mt-2 h-4 w-56")} />
+          <Skeleton aria-hidden="true" className="mt-2 h-4 w-56" />
         ) : null}
       </div>
       <div className={CABANG.headerTools}>
-        {refreshing ? (
-          <span role="status" className={CABANG.refreshing}>
-            <span aria-hidden="true" className={CABANG.refreshingDot} />
-            {t("cabang.refreshing")}
-          </span>
-        ) : null}
-        <button type="button" onClick={onAdd} className={CABANG.primaryButton}>
-          <Plus className={SIZE.iconMd} aria-hidden="true" />
+        {refreshing ? <RefreshingBadge /> : null}
+        <Button onClick={onAdd}>
+          <Plus aria-hidden="true" />
           {t("cabang.add")}
-        </button>
+        </Button>
       </div>
     </div>
   );

@@ -1,6 +1,8 @@
 "use client";
 
 import { useReducer, useState, type FormEvent } from "react";
+import { Button } from "@/app/components/ui/button";
+import { TextField } from "@/app/components/ui/field";
 import { useTranslation } from "@/app/i18n";
 import { PinField } from "@/app/components/auth/PinField";
 import { PROFIL } from "@/app/lib/profil-ui";
@@ -15,9 +17,8 @@ import {
   submitReducer,
   type CodeMode,
 } from "@/app/lib/profil-view";
-import { cn } from "@/app/lib/utils";
 import type { ActionResult } from "@/app/hooks/useProfilActions";
-import { FormError } from "./ProfilStates";
+import { ErrorNote } from "../Notes";
 import { ProfilSheet } from "./ProfilSheet";
 
 interface TwoFactorDisableSheetProps {
@@ -71,18 +72,18 @@ export function TwoFactorDisableSheet({ onClose, onSubmit, onDisabled }: TwoFact
       initialFocusId="profil-twofa-off-pin"
       footer={
         <>
-          <button type="button" onClick={onClose} disabled={submitting} className={PROFIL.secondaryButton}>
+          <Button variant="outline" size="lg" onClick={onClose} disabled={submitting}>
             {t("profil.cancel")}
-          </button>
-          <button
+          </Button>
+          <Button
             type="submit"
+            size="lg"
             form={FORM_ID}
             disabled={!ready || submitting}
             aria-busy={submitting}
-            className={PROFIL.primaryButton}
           >
             {submitting ? t("profil.saving") : t("profil.twofa_off.submit")}
-          </button>
+          </Button>
         </>
       }
     >
@@ -119,40 +120,35 @@ export function TwoFactorDisableSheet({ onClose, onSubmit, onDisabled }: TwoFact
             disabled={submitting}
           />
         ) : (
-          <div>
-            <label htmlFor="profil-twofa-off-backup" className={PROFIL.label}>
-              {t("profil.twofa_off.backup")}
-            </label>
-            <input
-              id="profil-twofa-off-backup"
-              type="text"
-              autoComplete="one-time-code"
-              autoCapitalize="characters"
-              autoCorrect="off"
-              spellCheck={false}
-              maxLength={BACKUP_CODE_LENGTH}
-              value={code}
-              onChange={(event) => {
-                setCode(sanitizeCode(event.target.value, "backup"));
-                dispatch({ type: "edited" });
-              }}
-              aria-invalid={state.error === "wrong_code" ? true : undefined}
-              aria-describedby={errorId}
-              disabled={submitting}
-              className={cn(PROFIL.input, "font-mono tracking-widest uppercase")}
-            />
-          </div>
+          <TextField
+            id="profil-twofa-off-backup"
+            label={t("profil.twofa_off.backup")}
+            autoComplete="one-time-code"
+            autoCapitalize="characters"
+            autoCorrect="off"
+            spellCheck={false}
+            maxLength={BACKUP_CODE_LENGTH}
+            value={code}
+            onChange={(value) => {
+              setCode(sanitizeCode(value, "backup"));
+              dispatch({ type: "edited" });
+            }}
+            aria-invalid={state.error === "wrong_code" ? true : undefined}
+            aria-describedby={errorId}
+            disabled={submitting}
+            className="font-mono tracking-widest uppercase"
+          />
         )}
 
-        <button type="button" onClick={toggleMode} disabled={submitting} className={PROFIL.linkButton}>
+        <Button variant="link" onClick={toggleMode} disabled={submitting} className="self-start">
           {mode === "totp" ? t("profil.twofa_off.use_backup") : t("profil.twofa_off.use_app")}
-        </button>
+        </Button>
 
         <div className={PROFIL.box}>
           {t("profil.twofa_off.note")} {t("profil.session.others_out")}
         </div>
 
-        {state.error ? <FormError id={errorId}>{t(`profil.error.${state.error}`)}</FormError> : null}
+        {state.error ? <ErrorNote id={errorId}>{t(`profil.error.${state.error}`)}</ErrorNote> : null}
       </form>
     </ProfilSheet>
   );

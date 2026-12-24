@@ -2,10 +2,13 @@
 
 import type { FormEvent, ReactNode, Ref } from "react";
 import Link from "next/link";
-import { ArrowLeft, Loader2 } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
+import { SharpWords } from "@/app/components/motion/SharpWords";
+import { Button } from "@/app/components/ui/button";
 import { useTranslation } from "@/app/i18n";
 import { AuthNotice } from "@/app/components/auth/AuthNotice";
 import { PinField } from "@/app/components/auth/PinField";
+import { SubmitButton } from "@/app/components/auth/SubmitButton";
 import { TextField } from "@/app/components/auth/TextField";
 import { AUTH } from "@/app/lib/auth-screen";
 import {
@@ -64,7 +67,9 @@ export function CredentialsForm({
   return (
     <>
       <div>
-        <h1 className={AUTH.title}>{t("auth.signin.title")}</h1>
+        <h1 className={AUTH.title}>
+          <SharpWords text={t("auth.signin.title")} />
+        </h1>
         <p className={AUTH.subtitle}>{storeName ? t("auth.signin.subtitle_store", { store: storeName }) : t("auth.signin.subtitle")}</p>
       </div>
 
@@ -108,16 +113,15 @@ export function CredentialsForm({
           </AuthNotice>
         )}
 
-        <button type="submit" className={AUTH.primary} disabled={submitting}>
-          {submitting && <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />}
-          {submitting ? t("auth.signin.submitting") : t("auth.signin.submit")}
-        </button>
+        <SubmitButton busy={submitting} busyLabel={t("auth.signin.submitting")}>
+          {t("auth.signin.submit")}
+        </SubmitButton>
       </form>
 
       <div className={AUTH.linkRow}>
-        <Link href="/login/forgot-password" className={AUTH.link}>
-          {t("auth.signin.forgot_link")}
-        </Link>
+        <Button asChild variant="link">
+          <Link href="/login/forgot-password">{t("auth.signin.forgot_link")}</Link>
+        </Button>
       </div>
 
       <p className={AUTH.info}>{t("auth.signin.new_staff")}</p>
@@ -166,13 +170,15 @@ export function TwoFactorForm({
 
   return (
     <>
-      <button type="button" onClick={onSwitchAccount} className={AUTH.back}>
-        <ArrowLeft className="size-4" aria-hidden="true" />
+      <Button variant="link" onClick={onSwitchAccount} className="self-start no-underline">
+        <ArrowLeft aria-hidden="true" />
         {t("auth.twofa.switch_account")}
-      </button>
+      </Button>
 
       <div>
-        <h1 className={AUTH.title}>{t("auth.twofa.title")}</h1>
+        <h1 className={AUTH.title}>
+          <SharpWords text={t("auth.twofa.title")} />
+        </h1>
         <p className={AUTH.subtitle}>
           {mode === "totp" ? t("auth.twofa.subtitle") : t("auth.twofa.subtitle_backup")}
         </p>
@@ -234,16 +240,15 @@ export function TwoFactorForm({
           </AuthNotice>
         )}
 
-        <button type="submit" className={AUTH.primary} disabled={submitting}>
-          {submitting && <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />}
-          {submitting ? t("auth.twofa.submitting") : t("auth.twofa.submit")}
-        </button>
+        <SubmitButton busy={submitting} busyLabel={t("auth.twofa.submitting")}>
+          {t("auth.twofa.submit")}
+        </SubmitButton>
       </form>
 
       <div className={AUTH.linkRow}>
-        <button type="button" onClick={onToggleMode} className={AUTH.linkButton}>
+        <Button variant="link" onClick={onToggleMode}>
           {mode === "totp" ? t("auth.twofa.use_backup") : t("auth.twofa.use_app")}
-        </button>
+        </Button>
         <span role="timer" aria-live="off" className={AUTH.meta}>
           {t("auth.twofa.time_left", { time: countdown })}
         </span>
