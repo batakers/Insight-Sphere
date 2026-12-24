@@ -117,17 +117,17 @@ test("Pergerakan: semua teks ada dalam bahasa Indonesia dan Inggris", () => {
 });
 
 test("Pergerakan di HP dan tablet: daftar di bawah 768 px, form di lembar, target 44 px", () => {
-  assert.match(page, /<div className="hidden md:block">\s*<GerakTable/);
+  assert.match(page, /<RevealItem className="hidden md:block">\s*<GerakTable/);
   assert.match(page, /<div className="md:hidden">\s*<GerakList/);
   assert.match(page, /useBreakpoint\("xl"\)/);
   const panel = component("RecordPanel.tsx");
-  assert.match(panel, /MODAL\.maxHeight\.md/);
-  assert.match(panel, /Dialog\.Root/);
+  assert.match(panel, /<DockedPanel /);
   const toolbar = component("GerakToolbar.tsx");
-  assert.match(toolbar, /role="tablist"/);
-  assert.match(toolbar, /<select[^>]*\bid="branch-filter"/);
+  assert.match(toolbar, /<TabsList /);
+  assert.match(toolbar, /<NativeSelect\s+id="branch-filter"/);
   assert.match(toolbar, /type="date"/);
-  assert.match(component("RecordForm.tsx"), /inputMode="numeric"/);
+  assert.match(component("RecordForm.tsx"), /<Stepper/);
+  assert.match(read("src/app/components/ui/stepper.tsx"), /inputMode="numeric"/);
   assert.match(read("src/app/lib/pergerakan-ui.ts"), /\.\.\.SHIFT_KAS/, "kerangka sama dengan Shift & kas");
   assert.doesNotMatch(allSources, /onMouseEnter|onMouseOver|:hover/);
 });
@@ -160,9 +160,8 @@ test("Inventaris: panel barang menampilkan pergerakan terakhir dari API yang sam
   const detail = read("src/app/components/inventaris/ProductDetail.tsx");
   const inventaris = read("src/app/components/pages/InventarisPage.tsx");
   assert.match(inventaris, /useRecentMovements\(/, "halaman mengambil data, panel hanya menampilkan");
-  // Panel samping dan panel geser memakai satu kumpulan props (T2-08).
   assert.match(inventaris, /const detail = \{[^}]*\brecent,/);
-  assert.equal([...inventaris.matchAll(/<ProductPanel \{\.\.\.detail\}/g)].length, 2);
+  assert.match(inventaris, /<ProductPanel \{\.\.\.detail\} docked=\{docked\} \/>/);
   assert.match(detail, /"gerak\.recent\.title"/);
   assert.match(hook, /export function useRecentMovements/);
 });

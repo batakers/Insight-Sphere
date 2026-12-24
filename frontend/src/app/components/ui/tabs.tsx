@@ -13,16 +13,22 @@ function Tabs(props: React.ComponentProps<typeof TabsPrimitive.Root>) {
 /** Underlined tabs with counts; the line slides to the chosen tab. Scrolls sideways when they do not fit. */
 function TabsList({
   value,
+  after,
   className,
   children,
   ...props
-}: React.ComponentProps<typeof TabsPrimitive.List> & { value: string }) {
+}: React.ComponentProps<typeof TabsPrimitive.List> & {
+  value: string;
+  /** A link to a related page, beside the tabs. */
+  after?: React.ReactNode;
+}) {
   return (
-    <div className={cn("no-scrollbar overflow-x-auto overflow-y-hidden shadow-[inset_0_-1px_0_var(--ritma-border-divider)]", className)}>
-      <TabsPrimitive.List data-slot="tabs-list" className="relative flex w-max gap-5.5" {...props}>
+    <div className={cn("no-scrollbar flex gap-5.5 overflow-x-auto overflow-y-hidden shadow-[inset_0_-1px_0_var(--ritma-border-divider)]", className)}>
+      <TabsPrimitive.List data-slot="tabs-list" className="relative flex shrink-0 gap-5.5" {...props}>
         <ActivePill selector="[data-state=active]" activeKey={value} className="border-b-2 border-action-ink" />
         {children}
       </TabsPrimitive.List>
+      {after}
     </div>
   );
 }

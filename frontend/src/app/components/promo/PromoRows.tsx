@@ -1,6 +1,6 @@
 "use client";
 
-import { RevealGroup, RevealRow } from "@/app/components/motion/Reveal";
+import { RevealRow } from "@/app/components/motion/Reveal";
 import { useTranslation } from "@/app/i18n";
 import { formatNumber, formatRupiah } from "@/app/lib/format";
 import { formatWib } from "@/app/lib/promo-view";
@@ -22,40 +22,38 @@ export function PromoRows({ promos, selectedId, onSelect, branchText }: PromoRow
   const cutText = useCutText();
   const targetText = useTargetText();
   return (
-    <RevealGroup>
-      <ul className={PROMO.list}>
-        {promos.map((promo) => (
-          <RevealRow key={promo.id}>
-            <button
-              type="button"
-              aria-pressed={promo.id === selectedId}
-              onClick={() => onSelect(promo.id)}
-              className={cn(PROMO.listItem, "items-start", promo.id === selectedId && PROMO.listItemSelected)}
-            >
-              <span className={PROMO.listText}>
-                {promo.name}
-                <span className={PROMO.meta}>{targetText(promo)}</span>
+    <ul className={PROMO.list}>
+      {promos.map((promo) => (
+        <RevealRow key={promo.id}>
+          <button
+            type="button"
+            aria-pressed={promo.id === selectedId}
+            onClick={() => onSelect(promo.id)}
+            className={cn(PROMO.listItem, "items-start", promo.id === selectedId && PROMO.listItemSelected)}
+          >
+            <span className={PROMO.listText}>
+              {promo.name}
+              <span className={PROMO.meta}>{targetText(promo)}</span>
+              <span className={PROMO.meta}>
+                {t("promo.period", { start: formatWib(promo.starts_at, lang), end: formatWib(promo.ends_at, lang) })} ·{" "}
+                {branchText(promo.store_nbrs)}
+              </span>
+              {promo.sold_quantity > 0 ? (
                 <span className={PROMO.meta}>
-                  {t("promo.period", { start: formatWib(promo.starts_at, lang), end: formatWib(promo.ends_at, lang) })} ·{" "}
-                  {branchText(promo.store_nbrs)}
+                  {t("promo.used", {
+                    count: formatNumber(promo.sold_quantity),
+                    amount: formatRupiah(-promo.promo_amount),
+                  })}
                 </span>
-                {promo.sold_quantity > 0 ? (
-                  <span className={PROMO.meta}>
-                    {t("promo.used", {
-                      count: formatNumber(promo.sold_quantity),
-                      amount: formatRupiah(-promo.promo_amount),
-                    })}
-                  </span>
-                ) : null}
-              </span>
-              <span className={PROMO.priceEnd}>
-                <span className={PROMO.cut}>{cutText(promo)}</span>
-                <PromoStatus status={promo.status} />
-              </span>
-            </button>
-          </RevealRow>
-        ))}
-      </ul>
-    </RevealGroup>
+              ) : null}
+            </span>
+            <span className={PROMO.priceEnd}>
+              <span className={PROMO.cut}>{cutText(promo)}</span>
+              <PromoStatus status={promo.status} />
+            </span>
+          </button>
+        </RevealRow>
+      ))}
+    </ul>
   );
 }

@@ -1,5 +1,8 @@
 "use client";
 
+import { useMemo } from "react";
+import { SortHead, type DataColumn, type SortedHeader } from "@/app/components/ui/data-table";
+import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/app/components/ui/table";
 import { useTranslation } from "@/app/i18n";
 import { Z } from "@/app/lib/elevation";
 import { formatNumber } from "@/app/lib/format";
@@ -8,11 +11,30 @@ import { cellMark, formatRange, type CellState, type ProductRow } from "@/app/li
 import type { StockMatrixBranch } from "@/app/lib/inventory-client";
 import { cn } from "@/app/lib/utils";
 
+/** Product, one column per branch, and the total. The cells are drawn by the table itself. */
+export function useStockColumns(branches: StockMatrixBranch[]): DataColumn<ProductRow>[] {
+  const { t } = useTranslation();
+  return useMemo(() => {
+    const number = { numeric: true, lowFirst: true, cell: () => null, className: INVENTARIS.thNumber };
+    return [
+      { id: "product", title: t("inventaris.table.product"), sortBy: (row) => row.name, cell: () => null },
+      ...branches.map((branch, index) => ({
+        ...number,
+        id: `branch-${branch.store_nbr}`,
+        title: branch.name,
+        sortBy: (row: ProductRow) => row.cells[index]?.current ?? undefined,
+      })),
+      { ...number, id: "total", title: t("inventaris.table.total"), sortBy: (row) => row.total ?? undefined },
+    ];
+  }, [branches, t]);
+}
+
 interface StockMatrixTableProps {
-  branches: StockMatrixBranch[];
+  headers: SortedHeader<ProductRow>[];
   rows: ProductRow[];
   selectedId: string | null;
   onSelect: (id: string) => void;
+  onSort: () => void;
 }
 
 type Translate = ReturnType<typeof useTranslation>["t"];
@@ -59,85 +81,77 @@ export function CellPill({ state, value, selected }: { state: CellState; value: 
  * Products × branch columns with a Total column (tablet and desktop). The
  * product column stays while the branches scroll sideways inside the card.
  */
-export function StockMatrixTable({ branches, rows, selectedId, onSelect }: StockMatrixTableProps) {
+export function StockMatrixTable({ headers, rows, selectedId, onSelect, onSort }: StockMatrixTableProps) {
   const { t } = useTranslation();
-  const showTotal = branches.length > 1;
+  const [product, ...numbers] = headers;
+  // With one branch its column is the total already.
+  const showTotal = numbers.length > 2;
+  const shown = showTotal ? numbers : numbers.slice(0, -1);
 
   return (
-    <div className={INVENTARIS.scroller}>
-      <table className={INVENTARIS.table} aria-label={t("inventaris.table.label")}>
-        <thead>
-          <tr>
-            <th scope="col" className={cn(INVENTARIS.th, INVENTARIS.thProduct, INVENTARIS.sticky, Z.raised)}>
-              {t("inventaris.table.product")}
-            </th>
-            {branches.map((branch) => (
-              <th key={branch.store_nbr} scope="col" className={cn(INVENTARIS.th, INVENTARIS.thNumber)}>
-                {branch.name}
-              </th>
-            ))}
-            {showTotal ? (
-              <th scope="col" className={cn(INVENTARIS.th, INVENTARIS.thNumber, "pr-2")}>
-                {t("inventaris.table.total")}
-              </th>
-            ) : null}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => {
-            const selected = row.id === selectedId;
-            return (
-              <tr
-                key={row.id}
-                onClick={() => onSelect(row.id)}
-                className={cn("group", INVENTARIS.row, selected && INVENTARIS.rowSelected)}
+    <Table aria-label={t("inventaris.table.label")}>
+      <TableHeader>
+        <TableRow>
+          <SortHead header={product} onSort={onSort} className={cn(INVENTARIS.thProduct, INVENTARIS.sticky, Z.raised)} />
+          {shown.map((header) => (
+            <SortHead key={header.column.id} header={header} onSort={onSort} />
+          ))}
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {rows.map((row) => {
+          const selected = row.id === selectedId;
+          return (
+            <TableRow
+              key={row.id}
+              onClick={() => onSelect(row.id)}
+              className={cn("group", INVENTARIS.row, selected && INVENTARIS.rowSelected)}
+            >
+              <th
+                scope="row"
+                className={cn(
+                  INVENTARIS.tdProduct,
+                  INVENTARIS.sticky,
+                  Z.raised,
+                  selected ? INVENTARIS.stickySelected : "group-hover:bg-bg-readonly",
+                )}
               >
-                <th
-                  scope="row"
-                  className={cn(
-                    INVENTARIS.tdProduct,
-                    INVENTARIS.sticky,
-                    Z.raised,
-                    selected ? INVENTARIS.stickySelected : "group-hover:bg-bg-readonly",
-                  )}
+                <button
+                  type="button"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onSelect(row.id);
+                  }}
+                  aria-current={selected ? "true" : undefined}
+                  aria-label={t("inventaris.row.open", { name: row.name })}
+                  className={INVENTARIS.rowButton}
                 >
-                  <button
-                    type="button"
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      onSelect(row.id);
-                    }}
-                    aria-current={selected ? "true" : undefined}
-                    aria-label={t("inventaris.row.open", { name: row.name })}
-                    className={INVENTARIS.rowButton}
-                  >
-                    {row.imageUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element -- product photos are arbitrary external URLs
-                      <img src={row.imageUrl} alt="" loading="lazy" className={INVENTARIS.thumb} />
-                    ) : (
-                      <span aria-hidden="true" className={cn(INVENTARIS.thumb, selected && "bg-bg-panel")} />
-                    )}
-                    <span className="min-w-0">
-                      <span className={INVENTARIS.productName}>{row.name}</span>
-                      <span className={INVENTARIS.productSub}>{rowSubLabel(row, t)}</span>
-                    </span>
-                  </button>
-                </th>
-                {row.cells.map((cell) => (
-                  <td key={cell.storeNbr} className={INVENTARIS.td}>
-                    <CellPill state={cell.state} value={cell.current} selected={selected} />
-                  </td>
-                ))}
-                {showTotal ? (
-                  <td className={cn(INVENTARIS.td, INVENTARIS.totalCell, "pr-2")}>
-                    {row.total == null ? "—" : formatNumber(row.total)}
-                  </td>
-                ) : null}
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
+                  {row.imageUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element -- product photos are arbitrary external URLs
+                    <img src={row.imageUrl} alt="" loading="lazy" className={INVENTARIS.thumb} />
+                  ) : (
+                    <span aria-hidden="true" className={cn(INVENTARIS.thumb, selected && "bg-bg-panel")} />
+                  )}
+                  <span className="min-w-0">
+                    <span className={INVENTARIS.productName}>{row.name}</span>
+                    <span className={INVENTARIS.productSub}>{rowSubLabel(row, t)}</span>
+                  </span>
+                </button>
+              </th>
+              {row.cells.map((cell) => (
+                <TableCell key={cell.storeNbr} className={INVENTARIS.td}>
+                  <CellPill state={cell.state} value={cell.current} selected={selected} />
+                </TableCell>
+              ))}
+              {showTotal ? (
+                <TableCell className={cn(INVENTARIS.td, "font-medium")}>
+                  {row.total == null ? "—" : formatNumber(row.total)}
+                </TableCell>
+              ) : null}
+            </TableRow>
+          );
+        })}
+      </TableBody>
+    </Table>
   );
 }

@@ -1,12 +1,17 @@
 "use client";
 
 import { useId, useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { RevealGroup } from "@/app/components/motion/Reveal";
+import { Button } from "@/app/components/ui/button";
+import { Card, CardContent } from "@/app/components/ui/card";
+import { SelectField } from "@/app/components/ui/field";
+import { Label } from "@/app/components/ui/label";
 import { useTranslation } from "@/app/i18n";
 import { formatNumber } from "@/app/lib/format";
 import type { StockMatrixResponse } from "@/app/lib/inventory-client";
 import { OPNAME } from "@/app/lib/opname-ui";
 import { buildSheet, sheetCategories, type CountScope } from "@/app/lib/opname-view";
+import { ErrorNote } from "../Notes";
 
 interface OpnameSetupProps {
   matrix: StockMatrixResponse;
@@ -39,63 +44,55 @@ export function OpnameSetup({ matrix, initialStore, productId, starting, failed,
   const value = scope.kind === "category" ? `category:${scope.category}` : scope.kind;
 
   return (
-    <section className={OPNAME.card}>
-      <form
-        className={OPNAME.setup}
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (storeNbr != null && items > 0 && !starting) onStart(storeNbr, scope);
-        }}
-      >
-        <p className={OPNAME.help}>{t("opname.setup.help")}</p>
-        <div>
-          <label htmlFor={`${id}-branch`} className={OPNAME.label}>
-            {t("gerak.form.branch")}
-          </label>
-          {single ? (
-            <p id={`${id}-branch`} className={`${OPNAME.readonly} m-0`}>
-              {single.name}
-            </p>
-          ) : (
-            <div className={OPNAME.selectField}>
-              <select
-                id={`${id}-branch`}
-                value={storeNbr == null ? "" : String(storeNbr)}
-                onChange={(event) => {
-                  setPicked(event.target.value ? Number(event.target.value) : null);
-                  // The next branch may not have this category.
-                  if (scope.kind === "category") setScope({ kind: "all" });
-                }}
-                className={OPNAME.selectInput}
-              >
-                <option value="">{t("gerak.form.choose_branch")}</option>
-                {matrix.branches.map((branch) => (
-                  <option key={branch.store_nbr} value={String(branch.store_nbr)}>
-                    {branch.name}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown className={OPNAME.selectInputIcon} aria-hidden="true" />
+    <RevealGroup>
+      <Card>
+        <CardContent>
+          <form
+            className={OPNAME.setup}
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (storeNbr != null && items > 0 && !starting) onStart(storeNbr, scope);
+            }}
+          >
+            <p className={OPNAME.help}>{t("opname.setup.help")}</p>
+            <div>
+              {single ? (
+                <>
+                  <Label>{t("gerak.form.branch")}</Label>
+                  <p className={`${OPNAME.readonly} m-0`}>{single.name}</p>
+                </>
+              ) : (
+                <SelectField
+                  id={`${id}-branch`}
+                  label={t("gerak.form.branch")}
+                  value={storeNbr == null ? "" : String(storeNbr)}
+                  onChange={(next) => {
+                    setPicked(next ? Number(next) : null);
+                    // The next branch may not have this category.
+                    if (scope.kind === "category") setScope({ kind: "all" });
+                  }}
+                >
+                  <option value="">{t("gerak.form.choose_branch")}</option>
+                  {matrix.branches.map((branch) => (
+                    <option key={branch.store_nbr} value={String(branch.store_nbr)}>
+                      {branch.name}
+                    </option>
+                  ))}
+                </SelectField>
+              )}
             </div>
-          )}
-        </div>
 
-        {storeNbr != null ? (
-          <div>
-            <label htmlFor={`${id}-scope`} className={OPNAME.label}>
-              {t("opname.setup.scope")}
-            </label>
-            <div className={OPNAME.selectField}>
-              <select
+            {storeNbr != null ? (
+              <SelectField
                 id={`${id}-scope`}
+                label={t("opname.setup.scope")}
+                error={items === 0 ? t("gerak.error.no_stock_row") : null}
                 value={value}
-                onChange={(event) => {
-                  const next = event.target.value;
+                onChange={(next) => {
                   if (next === "product" && product) setScope({ kind: "product", productId: product.product_id });
                   else if (next === "all") setScope({ kind: "all" });
                   else setScope({ kind: "category", category: next.slice("category:".length) });
                 }}
-                className={OPNAME.selectInput}
               >
                 {product ? <option value="product">{product.name}</option> : null}
                 <option value="all">
@@ -106,22 +103,18 @@ export function OpnameSetup({ matrix, initialStore, productId, starting, failed,
                     {t("opname.setup.option", { name: category.name, count: formatNumber(category.items) })}
                   </option>
                 ))}
-              </select>
-              <ChevronDown className={OPNAME.selectInputIcon} aria-hidden="true" />
-            </div>
-            {items === 0 ? <p className={OPNAME.fieldError}>{t("gerak.error.no_stock_row")}</p> : null}
-          </div>
-        ) : null}
+              </SelectField>
+            ) : null}
 
-        {failed ? (
-          <p role="alert" className={`${OPNAME.formError} m-0`}>
-            {t("gerak.form.stock_error")}
-          </p>
-        ) : null}
-        <button type="submit" disabled={starting || items === 0} className={OPNAME.primaryButton}>
-          {starting ? t("opname.setup.starting") : t("opname.setup.start")}
-        </button>
-      </form>
-    </section>
+            {failed ? (
+              <ErrorNote>{t("gerak.form.stock_error")}</ErrorNote>
+            ) : null}
+            <Button type="submit" size="lg" disabled={starting || items === 0}>
+              {starting ? t("opname.setup.starting") : t("opname.setup.start")}
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
+    </RevealGroup>
   );
 }

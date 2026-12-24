@@ -1,9 +1,8 @@
 "use client";
 
-import type { ComponentProps } from "react";
 import { RevealItem, RevealRow } from "@/app/components/motion/Reveal";
 import { Badge } from "@/app/components/ui/badge";
-import { DataTable, type DataColumn } from "@/app/components/ui/data-table";
+import { DataTable, type DataColumn, type SortedHeader } from "@/app/components/ui/data-table";
 import { useTranslation } from "@/app/i18n";
 import { AI } from "@/app/lib/ai-ui";
 import { formatDuration, formatNumber } from "@/app/lib/format";
@@ -58,7 +57,7 @@ export function useBatchColumns(): DataColumn<BatchRun>[] {
 }
 
 interface BatchRowsProps {
-  headers: ComponentProps<typeof DataTable<BatchRun>>["headers"];
+  headers: SortedHeader<BatchRun>[];
   runs: BatchRun[];
   selectedId: string | null;
   onSelect: (id: string) => void;

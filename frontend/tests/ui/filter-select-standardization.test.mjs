@@ -49,8 +49,7 @@ test("stock movement page: type as tabs, Cabang as a Ritma select pill, a native
   assert.match(page, /<GerakToolbar/);
   assert.doesNotMatch(page + toolbar, /FilterSelect/);
   assert.doesNotMatch(page + toolbar, /id="(?:type|category)-filter"|id="date-period"/);
-  assert.match(toolbar, /role="tablist"/);
-  assert.match(toolbar, /<select[^>]*\bid="branch-filter"/);
-  assert.match(toolbar, /className=\{GERAK\.selectPill\}/);
+  assert.match(toolbar, /<TabsList /);
+  assert.match(toolbar, /<NativeSelect\s+id="branch-filter"/);
   assert.match(toolbar, /type="date"/);
 });

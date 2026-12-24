@@ -1,12 +1,17 @@
 "use client";
 
 import { memo, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { Search } from "lucide-react";
+import { RevealGroup } from "@/app/components/motion/Reveal";
+import { Badge } from "@/app/components/ui/badge";
+import { Button } from "@/app/components/ui/button";
+import { Card, CardContent } from "@/app/components/ui/card";
+import { Input } from "@/app/components/ui/input";
+import { SearchInput } from "@/app/components/ui/search-input";
 import { useTranslation } from "@/app/i18n";
 import { formatNumber } from "@/app/lib/format";
 import { OPNAME } from "@/app/lib/opname-ui";
 import { filterLines, parseCount, sheetProgress, type CountLine } from "@/app/lib/opname-view";
-import { cn } from "@/app/lib/utils";
+import { LIST_CARD } from "../ListCard";
 
 interface CountRowProps {
   line: CountLine;
@@ -23,9 +28,13 @@ const CountRow = memo(function CountRow({ line, invalid, onCount }: CountRowProp
       <label htmlFor={id} className={OPNAME.rowText}>
         {line.name}
         <span className={OPNAME.sku}>{line.sku}</span>
-        {line.recount ? <span className={OPNAME.recount}>{t("opname.sheet.recount")}</span> : null}
+        {line.recount ? (
+          <Badge variant="warning" className="mt-1">
+            {t("opname.sheet.recount")}
+          </Badge>
+        ) : null}
       </label>
-      <input
+      <Input
         id={id}
         type="text"
         inputMode="numeric"
@@ -90,82 +99,71 @@ export function OpnameSheet({ lines, onCount, onReview, onDiscard }: OpnameSheet
   return (
     <form ref={formRef} noValidate onSubmit={handleSubmit} className={OPNAME.column}>
       <div className={OPNAME.filters}>
-        <label className={OPNAME.search}>
-          <Search className="size-4 shrink-0" aria-hidden="true" />
-          <span className="sr-only">{t("opname.sheet.search")}</span>
-          <input
-            type="search"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") event.preventDefault();
-            }}
-            placeholder={t("opname.sheet.search")}
-            enterKeyHint="search"
-            autoComplete="off"
-            autoCorrect="off"
-            autoCapitalize="none"
-            spellCheck={false}
-            className={OPNAME.searchInput}
-          />
-        </label>
+        <SearchInput
+          label={t("opname.sheet.search")}
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") event.preventDefault();
+          }}
+          className="md:max-w-72"
+        />
       </div>
 
-      <section aria-label={t("opname.sheet.label")} className={OPNAME.card}>
-        {shown.length === 0 ? (
-          <p role="status" className={OPNAME.empty}>
-            {t("gerak.form.no_match")}
-          </p>
-        ) : (
-          <ul onKeyDown={handleKeyDown} className={OPNAME.rows}>
-            {shown.map((line) => (
-              <CountRow
-                key={line.productId}
-                line={line}
-                invalid={showErrors && line.counted.trim() !== "" && parseCount(line.counted) == null}
-                onCount={onCount}
-              />
-            ))}
-          </ul>
-        )}
-      </section>
+      <RevealGroup>
+        <Card aria-label={t("opname.sheet.label")} className={LIST_CARD}>
+          <CardContent>
+            {shown.length === 0 ? (
+              <p role="status" className={OPNAME.empty}>
+                {t("gerak.form.no_match")}
+              </p>
+            ) : (
+              <ul onKeyDown={handleKeyDown} className={OPNAME.rows}>
+                {shown.map((line) => (
+                  <CountRow
+                    key={line.productId}
+                    line={line}
+                    invalid={showErrors && line.counted.trim() !== "" && parseCount(line.counted) == null}
+                    onCount={onCount}
+                  />
+                ))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
+      </RevealGroup>
 
       <div className={OPNAME.bar}>
         {closing ? (
           <>
-            <p role="alert" className={`${OPNAME.progress} m-0`}>
+            <p role="alert" className={OPNAME.progress}>
               {t("opname.discard.text", { count: formatNumber(progress.counted + progress.invalid.length) })}
             </p>
             {/* First, where "Tutup lembar" was: a double tap must not throw the counts away. */}
-            <button type="button" onClick={() => setClosing(false)} className={OPNAME.outlineButton}>
+            <Button variant="outline" onClick={() => setClosing(false)}>
               {t("opname.discard.keep")}
-            </button>
-            <button type="button" onClick={onDiscard} className={cn(OPNAME.outlineButton, OPNAME.dangerText)}>
+            </Button>
+            <Button variant="outline" onClick={onDiscard} className="text-danger-text">
               {t("opname.discard.confirm")}
-            </button>
+            </Button>
           </>
         ) : (
           <>
-            <p role="status" className={`${OPNAME.progress} m-0`}>
+            <p role="status" className={OPNAME.progress}>
               {t("opname.sheet.progress", {
                 counted: formatNumber(progress.counted),
                 total: formatNumber(progress.total),
               })}
             </p>
-            <button
-              type="button"
+            <Button
+              variant="outline"
               onClick={() => (progress.counted + progress.invalid.length > 0 ? setClosing(true) : onDiscard())}
-              className={OPNAME.outlineButton}
             >
               {t("opname.sheet.close")}
-            </button>
-            <button
-              type="submit"
-              disabled={progress.counted + progress.invalid.length === 0}
-              className={OPNAME.primaryButton}
-            >
+            </Button>
+            <Button type="submit" size="lg" disabled={progress.counted + progress.invalid.length === 0}>
               {t("opname.sheet.review")}
-            </button>
+            </Button>
           </>
         )}
       </div>

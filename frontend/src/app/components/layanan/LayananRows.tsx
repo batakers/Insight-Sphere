@@ -1,5 +1,7 @@
 "use client";
 
+import { RevealRow } from "@/app/components/motion/Reveal";
+import { Badge } from "@/app/components/ui/badge";
 import { useTranslation } from "@/app/i18n";
 import { formatNumber, formatRupiah } from "@/app/lib/format";
 import { LAYANAN } from "@/app/lib/layanan-ui";
@@ -20,7 +22,7 @@ export function LayananRows({ services, selectedId, onSelect, branchName }: Laya
   return (
     <ul className={LAYANAN.list}>
       {services.map((service) => (
-        <li key={service.id}>
+        <RevealRow key={service.id}>
           <button
             type="button"
             aria-pressed={service.id === selectedId}
@@ -35,16 +37,14 @@ export function LayananRows({ services, selectedId, onSelect, branchName }: Laya
               {service.needs_waiting || service.off_branches.length > 0 ? (
                 <span className={LAYANAN.tags}>
                   {service.needs_waiting ? (
-                    <span className={LAYANAN.tagWait}>
-                      {t("layanan.tag.wait", { minutes: formatNumber(service.work_minutes ?? 0) })}
-                    </span>
+                    <Badge>{t("layanan.tag.wait", { minutes: formatNumber(service.work_minutes ?? 0) })}</Badge>
                   ) : null}
                   {service.off_branches.length > 0 ? (
-                    <span className={LAYANAN.tagOff}>
+                    <Badge variant="warning">
                       {service.off_branches.length === 1
                         ? t("layanan.tag.off_one", { branch: branchName(service.off_branches[0]) })
                         : t("layanan.tag.off", { count: service.off_branches.length })}
-                    </span>
+                    </Badge>
                   ) : null}
                 </span>
               ) : null}
@@ -58,7 +58,7 @@ export function LayananRows({ services, selectedId, onSelect, branchName }: Laya
               ))}
             </span>
           </button>
-        </li>
+        </RevealRow>
       ))}
     </ul>
   );

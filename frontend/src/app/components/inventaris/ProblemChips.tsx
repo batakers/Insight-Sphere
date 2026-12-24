@@ -1,7 +1,8 @@
 "use client";
 
+import { Badge } from "@/app/components/ui/badge";
 import { useTranslation } from "@/app/i18n";
-import { INVENTARIS, STATE_CHIP } from "@/app/lib/inventaris-ui";
+import { INVENTARIS, STATE_BADGE } from "@/app/lib/inventaris-ui";
 import type { ProblemChip } from "@/app/lib/inventaris-view";
 import { cn } from "@/app/lib/utils";
 
@@ -24,7 +25,7 @@ export function ProblemChips({ chips, variant }: ProblemChipsProps) {
   return (
     <span className={cn(INVENTARIS.chips, variant === "list" && "gap-1")}>
       {chips.map((chip) => (
-        <span key={chip.state} className={cn(INVENTARIS.stateChip, STATE_CHIP[chip.state])}>
+        <Badge key={chip.state} variant={STATE_BADGE[chip.state]} className="font-normal whitespace-normal">
           {t(key, {
             state: t(`inventaris.state.${chip.state}`),
             branches:
@@ -32,7 +33,7 @@ export function ProblemChips({ chips, variant }: ProblemChipsProps) {
                 ? chip.branches.join(", ")
                 : t("inventaris.branches_many", { count: chip.branches.length }),
           })}
-        </span>
+        </Badge>
       ))}
     </span>
   );

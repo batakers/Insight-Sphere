@@ -239,10 +239,9 @@ test("halaman PIN baru tidak menyebut email: tautannya bisa datang dari admin", 
 });
 
 test("kotak pilihan bisa ditekan setinggi bingkainya, bukan hanya di teksnya", () => {
-  for (const file of ["pengguna-ui.ts", "inventaris-ui.ts"]) {
-    const select = read(`src/app/lib/${file}`).match(/"min-w-0 flex-1 [^"]*appearance-none[^"]*"/)?.[0] ?? "";
-    assert.match(select, /self-stretch/, file);
-  }
+  const select = read("src/app/lib/pengguna-ui.ts").match(/"min-w-0 flex-1 [^"]*appearance-none[^"]*"/)?.[0] ?? "";
+  assert.match(select, /self-stretch/);
+  assert.match(read("src/app/components/ui/native-select.tsx"), /-mr-8 min-h-11 [^"]*appearance-none/);
 });
 
 test("kotak konfirmasi selalu terlihat utuh di lembar ponsel dan membawa fokus", () => {

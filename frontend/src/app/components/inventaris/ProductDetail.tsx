@@ -1,26 +1,26 @@
 "use client";
 
-import { useId, useState } from "react";
 import Link from "next/link";
-import { Dialog } from "radix-ui";
-import { ArrowLeftRight, Check, ClipboardCheck, Pencil, X } from "lucide-react";
+import { ArrowLeftRight, ClipboardCheck, Pencil } from "lucide-react";
+import { Button } from "@/app/components/ui/button";
 import type { RecentMovementsState } from "@/app/hooks/usePergerakanData";
 import { useTranslation } from "@/app/i18n";
 import { formatClock } from "@/app/lib/beranda-view";
-import { Z } from "@/app/lib/elevation";
 import { formatNumber, formatRupiah } from "@/app/lib/format";
 import { INVENTARIS } from "@/app/lib/inventaris-ui";
 import { formatRange, problemChips, type ProductRow } from "@/app/lib/inventaris-view";
 import { buildMovementRows } from "@/app/lib/pergerakan-view";
 import type { RestockItem } from "@/app/lib/restock-client";
-import { cn } from "@/app/lib/utils";
+import { DockedPanel } from "../DockedPanel";
+import { SavedNote } from "../Notes";
+import { PanelHead, PanelMeta, type PanelFrame } from "../PanelHead";
 import { quantityLabel, stockLabel } from "../pergerakan/gerak-text";
 import { shortDate } from "../shift-kas/shift-text";
 import { ProblemChips } from "./ProblemChips";
 import { RestokNote } from "./RestokNote";
 import { CellPill } from "./StockMatrixTable";
 
-interface ProductDetailProps {
+interface ProductDetailProps extends PanelFrame {
   row: ProductRow;
   recent: RecentMovementsState;
   /** Restock advice of `row`, one per branch that needs it. */
@@ -30,9 +30,6 @@ interface ProductDetailProps {
   /** Absent when this account cannot change products here. */
   onEdit?: () => void;
   onClose: () => void;
-  /** Inside the sheet the heading is the dialog title. */
-  inDialog: boolean;
-  titleId: string;
 }
 
 function Box({ label, value, sub }: { label: string; value: string; sub?: string | null }) {
@@ -95,39 +92,18 @@ function ProductDetail({ row, recent, restock, savedNote, onEdit, onClose, inDia
   const stocked = row.cells.filter((cell) => cell.current != null);
   const barcode = row.barcode ? t("inventaris.panel.barcode", { code: row.barcode }) : null;
   const meta = [barcode, row.category, row.supplier].filter((part): part is string => Boolean(part));
-  // In the sheet Radix gives the title its own id (aria-labelledby of the dialog),
-  // so the prop must be absent there: an explicit undefined would override it.
-  const heading = (
-    <h2 {...(inDialog ? {} : { id: titleId })} className={INVENTARIS.panelTitle}>
-      {row.name}
-    </h2>
-  );
-
   return (
     <>
-      <div className={INVENTARIS.panelHead}>
-        <div className="min-w-0">
-          {inDialog ? <Dialog.Title asChild>{heading}</Dialog.Title> : heading}
-          <p className={INVENTARIS.panelMeta}>
-            <span className={INVENTARIS.panelSku}>{row.sku}</span>
-            {meta.map((part) => (
-              <span key={part}> · {part}</span>
-            ))}
-          </p>
-        </div>
-        <button type="button" onClick={onClose} aria-label={t("inventaris.panel.close")} className={INVENTARIS.close}>
-          <X className="size-4" aria-hidden="true" />
-        </button>
-      </div>
+      <PanelHead title={row.name} onClose={onClose} inDialog={inDialog} titleId={titleId}>
+        <PanelMeta>
+          <span className={INVENTARIS.panelSku}>{row.sku}</span>
+          {meta.map((part) => (
+            <span key={part}> · {part}</span>
+          ))}
+        </PanelMeta>
+      </PanelHead>
 
-      {savedNote ? (
-        <p role="status" className={INVENTARIS.saved}>
-          <span aria-hidden="true" className={INVENTARIS.savedIcon}>
-            <Check className="size-3.5" />
-          </span>
-          {savedNote}
-        </p>
-      ) : null}
+      {savedNote ? <SavedNote>{savedNote}</SavedNote> : null}
 
       {row.imageUrl ? (
         // eslint-disable-next-line @next/next/no-img-element -- product photos are arbitrary external URLs
@@ -199,23 +175,24 @@ function ProductDetail({ row, recent, restock, savedNote, onEdit, onClose, inDia
 
       {onEdit ? (
         <div className={INVENTARIS.panelActions}>
-          <button type="button" onClick={onEdit} className={cn(INVENTARIS.outlineButton, "w-full")}>
-            <Pencil className="size-4" aria-hidden="true" />
+          <Button variant="outline" onClick={onEdit} className="w-full">
+            <Pencil aria-hidden="true" />
             {t("inventaris.edit")}
-          </button>
+          </Button>
           {stocked.length > 0 ? (
             <>
-              <Link href={`/pergerakan-stok?transfer=${row.id}`} className={cn(INVENTARIS.outlineButton, "flex-1")}>
-                <ArrowLeftRight className="size-4" aria-hidden="true" />
-                {t("gerak.kind.transfer")}
-              </Link>
-              <Link
-                href={`/pergerakan-stok/opname?barang=${row.id}`}
-                className={cn(INVENTARIS.outlineButton, "flex-1")}
-              >
-                <ClipboardCheck className="size-4" aria-hidden="true" />
-                {t("opname.open")}
-              </Link>
+              <Button asChild variant="outline" className="flex-1">
+                <Link href={`/pergerakan-stok?transfer=${row.id}`}>
+                  <ArrowLeftRight aria-hidden="true" />
+                  {t("gerak.kind.transfer")}
+                </Link>
+              </Button>
+              <Button asChild variant="outline" className="flex-1">
+                <Link href={`/pergerakan-stok/opname?barang=${row.id}`}>
+                  <ClipboardCheck aria-hidden="true" />
+                  {t("opname.open")}
+                </Link>
+              </Button>
             </>
           ) : null}
         </div>
@@ -224,75 +201,16 @@ function ProductDetail({ row, recent, restock, savedNote, onEdit, onClose, inDia
   );
 }
 
-interface ProductPanelProps {
+interface ProductPanelProps extends Omit<ProductDetailProps, "row" | keyof PanelFrame> {
   row: ProductRow | null;
-  /** Last movements of `row`, loaded by the page. */
-  recent: RecentMovementsState;
-  restock: readonly RestockItem[];
-  savedNote: string | null;
-  onEdit?: () => void;
-  onClose: () => void;
   /** From 1280 px the panel sits beside the table; below it is a sheet. */
   docked: boolean;
 }
 
-/** Right panel (desktop) or sheet: full screen on phones, from the right on tablets. */
-export function ProductPanel({ row, recent, restock, savedNote, onEdit, onClose, docked }: ProductPanelProps) {
-  const { t } = useTranslation();
-  const titleId = useId();
-  // Keep the last product while the sheet fades out, so it never flashes empty.
-  const [lastRow, setLastRow] = useState(row);
-  if (row && row !== lastRow) setLastRow(row);
-  const shown = row ?? lastRow;
-
-  if (docked) {
-    if (!row) return null;
-    return (
-      <aside aria-labelledby={titleId} className={INVENTARIS.aside}>
-        <div className={INVENTARIS.panelScroll}>
-          <ProductDetail
-            row={row}
-            recent={recent}
-            restock={restock}
-            savedNote={savedNote}
-            onEdit={onEdit}
-            onClose={onClose}
-            inDialog={false}
-            titleId={titleId}
-          />
-        </div>
-      </aside>
-    );
-  }
-
+export function ProductPanel({ row, docked, ...detail }: ProductPanelProps) {
   return (
-    <Dialog.Root
-      open={row != null}
-      onOpenChange={(open) => {
-        if (!open) onClose();
-      }}
-    >
-      <Dialog.Portal>
-        <Dialog.Overlay className={cn(Z.overlay, INVENTARIS.overlay)} />
-        <Dialog.Content aria-describedby={undefined} className={cn(Z.modal, INVENTARIS.sheet)}>
-          {shown ? (
-            <div className={INVENTARIS.panelScroll}>
-              <ProductDetail
-                row={shown}
-                recent={recent}
-                restock={restock}
-                savedNote={savedNote}
-                onEdit={onEdit}
-                onClose={onClose}
-                inDialog
-                titleId={titleId}
-              />
-            </div>
-          ) : (
-            <Dialog.Title className="sr-only">{t("inventaris.panel.branches")}</Dialog.Title>
-          )}
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+    <DockedPanel open={row != null} docked={docked} onClose={detail.onClose}>
+      {(frame) => (row ? <ProductDetail key={row.id} row={row} {...detail} {...frame} /> : null)}
+    </DockedPanel>
   );
 }

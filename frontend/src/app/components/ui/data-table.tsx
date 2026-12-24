@@ -25,13 +25,15 @@ export interface DataColumn<Row> {
   title: string;
   /** Right-aligned; the first click sorts from the highest. */
   numeric?: boolean;
+  /** The first click sorts from the lowest: little stock, few days left. */
+  lowFirst?: boolean;
   /** What the column sorts by; `undefined` always ends up last. Without it the title does not sort. */
   sortBy?: (row: Row) => string | number | undefined;
   cell: (row: Row) => ReactNode;
   className?: string;
 }
 
-interface SortedHeader<Row> {
+export interface SortedHeader<Row> {
   column: DataColumn<Row>;
   sorted: "asc" | "desc" | false;
   toggle: (() => void) | null;
@@ -46,16 +48,16 @@ export function useSortedRows<Row extends RowData>(
   rows: Row[],
   columns: DataColumn<Row>[],
   first?: { id: string; desc: boolean },
-): { rows: Row[]; headers: SortedHeader<Row>[] } {
+): { rows: Row[]; headers: SortedHeader<Row>[]; reset: () => void } {
   const definitions = useMemo(() => {
     const helper = createColumnHelper<typeof features, Row>();
     return helper.columns(
-      columns.map(({ id, numeric = false, sortBy }) =>
+      columns.map(({ id, numeric = false, lowFirst = false, sortBy }) =>
         helper.accessor((row) => sortBy?.(row), {
           id,
           enableSorting: sortBy !== undefined,
           sortFn: numeric ? "basic" : "alphanumeric",
-          sortDescFirst: numeric,
+          sortDescFirst: numeric && !lowFirst,
           sortUndefined: "last",
         }),
       ),
@@ -70,6 +72,8 @@ export function useSortedRows<Row extends RowData>(
   });
   return {
     rows: table.getRowModel().rows.map((row) => row.original),
+    /** Back to the order the rows came in. */
+    reset: () => table.resetSorting(),
     headers: columns.map((column) => {
       const state = table.getColumn(column.id);
       return {
@@ -81,14 +85,49 @@ export function useSortedRows<Row extends RowData>(
   };
 }
 
+/** Column title of a sorted table. Another order starts at the first page (`onSort`). */
+export function SortHead<Row>({
+  header: { column, sorted, toggle },
+  onSort,
+  className,
+}: {
+  header: SortedHeader<Row>;
+  onSort?: () => void;
+  className?: string;
+}) {
+  return (
+    <TableHead
+      aria-sort={toggle ? ariaSort(sorted) : undefined}
+      className={cn(column.numeric && "text-right", column.className, className)}
+    >
+      {toggle ? (
+        <SortButton
+          sorted={sorted}
+          onClick={() => {
+            toggle();
+            onSort?.();
+          }}
+          // The arrow goes in front, so the title lines up with the numbers under it.
+          className={cn(column.numeric && "flex-row-reverse")}
+        >
+          {column.title}
+        </SortButton>
+      ) : (
+        <span className={cn("flex min-h-11 items-center", column.numeric && "justify-end")}>{column.title}</span>
+      )}
+    </TableHead>
+  );
+}
+
 interface DataTableProps<Row> {
   label: string;
   headers: SortedHeader<Row>[];
   /** The rows of this page, already sorted. */
   rows: Row[];
   rowKey: (row: Row) => string;
-  /** Another order starts at the first page. */
   onSort?: () => void;
+  /** Check boxes in front of the rows. Using one does not open its row. */
+  choose?: { head: ReactNode; cell: (row: Row) => ReactNode };
   selectedKey: string | null;
   onSelect: (key: string) => void;
   className?: string;
@@ -101,6 +140,7 @@ export function DataTable<Row>({
   rows,
   rowKey,
   onSort,
+  choose,
   selectedKey,
   onSelect,
   className,
@@ -109,28 +149,9 @@ export function DataTable<Row>({
     <Table aria-label={label} className={className}>
       <TableHeader>
         <TableRow>
-          {headers.map(({ column, sorted, toggle }) => (
-            <TableHead
-              key={column.id}
-              aria-sort={toggle ? ariaSort(sorted) : undefined}
-              className={cn(column.numeric && "text-right", column.className)}
-            >
-              {toggle ? (
-                <SortButton
-                  sorted={sorted}
-                  onClick={() => {
-                    toggle();
-                    onSort?.();
-                  }}
-                  // The arrow goes in front, so the title lines up with the numbers under it.
-                  className={cn(column.numeric && "flex-row-reverse")}
-                >
-                  {column.title}
-                </SortButton>
-              ) : (
-                <span className={cn("flex min-h-11 items-center", column.numeric && "justify-end")}>{column.title}</span>
-              )}
-            </TableHead>
+          {choose ? <TableHead className="w-10 align-middle">{choose.head}</TableHead> : null}
+          {headers.map((header) => (
+            <SortHead key={header.column.id} header={header} onSort={onSort} />
           ))}
         </TableRow>
       </TableHeader>
@@ -138,8 +159,14 @@ export function DataTable<Row>({
         {rows.map((row) => {
           const key = rowKey(row);
           const selected = key === selectedKey;
+          const marked = selected && "border-transparent bg-bg-muted first:rounded-l-xl last:rounded-r-xl";
           return (
             <TableRow key={key} onClick={() => onSelect(key)} className="cursor-pointer hover:bg-bg-readonly">
+              {choose ? (
+                <TableCell onClick={(event) => event.stopPropagation()} className={cn("w-10 py-1.5", marked)}>
+                  {choose.cell(row)}
+                </TableCell>
+              ) : null}
               {headers.map(({ column }, index) => (
                 <TableCell
                   key={column.id}
@@ -147,7 +174,7 @@ export function DataTable<Row>({
                     "py-1.5",
                     column.numeric && "text-right whitespace-nowrap tabular-nums",
                     column.className,
-                    selected && "border-transparent bg-bg-muted first:rounded-l-xl last:rounded-r-xl",
+                    marked,
                   )}
                 >
                   {index === 0 ? (

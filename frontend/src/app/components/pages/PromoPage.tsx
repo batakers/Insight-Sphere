@@ -7,11 +7,9 @@
  */
 import { useMemo, useState } from "react";
 import { Plus } from "lucide-react";
-import { RevealGroup, RevealTitle } from "@/app/components/motion/Reveal";
+import { RevealTitle } from "@/app/components/motion/Reveal";
 import { Button } from "@/app/components/ui/button";
-import { Card } from "@/app/components/ui/card";
 import { SearchInput } from "@/app/components/ui/search-input";
-import { Skeleton } from "@/app/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/app/components/ui/tabs";
 import { useAuth } from "@/app/context/AuthContext";
 import { useActiveBranches } from "@/app/hooks/useBranchName";
@@ -25,7 +23,8 @@ import { PROMO } from "@/app/lib/promo-ui";
 import { useBreakpoint } from "@/app/lib/responsive";
 import { cn } from "@/app/lib/utils";
 import { DockedPanel } from "../DockedPanel";
-import { PenggunaPager } from "../pengguna/PenggunaStates";
+import { ListCard } from "../ListCard";
+import { ErrorNote } from "../Notes";
 import { PromoDetail } from "../promo/PromoDetail";
 import { PromoForm } from "../promo/PromoForm";
 import { PromoRows } from "../promo/PromoRows";
@@ -95,12 +94,9 @@ export function PromoPage() {
           </div>
 
           {isError ? (
-            <div role="alert" className={PROMO.formError}>
-              <span className="min-w-0 flex-1">{t("promo.load_error")}</span>
-              <Button variant="outline" onClick={retry} disabled={isRetrying}>
-                {t("promo.retry")}
-              </Button>
-            </div>
+            <ErrorNote onRetry={retry} retrying={isRetrying}>
+              {t("promo.load_error")}
+            </ErrorNote>
           ) : null}
 
           <Tabs
@@ -127,7 +123,6 @@ export function PromoPage() {
                     setQuery(event.target.value);
                     setPage(1);
                   }}
-                  enterKeyHint="search"
                   className="md:max-w-60"
                 />
               </>
@@ -135,42 +130,23 @@ export function PromoPage() {
 
             {list || !isError ? (
               <TabsContent value={tab} tabIndex={-1}>
-                <RevealGroup>
-                  <Card aria-label={t("promo.title")} className="px-2 pt-2 pb-3 sm:px-2 md:px-4">
-                    {!list ? (
-                      <div role="status" aria-label={t("promo.loading")} className="appear-late flex flex-col gap-3 p-2">
-                        {[0, 1, 2].map((row) => (
-                          <Skeleton key={row} aria-hidden="true" className="h-14 w-full" />
-                        ))}
-                      </div>
-                    ) : slice.total === 0 ? (
-                      <p role="status" className="m-0 px-2 py-8 text-center text-body text-text-secondary">
-                        {t(promos.length > 0 ? "promo.no_match" : "promo.empty")}
-                      </p>
-                    ) : (
-                      <>
-                        <PromoRows
-                          promos={slice.items}
-                          selectedId={formOpen ? null : selectedId}
-                          onSelect={(id) => {
-                            setEditor(null);
-                            setSelectedId(id);
-                          }}
-                          branchText={branchText}
-                        />
-                        <PenggunaPager
-                          label={t("promo.title")}
-                          from={slice.from}
-                          to={slice.to}
-                          total={slice.total}
-                          page={slice.page}
-                          pageCount={slice.pageCount}
-                          onPage={setPage}
-                        />
-                      </>
-                    )}
-                  </Card>
-                </RevealGroup>
+                <ListCard
+                  label={t("promo.title")}
+                  loading={list ? null : t("promo.loading")}
+                  empty={t(promos.length > 0 ? "promo.no_match" : "promo.empty")}
+                  slice={slice}
+                  onPage={setPage}
+                >
+                  <PromoRows
+                    promos={slice.items}
+                    selectedId={formOpen ? null : selectedId}
+                    onSelect={(id) => {
+                      setEditor(null);
+                      setSelectedId(id);
+                    }}
+                    branchText={branchText}
+                  />
+                </ListCard>
               </TabsContent>
             ) : null}
           </Tabs>

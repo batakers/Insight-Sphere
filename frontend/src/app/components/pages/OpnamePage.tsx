@@ -9,7 +9,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ArrowLeft, Check } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
+import { RevealTitle } from "@/app/components/motion/Reveal";
+import { Button } from "@/app/components/ui/button";
+import { Card } from "@/app/components/ui/card";
 import { useAuth } from "@/app/context/AuthContext";
 import { hasRole, ROLE_SETS } from "@/app/domain/constants";
 import { useBranchScope } from "@/app/hooks/useBranchScope";
@@ -22,12 +25,12 @@ import { fetchStockMatrix } from "@/app/lib/inventory-client";
 import { OPNAME } from "@/app/lib/opname-ui";
 import { afterSave, buildSheet, countPayload, reviewSheet, type CountScope } from "@/app/lib/opname-view";
 import type { MovementFailure } from "@/app/lib/pergerakan-view";
-import { SIZE } from "@/app/lib/spacing";
 import { cn } from "@/app/lib/utils";
+import { LIST_CARD, ListSkeleton } from "../ListCard";
+import { ErrorNote, SavedNote } from "../Notes";
 import { OpnameReview } from "../opname/OpnameReview";
 import { OpnameSetup } from "../opname/OpnameSetup";
 import { OpnameSheet } from "../opname/OpnameSheet";
-import { GerakSkeleton } from "../pergerakan/GerakStates";
 
 export function OpnamePage() {
   const { user, role } = useAuth();
@@ -124,28 +127,28 @@ export function OpnamePage() {
       <div className={OPNAME.column}>
         <div className={OPNAME.header}>
           <div className="min-w-0">
-            <h1 ref={headingRef} tabIndex={-1} className={cn(OPNAME.title, "outline-none")}>
-              {step === "review" ? t("opname.review.title") : t("opname.title")}
-            </h1>
+            <RevealTitle
+              ref={headingRef}
+              tabIndex={-1}
+              text={step === "review" ? t("opname.review.title") : t("opname.title")}
+              className={cn(OPNAME.title, "outline-none")}
+            />
             {draft ? (
               <p className={OPNAME.facts}>
                 {draft.branch} · {draft.scope ?? t("opname.scope.all")}
               </p>
             ) : null}
           </div>
-          <Link href="/pergerakan-stok" className={OPNAME.outlineButton}>
-            <ArrowLeft className="size-4" aria-hidden="true" />
-            {t("gerak.title")}
-          </Link>
+          <Button asChild variant="outline">
+            <Link href="/pergerakan-stok">
+              <ArrowLeft aria-hidden="true" />
+              {t("gerak.title")}
+            </Link>
+          </Button>
         </div>
 
         {saved && step !== "review" ? (
-          <p role="status" className={cn(OPNAME.saved, OPNAME.message)}>
-            <span aria-hidden="true" className={OPNAME.savedIcon}>
-              <Check className={SIZE.iconSm} />
-            </span>
-            {saved}
-          </p>
+          <SavedNote className={OPNAME.message}>{saved}</SavedNote>
         ) : null}
 
         {draft && step === "review" ? (
@@ -185,16 +188,13 @@ export function OpnamePage() {
             onStart={(store, scope) => void start(store, scope)}
           />
         ) : stock.isError ? (
-          <div role="alert" className={OPNAME.formError}>
-            <span className="min-w-0 flex-1">{t("gerak.form.stock_error")}</span>
-            <button type="button" onClick={stock.retry} disabled={stock.isRetrying} className={OPNAME.outlineButton}>
-              {t("gerak.form.retry")}
-            </button>
-          </div>
+          <ErrorNote onRetry={stock.retry} retrying={stock.isRetrying}>
+            {t("gerak.form.stock_error")}
+          </ErrorNote>
         ) : (
-          <section className={OPNAME.card}>
-            <GerakSkeleton />
-          </section>
+          <Card className={LIST_CARD}>
+            <ListSkeleton label={t("gerak.loading")} />
+          </Card>
         )}
       </div>
     </div>

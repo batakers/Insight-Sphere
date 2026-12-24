@@ -1,17 +1,19 @@
 "use client";
 
 import { useState } from "react";
-import { Dialog } from "radix-ui";
-import { Pencil, X } from "lucide-react";
+import { Pencil } from "lucide-react";
+import { Button } from "@/app/components/ui/button";
+import { Checkbox } from "@/app/components/ui/checkbox";
 import type { LayananResult } from "@/app/hooks/useLayanan";
 import { useTranslation } from "@/app/i18n";
 import { formatNumber, formatRupiah } from "@/app/lib/format";
 import { LAYANAN } from "@/app/lib/layanan-ui";
 import type { LayananFailure } from "@/app/lib/layanan-view";
 import type { ServiceItem } from "@/app/lib/services-client";
-import { SIZE } from "@/app/lib/spacing";
+import { ErrorNote } from "../Notes";
+import { PanelHead, PanelMeta, type PanelFrame } from "../PanelHead";
 
-export interface LayananDetailProps {
+export interface LayananDetailProps extends PanelFrame {
   service: ServiceItem;
   /** Branches this account may switch; null while loading. */
   branches: { store_nbr: number; name: string }[] | null;
@@ -19,8 +21,6 @@ export interface LayananDetailProps {
   /** Absent for a stock manager, who only switches the own branch. */
   onEdit?: () => void;
   onClose: () => void;
-  inDialog: boolean;
-  titleId: string;
 }
 
 /** Prices, the default for the queue, and where the service is sold now. */
@@ -45,11 +45,6 @@ export function LayananDetail({
     if (!result.ok) setFailure(result.failure);
   };
 
-  const heading = (
-    <h2 {...(inDialog ? {} : { id: titleId })} className={LAYANAN.panelTitle}>
-      {service.name}
-    </h2>
-  );
   const prices = [
     { label: t("layanan.detail.base", { unit: service.unit }), value: formatRupiah(service.price) },
     ...service.tiers.map((tier) => ({
@@ -67,17 +62,11 @@ export function LayananDetail({
 
   return (
     <>
-      <div className={LAYANAN.panelHead}>
-        <div className="min-w-0">
-          {inDialog ? <Dialog.Title asChild>{heading}</Dialog.Title> : heading}
-          <p className={LAYANAN.panelMeta}>
-            <span className="font-mono">{service.sku}</span> · {service.category}
-          </p>
-        </div>
-        <button type="button" onClick={onClose} aria-label={t("layanan.close")} className={LAYANAN.close}>
-          <X className={SIZE.iconMd} aria-hidden="true" />
-        </button>
-      </div>
+      <PanelHead title={service.name} onClose={onClose} inDialog={inDialog} titleId={titleId}>
+        <PanelMeta>
+          <span className="font-mono">{service.sku}</span> · {service.category}
+        </PanelMeta>
+      </PanelHead>
 
       <dl className="m-0 flex flex-col">
         {prices.map((row) => (
@@ -93,28 +82,24 @@ export function LayananDetail({
         {(branches ?? []).map((branch) => (
           <label key={branch.store_nbr} className={LAYANAN.check}>
             {branch.name}
-            <input
-              type="checkbox"
+            <Checkbox
               checked={!service.off_branches.includes(branch.store_nbr)}
               disabled={busyBranch != null}
-              onChange={(event) => void toggle(branch.store_nbr, event.target.checked)}
-              className={LAYANAN.checkbox}
+              onCheckedChange={(checked) => void toggle(branch.store_nbr, checked === true)}
             />
           </label>
         ))}
         <p className={LAYANAN.fieldHelp}>{t("layanan.detail.branches_help")}</p>
       </fieldset>
       {failure ? (
-        <p role="alert" className={`${LAYANAN.formError} m-0`}>
-          {t(`layanan.error.${failure}`)}
-        </p>
+        <ErrorNote>{t(`layanan.error.${failure}`)}</ErrorNote>
       ) : null}
 
       {onEdit ? (
-        <button type="button" onClick={onEdit} className={LAYANAN.outlineButton}>
-          <Pencil className="size-4" aria-hidden="true" />
+        <Button variant="outline" onClick={onEdit}>
+          <Pencil aria-hidden="true" />
           {t("layanan.edit")}
-        </button>
+        </Button>
       ) : null}
     </>
   );

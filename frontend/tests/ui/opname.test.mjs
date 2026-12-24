@@ -132,7 +132,9 @@ test("Opname: token Ritma, angka di keyboard HP, dan tombol 44 px", () => {
     assert.doesNotMatch(text, /["'`]\/api\/|https?:\/\//, name);
   }
   assert.match(source("OpnameSheet.tsx"), /inputMode="numeric"/);
-  assert.match(source("opname-ui.ts"), /countInput:\s*"block h-11/);
+  // `Input` dan `Button` bersama tingginya 44 px (komponen-dasar.test.mjs).
+  assert.match(source("OpnameSheet.tsx"), /<Input\b/);
+  for (const { name, source: text } of files) assert.doesNotMatch(text, /<button\b/, name);
 });
 
 test("Opname: semua teks ada dalam bahasa Indonesia dan Inggris, dan semuanya dipakai", () => {

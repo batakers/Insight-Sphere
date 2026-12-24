@@ -20,7 +20,6 @@ export const BERANDA = {
   header: "flex flex-wrap items-end justify-between gap-3 md:gap-4",
   /** Greeting: Bricolage 800, 24 px on phones, 28 px from tablet up (SPEC 4.11). */
   greeting: "font-display text-display-md font-extrabold md:text-number-kpi md:leading-[1.1]",
-  greetingName: "text-text-display",
   facts: "mt-1 text-small text-text-secondary tabular-nums md:mt-1.5 md:text-body",
   headerTools: "flex flex-wrap items-center gap-2",
 

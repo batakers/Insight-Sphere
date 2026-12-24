@@ -7,7 +7,11 @@
  */
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, ChevronDown, Plus, Search } from "lucide-react";
+import { ArrowLeft, Plus } from "lucide-react";
+import { RevealTitle } from "@/app/components/motion/Reveal";
+import { Button } from "@/app/components/ui/button";
+import { NativeSelect } from "@/app/components/ui/native-select";
+import { SearchInput } from "@/app/components/ui/search-input";
 import { useAuth } from "@/app/context/AuthContext";
 import { hasRole, ROLE_SETS } from "@/app/domain/constants";
 import { useActiveBranches } from "@/app/hooks/useBranchName";
@@ -20,10 +24,11 @@ import { filterServices, serviceCategories, type LayananFilter } from "@/app/lib
 import { useBreakpoint } from "@/app/lib/responsive";
 import { cn } from "@/app/lib/utils";
 import { DockedPanel } from "../DockedPanel";
+import { ListCard } from "../ListCard";
+import { ErrorNote } from "../Notes";
 import { LayananDetail } from "../layanan/LayananDetail";
 import { LayananForm } from "../layanan/LayananForm";
 import { LayananRows } from "../layanan/LayananRows";
-import { PenggunaPager } from "../pengguna/PenggunaStates";
 
 const ALL = "__all__";
 
@@ -71,7 +76,7 @@ export function LayananPage() {
         <div className={LAYANAN.main}>
           <div className={LAYANAN.header}>
             <div className="min-w-0">
-              <h1 className={LAYANAN.title}>{t("layanan.title")}</h1>
+              <RevealTitle text={t("layanan.title")} className={LAYANAN.title} />
               {services && services.length > 0 ? (
                 <p className={LAYANAN.facts}>
                   {t("layanan.facts", {
@@ -82,100 +87,68 @@ export function LayananPage() {
               ) : null}
             </div>
             <div className={LAYANAN.headerTools}>
-              <Link href="/inventaris" className={LAYANAN.outlineButton}>
-                <ArrowLeft className="size-4" aria-hidden="true" />
-                {t("inventaris.title")}
-              </Link>
+              <Button asChild variant="outline">
+                <Link href="/inventaris">
+                  <ArrowLeft aria-hidden="true" />
+                  {t("inventaris.title")}
+                </Link>
+              </Button>
               {canEdit ? (
-                <button type="button" onClick={() => openForm("new")} className={LAYANAN.outlineButton}>
-                  <Plus className="size-4" aria-hidden="true" />
+                <Button variant="outline" onClick={() => openForm("new")}>
+                  <Plus aria-hidden="true" />
                   {t("layanan.new")}
-                </button>
+                </Button>
               ) : null}
             </div>
           </div>
 
           {isError ? (
-            <div role="alert" className={LAYANAN.formError}>
-              <span className="min-w-0 flex-1">{t("layanan.load_error")}</span>
-              <button type="button" onClick={retry} disabled={isRetrying} className={LAYANAN.outlineButton}>
-                {t("layanan.retry")}
-              </button>
-            </div>
+            <ErrorNote onRetry={retry} retrying={isRetrying}>
+              {t("layanan.load_error")}
+            </ErrorNote>
           ) : null}
 
           {services && services.length > 0 ? (
             <div className={LAYANAN.filters}>
-              <label className={LAYANAN.search}>
-                <Search className="size-4 shrink-0" aria-hidden="true" />
-                <span className="sr-only">{t("layanan.search")}</span>
-                <input
-                  type="search"
-                  value={filter.query}
-                  onChange={(event) => update({ query: event.target.value })}
-                  placeholder={t("layanan.search")}
-                  enterKeyHint="search"
-                  autoComplete="off"
-                  autoCorrect="off"
-                  autoCapitalize="none"
-                  spellCheck={false}
-                  className={LAYANAN.searchInput}
-                />
-              </label>
-              <label className={LAYANAN.selectPill}>
-                <span className={LAYANAN.selectLabel}>{t("layanan.form.category")}</span>
-                <select
-                  value={filter.category ?? ALL}
-                  onChange={(event) => update({ category: event.target.value === ALL ? null : event.target.value })}
-                  className={LAYANAN.select}
-                >
-                  <option value={ALL}>{t("layanan.all")}</option>
-                  {categories.map((category) => (
-                    <option key={category} value={category}>
-                      {category}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown className={LAYANAN.selectIcon} aria-hidden="true" />
-              </label>
+              <SearchInput
+                label={t("layanan.search")}
+                value={filter.query}
+                onChange={(event) => update({ query: event.target.value })}
+                className="md:max-w-72"
+              />
+              <NativeSelect
+                label={t("layanan.form.category")}
+                value={filter.category ?? ALL}
+                onChange={(event) => update({ category: event.target.value === ALL ? null : event.target.value })}
+              >
+                <option value={ALL}>{t("layanan.all")}</option>
+                {categories.map((category) => (
+                  <option key={category} value={category}>
+                    {category}
+                  </option>
+                ))}
+              </NativeSelect>
             </div>
           ) : null}
 
           {services || !isError ? (
-            <section aria-label={t("layanan.title")} className={LAYANAN.card}>
-              {!services ? (
-                <div role="status" aria-label={t("layanan.loading")} className="flex flex-col gap-3 p-2">
-                  {[0, 1, 2, 3].map((row) => (
-                    <span key={row} aria-hidden="true" className={cn(LAYANAN.skeletonBlock, "h-12 w-full")} />
-                  ))}
-                </div>
-              ) : slice.total === 0 ? (
-                <p role="status" className="m-0 px-2 py-8 text-center text-body text-text-secondary">
-                  {t(services.length > 0 ? "layanan.no_match" : canEdit ? "layanan.empty_edit" : "layanan.empty")}
-                </p>
-              ) : (
-                <>
-                  <LayananRows
-                    services={slice.items}
-                    selectedId={formOpen ? null : selectedId}
-                    onSelect={(id) => {
-                      setEditor(null);
-                      setSelectedId(id);
-                    }}
-                    branchName={branchName}
-                  />
-                  <PenggunaPager
-                    label={t("layanan.title")}
-                    from={slice.from}
-                    to={slice.to}
-                    total={slice.total}
-                    page={slice.page}
-                    pageCount={slice.pageCount}
-                    onPage={setPage}
-                  />
-                </>
-              )}
-            </section>
+            <ListCard
+              label={t("layanan.title")}
+              loading={services ? null : t("layanan.loading")}
+              empty={t(services?.length ? "layanan.no_match" : canEdit ? "layanan.empty_edit" : "layanan.empty")}
+              slice={slice}
+              onPage={setPage}
+            >
+              <LayananRows
+                services={slice.items}
+                selectedId={formOpen ? null : selectedId}
+                onSelect={(id) => {
+                  setEditor(null);
+                  setSelectedId(id);
+                }}
+                branchName={branchName}
+              />
+            </ListCard>
           ) : null}
         </div>
 
