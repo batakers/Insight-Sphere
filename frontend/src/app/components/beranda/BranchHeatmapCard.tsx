@@ -124,7 +124,7 @@ export function BranchHeatmapCard({ heatmap, lang }: BranchHeatmapCardProps) {
 
       {/* Tablet and desktop: branch × 7 days table. */}
       <CardContent className="mt-3 hidden md:block">
-        <Table aria-labelledby="beranda-heat-title" className="min-w-160 text-small">
+        <Table aria-labelledby="beranda-heat-title" className="min-w-140 text-small">
           <TableHeader>
             <TableRow>
               <TableHead className={cn(BERANDA.heatTh, "w-[20%] font-medium")}>{t("beranda.heat.col_branch")}</TableHead>

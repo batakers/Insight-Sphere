@@ -18,7 +18,7 @@ interface NavLinkProps extends Omit<ComponentProps<typeof Link>, "href"> {
   collapsed?: boolean;
 }
 
-/** Satu halaman di menu: sidebar, menu geser tablet, dan kartu bar bawah HP. */
+/** Satu halaman di menu: sidebar, dan kartu "Lainnya" di bar kelompok. */
 export function NavLink({ item, active, stockAlerts, collapsed = false, className, ...props }: NavLinkProps) {
   const { t } = useTranslation();
   const Icon = NAV_ICONS[item.id];

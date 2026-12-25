@@ -15,13 +15,13 @@ import { cn } from "@/app/lib/utils";
 interface BranchLabelProps {
   /** Icon only (collapsed desktop sidebar). */
   collapsed?: boolean;
-  /** Without the store tile: the top bar on phones is too narrow for it. */
+  /** Without the store tile: the top bar on phones and tablets is too narrow for it. */
   plain?: boolean;
   className?: string;
 }
 
 /**
- * Cabang di sidebar desktop, menu geser tablet, dan bar atas HP (SPEC 4.5). Admin dan pemilik
+ * Cabang di sidebar desktop, dan di bar atas di HP dan tablet (SPEC 4.5). Admin dan pemilik
  * memilih satu cabang atau semua cabang, dan pilihannya berlaku di semua
  * halaman operasional. Kasir dan manajer stok melihat nama cabangnya
  * sendiri (nomornya sampai namanya datang), atau "Cabang belum diatur" kalau akunnya belum punya cabang.

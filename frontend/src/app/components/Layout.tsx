@@ -6,8 +6,8 @@ import { SkipLink } from "./SkipLink";
 import { Header } from "./Header";
 import { MirrorModeBanner } from "./MirrorModeBanner";
 import { PageFade } from "./motion/PageFade";
-import { PhoneBar } from "./PhoneBar";
-import { PhoneTabs } from "./PhoneTabs";
+import { GroupBar } from "./GroupBar";
+import { GroupPages } from "./GroupPages";
 import { RouteGuard } from "./RouteGuard";
 import { usePathname } from "next/navigation";
 import { getShellMode } from "@/app/lib/route-policy";
@@ -25,8 +25,8 @@ interface LayoutProps {
  * - public: login dan undangan, tanpa kerangka.
  * - fullscreen: Kasir, layar penuh tanpa sidebar dan bar atas (SPEC 4.11),
  *   dari tepi ke tepi seperti papan "Kasir" (R4).
- * - app: sidebar di >= 1024 px (bisa diciutkan jadi deretan ikon), menu geser
- *   dari bar atas di tablet (MobileMenu), dan bar bawah di HP (PhoneBar).
+ * - app: sidebar di >= 1024 px (bisa diciutkan jadi deretan ikon). Di
+ *   bawahnya bar kelompok (GroupBar): di sisi kiri di tablet, di bawah di HP.
  *
  * Tinggi memakai 100dvh (`h-dvh`) supaya mengikuti bar browser di HP.
  * Dengan `viewport-fit=cover`, sisi kiri dan kanan isi halaman memakai jarak
@@ -36,7 +36,6 @@ export function Layout({ children }: LayoutProps) {
   const pathname = usePathname();
   const shellMode = getShellMode(pathname);
   const wide = useBreakpoint("lg");
-  const tablet = useBreakpoint("md");
   useThemeColorSync();
 
   if (shellMode === "public") {
@@ -62,11 +61,10 @@ export function Layout({ children }: LayoutProps) {
   }
 
   return (
-    <div className="flex h-dvh w-full overflow-hidden bg-bg-page font-sans text-text-primary">
+    <div className="relative flex h-dvh w-full overflow-hidden bg-bg-page font-sans text-text-primary">
       <SkipLink />
       <RouteGuard>
-        {/* From 1024 px; below that the top bar opens MobileMenu, and a hidden sidebar would only cost time. */}
-        {wide ? <Sidebar /> : null}
+        {wide ? <Sidebar /> : <GroupBar />}
 
         <div className="relative flex h-full min-w-0 flex-1 flex-col overflow-hidden">
           <MirrorModeBanner />
@@ -83,11 +81,10 @@ export function Layout({ children }: LayoutProps) {
             )}
           >
             <div className="mx-auto w-full max-w-[1920px]">
-              {tablet ? null : <PhoneTabs />}
+              {wide ? null : <GroupPages />}
               <PageFade>{children}</PageFade>
             </div>
           </main>
-          {tablet ? null : <PhoneBar />}
         </div>
       </RouteGuard>
     </div>

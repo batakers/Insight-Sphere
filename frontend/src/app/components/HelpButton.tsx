@@ -15,7 +15,7 @@ const SHORTCUTS = [
 ] as const;
 
 /**
- * Tombol Bantuan di bar atas dan sidebar geser HP. Belum ada halaman bantuan,
+ * Tombol Bantuan di bar atas dan di "Lainnya" di bar kelompok. Belum ada halaman bantuan,
  * jadi isinya pintasan keyboard yang memang ada (Ctrl K, Esc) dan arahan ke
  * admin toko.
  */

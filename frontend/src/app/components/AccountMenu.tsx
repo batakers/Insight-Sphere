@@ -25,7 +25,7 @@ interface AccountMenuProps {
   icon?: ReactNode;
   side?: "top" | "right" | "bottom" | "left";
   align?: "start" | "center" | "end";
-  /** Called when an item opens another page (the phone drawer closes itself). */
+  /** Called when an item opens another page (the card of "Lainnya" closes itself). */
   onNavigate?: () => void;
 }
 

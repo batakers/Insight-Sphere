@@ -8,7 +8,6 @@ import { SAFE_AREA } from "@/app/lib/layout";
 import { cn } from "@/app/lib/utils";
 
 const Sheet = SheetPrimitive.Root;
-const SheetTrigger = SheetPrimitive.Trigger;
 const SheetTitle = SheetPrimitive.Title;
 const SheetClose = SheetPrimitive.Close;
 
@@ -26,12 +25,6 @@ const SIDES = {
     "inset-x-0 bottom-0 max-h-[92dvh] rounded-t-4xl pb-[env(safe-area-inset-bottom,0px)] " +
     SAFE_AREA.x +
     " data-open:slide-in-from-bottom data-open:duration-200 data-closed:slide-out-to-bottom",
-  /** The menu below 1024 px. At least 56 px of the page stays visible beside it, to tap and close. */
-  menu:
-    "top-0 left-0 h-dvh w-[min(19rem,calc(100vw-3.5rem))] border-r border-border-panel bg-bg-frame " +
-    "pt-[calc(0.625rem_+_env(safe-area-inset-top,0px))] pb-[calc(1rem_+_env(safe-area-inset-bottom,0px))] " +
-    "pl-[max(1rem,env(safe-area-inset-left,0px))] pr-4 " +
-    "data-open:slide-in-from-left data-open:duration-200 data-closed:slide-out-to-left",
 } as const;
 
 function SheetContent({
@@ -63,4 +56,4 @@ function SheetContent({
   );
 }
 
-export { Sheet, SheetTrigger, SheetContent, SheetTitle, SheetClose };
+export { Sheet, SheetContent, SheetTitle, SheetClose };

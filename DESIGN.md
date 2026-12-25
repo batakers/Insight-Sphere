@@ -47,7 +47,7 @@ Satu-satunya acuan tampilan: merek, warna, huruf, navigasi, pola halaman, dan ke
   - Filter daftar memakai tab berangka (misalnya Semua 1.284, Tunai 872), lalu satu baris filter: cari, cabang, kasir, dan tanggal.
   - Detail data yang dipilih tampil di panel kanan setinggi halaman. Panel ini berisi linimasa status, daftar barang, total, orang yang terlibat, dan tombol aksi.
   - Pil menu aktif bergeser ke menu baru, dan halaman lama memudar dengan blur. Gerak lainnya ada di bagian 8.
-  - Di tablet, sidebar yang sama bergeser masuk dari kiri lewat tombol menu, dengan isi dan urutan yang sama. Di HP kelompok yang sama ada di bar bawah (bagian 12).
+  - Di HP dan tablet, kelompok yang sama tampil sebagai bar berisi ikon dan nama (bagian 12).
   - Halaman Kasir tetap layar penuh tanpa navigasi.
   - Kelompok di sidebar, disetujui pemilik project pada 18 Des 2026:
 
@@ -181,12 +181,11 @@ Hasil audit dengan skill dashboard-design, disetujui 20 Des 2026.
 
 ## 12. HP dan tablet
 
-- Di bawah 768 px (HP), bar atas berisi simbol logo, cabang, tombol "Kasir", dan notifikasi. Dari 768 sampai 1023 px (tablet) isinya tombol menu, logo, kolom cari, "Buka kasir", dan notifikasi. Mulai 1024 px sidebar desktop tampil (bagian 3).
-- **Bar bawah HP** (keputusan pemilik project, 25 Des 2026) berisi paling banyak lima tombol dengan ikon dan nama: Beranda, Penjualan, Stok, Laporan, dan Lainnya. Tiap tombol langsung membuka halaman utama kelompoknya; kelompok yang isinya satu halaman memakai nama halaman itu.
+- Di bawah 768 px (HP), bar atas berisi simbol logo, cabang, tombol "Kasir", dan notifikasi. Dari 768 sampai 1023 px (tablet) ditambah kolom cari. Mulai 1024 px sidebar desktop tampil (bagian 3).
+- **Bar kelompok** (keputusan pemilik project, 25 Des 2026) ada di bawah layar di HP, dan di sisi kiri selebar 88 px di tablet. Isinya paling banyak lima tombol dengan ikon dan nama di bawahnya: Beranda, Penjualan, Stok, Laporan, dan Lainnya. Tiap tombol langsung membuka halaman utama kelompoknya; kelompok yang isinya satu halaman memakai nama halaman itu.
 - Halaman lain di kelompok yang sama tampil sebagai deretan tab berbentuk pil di atas judul halaman. Kasir tidak ikut, karena punya tombol sendiri di bar atas.
 - Hanya "Lainnya" yang membuka kartu: akun, halaman Pengaturan, status sinkron, mode gelap, dan bantuan. Kartu menutup lewat Esc, ketukan di luar, atau halaman baru.
-- Isi halaman, tombol simpan, dan bar yang menempel di bawah selalu berhenti di atas bar bawah. Bar ini hilang saat keyboard terbuka.
-- Di tablet, tombol menu membuka sidebar geser selebar 304 px sebagai dialog: fokus tertahan di dalam, Esc atau ketukan di luar menutup, dan fokus kembali ke tombolnya. Minimal 56 px halaman tetap terlihat di sampingnya. Mode gelap dan bantuan ada di baris atasnya.
+- Di HP, isi halaman, tombol simpan, dan bar yang menempel di bawah selalu berhenti di atas bar kelompok. Bar ini hilang saat keyboard terbuka.
 - Di HP, tabel menjadi daftar. Di tablet, tabel boleh bergeser di dalam kartunya, tapi halaman tidak pernah bergeser ke samping.
 - Tinggi kerangka memakai 100dvh, jarak aman layar berponi dipasang di keempat sisi, dan zoom tidak dilarang.
 - Target sentuh minimal 44 px, isian 16 px, keyboard sesuai isian (angka, email, telepon), dan hover hanya di perangkat yang bisa hover.

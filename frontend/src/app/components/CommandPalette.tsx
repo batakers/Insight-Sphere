@@ -55,7 +55,7 @@ export function CommandPalette({ triggerClassName }: { triggerClassName?: string
         >
           <Search className="size-4 shrink-0 text-text-strong" aria-hidden="true" />
           <span className="min-w-0 truncate">{t("shell.search.placeholder")}</span>
-          <Kbd className="ml-auto">{t("shell.search.shortcut")}</Kbd>
+          <Kbd className="ml-auto pointer-coarse:hidden">{t("shell.search.shortcut")}</Kbd>
         </button>
       </DialogTrigger>
 

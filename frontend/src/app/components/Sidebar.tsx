@@ -36,7 +36,7 @@ function readCollapsed(): boolean {
  * Sidebar Ritma untuk layar >= 1024 px (DESIGN 3): lebar dengan nama menu di
  * samping halaman, dan bisa diciutkan jadi deretan ikon. Pilihannya disimpan
  * di browser. Ikon tidak berpindah tempat di kedua keadaan. Di bawah 1024 px
- * menu ini pindah ke MobileMenu.
+ * menu ini pindah ke GroupBar.
  */
 export function Sidebar() {
   const [collapsed, setCollapsed] = useState(readCollapsed);
