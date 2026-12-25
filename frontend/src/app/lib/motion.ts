@@ -6,6 +6,8 @@
 export const MOTION_MS = {
   /** Before the content of a card follows its card. */
   base: 200,
+  /** Page beside the sidebar; same as `duration-320` of the sidebar itself. */
+  sidebar: 320,
   /** Menu pill, tab line: leading and trailing edge. */
   pillFront: 360,
   pillBack: 550,

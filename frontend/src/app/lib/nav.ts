@@ -3,18 +3,19 @@ import { SAFE_AREA } from "./layout";
 
 /* -------------------------------------------------------------------------
  * SIDEBAR (Ritma, R2) — desktop >= 1024 px
- * Deretan ikon 76 px yang melebar jadi 248 px di atas halaman (25 Des 2026).
+ * 248 px dengan nama menu, atau deretan ikon 76 px kalau diciutkan (25 Des 2026).
  * Putih dengan satu garis kanan border.panel, menu aktif berupa pil putih
  * dengan tile ikon lime. Pusat semua ikon ada di 38 px, di kedua keadaan.
  * -----------------------------------------------------------------------*/
 export const SIDEBAR = {
-  /** Aside: bg.frame + one right line, over the page. Width comes from LAYOUT_CLASS. */
+  /**
+   * Aside: bg.frame + one right line. Width comes from LAYOUT_CLASS. Absolute in a box
+   * of the same width, so its moving edge does not resize the page at every step.
+   */
   aside:
     "absolute inset-y-0 left-0 flex flex-col gap-2.5 overflow-hidden " +
     "border-r border-border-panel bg-bg-frame px-4 pt-4 pb-3 " +
     "transition-[width] duration-320 ease-out",
-  /** The dimmed page while the menu is wide. */
-  scrim: "fixed inset-0 bg-on-lime/40 transition-opacity duration-320 ease-out",
 
   /** Logo link to Beranda, beside the menu button. */
   logoLink:
@@ -100,9 +101,55 @@ export const SIDEBAR = {
 } as const;
 
 /* -------------------------------------------------------------------------
+ * PHONE_BAR — bar bawah, < 768 px (25 Des 2026)
+ * Kapsul melayang dengan paling banyak lima kelompok, kartu yang tumbuh dari
+ * "Lainnya", dan deretan tab halaman sekelompok di atas isi halaman
+ * (PhoneTabs). Ruang di bawah halaman: SAFE_AREA.phoneBar.
+ * -----------------------------------------------------------------------*/
+export const PHONE_BAR = {
+  /** The dimmed page while the card is open. */
+  scrim: "fixed inset-0 bg-on-lime/40 transition-opacity duration-320 ease-out",
+  /** 12 px from the edges, or the notch and home indicator. Gone while the keyboard leaves little room. */
+  root:
+    "absolute bottom-[max(0.75rem,env(safe-area-inset-bottom,0px))] " +
+    "left-[max(0.75rem,env(safe-area-inset-left,0px))] right-[max(0.75rem,env(safe-area-inset-right,0px))] " +
+    "md:hidden [@media(orientation:portrait)_and_(max-height:30rem)]:hidden",
+  /** Above the card, whose shadow would fall on it. */
+  bar:
+    "relative z-10 grid auto-cols-fr grid-flow-col rounded-full border border-border-panel bg-bg-frame p-1 shadow-e2",
+  /** The lime shape behind the shown tab; it slides to the next one. */
+  pill: "rounded-full bg-brand-lime",
+  /** One group: 56 px tall, icon above its name. */
+  tab:
+    "relative h-14 min-w-0 flex-col gap-0.5 px-1 text-caption text-text-primary " +
+    "transition-colors duration-200",
+  tabShown: "text-on-lime not-disabled:hover:text-on-lime",
+  /** Count on the icon, right of its middle. */
+  badge: "top-1 right-auto left-1/2 ml-1.5",
+
+  /** The card of "Lainnya", above the bar. */
+  card:
+    "absolute inset-x-0 bottom-full mb-2.5 max-h-[calc(100dvh-8rem)] overflow-x-hidden overflow-y-auto " +
+    "overscroll-contain rounded-4xl border border-border-panel bg-bg-frame p-2 shadow-e3 " +
+    "origin-bottom-right transition-[translate,scale,opacity,visibility] duration-320 ease-out",
+  cardClosed: "invisible translate-y-2.5 scale-80 opacity-0",
+  /** One page: 48 px. */
+  page: "min-h-12 pointer-fine:min-h-12",
+  account: "mb-2 flex items-center gap-2.5 border-b border-border-divider px-2 pb-2",
+  tools: "mt-2 flex items-center gap-2 border-t border-border-divider pt-2",
+
+  /** Pages of the open group, above the page. Runs to the screen edges, so a cut-off name shows there is more. */
+  tabs: "no-scrollbar -mx-4 mb-3 overflow-x-auto px-4 md:hidden",
+  tabLink:
+    "pressable relative flex min-h-11 shrink-0 scroll-mt-4 items-center rounded-full px-3 text-body whitespace-nowrap text-text-strong " +
+    "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-ring",
+} as const;
+
+/* -------------------------------------------------------------------------
  * TOPBAR (Ritma, R2) — bar atas
  * Desktop: pencarian Ctrl K, mode gelap, bantuan, notifikasi, "Buka kasir".
- * Tablet dan HP: tombol menu, logo, (pencarian di tablet), Kasir, notifikasi.
+ * Tablet: tombol menu, logo, pencarian, Kasir, notifikasi.
+ * HP: simbol, cabang, Kasir, notifikasi. Menunya ada di bar bawah.
  * -----------------------------------------------------------------------*/
 export const TOPBAR = {
   /** Outer header. The safe-area top padding is added in Header.tsx. */
@@ -114,7 +161,9 @@ export const TOPBAR = {
     SAFE_AREA.page,
 
   /** Logo link (below 1024 px only). */
-  logoLink: "mr-auto flex min-h-11 shrink-0 items-center rounded-full md:mr-0 lg:hidden",
+  logoLink: "flex min-h-11 shrink-0 items-center rounded-full lg:hidden",
+  /** Branch on phones, between the symbol and the tools. */
+  branch: "mr-auto h-11 min-w-0 max-w-60 flex-1 rounded-full py-0 pr-3 pl-3.5",
   /** Word logo: 24 px on phones, 28 px on tablets. */
   logo: "h-6 w-auto md:h-7",
 
