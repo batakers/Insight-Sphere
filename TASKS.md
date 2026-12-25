@@ -180,12 +180,12 @@ Bentuk dan gerak menu mengikuti dua video referensi pemilik; rencananya disetuju
 Urutannya dari riset design system 25 Desember 2026. Pemilik menyetujui satu langkah setiap kali dan melihat contohnya dulu. Angka, hak akses, uang, dan backend tidak berubah.
 
 - [x] **T11-01** Judul kartu 18 px di semua halaman. Beranda dan Laporan memakai satu kartu angka, jarak yang sama, dan lime hanya untuk angka utama.
-- [ ] **T11-02** Kartu ketepatan di MLOps memakai kartu angka yang sama.
+- [x] **T11-02** Kartu ketepatan di MLOps memakai kartu angka yang sama.
 - [x] **T11-03** Tabel dengan dua tinggi baris, judul kolom yang menempel, dan angka stok yang dekat dengan nama barang.
 - [x] **T11-04** Satu kepala halaman untuk semua halaman: satu tombol arang, aksi lain di balik "…" di HP, dan jalan kembali di atas judul.
 - [x] **T11-05** Keadaan layar yang sama: tombol menunggu dengan putaran, daftar kosong dengan satu tombol, dan pesan gagal yang menyebut langkah berikutnya.
-
-Belum disetujui: katalog.
+- [x] **T11-06** Halaman `/katalog` berisi semua bentuk baku, hanya saat pengembangan.
+- [ ] **T11-07** Uji ke lima orang: daftar tugas disiapkan, pemilik yang menjalankannya.
 
 ## Kecil, belum dijadwalkan
 

@@ -76,7 +76,7 @@ npm ci
 npm run dev
 ```
 
-Frontend berjalan di `http://localhost:3000`.
+Frontend berjalan di `http://localhost:3000`. Semua bentuk baku tampilan ada di `/katalog`, hanya saat pengembangan.
 
 ## Claude Code cloud session
 

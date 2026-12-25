@@ -96,6 +96,12 @@ test("T4-02 /antrian is a signed-in page inside the app shell", () => {
   assert.equal(routePolicy.shouldHydrateAuth("/antrian"), true);
 });
 
+test("T11-06 /katalog is a signed-in page inside the app shell", () => {
+  assert.equal(routePolicy.isPublicPath("/katalog"), false);
+  assert.equal(routePolicy.getShellMode("/katalog"), "app");
+  assert.equal(routePolicy.shouldHydrateAuth("/katalog"), true);
+});
+
 test("R3 one sign-in page: /login", () => {
   assert.equal(routePolicy.LOGIN_PATH, "/login");
 });
