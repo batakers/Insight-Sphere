@@ -190,6 +190,7 @@ export function KasirPage() {
     products,
     isInitialLoading,
     isError,
+    isFetching,
     refetch,
     dataUpdatedAt,
   } = useProducts(storeNbr ?? undefined, storeNbr !== null);
@@ -572,7 +573,7 @@ export function KasirPage() {
           {online && currentShift.isError && shift === undefined && (
             <Note
               action={
-                <Button variant="outline" onClick={() => void currentShift.refresh()} disabled={currentShift.isFetching}>
+                <Button variant="outline" onClick={() => void currentShift.refresh()} busy={currentShift.isFetching}>
                   {t("kasir.catalog.retry")}
                 </Button>
               }
@@ -583,7 +584,7 @@ export function KasirPage() {
           {online && isError && products.length > 0 && (
             <Note
               action={
-                <Button variant="outline" onClick={() => void refetch()}>
+                <Button variant="outline" onClick={() => void refetch()} busy={isFetching}>
                   {t("kasir.catalog.retry")}
                 </Button>
               }

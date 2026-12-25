@@ -21,7 +21,7 @@ test("hitung buta: langkah 1 tidak menampilkan saldo seharusnya, juga untuk pemi
   assert.ok(step.length > 200, "CountStep dan ResultStep harus ada");
   assert.doesNotMatch(step, /expected_closing_balance|moneyLines|difference|cash_sales/);
   assert.match(step, /"shift\.close\.blind"/);
-  assert.match(step, /disabled=\{total == null \|\| busy\}/);
+  assert.match(step, /disabled=\{total == null\}\s+busy=\{busy\}/);
 });
 
 test("langkah 2: rincian, selisih, dan catatan wajib datang dari jawaban server", () => {

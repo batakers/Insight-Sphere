@@ -147,8 +147,14 @@ function Form({ saved }: { saved: StoreSettings }) {
           >
             {t("toko.cancel")}
           </Button>
-          <Button type="submit" size="lg" disabled={busy || changed.length === 0}>
-            {busy ? t("toko.saving") : t("toko.save")}
+          <Button
+            type="submit"
+            size="lg"
+            disabled={changed.length === 0}
+            busy={busy}
+            busyLabel={t("toko.saving")}
+          >
+            {t("toko.save")}
           </Button>
         </div>
 

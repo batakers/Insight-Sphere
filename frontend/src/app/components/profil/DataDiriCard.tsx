@@ -173,8 +173,14 @@ export function DataDiriCard({ user, twoFactorEnabled, locked = false, onSave }:
 
           <div className={PROFIL.formFoot}>
             {state.status === "saved" ? <SavedNote>{t("profil.data.saved")}</SavedNote> : null}
-            <Button type="submit" variant="outline" disabled={!hasChanges || submitting} aria-busy={submitting}>
-              {submitting ? t("profil.saving") : t("profil.data.save")}
+            <Button
+              type="submit"
+              variant="outline"
+              disabled={!hasChanges}
+              busy={submitting}
+              busyLabel={t("profil.saving")}
+            >
+              {t("profil.data.save")}
             </Button>
           </div>
         </form>

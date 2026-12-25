@@ -19,7 +19,7 @@ import { useBreakpoint } from "@/app/lib/responsive";
 import { cn } from "@/app/lib/utils";
 import { DockedPanel } from "../DockedPanel";
 import { ListCard } from "../ListCard";
-import { ErrorNote, Note } from "../Notes";
+import { EmptyNote, ErrorNote, Note } from "../Notes";
 import { PageFacts } from "../PageFacts";
 import { PageHead } from "../PageHead";
 import { AccuracyCards } from "../ai/AccuracyCards";
@@ -100,7 +100,16 @@ export function MlopsPage() {
                 <ListCard
                   label={t("mlops.runs")}
                   loading={batches ? null : t("mlops.loading")}
-                  empty={t(runs.length > 0 ? "mlops.no_match" : "mlops.empty")}
+                  empty={
+                    runs.length > 0 ? (
+                      <EmptyNote
+                        title={t("mlops.no_match")}
+                        action={{ label: t("common.show_all"), onClick: () => setTab("all") }}
+                      />
+                    ) : (
+                      t("mlops.empty")
+                    )
+                  }
                   slice={slice}
                   onPage={setPage}
                 >

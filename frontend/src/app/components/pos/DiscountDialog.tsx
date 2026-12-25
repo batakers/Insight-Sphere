@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { Loader2 } from "lucide-react";
 import { Button } from "@/app/components/ui/button";
 import { Field } from "@/app/components/ui/field";
 import { InputGroup, InputGroupInput } from "@/app/components/ui/input-group";
@@ -232,13 +231,14 @@ export function DiscountDialog({
         <Button variant="outline" size="xl" onClick={onClose}>
           {t("kasir.discount.cancel")}
         </Button>
-        <Button size="xl" onClick={() => void submit()} disabled={!ready || submitting}>
-          {submitting && <Loader2 className="animate-spin" aria-hidden="true" />}
-          {submitting
-            ? t("kasir.discount.checking")
-            : needsApproval
-              ? t("kasir.discount.approve")
-              : t("kasir.discount.apply")}
+        <Button
+          size="xl"
+          onClick={() => void submit()}
+          disabled={!ready}
+          busy={submitting}
+          busyLabel={t("kasir.discount.checking")}
+        >
+          {needsApproval ? t("kasir.discount.approve") : t("kasir.discount.apply")}
         </Button>
       </TaskFoot>
     </TaskDialog>

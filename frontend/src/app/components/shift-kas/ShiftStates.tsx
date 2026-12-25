@@ -30,10 +30,20 @@ interface ShiftEmptyProps {
   filterSummary: string | null;
   onClearFilters: () => void;
   onShowAll: () => void;
+  /** Yesterday from today, today from any other day. */
+  onOtherDay: () => void;
 }
 
 /** One short sentence and at most one real button. */
-export function ShiftEmpty({ kind, tab, isToday, filterSummary, onClearFilters, onShowAll }: ShiftEmptyProps) {
+export function ShiftEmpty({
+  kind,
+  tab,
+  isToday,
+  filterSummary,
+  onClearFilters,
+  onShowAll,
+  onOtherDay,
+}: ShiftEmptyProps) {
   const { t } = useTranslation();
   const title =
     kind === "day"
@@ -51,7 +61,7 @@ export function ShiftEmpty({ kind, tab, isToday, filterSummary, onClearFilters, 
           ? { label: t("shiftkas.empty.clear"), onClick: onClearFilters }
           : kind === "tab"
             ? { label: t("shiftkas.empty.show_all"), onClick: onShowAll }
-            : null
+            : { label: t(isToday ? "day.yesterday" : "day.today"), onClick: onOtherDay }
       }
     />
   );

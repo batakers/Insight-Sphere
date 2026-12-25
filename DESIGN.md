@@ -180,11 +180,13 @@ Hasil audit dengan skill dashboard-design, disetujui 20 Des 2026.
 ## 11. Keadaan layar
 
 - **Memuat:** kerangka abu seukuran isi akhirnya, tanpa angka nol.
+- **Menunggu server:** tombolnya memakai `busy`: putaran menggantikan ikonnya, tulisannya boleh berganti ("Menyimpan…"), dan ketukan kedua tidak berpengaruh. Tombol itu tidak dimatikan, supaya fokus keyboard tidak hilang.
 - **Data lama:** angka sebelumnya tetap tampil tapi redup sampai data baru datang. Jawaban lama yang datang terlambat diabaikan.
 - **Gagal tersambung:** satu catatan untuk seluruh halaman, berisi jam data terakhir dan tombol Coba lagi. Hanya panel yang datanya gagal yang diberi tanda.
 - **Toko baru:** kerangka halaman tetap tampil, dan "Perlu ditangani" diganti langkah memulai. Halaman tidak pernah menulis "semua aman" kalau datanya belum ada.
 - **Data sedikit:** tidak ada persen untuk angka di bawah 5. Pembanding ditulis abu, misalnya "kemarin 1", dan hari tanpa data bergaris putus-putus.
-- **Daftar kosong:** satu kalimat pendek dan satu tombol. Hasil filter yang kosong punya tombol Hapus filter.
+- **Daftar kosong:** satu kalimat pendek dan satu tombol. Hasil filter yang kosong punya tombol Hapus filter, dan hari yang kosong menawarkan hari lain. Tombol ke halaman lain hanya muncul kalau peran orang itu boleh membukanya.
+- **Gagal menyimpan:** kalimatnya menyebut apa yang terjadi, lalu apa yang bisa dilakukan. Contoh: "SKU itu sudah dipakai barang lain. Pakai SKU lain."
 - **Pesan hasil simpan di atas formulir** menetap sampai Simpan berikutnya dan menyebut barangnya, supaya isian di bawahnya tidak bergeser saat orang sedang memilih.
 
 ## 12. HP dan tablet

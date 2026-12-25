@@ -26,10 +26,11 @@ interface CabangEmptyProps {
   tab: CabangTab;
   query: string;
   onClear: () => void;
+  onAdd: () => void;
 }
 
 /** One short sentence and at most one real button. */
-export function CabangEmpty({ kind, tab, query, onClear }: CabangEmptyProps) {
+export function CabangEmpty({ kind, tab, query, onClear, onAdd }: CabangEmptyProps) {
   const { t } = useTranslation();
   const title =
     kind === "store"
@@ -38,6 +39,13 @@ export function CabangEmpty({ kind, tab, query, onClear }: CabangEmptyProps) {
         ? t("cabang.empty.filter", { query: query.trim() })
         : t(tab === "inactive" ? "cabang.empty.inactive" : "cabang.empty.active");
   return (
-    <EmptyNote title={title} action={kind === "store" ? null : { label: t("cabang.empty.show_all"), onClick: onClear }} />
+    <EmptyNote
+      title={title}
+      action={
+        kind === "store"
+          ? { label: t("cabang.add"), onClick: onAdd }
+          : { label: t("cabang.empty.show_all"), onClick: onClear }
+      }
+    />
   );
 }

@@ -89,8 +89,8 @@ export function OpnameReview({ review, note, busy, failure, onNote, onBack, onSa
         <Button variant="outline" size="lg" disabled={busy} onClick={onBack}>
           {t("opname.review.back")}
         </Button>
-        <Button type="submit" size="lg" disabled={busy}>
-          {busy ? t("gerak.form.saving") : t("opname.review.save")}
+        <Button type="submit" size="lg" busy={busy} busyLabel={t("gerak.form.saving")}>
+          {t("opname.review.save")}
         </Button>
       </div>
     </form>

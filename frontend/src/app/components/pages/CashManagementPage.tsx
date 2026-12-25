@@ -29,6 +29,7 @@ import {
   branchChoices,
   buildPettyRows,
   buildShiftRows,
+  dayBefore,
   DEFAULT_SHIFT_FILTER,
   filterShifts,
   isFiltered,
@@ -241,6 +242,7 @@ export function CashManagementPage() {
                     filterSummary={filterSummary || null}
                     onClearFilters={clearFilters}
                     onShowAll={() => updateFilter({ tab: "all" })}
+                    onOtherDay={() => showDay(day === today ? dayBefore(today) : today)}
                   />
                 }
                 slice={{ total: shown.length }}

@@ -105,8 +105,14 @@ export function OpnameSetup({ matrix, initialStore, productId, starting, failed,
             {failed ? (
               <ErrorNote>{t("gerak.form.stock_error")}</ErrorNote>
             ) : null}
-            <Button type="submit" size="lg" disabled={starting || items === 0}>
-              {starting ? t("opname.setup.starting") : t("opname.setup.start")}
+            <Button
+              type="submit"
+              size="lg"
+              disabled={items === 0}
+              busy={starting}
+              busyLabel={t("opname.setup.starting")}
+            >
+              {t("opname.setup.start")}
             </Button>
           </form>
         </CardContent>

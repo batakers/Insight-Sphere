@@ -212,8 +212,8 @@ function ShiftActionsBar({
       {onCheck || onCloseShift || salesHref ? (
         <div className={SHIFT_KAS.formActions}>
           {onCheck ? (
-            <Button size="lg" onClick={() => void check()} disabled={busy}>
-              {busy ? t("shiftkas.panel.checking") : t("shiftkas.panel.check")}
+            <Button size="lg" onClick={() => void check()} busy={busy} busyLabel={t("shiftkas.panel.checking")}>
+              {t("shiftkas.panel.check")}
             </Button>
           ) : null}
           {onCloseShift ? (

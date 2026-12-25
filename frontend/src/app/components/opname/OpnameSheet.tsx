@@ -117,7 +117,10 @@ export function OpnameSheet({ lines, onCount, onReview, onDiscard }: OpnameSheet
         <Card aria-label={t("opname.sheet.label")} className={LIST_CARD}>
           <CardContent>
             {shown.length === 0 ? (
-              <EmptyNote title={t("gerak.form.no_match")} />
+              <EmptyNote
+                title={t("gerak.form.no_match")}
+                action={{ label: t("common.clear_filters"), onClick: () => setQuery("") }}
+              />
             ) : (
               <ul onKeyDown={handleKeyDown} className={OPNAME.rows}>
                 {shown.map((line) => (

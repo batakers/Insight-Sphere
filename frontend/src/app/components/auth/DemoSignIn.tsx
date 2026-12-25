@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { Button } from "@/app/components/ui/button";
 import { useTranslation } from "@/app/i18n";
 import { AUTH } from "@/app/lib/auth-screen";
@@ -13,6 +14,9 @@ interface DemoSignInProps {
 /** Masuk tanpa PIN sebagai salah satu akun demo. Hanya tampil di lingkungan demo (SPEC 4.14). */
 export function DemoSignIn({ submitting, onPick }: DemoSignInProps) {
   const { t } = useTranslation();
+  const [picked, setPicked] = useState<DemoRole | null>(null);
+  // It failed: the form below may be the next one that is waiting.
+  if (!submitting && picked) setPicked(null);
   return (
     <section aria-labelledby="demo-signin-title" className={AUTH.demo}>
       <div>
@@ -27,8 +31,12 @@ export function DemoSignIn({ submitting, onPick }: DemoSignInProps) {
             key={role}
             variant="outline"
             size="xl"
-            disabled={submitting}
-            onClick={() => onPick(role)}
+            disabled={submitting && picked !== role}
+            busy={submitting && picked === role}
+            onClick={() => {
+              setPicked(role);
+              onPick(role);
+            }}
             className="text-body font-normal"
           >
             {t(`auth.demo.${role}`)}

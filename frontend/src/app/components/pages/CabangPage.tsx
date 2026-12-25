@@ -108,6 +108,7 @@ export function CabangPage() {
                     tab={filter.tab}
                     query={filter.query}
                     onClear={() => setFilter(DEFAULT_CABANG_FILTER)}
+                    onAdd={() => setOpened({ kind: "new" })}
                   />
                 }
                 slice={{ total: shown.length }}

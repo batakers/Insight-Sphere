@@ -23,7 +23,7 @@ import { useBreakpoint } from "@/app/lib/responsive";
 import { cn } from "@/app/lib/utils";
 import { DockedPanel } from "../DockedPanel";
 import { ListCard } from "../ListCard";
-import { ErrorNote } from "../Notes";
+import { EmptyNote, ErrorNote } from "../Notes";
 import { PageFacts } from "../PageFacts";
 import { PageHead } from "../PageHead";
 import { PromoDetail } from "../promo/PromoDetail";
@@ -138,7 +138,25 @@ export function PromoPage() {
                 <ListCard
                   label={t("promo.title")}
                   loading={list ? null : t("promo.loading")}
-                  empty={t(promos.length > 0 ? "promo.no_match" : "promo.empty")}
+                  empty={
+                    promos.length > 0 ? (
+                      <EmptyNote
+                        title={t("promo.no_match")}
+                        action={{
+                          label: t(query.trim() ? "common.clear_filters" : "common.show_all"),
+                          onClick: () => {
+                            setTab("all");
+                            setQuery("");
+                          },
+                        }}
+                      />
+                    ) : (
+                      <EmptyNote
+                        title={t("promo.empty")}
+                        action={{ label: t("promo.new"), onClick: () => openForm("new") }}
+                      />
+                    )
+                  }
                   slice={slice}
                   onPage={setPage}
                 >

@@ -7,7 +7,7 @@
  * downloaded, corrected, and uploaded again.
  */
 import { useState, type ChangeEvent } from "react";
-import { Download, Upload } from "lucide-react";
+import { Download, Loader2, Upload } from "lucide-react";
 import { RevealGroup } from "@/app/components/motion/Reveal";
 import { Button } from "@/app/components/ui/button";
 import { Card, CardContent } from "@/app/components/ui/card";
@@ -130,7 +130,11 @@ export function ImporPage() {
                   className={cn(OPNAME.filePicker, busy && "pointer-events-none opacity-60")}
                 >
                   <label>
-                    <Upload aria-hidden="true" />
+                    {busy === "check" ? (
+                      <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                    ) : (
+                      <Upload aria-hidden="true" />
+                    )}
                     {busy === "check" ? t("impor.checking") : t(file ? "impor.pick_other" : "impor.pick")}
                     <input
                       type="file"
@@ -178,8 +182,14 @@ export function ImporPage() {
             <p role="status" className={OPNAME.progress}>
               {counts.new === 0 ? t("impor.none_new") : t("impor.ready")}
             </p>
-            <Button size="lg" disabled={busy != null || counts.new === 0} onClick={() => void handleSave()}>
-              {busy === "save" ? t("gerak.form.saving") : t("impor.save", { count: formatNumber(counts.new) })}
+            <Button
+              size="lg"
+              disabled={counts.new === 0}
+              busy={busy === "save"}
+              busyLabel={t("gerak.form.saving")}
+              onClick={() => void handleSave()}
+            >
+              {t("impor.save", { count: formatNumber(counts.new) })}
             </Button>
           </div>
         ) : null}

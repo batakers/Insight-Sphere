@@ -83,10 +83,11 @@ export function ChangePinSheet({ onClose, onSubmit, onChanged }: ChangePinSheetP
             type="submit"
             size="lg"
             form={FORM_ID}
-            disabled={!ready || submitting}
-            aria-busy={submitting}
+            disabled={!ready}
+            busy={submitting}
+            busyLabel={t("profil.saving")}
           >
-            {submitting ? t("profil.saving") : t("profil.pin.save")}
+            {t("profil.pin.save")}
           </Button>
         </>
       }

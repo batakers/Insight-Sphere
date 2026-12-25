@@ -1,6 +1,7 @@
 "use client";
 
 import type { ComponentProps, ReactNode } from "react";
+import Link from "next/link";
 import { Check } from "lucide-react";
 import { Alert, AlertAction, AlertDescription } from "@/app/components/ui/alert";
 import { Badge } from "@/app/components/ui/badge";
@@ -40,7 +41,7 @@ export function ErrorNote({ onRetry, retrying = false, ...props }: ErrorNoteProp
       role="alert"
       action={
         onRetry ? (
-          <Button variant="outline" onClick={onRetry} disabled={retrying}>
+          <Button variant="outline" onClick={onRetry} busy={retrying}>
             {t("common.retry")}
           </Button>
         ) : null
@@ -54,8 +55,8 @@ interface EmptyNoteProps {
   title: string;
   /** The active filters, so it is clear why nothing is here. */
   detail?: string | null;
-  /** At most one way out. */
-  action?: { label: string; onClick: () => void } | null;
+  /** At most one way out: something to do here, or another page. */
+  action?: { label: string; onClick: () => void; href?: never } | { label: string; href: string } | null;
 }
 
 /** An empty list: one short sentence and at most one button. */
@@ -64,11 +65,15 @@ export function EmptyNote({ title, detail, action }: EmptyNoteProps) {
     <Empty role="status">
       <EmptyTitle>{title}</EmptyTitle>
       {detail ? <EmptyDescription>{detail}</EmptyDescription> : null}
-      {action ? (
+      {!action ? null : action.href !== undefined ? (
+        <Button asChild variant="outline">
+          <Link href={action.href}>{action.label}</Link>
+        </Button>
+      ) : (
         <Button variant="outline" onClick={action.onClick}>
           {action.label}
         </Button>
-      ) : null}
+      )}
     </Empty>
   );
 }

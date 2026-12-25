@@ -146,9 +146,9 @@ export function DownloadPanel({
         </CardContent>
 
         <CardContent>
-          <Button size="lg" onClick={onDownload} disabled={busy} className="w-full">
+          <Button size="lg" onClick={onDownload} busy={busy} busyLabel={labels.busy} className="w-full">
             <Download aria-hidden="true" />
-            {busy ? labels.busy : labels.submit}
+            {labels.submit}
           </Button>
           <p
             role="status"

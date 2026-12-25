@@ -32,6 +32,11 @@ export function todayWib(nowMs: number): string {
   return new Date(nowMs + WIB_OFFSET_MS).toISOString().slice(0, 10);
 }
 
+/** The calendar day before this one (YYYY-MM-DD). */
+export function dayBefore(day: string): string {
+  return new Date(Date.parse(`${day}T00:00:00Z`) - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
 /** The typed or picked day when it is a real day up to today; null otherwise. */
 export function parseDay(value: string, today: string): string | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value < SHIFT_RULES.firstDay || value > today) return null;

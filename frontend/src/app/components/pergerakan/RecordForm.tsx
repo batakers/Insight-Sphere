@@ -344,8 +344,8 @@ export function RecordForm({
             <Button variant="outline" size="lg" disabled={busy} onClick={onClose}>
               {t("gerak.form.cancel")}
             </Button>
-            <Button type="submit" size="lg" disabled={busy}>
-              {busy ? t("gerak.form.saving") : t(transfer ? "gerak.form.save_transfer" : "gerak.form.save")}
+            <Button type="submit" size="lg" busy={busy} busyLabel={t("gerak.form.saving")}>
+              {t(transfer ? "gerak.form.save_transfer" : "gerak.form.save")}
             </Button>
           </div>
         </form>
