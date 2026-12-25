@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { SortHead, type DataColumn, type SortedHeader } from "@/app/components/ui/data-table";
-import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/app/components/ui/table";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableRowHead } from "@/app/components/ui/table";
 import { useTranslation } from "@/app/i18n";
 import { Z } from "@/app/lib/elevation";
 import { formatNumber } from "@/app/lib/format";
@@ -84,18 +84,19 @@ export function CellPill({ state, value, selected }: { state: CellState; value: 
 export function StockMatrixTable({ headers, rows, selectedId, onSelect, onSort }: StockMatrixTableProps) {
   const { t } = useTranslation();
   const [product, ...numbers] = headers;
-  // With one branch its column is the total already.
+  // With one branch its column is the total already, and an empty column at the end takes the room that is left.
   const showTotal = numbers.length > 2;
   const shown = showTotal ? numbers : numbers.slice(0, -1);
 
   return (
-    <Table aria-label={t("inventaris.table.label")}>
+    <Table tall aria-label={t("inventaris.table.label")}>
       <TableHeader>
         <TableRow>
           <SortHead header={product} onSort={onSort} className={cn(INVENTARIS.thProduct, INVENTARIS.sticky, Z.raised)} />
           {shown.map((header) => (
             <SortHead key={header.column.id} header={header} onSort={onSort} />
           ))}
+          {showTotal ? null : <TableHead aria-hidden="true" />}
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -107,8 +108,7 @@ export function StockMatrixTable({ headers, rows, selectedId, onSelect, onSort }
               onClick={() => onSelect(row.id)}
               className={cn("group", INVENTARIS.row, selected && INVENTARIS.rowSelected)}
             >
-              <th
-                scope="row"
+              <TableRowHead
                 className={cn(
                   INVENTARIS.tdProduct,
                   INVENTARIS.sticky,
@@ -136,7 +136,7 @@ export function StockMatrixTable({ headers, rows, selectedId, onSelect, onSort }
                     <span className={INVENTARIS.productSub}>{rowSubLabel(row, t)}</span>
                   </span>
                 </button>
-              </th>
+              </TableRowHead>
               {row.cells.map((cell) => (
                 <TableCell key={cell.storeNbr} className={INVENTARIS.td}>
                   <CellPill state={cell.state} value={cell.current} selected={selected} />
@@ -147,6 +147,7 @@ export function StockMatrixTable({ headers, rows, selectedId, onSelect, onSort }
                   {row.total == null ? "—" : formatNumber(row.total)}
                 </TableCell>
               ) : null}
+              {showTotal ? null : <TableCell aria-hidden="true" />}
             </TableRow>
           );
         })}

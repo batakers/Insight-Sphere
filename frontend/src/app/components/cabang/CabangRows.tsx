@@ -93,6 +93,7 @@ export function CabangTable({ headers, rows, selectedId, onSelect }: CabangRowsP
   const { t } = useTranslation();
   return (
     <DataTable
+      tall
       label={t("cabang.list.label")}
       headers={headers}
       rows={rows}

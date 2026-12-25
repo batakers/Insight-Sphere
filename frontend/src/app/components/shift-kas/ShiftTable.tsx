@@ -124,6 +124,7 @@ export function ShiftTable({ headers, rows, day, selectedId, onSelect, compact }
   const { t, lang } = useTranslation();
   return (
     <DataTable
+      tall={compact}
       label={t("shiftkas.table.label")}
       headers={headers}
       rows={rows}

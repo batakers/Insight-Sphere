@@ -141,6 +141,7 @@ export function UserTable({ headers, rows, selectedId, onSelect, onSort }: UserT
   const { t } = useTranslation();
   return (
     <DataTable
+      tall
       label={t("pengguna.table.label")}
       headers={headers}
       rows={rows}

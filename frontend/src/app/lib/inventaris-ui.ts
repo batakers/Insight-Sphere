@@ -45,13 +45,14 @@ export const INVENTARIS = {
   legendItem: "flex items-center gap-1.5 tabular-nums",
 
   /* ---------- Card, table, list ---------- */
-  thProduct: "w-full min-w-48",
-  thNumber: "w-20 min-w-20 px-1 whitespace-normal",
+  /** A little over a third, so the stock is near the name; the numbers share the rest. */
+  thProduct: "w-[36%] min-w-48",
+  thNumber: "w-28 min-w-20 px-1 whitespace-normal",
   /** First column stays while the branches scroll sideways (tablet). */
   sticky: "sticky left-0 bg-bg-panel",
   stickySelected: "bg-bg-muted",
   td: "px-1 py-1.5 text-right tabular-nums whitespace-nowrap",
-  tdProduct: "border-b border-border-divider py-1 pr-2 pl-1 text-left align-middle font-normal",
+  tdProduct: "py-1 pr-2 pl-1",
   row: "cursor-pointer hover:bg-bg-readonly",
   rowSelected: "bg-bg-muted hover:bg-bg-muted",
   rowButton:

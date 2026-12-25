@@ -180,9 +180,10 @@ Bentuk dan gerak menu mengikuti dua video referensi pemilik; rencananya disetuju
 Urutannya dari riset design system 25 Desember 2026. Pemilik menyetujui satu langkah setiap kali dan melihat contohnya dulu. Angka, hak akses, uang, dan backend tidak berubah.
 
 - [x] **T11-01** Judul kartu 18 px di semua halaman. Beranda dan Laporan memakai satu kartu angka, jarak yang sama, dan lime hanya untuk angka utama.
-- [ ] **T11-02** Kartu ketepatan di Penjelasan AI memakai kartu angka yang sama.
+- [ ] **T11-02** Kartu ketepatan di MLOps memakai kartu angka yang sama.
+- [x] **T11-03** Tabel dengan dua tinggi baris, judul kolom yang menempel, dan angka stok yang dekat dengan nama barang.
 
-Belum disetujui: ukuran tabel, template halaman, keadaan komponen, dan katalog.
+Belum disetujui: template halaman, keadaan komponen, dan katalog.
 
 ## Kecil, belum dijadwalkan
 
