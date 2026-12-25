@@ -3,11 +3,12 @@
 import { Tip } from "@/app/components/ui/tooltip";
 import { useTranslation } from "@/app/i18n";
 import { useOnlineStatus } from "@/app/hooks/useOnlineStatus";
+import { SIDEBAR } from "@/app/lib/nav";
 import { cn } from "@/app/lib/utils";
 
 interface ConnectionStatusProps {
-  /** card: sidebar and phone drawer; dot: collapsed sidebar. */
-  variant: "card" | "dot";
+  /** Icons only (collapsed desktop sidebar): the dot stays, the text is in the tooltip. */
+  collapsed?: boolean;
 }
 
 /**
@@ -16,11 +17,11 @@ interface ConnectionStatusProps {
  * perangkat ini, yang memang nyata. Status tidak hanya ditandai warna:
  * selalu ada teks.
  */
-export function ConnectionStatus({ variant }: ConnectionStatusProps) {
+export function ConnectionStatus({ collapsed = false }: ConnectionStatusProps) {
   const online = useOnlineStatus();
   const { t } = useTranslation();
   const title = online ? t("shell.status.online") : t("shell.status.offline");
-  const hint = online ? null : t("shell.status.offline_hint");
+  const hint = online || collapsed ? null : t("shell.status.offline_hint");
 
   const dot = (
     <span
@@ -32,27 +33,21 @@ export function ConnectionStatus({ variant }: ConnectionStatusProps) {
     />
   );
 
-  if (variant === "dot") {
-    return (
-      <Tip side="right" text={title}>
-        <span role="status" className="flex min-h-11 items-center justify-center">
-          {dot}
-          <span className="sr-only">{title}</span>
-        </span>
-      </Tip>
-    );
-  }
-
   return (
-    <div
-      role="status"
-      className="flex items-center gap-2.5 rounded-2xl border border-border-divider bg-bg-panel px-3 py-2.5 text-text-primary"
-    >
-      {dot}
-      <span className="min-w-0">
-        <span className="block text-small font-medium">{title}</span>
-        {hint && <span className="block text-caption text-text-secondary">{hint}</span>}
-      </span>
-    </div>
+    <Tip side="right" text={collapsed ? title : undefined}>
+      <div
+        role="status"
+        className={cn(
+          "flex items-center gap-3 overflow-hidden rounded-2xl border py-1.5 pr-3 pl-4.25 text-text-primary transition-colors duration-200",
+          collapsed ? "border-transparent" : "border-border-divider bg-bg-panel",
+        )}
+      >
+        {dot}
+        <span className={cn(SIDEBAR.label, collapsed && "opacity-0")}>
+          <span className="block text-small font-medium">{title}</span>
+          {hint && <span className="block text-caption whitespace-normal text-text-secondary">{hint}</span>}
+        </span>
+      </div>
+    </Tip>
   );
 }

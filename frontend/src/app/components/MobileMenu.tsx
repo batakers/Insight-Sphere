@@ -114,7 +114,7 @@ export function MobileMenu() {
         <SidebarNav onNavigate={close} />
 
         <div className={SIDEBAR.footer}>
-          <ConnectionStatus variant="card" />
+          <ConnectionStatus />
           <div className={SIDEBAR.profile}>
             <span className={SIDEBAR.avatar} aria-hidden="true">
               {initial}

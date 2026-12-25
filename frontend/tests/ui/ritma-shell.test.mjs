@@ -429,12 +429,7 @@ test("R2 landscape notch: left and right safe areas on the shell", () => {
 });
 
 test("R2 shell touch targets are at least 44 px and the delete button shows on touch screens", () => {
-  const sidebar = read("src/app/components/Sidebar.tsx");
-  const collapsedAvatar = sidebar.match(/<Link\s+href=\{NAV_PROFILE\.path\}[^>]*>/)?.[0] ?? "";
-  assert.match(collapsedAvatar, /SIDEBAR\.avatarLink/);
-  assert.match(collapsedAvatar, /aria-label=\{profileLabel\}/);
-  assert.match(sidebar, /const profileLabel = name \? `\$\{t\("menu\.profile"\)\}: \$\{name\}` : t\("menu\.profile"\)/);
-  assert.match(read("src/app/lib/nav.ts"), /avatarLink:\s*"[^"]*size-11/);
+  // The avatar of the collapsed sidebar is the 44 px account button (sidebar-expanding.test.mjs).
 
   const notifications = read("src/app/components/NotificationCenter.tsx");
   assert.doesNotMatch(notifications, /className="[^"]*\bp-1\.5\b/);
