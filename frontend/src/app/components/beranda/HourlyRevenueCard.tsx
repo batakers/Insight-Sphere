@@ -68,7 +68,7 @@ export function HourlyRevenueCard({ hourly, lang }: HourlyRevenueCardProps) {
   return (
     <Card aria-labelledby="beranda-hourly-title">
       <CardContent className={cn(BERANDA.cardHead, "items-center")}>
-        <CardTitle id="beranda-hourly-title" className={BERANDA.cardTitle}>
+        <CardTitle id="beranda-hourly-title">
           {t("beranda.hourly.title")}
         </CardTitle>
         <div className={BERANDA.legend}>

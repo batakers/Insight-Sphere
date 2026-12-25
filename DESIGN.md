@@ -129,7 +129,9 @@ Satu-satunya acuan tampilan: merek, warna, huruf, navigasi, pola halaman, dan ke
 - Pembeda utama adalah garis, bukan bayangan. Tiga tingkat bayangan hanya untuk menu aktif, popover, dan modal.
 - Gerak: 120, 200, dan 320 ms, pil menu 360/550 ms, dan angka naik 950 ms. Semua gerak mati saat pengguna memilih kurangi gerak.
 - Halaman membentuk dirinya sendiri: judul menajam kata demi kata, kartu kosong naik bergantian 70 ms, lalu isinya menajam. Di daftar panjang jaraknya mengecil, sehingga baris terakhir mulai paling lambat 700 ms setelah baris pertama. Ini hanya terjadi saat halaman dibuka, tidak saat ganti filter, tab, hari, atau halaman daftar.
-- Paling banyak satu kartu lime per layar, yaitu angka utamanya. Limenya menyapu dari sudut kiri atas.
+- **Kartu:** judulnya 18 px Geist di semua halaman, dan halaman tidak menimpanya. Jarak di sisi dan atas kartu 16 px di HP dan 20 px mulai 640 px.
+- **Kartu angka** memakai `KpiCard`: nama angka 13 px dengan ikonnya, angka 24 px di HP dan 28 px mulai tablet, lalu pembandingnya.
+- Paling banyak satu kartu lime per layar, dan selalu angka utamanya: Omzet di Beranda dan Laporan. Limenya menyapu dari sudut kiri atas.
 - Batang grafik tumbuh dari kiri ke kanan. Tema baru menyebar dari tombolnya seperti cairan dalam 1 detik.
 - Kasir, refund, dan tutup shift memakai gerak yang singkat saja, supaya pekerjaan tidak menunggu animasi.
 - Halaman publik (masuk, lupa PIN, PIN baru, undangan) memakai gerak CSS (`enter-sharp`), karena teksnya harus terbaca sebelum JavaScript siap. Struk digital tidak bergerak.
@@ -165,7 +167,7 @@ Hasil audit dengan skill dashboard-design, disetujui 20 Des 2026.
 - Status stok: habis merah, kritis kuning, pesan ulang abu. Habis dan kritis juga ditandai ▾, dan habis diberi lingkaran garis.
 - Baris yang bisa dipilih memakai kotak centang di kiri. Jumlah pilihan dan tombolnya ada di satu bilah yang menempel di bawah daftar, dan hanya tampil kalau ada yang dipilih.
 - Halaman yang memakai data contoh memberi label kuning di kepala halaman dan di panelnya, ditambah satu kalimat tentang asal datanya. Di grafik, batang perkiraan berwarna lime dan batang yang sudah terjadi abu.
-- Kartu lime di Beranda berisi saran restok yang paling mendesak. Kartu itu hanya tampil kalau ada barang yang habis dalam 7 hari.
+- Kartu Saran restok di Beranda adalah kartu biasa berisi saran yang paling mendesak. Kartu itu hanya tampil kalau ada barang yang habis dalam 7 hari.
 - Halaman data harian menampilkan satu hari (WIB), bawaan hari ini, dengan pilihan tanggal dan tombol "Hari ini".
 - Kalau batas pengambilan data tercapai, halaman menulis bahwa daftarnya belum lengkap dan tidak menampilkan jumlah yang kurang.
 

@@ -29,12 +29,12 @@ function Card({ tone = "plain", className, children, ...props }: CardProps) {
   );
 }
 
-/** Card title with the lime square marker (SPEC 4.11). */
+/** Card title, 18 px on every page, with the lime square marker (DESIGN 8). */
 function CardTitle({ className, children, ...props }: React.ComponentProps<"h2">) {
   return (
     <h2
       data-slot="card-title"
-      className={cn("m-0 flex items-center gap-2 text-body font-medium text-text-primary", className)}
+      className={cn("m-0 flex items-center gap-2 text-title font-medium text-text-primary", className)}
       {...props}
     >
       <span aria-hidden="true" className="size-2.5 shrink-0 rounded-xs bg-brand-lime" />

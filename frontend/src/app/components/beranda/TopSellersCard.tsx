@@ -14,7 +14,7 @@ export function TopSellersCard({ rows }: { rows: TopProductRow[] }) {
   return (
     <Card aria-labelledby="beranda-top-title">
       <CardContent className={cn(BERANDA.cardHead, "items-center")}>
-        <CardTitle id="beranda-top-title" className={BERANDA.cardTitle}>
+        <CardTitle id="beranda-top-title">
           {t("beranda.top.title")}
         </CardTitle>
         <span className="text-caption text-text-secondary">{t("beranda.top.subtitle")}</span>

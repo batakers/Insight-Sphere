@@ -24,8 +24,8 @@ export const PROFIL = {
 
   /* ---------- Cards ---------- */
   cardHead: "flex flex-wrap items-center justify-between gap-x-3 gap-y-1",
-  /** Card title (board `.ct`: 14 px, 500). */
-  cardTitle: "m-0 text-body font-medium",
+  /** Same size as `CardTitle`. */
+  cardTitle: "m-0 text-title font-medium",
   cardNote: "text-small text-text-secondary",
   help: "mt-1.5 mb-0 text-caption leading-snug text-text-secondary",
 

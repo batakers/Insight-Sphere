@@ -89,7 +89,7 @@ export function BranchHeatmapCard({ heatmap, lang }: BranchHeatmapCardProps) {
     <Card aria-labelledby="beranda-heat-title">
       <CardContent className={BERANDA.cardHead}>
         <div>
-          <CardTitle id="beranda-heat-title" className={BERANDA.cardTitle}>
+          <CardTitle id="beranda-heat-title">
             <span className="md:hidden">{t("beranda.heat.title_today")}</span>
             <span className="hidden md:inline">{t("beranda.heat.title")}</span>
           </CardTitle>

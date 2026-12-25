@@ -11,9 +11,9 @@ export const T = {
   pageTitle: "font-display text-display-lg font-extrabold",
   /** 24 px: large total, title of a status page. */
   displayMd: "font-display text-display-md font-extrabold",
-  /** 28 px: number of a KPI card. */
-  numberKpi: "text-number-kpi font-medium tabular-nums",
-  /** 18 px: title of a panel. */
+  /** 24 px on phones, 28 px from 768 px: number of a KPI card. */
+  numberKpi: "text-display-md md:text-number-kpi font-medium tabular-nums",
+  /** 18 px: title of a card or panel. */
   title: "text-title font-medium",
   /** 14 px: base text and table cells. */
   body: "text-body font-normal",

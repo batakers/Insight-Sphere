@@ -31,8 +31,6 @@ export const BERANDA = {
 
   /* ---------- Cards ---------- */
   cardHead: "flex flex-wrap items-end justify-between gap-x-3 gap-y-1.5",
-  /** Card title: Bricolage 800, 18 px on phones, 24 px from tablet up. */
-  cardTitle: "gap-2.5 font-display text-title font-extrabold md:text-display-md",
   cardNote: "mt-0.5 text-small text-text-secondary",
   legend: "flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-text-strong",
   legendItem: "flex items-center gap-1.5",
@@ -42,14 +40,7 @@ export const BERANDA = {
     "grid grid-cols-2 gap-2.5 md:grid-cols-[repeat(auto-fit,minmax(176px,1fr))] md:gap-3.5 " +
     // Four cards: two by two, or all in one row. Never three and one alone.
     "md:has-[>:nth-child(4)]:grid-cols-2 xl:has-[>:nth-child(4)]:grid-cols-4",
-  kpi: "flex flex-col gap-2 p-3.5 sm:p-3.5 md:gap-2.5 md:p-4.5",
-  kpiHead: "flex items-center justify-between gap-2",
-  kpiTitle: "m-0 text-small font-medium text-text-strong",
-  kpiIcon: "flex size-7 shrink-0 items-center justify-center rounded-lg md:size-8",
-  /** KPI number: Geist 500, 24 px on phones, 28 px from tablet up. */
-  kpiValue: "text-display-md font-medium tabular-nums md:text-number-kpi",
   kpiUnit: "text-body-lg font-normal text-text-secondary md:text-title",
-  kpiSub: "flex flex-wrap items-center gap-1.5 text-caption text-text-secondary md:gap-2 md:text-small",
 
   /* ---------- Boards grid ---------- */
   /**

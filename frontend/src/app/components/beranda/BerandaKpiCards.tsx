@@ -2,17 +2,14 @@
 
 import type { ReactNode } from "react";
 import { Banknote, Package, Receipt, Wallet } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
 import { CountUp } from "@/app/components/motion/CountUp";
 import { Badge } from "@/app/components/ui/badge";
-import { Card, CardContent } from "@/app/components/ui/card";
-import { Tip } from "@/app/components/ui/tooltip";
 import { useTranslation } from "@/app/i18n";
 import { BERANDA } from "@/app/lib/beranda-ui";
 import type { BerandaView, KpiDelta, StaleMarks } from "@/app/lib/beranda-view";
 import { formatNumber, formatPercentPoints, formatRupiah, formatRupiahKpi } from "@/app/lib/format";
 import { MOTION_MS } from "@/app/lib/motion";
-import { cn } from "@/app/lib/utils";
+import { KpiCard } from "../KpiCard";
 
 interface BerandaKpiCardsProps {
   kpis: BerandaView["kpis"];
@@ -23,65 +20,28 @@ interface BerandaKpiCardsProps {
   stale: StaleMarks;
 }
 
-type Tone = "neutral" | "danger" | "warning";
+/** Icon tile of a number that needs attention. */
+const DANGER_TILE = "bg-danger-bg text-danger-text";
+const WARNING_TILE = "bg-warning-bg text-warning-text";
 
-const ICON_TILE: Record<Tone, string> = {
-  neutral: "bg-bg-muted text-action-ink",
-  danger: "bg-danger-bg text-danger-text",
-  warning: "bg-warning-bg text-warning-text",
-};
-
-function KpiCard({
-  title,
-  icon: Icon,
-  tone,
-  value,
-  valueClassName,
-  valueTitle,
-  sub,
-}: {
-  title: string;
-  icon: LucideIcon;
-  tone: Tone;
-  value: ReactNode;
-  valueClassName?: string;
-  /** Tooltip on the number (the signed split of the cash variance). */
-  valueTitle?: string;
-  sub: ReactNode;
-}) {
-  return (
-    <Card className={BERANDA.kpi}>
-      <CardContent className={BERANDA.kpiHead}>
-        <h2 className={BERANDA.kpiTitle}>{title}</h2>
-        <span aria-hidden="true" className={cn(BERANDA.kpiIcon, ICON_TILE[tone])}>
-          <Icon className="size-3.5 md:size-4" strokeWidth={1.7} />
-        </span>
-      </CardContent>
-      <Tip text={valueTitle}>
-        <CardContent className={cn(BERANDA.kpiValue, valueClassName)}>
-          {value}
-        </CardContent>
-      </Tip>
-      {sub ? <CardContent className={BERANDA.kpiSub}>{sub}</CardContent> : null}
-    </Card>
-  );
-}
-
-/** Omzet, Transaksi, Selisih kas, Stok kritis (papan Beranda, SPEC 4.11). */
+/** Omzet (the lime card), Transaksi, Selisih kas, Stok kritis (papan Beranda, SPEC 4.11). */
 export function BerandaKpiCards({ kpis, stale }: BerandaKpiCardsProps) {
   const { t } = useTranslation();
 
-  const deltaSub = (delta: KpiDelta, formatValue: (value: number) => string): ReactNode => {
+  /** Lime and grey do not read on the lime card, so its chips are charcoal and a light wash. */
+  const deltaSub = (delta: KpiDelta, formatValue: (value: number) => string, main = false): ReactNode => {
     if (stale.sales) return t("beranda.kpi.as_of", { time: stale.sales });
     if (delta.kind === "empty") return t("beranda.kpi.no_sales");
     if (delta.kind === "yesterday") {
-      return <Badge>{t("beranda.kpi.yesterday", { value: formatValue(delta.value) })}</Badge>;
+      return <Badge variant={main ? "onLimeQuiet" : "muted"}>{t("beranda.kpi.yesterday", { value: formatValue(delta.value) })}</Badge>;
     }
     const arrow = delta.direction === "up" ? "↗ " : delta.direction === "down" ? "↘ " : "";
     const label = formatPercentPoints(Math.abs(delta.percent), 1);
+    const up = main ? "onLime" : "lime";
+    const quiet = main ? "onLimeQuiet" : "muted";
     return (
       <>
-        <Badge variant={delta.direction === "up" ? "lime" : "muted"}>
+        <Badge variant={delta.direction === "up" ? up : quiet}>
           <span aria-hidden="true">{arrow}</span>
           {delta.direction !== "flat" ? (
             <span className="sr-only">{t(delta.direction === "up" ? "beranda.kpi.up" : "beranda.kpi.down")} </span>
@@ -146,17 +106,15 @@ export function BerandaKpiCards({ kpis, stale }: BerandaKpiCardsProps) {
   return (
     <div className={BERANDA.kpiGrid}>
       <KpiCard
+        main
         title={t("beranda.kpi.revenue")}
         icon={Wallet}
-        tone="neutral"
         value={count(0, revenue.value, formatRupiahKpi)}
-        valueClassName={revenue.delta.kind === "empty" ? emptyValue : undefined}
-        sub={deltaSub(revenue.delta, formatRupiahKpi)}
+        sub={deltaSub(revenue.delta, formatRupiahKpi, true)}
       />
       <KpiCard
         title={t("beranda.kpi.transactions")}
         icon={Receipt}
-        tone="neutral"
         value={count(1, transactions.value, (value) => formatNumber(value))}
         valueClassName={transactions.delta.kind === "empty" ? emptyValue : undefined}
         sub={deltaSub(transactions.delta, (value) => formatNumber(value))}
@@ -165,7 +123,7 @@ export function BerandaKpiCards({ kpis, stale }: BerandaKpiCardsProps) {
         <KpiCard
           title={t("beranda.kpi.cash")}
           icon={Banknote}
-          tone={cash.kind === "closed" && cash.flagged > 0 ? "danger" : "neutral"}
+          iconClassName={cash.kind === "closed" && cash.flagged > 0 ? DANGER_TILE : undefined}
           value={
             cash.kind === "closed" ? (
               <>
@@ -187,7 +145,7 @@ export function BerandaKpiCards({ kpis, stale }: BerandaKpiCardsProps) {
         <KpiCard
           title={t("beranda.kpi.stock")}
           icon={Package}
-          tone={stock.kind === "count" && stock.total > 0 ? "warning" : "neutral"}
+          iconClassName={stock.kind === "count" && stock.total > 0 ? WARNING_TILE : undefined}
           value={
             stock.kind === "count" ? (
               <>

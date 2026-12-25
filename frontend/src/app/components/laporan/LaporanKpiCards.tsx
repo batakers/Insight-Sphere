@@ -2,12 +2,10 @@
 
 import { CircleDollarSign, ReceiptText, Wallet, type LucideIcon } from "lucide-react";
 import { CountUp } from "@/app/components/motion/CountUp";
-import { Card, CardContent } from "@/app/components/ui/card";
 import { Tip } from "@/app/components/ui/tooltip";
-import { cn } from "@/app/lib/utils";
-import { T } from "@/app/lib/typography";
-import type { KpiCard, KpiId, Lang } from "@/app/lib/laporan-view";
+import type { KpiCard as KpiData, KpiId, Lang } from "@/app/lib/laporan-view";
 import { MOTION_MS } from "@/app/lib/motion";
+import { KpiCard } from "../KpiCard";
 import { DeltaChip } from "./DeltaChip";
 
 const ICONS: Record<KpiId, LucideIcon> = {
@@ -17,7 +15,7 @@ const ICONS: Record<KpiId, LucideIcon> = {
 };
 
 export interface LaporanKpiCardsProps {
-  cards: KpiCard[];
+  cards: KpiData[];
   lang: Lang;
   labels: Record<KpiId, string>;
   /** Formats a card's value: `formatRupiahKpi` for money (same as Beranda), a count otherwise. */
@@ -27,7 +25,7 @@ export interface LaporanKpiCardsProps {
   /** "vs Nov". */
   versusLabel: string;
   /** Tooltip with the exact comparison window and value. */
-  compareTitle: (card: KpiCard) => string | undefined;
+  compareTitle: (card: KpiData) => string | undefined;
   srUp: string;
   srDown: string;
   /** No sale in any window yet (new store): grey zeros and a short line instead of a delta. */
@@ -58,55 +56,29 @@ export function LaporanKpiCards({
   return (
     <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
       {cards.map((card, index) => {
-        const Icon = ICONS[card.id];
         const main = index === 0;
         return (
-          <Card
+          <KpiCard
             key={card.id}
-            aria-labelledby={`kpi-${card.id}`}
-            tone={main ? "lime" : "plain"}
-            className={cn("flex flex-col gap-2.5 py-4 sm:py-4", main && "col-span-2 md:col-span-1")}
-          >
-            <CardContent className="flex items-center justify-between gap-2">
-              <h2 id={`kpi-${card.id}`} className={cn(T.small, "m-0 font-medium", !main && "text-text-strong")}>
-                {labels[card.id]}
-              </h2>
-              <span
-                aria-hidden="true"
-                className={cn(
-                  "flex size-8 shrink-0 items-center justify-center rounded-xl",
-                  main ? "bg-on-lime text-brand-lime" : "bg-bg-muted text-action-ink",
-                )}
-              >
-                <Icon className="size-4" strokeWidth={1.7} />
-              </span>
-            </CardContent>
-            <Tip text={card.value === null ? undefined : formatValue(card.id, card.value)}>
-              <CardContent
-                className={cn(
-                  T.numberKpi,
-                  // Money is never cut off: a long amount wraps at the space ("Rp" / "146.700"), never "…".
-                  "break-words",
-                  emptyLine && !main && "text-text-secondary",
-                )}
-              >
-                {card.value === null ? (
-                  "—"
-                ) : (
-                  <CountUp
-                    value={card.value}
-                    format={(value) => formatValue(card.id, value)}
-                    delay={MOTION_MS.base + (index + 1) * MOTION_MS.stagger}
-                  />
-                )}
-              </CardContent>
-            </Tip>
-            <CardContent className={cn(T.small, "flex flex-wrap items-center gap-2", !main && "text-text-secondary")}>
-              {emptyLine ? (
-                emptyLine
-              ) : staleLine ? (
-                staleLine
+            main={main}
+            title={labels[card.id]}
+            icon={ICONS[card.id]}
+            className={main ? "col-span-2 md:col-span-1" : undefined}
+            valueTitle={card.value === null ? undefined : formatValue(card.id, card.value)}
+            valueClassName={emptyLine && !main ? "text-text-secondary" : undefined}
+            value={
+              card.value === null ? (
+                "—"
               ) : (
+                <CountUp
+                  value={card.value}
+                  format={(value) => formatValue(card.id, value)}
+                  delay={MOTION_MS.base + (index + 1) * MOTION_MS.stagger}
+                />
+              )
+            }
+            sub={
+              emptyLine ?? staleLine ?? (
                 <>
                   <Tip text={compareTitle(card)}>
                     <span>
@@ -123,9 +95,9 @@ export function LaporanKpiCards({
                   </Tip>
                   {card.delta.kind !== "tiny" && <span>{versusLabel}</span>}
                 </>
-              )}
-            </CardContent>
-          </Card>
+              )
+            }
+          />
         );
       })}
     </div>

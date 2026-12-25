@@ -8,7 +8,6 @@ import { RevealRow } from "@/app/components/motion/Reveal";
 import { Button } from "@/app/components/ui/button";
 import { Card, CardContent, CardTitle } from "@/app/components/ui/card";
 import { useTranslation } from "@/app/i18n";
-import { BERANDA } from "@/app/lib/beranda-ui";
 import {
   formatClock,
   splitMinutes,
@@ -181,7 +180,7 @@ export function AttentionCard({ attention, lang }: AttentionCardProps) {
   return (
     <Card aria-labelledby="beranda-attention-title" className="pb-1.5 sm:pb-2">
       <CardContent>
-        <CardTitle id="beranda-attention-title" className={BERANDA.cardTitle}>
+        <CardTitle id="beranda-attention-title">
           {t(isSetup ? "beranda.setup.title" : "beranda.attention.title")}
         </CardTitle>
       </CardContent>
