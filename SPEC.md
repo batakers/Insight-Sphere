@@ -393,6 +393,7 @@ Daftar endpoint tidak ditulis di sini supaya tidak usang. Lihat `http://localhos
 | Redesign seluruh UI/UX sebelum melanjutkan sisa Tahap 1 (18 Des 2026) | Keputusan pemilik project |
 | Aplikasi memakai merek sendiri, bukan merek Lisna; palet lime, hitam arang, dan abu-abu muda (18 Des 2026) | Supaya aplikasinya bisa dijual ke toko lain dengan mereknya sendiri |
 | Navigasi: sidebar kiri dan bar atas (19 Des 2026), menggantikan menu pil dan rel ikon (18 Des) | Mengikuti video referensi dashboard yang dipilih pemilik project |
+| Sidebar desktop berupa deretan ikon yang melebar di atas halaman, pola Expanding (25 Des 2026) | Pilihan pemilik project dari 16 jenis menu di dua video referensinya. Halaman jadi lebih lebar, dan menu pemilik muat di jendela setinggi 768 px |
 | Huruf: Bricolage Grotesque untuk judul dan logo, Geist untuk teks UI dan angka (18 Des 2026) | Kepribadian Gen Z dibawa huruf judul, sedangkan data tetap jelas dan kolom angka rata |
 | Nama merek: Ritma, dengan logo bergaya "odd staple" (18 Des 2026) | InsightSphere, Laci, Rapi, Beres, Inventra, Tilla, Nera, dan Tara sudah dipakai produk lain. Ritma pendek, tidak norak, dan tidak mengikat produk ke satu jenis toko. |
 | Logo "Ayunan" menggantikan "batang menyala", dan huruf logo digambar sendiri (20 Des 2026) | Audit logo lama: batang grafiknya sama dengan ikon Laporan dan logo analitik lain, hurufnya sama dengan judul halaman, dan makna "menyala" hilang di struk satu warna |

@@ -32,12 +32,15 @@ Satu-satunya acuan tampilan: merek, warna, huruf, navigasi, pola halaman, dan ke
   - **Gaya yang santai:** huruf judul besar dengan dua warna, sapaan dan teks yang ramai, tata letak bento (kartu beragam ukuran), lime sebagai aksen, ilustrasi dan animasi kecil, dan halaman kosong yang ramah.
   - **Tetap serius:** angka, tabel, tombol uang (Bayar, Refund, Tutup shift), dan pesan error tampil jelas tanpa hiasan.
   - Setiap layar menjawab satu pertanyaan, dan angka terpenting tampil paling besar.
-  - Navigasi selalu punya label teks, dan status tidak hanya ditandai dengan warna.
+  - Navigasi selalu punya label teks, dan status tidak hanya ditandai dengan warna. Pengecualiannya sidebar desktop yang sedang mengecil: namanya muncul di tooltip dan saat menu dilebarkan.
 
 ## 3. Navigasi
 
 - **Navigasi:** satu sidebar kiri berisi semua halaman yang dikelompokkan, ditambah bar atas untuk alat. Polanya diambil dari video referensi dashboard POS multi-toko (keputusan pemilik project, 19 Des 2026). Sidebar ini menggantikan menu pil di atas dan rel ikon yang disetujui 18 Des.
-  - Sidebar, dari atas ke bawah: logo, pilihan cabang ("Semua cabang · 10 cabang", bisa ditekan untuk admin dan pemilik), menu per kelompok dengan label kecil, status sinkron cabang, dan profil. Menu profil berisi Profil dan Keluar.
+  - Di desktop sidebar memakai pola Expanding (keputusan pemilik project, 25 Des 2026): deretan ikon 76 px yang melebar jadi 248 px saat tombol garis tiga ditekan. Halaman tidak bergeser, hanya meredup, dan ikon tidak berpindah tempat.
+  - Menu yang melebar menutup lagi lewat tombolnya, Esc, ketukan di halaman, atau saat halaman berganti. Aplikasi selalu mulai dari deretan ikon.
+  - Sidebar, dari atas ke bawah: tombol garis tiga dengan logo di sampingnya (logo hanya saat lebar), pilihan cabang ("Semua cabang · 10 cabang", bisa ditekan untuk admin dan pemilik), menu per kelompok dengan label kecil, status sinkron cabang, dan profil. Menu profil berisi Profil dan Keluar; saat mengecil, foto profil yang membukanya.
+  - Baris menu 44 px untuk sentuhan dan 34 px untuk mouse, supaya menu pemilik muat tanpa digulir di jendela setinggi 768 px.
   - Menu yang aktif tampil sebagai pil putih dengan ikon berlatar lime. Menu bisa membawa angka, misalnya Antrian 6 (arang) dan Inventaris 7 kritis (kuning).
   - Bar atas berisi pencarian (Ctrl K), mode gelap, bantuan, notifikasi, dan tombol lime "Buka kasir".
   - Kepala halaman: judul (di Beranda berupa sapaan "Selamat siang, Sari" berukuran 28 px, supaya tidak mengalahkan angka), lalu satu baris keterangan seperti tanggal dan status cabang. Status sinkron hanya ada di sidebar. Di kanan ada rentang waktu dan tombol halaman.
@@ -178,7 +181,7 @@ Hasil audit dengan skill dashboard-design, disetujui 20 Des 2026.
 
 ## 12. HP dan tablet
 
-- Di bawah 768 px (HP), bar atas berisi tombol menu, logo, tombol "Kasir", dan notifikasi. Dari 768 sampai 1023 px (tablet) ditambah kolom cari. Mulai 1024 px sidebar 248 px tampil.
+- Di bawah 768 px (HP), bar atas berisi tombol menu, logo, tombol "Kasir", dan notifikasi. Dari 768 sampai 1023 px (tablet) ditambah kolom cari. Mulai 1024 px sidebar desktop tampil (bagian 3).
 - Tombol menu membuka sidebar geser selebar 304 px sebagai dialog: fokus tertahan di dalam, Esc atau ketukan di luar menutup, dan fokus kembali ke tombolnya. Minimal 56 px halaman tetap terlihat di sampingnya. Mode gelap dan bantuan ada di baris atasnya.
 - Di HP, tabel menjadi daftar. Di tablet, tabel boleh bergeser di dalam kartunya, tapi halaman tidak pernah bergeser ke samping.
 - Tinggi kerangka memakai 100dvh, jarak aman layar berponi dipasang di keempat sisi, dan zoom tidak dilarang.

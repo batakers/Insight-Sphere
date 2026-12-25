@@ -38,15 +38,15 @@ export function SidebarNav({ collapsed = false, onNavigate }: SidebarNavProps) {
   const activeId = menu.flatMap((group) => group.items).find((item) => matchesRoutePrefix(pathname, item.path))?.id ?? null;
 
   return (
-    <nav aria-label={t("shell.nav_label")} className={SIDEBAR.nav}>
-      <div className="relative flex flex-col gap-0.5">
+    <nav aria-label={t("shell.nav_label")} className={cn(SIDEBAR.nav, collapsed && SIDEBAR.navCollapsed)}>
+      <div className="relative flex flex-col gap-0.5 pointer-fine:gap-0">
         <ActivePill
           selector="[aria-current=page]"
-          activeKey={`${activeId}-${collapsed}`}
+          activeKey={activeId}
           className={SIDEBAR.itemPill}
         />
         {menu.map((group) => (
-          <div key={group.id} className="flex flex-col gap-0.5">
+          <div key={group.id} className="flex flex-col gap-0.5 pointer-fine:gap-0">
             {group.showLabel &&
               (collapsed ? (
                 <div role="separator" className={SIDEBAR.groupDivider} />
@@ -64,16 +64,12 @@ export function SidebarNav({ collapsed = false, onNavigate }: SidebarNavProps) {
                     href={item.path}
                     onClick={onNavigate}
                     aria-current={active ? "page" : undefined}
-                    className={cn(
-                      SIDEBAR.item,
-                      collapsed && SIDEBAR.itemCollapsed,
-                      active ? SIDEBAR.itemActive : SIDEBAR.itemInactive,
-                    )}
+                    className={cn(SIDEBAR.item, active ? SIDEBAR.itemActive : SIDEBAR.itemInactive)}
                   >
                     <span className={cn(SIDEBAR.tile, active ? SIDEBAR.tileActive : SIDEBAR.tileInactive)}>
                       {Icon && <Icon className="size-4.5" aria-hidden="true" />}
                     </span>
-                    <span className={collapsed ? "sr-only" : "min-w-0 flex-1 truncate"}>{label}</span>
+                    <span className={cn(SIDEBAR.label, collapsed && "opacity-0")}>{label}</span>
                     {count !== null && (
                       <>
                         <span

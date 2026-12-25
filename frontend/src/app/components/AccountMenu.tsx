@@ -1,7 +1,8 @@
 "use client";
 
+import type { ReactNode } from "react";
 import Link from "next/link";
-import { Ellipsis, LogOut, PanelLeftClose, PanelLeftOpen, User } from "lucide-react";
+import { Ellipsis, LogOut, User } from "lucide-react";
 import { Button } from "@/app/components/ui/button";
 import {
   DropdownMenu,
@@ -20,9 +21,8 @@ import { ROLE_CODES, ROLE_SETS, isRoleCode } from "@/app/domain/constants";
 import { NAV_PROFILE } from "@/app/lib/nav-menu";
 
 interface AccountMenuProps {
-  /** Sidebar only: whether it is collapsed, and how to toggle it. */
-  collapsed?: boolean;
-  onToggleCollapsed?: () => void;
+  /** What the button shows instead of "…": the avatar in the collapsed sidebar. */
+  icon?: ReactNode;
   side?: "top" | "right" | "bottom" | "left";
   align?: "start" | "center" | "end";
   /** Called when an item opens another page (the phone drawer closes itself). */
@@ -30,19 +30,12 @@ interface AccountMenuProps {
 }
 
 /**
- * Menu akun di balik tombol "…" (papan Sidebar). Isinya Profil dan Keluar
+ * Menu akun di balik tombol "…" (papan Sidebar), atau foto profil di sidebar yang ciut. Isinya Profil dan Keluar
  * (SPEC 4.11), ditambah fitur kerangka lama yang tidak punya tempat di papan:
  *   - pilihan bahasa (dulu tombol bendera di header);
- *   - Mode Cermin "Lihat sebagai" untuk admin (dulu kotak di sidebar);
- *   - ciutkan atau lebarkan sidebar (dulu tombol di bawah sidebar).
+ *   - Mode Cermin "Lihat sebagai" untuk admin (dulu kotak di sidebar).
  */
-export function AccountMenu({
-  collapsed = false,
-  onToggleCollapsed,
-  side = "top",
-  align = "end",
-  onNavigate,
-}: AccountMenuProps) {
+export function AccountMenu({ icon, side = "top", align = "end", onNavigate }: AccountMenuProps) {
   const { t, lang, setLang } = useTranslation();
   const { role, actualRole, switchView, logout } = useAuth();
 
@@ -60,7 +53,7 @@ export function AccountMenu({
             aria-label={t("shell.account.menu")}
             className="hover:bg-bg-muted"
           >
-            <Ellipsis className="size-4.5" aria-hidden="true" />
+            {icon ?? <Ellipsis className="size-4.5" aria-hidden="true" />}
           </Button>
         </Tip>
       </DropdownMenuTrigger>
@@ -103,20 +96,6 @@ export function AccountMenu({
                 </DropdownMenuRadioItem>
               ))}
             </DropdownMenuRadioGroup>
-          </>
-        )}
-
-        {onToggleCollapsed && (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={onToggleCollapsed}>
-              {collapsed ? (
-                <PanelLeftOpen aria-hidden="true" />
-              ) : (
-                <PanelLeftClose aria-hidden="true" />
-              )}
-              {collapsed ? t("shell.account.expand") : t("shell.account.collapse")}
-            </DropdownMenuItem>
           </>
         )}
 

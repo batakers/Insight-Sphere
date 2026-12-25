@@ -11,7 +11,7 @@ Apa yang sedang dan akan dikerjakan. Aturan bisnis ada di [`SPEC.md`](SPEC.md), 
 
 ## Sekarang
 
-Tahap 4 selesai pada 23 Desember 2026, dan langkah 9 sudah dicoba di laptop dengan selisih kas Rp 0. Kode Tahap 5 selesai; sisanya menunggu pemilik memasang hosting. Kode Tahap 6 selesai kecuali T6-02. Tahap 8 sedang berjalan dan didahulukan dari Tahap 7; rencananya disetujui pemilik pada 24 Desember 2026.
+Tahap 4 selesai pada 23 Desember 2026, dan langkah 9 sudah dicoba di laptop dengan selisih kas Rp 0. Kode Tahap 5 selesai; sisanya menunggu pemilik memasang hosting. Kode Tahap 6 selesai kecuali T6-02. Tahap 8 dan 9 selesai pada 24 Desember 2026. Pemilik mendahulukan tampilan dari Tahap 7, jadi yang berjalan sekarang adalah Tahap 10.
 
 ## Tahap 2 — Halaman operasional tersambung
 
@@ -164,6 +164,16 @@ Susunan yang masih buatan sendiri diganti shadcn/ui. Warna, ukuran, uang, hak ak
 - [x] **T9-06** "Yakin?" dan tooltip di halaman lain, lalu kode lama dihapus.
 
 **Selesai kalau:** tidak ada lagi kotak pesan, isian, baris daftar, atau jendela "Yakin?" yang ditulis sendiri di halaman.
+
+## Tahap 10 — Menu navigasi
+
+Bentuk dan gerak menu mengikuti dua video referensi pemilik; rencananya disetujui 25 Desember 2026. Isi menu, hak akses, uang, dan backend tidak berubah.
+
+- [x] **T10-01** Sidebar desktop jadi deretan ikon yang melebar di atas halaman (Expanding).
+- [ ] **T10-02** Menu HP jadi bar bawah: lima kelompok dengan penanda cair, dan kartu berisi halamannya. Pemilik menilai contohnya di laptop dulu.
+- [ ] **T10-03** Tablet memakai sidebar ikon yang sama dengan desktop, menggantikan menu geser.
+
+**Selesai kalau:** semua halaman bisa dibuka dari menu di HP, tablet, dan desktop, dan tidak ada tombol yang tertutup bar bawah (Opname dan Saran restok dicek khusus).
 
 ## Kecil, belum dijadwalkan
 

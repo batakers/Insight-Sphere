@@ -1,4 +1,4 @@
-/** Width of the desktop sidebar: 248 px, or 76 px with icons only. */
+/** Width of the desktop sidebar: 76 px with icons only, 248 px when it opens over the page. */
 export const LAYOUT_CLASS = {
   sidebarExpanded: "w-62",
   sidebarCollapsed: "w-19",

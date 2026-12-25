@@ -51,30 +51,26 @@ export function BranchLabel({ collapsed = false, className }: { collapsed?: bool
       </select>
     ) : null;
 
-  if (collapsed) {
-    return (
-      <Tip side="right" text={label}>
-        <div className={cn("flex justify-center", picker && SIDEBAR.branchPickerMini, className)}>
-          <span className={SIDEBAR.branchTile} aria-hidden="true">
-            <Store className="size-4.5" />
-          </span>
-          {picker ?? <span className="sr-only">{`${t("shell.branch.label")}: ${label}`}</span>}
-        </div>
-      </Tip>
-    );
-  }
-
   return (
-    <div className={cn(SIDEBAR.branch, picker && SIDEBAR.branchPicker, className)}>
-      <span className={SIDEBAR.branchTile} aria-hidden="true">
-        <Store className="size-4.5" />
-      </span>
-      <span className="min-w-0 flex-1" aria-hidden={picker ? true : undefined}>
-        {picker ? null : <span className="sr-only">{`${t("shell.branch.label")}: `}</span>}
-        <span className="block truncate text-body font-medium">{label}</span>
-      </span>
-      {picker ? <ChevronsUpDown aria-hidden="true" className="size-4 shrink-0 text-text-secondary" /> : null}
-      {picker}
-    </div>
+    <Tip side="right" text={collapsed ? label : undefined}>
+      <div
+        className={cn(SIDEBAR.branch, collapsed && "border-transparent", picker && SIDEBAR.branchPicker, className)}
+      >
+        <span className={SIDEBAR.branchTile} aria-hidden="true">
+          <Store className="size-4.5" />
+        </span>
+        <span
+          className={cn(SIDEBAR.label, "text-ellipsis text-body font-medium", collapsed && "opacity-0")}
+          aria-hidden={picker ? true : undefined}
+        >
+          {picker ? null : <span className="sr-only">{`${t("shell.branch.label")}: `}</span>}
+          {label}
+        </span>
+        {picker && !collapsed ? (
+          <ChevronsUpDown aria-hidden="true" className="size-4 shrink-0 text-text-secondary" />
+        ) : null}
+        {picker}
+      </div>
+    </Tip>
   );
 }
