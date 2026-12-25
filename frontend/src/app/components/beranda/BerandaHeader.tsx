@@ -1,15 +1,14 @@
 "use client";
 
-import Link from "next/link";
 import { Download } from "lucide-react";
-import { RevealTitle } from "@/app/components/motion/Reveal";
 import { Badge } from "@/app/components/ui/badge";
-import { Button } from "@/app/components/ui/button";
 import { Skeleton } from "@/app/components/ui/skeleton";
 import { useTranslation } from "@/app/i18n";
-import { BERANDA } from "@/app/lib/beranda-ui";
 import type { greetingPeriod } from "@/app/lib/beranda-view";
+import { useBreakpoint } from "@/app/lib/responsive";
 import { RefreshingBadge } from "../Notes";
+import { PageFacts } from "../PageFacts";
+import { PageHead } from "../PageHead";
 
 interface BerandaHeaderProps {
   /** First name of the signed-in user; empty = greeting without a name. */
@@ -40,6 +39,8 @@ export function BerandaHeader({
   refreshing,
 }: BerandaHeaderProps) {
   const { t } = useTranslation();
+  // On phones Laporan is one tap away in the bar below.
+  const wide = useBreakpoint("md");
   const facts = [
     dateLabel,
     timeLabel ? t("beranda.facts.time", { time: timeLabel }) : null,
@@ -52,37 +53,25 @@ export function BerandaHeader({
   ].filter((part): part is string => Boolean(part));
 
   return (
-    <div className={BERANDA.header}>
-      <div className="min-w-0">
-        {period ? (
-          <RevealTitle
-            text={`${t(`beranda.greeting.${period}`)}${name ? "," : ""}`}
-            accent={name}
-            className={BERANDA.greeting}
-          />
-        ) : (
-          <Skeleton aria-hidden="true" className="h-7 w-64" />
-        )}
-        {facts.length > 0 ? (
-          <p className={BERANDA.facts}>{facts.join(" · ")}</p>
+    <PageHead
+      title={period ? `${t(`beranda.greeting.${period}`)}${name ? "," : ""}` : null}
+      accent={name}
+      facts={
+        facts.length > 0 ? (
+          <PageFacts>{facts.join(" · ")}</PageFacts>
         ) : (
           <Skeleton aria-hidden="true" className="mt-2 h-4 w-56" />
-        )}
-      </div>
-      <div className={BERANDA.headerTools}>
-        {refreshing ? (
-          <RefreshingBadge>{t("beranda.refreshing")}</RefreshingBadge>
-        ) : null}
-        {showDemoChip ? <Badge className="px-3 py-1.5 text-text-primary">{t("beranda.demo_chip")}</Badge> : null}
-        {reportHref ? (
-          <Button asChild variant="outline" className="hidden text-body md:inline-flex">
-            <Link href={reportHref}>
-              <Download aria-hidden="true" />
-              {t("beranda.download")}
-            </Link>
-          </Button>
-        ) : null}
-      </div>
-    </div>
+        )
+      }
+      marks={
+        refreshing || showDemoChip ? (
+          <>
+            {refreshing ? <RefreshingBadge>{t("beranda.refreshing")}</RefreshingBadge> : null}
+            {showDemoChip ? <Badge className="px-3 py-1.5 text-text-primary">{t("beranda.demo_chip")}</Badge> : null}
+          </>
+        ) : null
+      }
+      more={reportHref && wide ? [{ label: t("beranda.download"), icon: Download, href: reportHref }] : undefined}
+    />
   );
 }

@@ -120,7 +120,7 @@ test("Opname: lembar dibuka dengan stok terbaru, dan pesan tersimpan memakai jaw
 });
 
 test("Opname: tombolnya ada di Pergerakan stok dan di panel barang Inventaris", () => {
-  assert.match(read("src/app/components/pergerakan/GerakHeader.tsx"), /href="\/pergerakan-stok\/opname"/);
+  assert.match(read("src/app/components/pergerakan/GerakHeader.tsx"), /href: "\/pergerakan-stok\/opname"/);
   assert.match(read("src/app/components/inventaris/ProductDetail.tsx"), /\/pergerakan-stok\/opname\?barang=\$\{row\.id\}/);
   assert.match(read("src/app/routes.tsx"), /path: "\/pergerakan-stok\/opname"/);
 });

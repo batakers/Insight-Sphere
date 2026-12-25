@@ -8,9 +8,7 @@
 import { useDeferredValue, useState } from "react";
 import Link from "next/link";
 import { Download } from "lucide-react";
-import { RevealTitle } from "@/app/components/motion/Reveal";
 import { Badge } from "@/app/components/ui/badge";
-import { Button } from "@/app/components/ui/button";
 import { useSortedRows } from "@/app/components/ui/data-table";
 import { SearchInput } from "@/app/components/ui/search-input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/app/components/ui/tabs";
@@ -32,6 +30,7 @@ import { DockedPanel } from "../DockedPanel";
 import { ListCard } from "../ListCard";
 import { ErrorNote } from "../Notes";
 import { PageFacts } from "../PageFacts";
+import { PageHead } from "../PageHead";
 import { ForecastDetail } from "../ai/ForecastDetail";
 import { ForecastRows, useForecastColumns } from "../ai/ForecastRows";
 
@@ -81,9 +80,9 @@ export function PenjelasanAiPage() {
     <div className={AI.page}>
       <div className={cn(AI.layout, compact && AI.layoutWithPanel)}>
         <div className={AI.main}>
-          <div className={AI.header}>
-            <div className="min-w-0">
-              <RevealTitle text={t("ai.title")} className={AI.title} />
+          <PageHead
+            title={t("ai.title")}
+            facts={
               <PageFacts sample={loading ? t("ai.facts", { dates: "24–30 Des", families: 33, branches: 10 }) : null}>
                 {dates
                   ? t("ai.facts", {
@@ -93,21 +92,21 @@ export function PenjelasanAiPage() {
                     })
                   : null}
               </PageFacts>
-            </div>
-            <div className={AI.headEnd}>
-              <Badge variant="warning" className="px-3 py-1.5">{t("ai.demo")}</Badge>
-              {showFilters ? (
-                <Button
-                  variant="outline"
-                  onClick={() => void handleDownload()}
-                  disabled={items.length === 0 || download === "busy"}
-                >
-                  <Download aria-hidden="true" />
-                  {t("ai.download")}
-                </Button>
-              ) : null}
-            </div>
-          </div>
+            }
+            marks={<Badge variant="warning" className="px-3 py-1.5">{t("ai.demo")}</Badge>}
+            more={
+              showFilters
+                ? [
+                    {
+                      label: t("ai.download"),
+                      icon: Download,
+                      onSelect: () => void handleDownload(),
+                      disabled: items.length === 0 || download === "busy",
+                    },
+                  ]
+                : undefined
+            }
+          />
           <p className={AI.about}>
             {t("ai.about")}{" "}
             {forecasts?.accuracy

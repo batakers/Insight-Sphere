@@ -1,15 +1,15 @@
 "use client";
 
 import { UserPlus } from "lucide-react";
-import { RevealTitle } from "@/app/components/motion/Reveal";
 import { Badge } from "@/app/components/ui/badge";
 import { Button } from "@/app/components/ui/button";
 import { Skeleton } from "@/app/components/ui/skeleton";
 import { useTranslation } from "@/app/i18n";
 import { formatNumber } from "@/app/lib/format";
-import { PENGGUNA } from "@/app/lib/pengguna-ui";
 import type { PenggunaSummary } from "@/app/lib/pengguna-view";
 import { RefreshingBadge } from "../Notes";
+import { PageFacts } from "../PageFacts";
+import { PageHead } from "../PageHead";
 import { ViewAsMenu } from "./ViewAsMenu";
 
 interface PenggunaHeaderProps {
@@ -64,26 +64,29 @@ export function PenggunaHeader({ summary, truncatedAt, factsPending, showDemoChi
   }
 
   return (
-    <div className={PENGGUNA.header}>
-      <div className="min-w-0">
-        <RevealTitle text={t("pengguna.title")} className={PENGGUNA.title} />
-        {facts.length > 0 ? (
-          <p className={PENGGUNA.facts}>{facts.join(" · ")}</p>
-        ) : factsPending ? (
+    <PageHead
+      title={t("pengguna.title")}
+      facts={
+        factsPending && facts.length === 0 ? (
           <Skeleton aria-hidden="true" className="mt-2 h-4 w-56" />
-        ) : null}
-      </div>
-      <div className={PENGGUNA.headerTools}>
-        {refreshing ? <RefreshingBadge /> : null}
-        {showDemoChip ? <Badge className="px-3 py-1.5 text-text-primary">{t("pengguna.demo_chip")}</Badge> : null}
-        <ViewAsMenu />
-        {onInvite ? (
-          <Button onClick={onInvite}>
-            <UserPlus aria-hidden="true" />
-            {t("pengguna.invite.button")}
-          </Button>
-        ) : null}
-      </div>
-    </div>
+        ) : (
+          <PageFacts>{facts.join(" · ")}</PageFacts>
+        )
+      }
+      marks={
+        <>
+          {refreshing ? <RefreshingBadge /> : null}
+          {showDemoChip ? <Badge className="px-3 py-1.5 text-text-primary">{t("pengguna.demo_chip")}</Badge> : null}
+          <ViewAsMenu />
+        </>
+      }
+    >
+      {onInvite ? (
+        <Button onClick={onInvite}>
+          <UserPlus aria-hidden="true" />
+          {t("pengguna.invite.button")}
+        </Button>
+      ) : null}
+    </PageHead>
   );
 }

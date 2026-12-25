@@ -6,9 +6,7 @@
  * switches a service off or on in the own branch.
  */
 import { useMemo, useState } from "react";
-import Link from "next/link";
-import { ArrowLeft, Plus } from "lucide-react";
-import { RevealTitle } from "@/app/components/motion/Reveal";
+import { Plus } from "lucide-react";
 import { Button } from "@/app/components/ui/button";
 import { NativeSelect } from "@/app/components/ui/native-select";
 import { SearchInput } from "@/app/components/ui/search-input";
@@ -27,6 +25,7 @@ import { DockedPanel } from "../DockedPanel";
 import { ListCard } from "../ListCard";
 import { ErrorNote } from "../Notes";
 import { PageFacts } from "../PageFacts";
+import { PageHead } from "../PageHead";
 import { LayananDetail } from "../layanan/LayananDetail";
 import { LayananForm } from "../layanan/LayananForm";
 import { LayananRows } from "../layanan/LayananRows";
@@ -79,9 +78,10 @@ export function LayananPage() {
     <div className={LAYANAN.page}>
       <div className={cn(LAYANAN.layout, docked && open && LAYANAN.layoutWithPanel)}>
         <div className={LAYANAN.main}>
-          <div className={LAYANAN.header}>
-            <div className="min-w-0">
-              <RevealTitle text={t("layanan.title")} className={LAYANAN.title} />
+          <PageHead
+            title={t("layanan.title")}
+            back={{ href: "/inventaris", label: t("inventaris.title") }}
+            facts={
               <PageFacts sample={loading ? t("layanan.facts", { services: 20, categories: 5 }) : null}>
                 {services?.length
                   ? t("layanan.facts", {
@@ -90,22 +90,15 @@ export function LayananPage() {
                     })
                   : null}
               </PageFacts>
-            </div>
-            <div className={LAYANAN.headerTools}>
-              <Button asChild variant="outline">
-                <Link href="/inventaris">
-                  <ArrowLeft aria-hidden="true" />
-                  {t("inventaris.title")}
-                </Link>
+            }
+          >
+            {canEdit ? (
+              <Button onClick={() => openForm("new")}>
+                <Plus aria-hidden="true" />
+                {t("layanan.new")}
               </Button>
-              {canEdit ? (
-                <Button variant="outline" onClick={() => openForm("new")}>
-                  <Plus aria-hidden="true" />
-                  {t("layanan.new")}
-                </Button>
-              ) : null}
-            </div>
-          </div>
+            ) : null}
+          </PageHead>
 
           {isError ? (
             <ErrorNote onRetry={retry} retrying={isRetrying}>

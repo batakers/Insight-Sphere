@@ -7,8 +7,8 @@
 export const T = {
   /** 40 px: title of a sign-in screen. */
   displayXl: "font-display text-display-xl font-extrabold",
-  /** 36 px: page title. */
-  pageTitle: "font-display text-display-lg font-extrabold",
+  /** 24 px on phones, 36 px from 768 px: page title. */
+  pageTitle: "font-display text-display-md font-extrabold md:text-display-lg",
   /** 24 px: large total, title of a status page. */
   displayMd: "font-display text-display-md font-extrabold",
   /** 24 px on phones, 28 px from 768 px: number of a KPI card. */

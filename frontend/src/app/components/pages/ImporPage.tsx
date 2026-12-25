@@ -7,9 +7,8 @@
  * downloaded, corrected, and uploaded again.
  */
 import { useState, type ChangeEvent } from "react";
-import Link from "next/link";
-import { ArrowLeft, Download, Upload } from "lucide-react";
-import { RevealGroup, RevealTitle } from "@/app/components/motion/Reveal";
+import { Download, Upload } from "lucide-react";
+import { RevealGroup } from "@/app/components/motion/Reveal";
 import { Button } from "@/app/components/ui/button";
 import { Card, CardContent } from "@/app/components/ui/card";
 import { useImpor } from "@/app/hooks/useImpor";
@@ -27,6 +26,8 @@ import { saveBlobAsFile } from "@/app/lib/reporting-client";
 import { cn } from "@/app/lib/utils";
 import { ImporRows } from "../impor/ImporRows";
 import { ErrorNote, Note, SavedNote } from "../Notes";
+import { PageFacts } from "../PageFacts";
+import { PageHead } from "../PageHead";
 
 export function ImporPage() {
   const { t } = useTranslation();
@@ -90,18 +91,11 @@ export function ImporPage() {
   return (
     <div className={OPNAME.page}>
       <div className={OPNAME.column}>
-        <div className={OPNAME.header}>
-          <div className="min-w-0">
-            <RevealTitle text={t("impor.title")} className={OPNAME.title} />
-            {file && !failure ? <p className={OPNAME.facts}>{file.name}</p> : null}
-          </div>
-          <Button asChild variant="outline">
-            <Link href="/inventaris">
-              <ArrowLeft aria-hidden="true" />
-              {t("inventaris.title")}
-            </Link>
-          </Button>
-        </div>
+        <PageHead
+          title={t("impor.title")}
+          back={{ href: "/inventaris", label: t("inventaris.title") }}
+          facts={file && !failure ? <PageFacts>{file.name}</PageFacts> : null}
+        />
 
         {isSaved && report ? (
           <SavedNote className={OPNAME.message}>{t("impor.saved", { count: formatNumber(report.saved) })}</SavedNote>

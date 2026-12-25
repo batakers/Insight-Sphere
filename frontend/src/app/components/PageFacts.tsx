@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { PENGGUNA } from "@/app/lib/pengguna-ui";
 
 interface PageFactsProps {
   children?: ReactNode;
@@ -15,7 +14,7 @@ interface PageFactsProps {
 export function PageFacts({ children, sample }: PageFactsProps) {
   if (!children && !sample) return null;
   return (
-    <p className={PENGGUNA.facts}>
+    <p className="mt-1 mb-0 text-small text-text-secondary tabular-nums md:mt-1.5 md:text-body">
       {children}
       {children && sample ? " · " : null}
       {sample ? (

@@ -1,16 +1,14 @@
 "use client";
 
 import { Undo2 } from "lucide-react";
-import { RevealTitle } from "@/app/components/motion/Reveal";
 import { Badge } from "@/app/components/ui/badge";
-import { Button } from "@/app/components/ui/button";
 import { useTranslation } from "@/app/i18n";
 import { formatFactsDate } from "@/app/lib/beranda-view";
 import { formatNumber, formatRupiah, formatRupiahJuta } from "@/app/lib/format";
-import { RIWAYAT } from "@/app/lib/riwayat-ui";
 import type { RiwayatSummary } from "@/app/lib/riwayat-view";
 import { RefreshingBadge } from "../Notes";
 import { PageFacts } from "../PageFacts";
+import { PageHead } from "../PageHead";
 
 interface RiwayatHeaderProps {
   /** The WIB day on screen (YYYY-MM-DD). */
@@ -62,21 +60,18 @@ export function RiwayatHeader({ day, summary, pending, mine, shift, showDemoChip
   ].join(" · ");
 
   return (
-    <div className={RIWAYAT.header}>
-      <div className="min-w-0">
-        <RevealTitle text={t("riwayat.title")} className={RIWAYAT.title} />
-        <PageFacts sample={pending ? sample : null}>{facts.join(" · ")}</PageFacts>
-      </div>
-      <div className={RIWAYAT.headerTools}>
-        {refreshing ? <RefreshingBadge /> : null}
-        {showDemoChip ? <Badge className="px-3 py-1.5 text-text-primary">{t("riwayat.demo_chip")}</Badge> : null}
-        {onRefund ? (
-          <Button variant="outline" onClick={onRefund}>
-            <Undo2 aria-hidden="true" />
-            {t("riwayat.refund")}
-          </Button>
-        ) : null}
-      </div>
-    </div>
+    <PageHead
+      title={t("riwayat.title")}
+      facts={<PageFacts sample={pending ? sample : null}>{facts.join(" · ")}</PageFacts>}
+      marks={
+        refreshing || showDemoChip ? (
+          <>
+            {refreshing ? <RefreshingBadge /> : null}
+            {showDemoChip ? <Badge className="px-3 py-1.5 text-text-primary">{t("riwayat.demo_chip")}</Badge> : null}
+          </>
+        ) : null
+      }
+      more={onRefund ? [{ label: t("riwayat.refund"), icon: Undo2, onSelect: onRefund }] : undefined}
+    />
   );
 }

@@ -150,7 +150,7 @@ test("R1 typography tokens follow the 11 Ritma type styles", () => {
     assert.match(theme, new RegExp(`--text-${name}--line-height:\\s*${lineHeight.replace(".", "\\.")};`), `${name} line-height`);
   }
 
-  assert.equal(T.pageTitle, "font-display text-display-lg font-extrabold");
+  assert.equal(T.pageTitle, "font-display text-display-md font-extrabold md:text-display-lg");
   assert.equal(T.displayMd, "font-display text-display-md font-extrabold");
   assert.match(T.numberKpi, /\btabular-nums\b/);
   assert.match(T.code, /\bfont-mono\b/);
@@ -160,7 +160,7 @@ test("R1 typography tokens follow the 11 Ritma type styles", () => {
 
 test("R1 cn() keeps Ritma font-size tokens next to Ritma text colors", () => {
   assert.equal(cn(T.body, "text-text-secondary"), "text-body font-normal text-text-secondary");
-  assert.equal(cn(T.pageTitle, "text-text-primary"), "font-display text-display-lg font-extrabold text-text-primary");
+  assert.equal(cn(T.pageTitle, "text-text-primary"), "font-display text-display-md font-extrabold md:text-display-lg text-text-primary");
   assert.equal(cn("shadow-e2", "shadow-none"), "shadow-none");
 });
 

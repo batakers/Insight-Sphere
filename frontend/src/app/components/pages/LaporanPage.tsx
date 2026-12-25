@@ -37,7 +37,6 @@ import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download } from "lucide-react";
 import { cn } from "@/app/lib/utils";
-import { T } from "@/app/lib/typography";
 import { useTranslation } from "@/app/i18n";
 import { useAuth } from "@/app/context/AuthContext";
 import { ROLE_SETS, hasRole } from "@/app/domain/constants";
@@ -81,7 +80,7 @@ import {
   type Lang,
 } from "@/app/lib/laporan-view";
 import { useLaporanData } from "@/app/hooks/useLaporanData";
-import { RevealGroup, RevealTitle } from "@/app/components/motion/Reveal";
+import { RevealGroup } from "@/app/components/motion/Reveal";
 import { Button } from "@/app/components/ui/button";
 import { NativeSelect } from "@/app/components/ui/native-select";
 import { Skeleton } from "@/app/components/ui/skeleton";
@@ -94,6 +93,8 @@ import { TopProductsCard } from "@/app/components/laporan/TopProductsCard";
 import { DownloadPanel, type DownloadHistoryRow } from "@/app/components/laporan/DownloadPanel";
 import { LaporanSkeleton } from "@/app/components/laporan/LaporanSkeleton";
 import { ErrorNote, RefreshingBadge } from "../Notes";
+import { PageFacts } from "../PageFacts";
+import { PageHead } from "../PageHead";
 
 const PERIODS: ReportPeriod[] = ["week", "month", "quarter", "year"];
 /** Export types with a real file behind them that belong to this page. */
@@ -314,24 +315,17 @@ export function LaporanPage() {
   return (
     <div className="flex flex-col gap-4">
       {/* Header: title, one line of facts, and the download button when the panel is closed. */}
-      <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
-        <div className="min-w-0">
-          <RevealTitle text={t("lap.title")} className={cn(T.pageTitle, "m-0 text-text-primary")} />
-          {headerLine ? (
-            <p className={cn(T.body, "m-0 mt-1.5 tabular-nums text-text-secondary")}>{headerLine}</p>
+      <PageHead
+        title={t("lap.title")}
+        facts={
+          headerLine ? (
+            <PageFacts>{headerLine}</PageFacts>
           ) : state === "loading" ? (
-            <div aria-hidden="true" className="appear-late">
-              <Skeleton className="mt-2.5 h-4 w-72 max-w-full" />
-            </div>
-          ) : null}
-        </div>
-        {!panelOpen && (
-          <Button variant="outline" onClick={openPanel}>
-            <Download aria-hidden="true" />
-            {t("lap.dl.open")}
-          </Button>
-        )}
-      </div>
+            <Skeleton aria-hidden="true" className="appear-late mt-2.5 h-4 w-72 max-w-full" />
+          ) : null
+        }
+        more={panelOpen ? undefined : [{ label: t("lap.dl.open"), icon: Download, onSelect: openPanel }]}
+      />
 
       {/* Filters: period presets and, for admin and owner, the branch. */}
       <div className="flex flex-wrap items-center gap-2">
