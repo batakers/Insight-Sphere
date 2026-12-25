@@ -23,7 +23,7 @@ import { useBreakpoint } from "@/app/lib/responsive";
 import { cn } from "@/app/lib/utils";
 import { DockedPanel } from "../DockedPanel";
 import { ListCard } from "../ListCard";
-import { ErrorNote } from "../Notes";
+import { EmptyNote, ErrorNote } from "../Notes";
 import { PageFacts } from "../PageFacts";
 import { PageHead } from "../PageHead";
 import { LayananDetail } from "../layanan/LayananDetail";
@@ -134,7 +134,22 @@ export function LayananPage() {
             <ListCard
               label={t("layanan.title")}
               loading={services ? null : t("layanan.loading")}
-              empty={t(services?.length ? "layanan.no_match" : canEdit ? "layanan.empty_edit" : "layanan.empty")}
+              empty={
+                services?.length ? (
+                  <EmptyNote
+                    title={t("layanan.no_match")}
+                    action={{
+                      label: t("common.clear_filters"),
+                      onClick: () => update({ query: "", category: null }),
+                    }}
+                  />
+                ) : (
+                  <EmptyNote
+                    title={t(canEdit ? "layanan.empty_edit" : "layanan.empty")}
+                    action={canEdit ? { label: t("layanan.new"), onClick: () => openForm("new") } : null}
+                  />
+                )
+              }
               slice={slice}
               onPage={setPage}
             >

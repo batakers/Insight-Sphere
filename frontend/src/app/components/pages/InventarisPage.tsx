@@ -263,6 +263,7 @@ export function InventarisPage() {
     filterSummary: filterSummary || null,
     onClearFilters: () => updateFilter({ query: "", category: null }),
     onShowAll: () => updateFilter({ tab: "all" }),
+    onAdd: canEdit ? () => openEditor(null) : undefined,
   };
   const lastUpdated =
     view && live.updatedAt != null ? formatClock(wibMinutes(new Date(live.updatedAt).toISOString()), lang) : null;

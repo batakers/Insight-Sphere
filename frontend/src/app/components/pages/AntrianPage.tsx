@@ -12,6 +12,7 @@ import { SearchInput } from "@/app/components/ui/search-input";
 import { Skeleton } from "@/app/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/app/components/ui/tabs";
 import { useAuth } from "@/app/context/AuthContext";
+import { hasRole, ROLE_SETS } from "@/app/domain/constants";
 import { useBranchScope } from "@/app/hooks/useBranchScope";
 import { useNow } from "@/app/hooks/useNow";
 import { useManualMessage, useQueueBoard, useQueueMove } from "@/app/hooks/useQueue";
@@ -30,7 +31,7 @@ import { QueueDetail } from "../antrian/QueueDetail";
 import { useQueueText } from "../antrian/useQueueText";
 
 export function AntrianPage() {
-  const { user } = useAuth();
+  const { user, role } = useAuth();
   const { t } = useTranslation();
   const docked = useBreakpoint("xl");
   const { storeNbr } = useBranchScope();
@@ -47,6 +48,8 @@ export function AntrianPage() {
   const orders = board?.items ?? [];
   const counts = queueCounts(orders, now);
   const selected = orders.find((order) => order.id === selectedId) ?? null;
+  const columns = queueColumns(orders, { tab, query }, now);
+  const noMatch = query.trim() !== "" && columns.every((column) => column.orders.length === 0);
   const facts = board
     ? [
         t("antrian.facts.today", { count: formatNumber(board.today_count) }),
@@ -79,7 +82,12 @@ export function AntrianPage() {
           ) : orders.length === 0 ? (
             <RevealGroup>
               <Card aria-label={t("antrian.title")}>
-                <EmptyNote title={t("antrian.empty")} />
+                <EmptyNote
+                  title={t("antrian.empty")}
+                  action={
+                    hasRole(ROLE_SETS.operational, role) ? { label: t("shell.open_kasir"), href: "/kasir" } : null
+                  }
+                />
               </Card>
             </RevealGroup>
           ) : (
@@ -98,13 +106,25 @@ export function AntrianPage() {
                 className="md:max-w-72"
               />
               <TabsContent value={tab} tabIndex={-1}>
-                <QueueColumns
-                  columns={queueColumns(orders, { tab, query }, now)}
-                  now={now}
-                  selectedId={selectedId}
-                  onSelect={setSelectedId}
-                  showBranch={storeNbr === null}
-                />
+                {noMatch ? (
+                  <Card aria-label={t("antrian.title")}>
+                    <EmptyNote
+                      title={t("antrian.no_match")}
+                      action={{
+                        label: t("common.clear_filters"),
+                        onClick: () => setQuery(""),
+                      }}
+                    />
+                  </Card>
+                ) : (
+                  <QueueColumns
+                    columns={columns}
+                    now={now}
+                    selectedId={selectedId}
+                    onSelect={setSelectedId}
+                    showBranch={storeNbr === null}
+                  />
+                )}
               </TabsContent>
             </Tabs>
           )}

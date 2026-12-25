@@ -5,6 +5,7 @@ import { RevealGroup, RevealItem } from "@/app/components/motion/Reveal";
 import { Card } from "@/app/components/ui/card";
 import { Skeleton } from "@/app/components/ui/skeleton";
 import { cn } from "@/app/lib/utils";
+import { EmptyNote } from "./Notes";
 import { Pager, type PageSlice } from "./Pager";
 
 /** Padding of a card whose rows bring their own. */
@@ -47,13 +48,7 @@ export function ListCard({ label, loading, empty, slice, onPage, stale = false, 
           // The rows come after the card, so they have their own entrance: once, not again for another day or filter.
           <RevealGroup once={entrance}>
             {slice.total === 0 ? (
-              typeof empty === "string" ? (
-                <p role="status" className="m-0 px-2 py-8 text-center text-body text-text-secondary">
-                  {empty}
-                </p>
-              ) : (
-                empty
-              )
+              typeof empty === "string" ? <EmptyNote title={empty} /> : empty
             ) : (
               <>
                 {children}

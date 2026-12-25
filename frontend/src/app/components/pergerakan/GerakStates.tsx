@@ -14,10 +14,21 @@ interface GerakEmptyProps {
   filterSummary: string | null;
   onClearFilters: () => void;
   onShowAll: () => void;
+  /** Yesterday from today, today from any other day. */
+  onOtherDay: () => void;
 }
 
 /** One short sentence and at most one real button. */
-export function GerakEmpty({ kind, tab, source, isToday, filterSummary, onClearFilters, onShowAll }: GerakEmptyProps) {
+export function GerakEmpty({
+  kind,
+  tab,
+  source,
+  isToday,
+  filterSummary,
+  onClearFilters,
+  onShowAll,
+  onOtherDay,
+}: GerakEmptyProps) {
   const { t } = useTranslation();
   const day =
     source === "cashier"
@@ -41,7 +52,9 @@ export function GerakEmpty({ kind, tab, source, isToday, filterSummary, onClearF
           ? { label: t("gerak.empty.clear"), onClick: onClearFilters }
           : kind === "tab"
             ? { label: t("gerak.empty.show_all"), onClick: onShowAll }
-            : null
+            : kind === "day"
+              ? { label: t(isToday ? "day.yesterday" : "day.today"), onClick: onOtherDay }
+              : null
       }
     />
   );

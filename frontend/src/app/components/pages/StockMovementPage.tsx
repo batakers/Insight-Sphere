@@ -45,7 +45,7 @@ import {
   type MovementForm,
 } from "@/app/lib/pergerakan-view";
 import { useBreakpoint } from "@/app/lib/responsive";
-import { shiftScreen } from "@/app/lib/shift-kas-view";
+import { dayBefore, shiftScreen } from "@/app/lib/shift-kas-view";
 import { cn } from "@/app/lib/utils";
 import { ListCard } from "../ListCard";
 import { GerakHeader } from "../pergerakan/GerakHeader";
@@ -269,6 +269,7 @@ export function StockMovementPage() {
                     filterSummary={filterSummary || null}
                     onClearFilters={() => updateFilter({ query: "", storeNbr: null })}
                     onShowAll={() => updateFilter({ tab: "all" })}
+                    onOtherDay={() => showDay(day === today ? dayBefore(today) : today)}
                   />
                 }
                 slice={slice}

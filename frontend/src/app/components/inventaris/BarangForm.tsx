@@ -375,8 +375,8 @@ export function BarangForm({
             <Button variant="outline" size="lg" disabled={busy} onClick={onClose}>
               {t("inventaris.form.cancel")}
             </Button>
-            <Button type="submit" size="lg" disabled={busy}>
-              {t(busy ? "inventaris.form.saving" : "inventaris.form.save")}
+            <Button type="submit" size="lg" busy={busy} busyLabel={t("inventaris.form.saving")}>
+              {t("inventaris.form.save")}
             </Button>
           </div>
         </form>

@@ -78,10 +78,11 @@ export function EmailReauthSheet({
             type="submit"
             size="lg"
             form={FORM_ID}
-            disabled={!ready || submitting}
-            aria-busy={submitting}
+            disabled={!ready}
+            busy={submitting}
+            busyLabel={t("profil.saving")}
           >
-            {submitting ? t("profil.saving") : t("profil.reauth.submit")}
+            {t("profil.reauth.submit")}
           </Button>
         </>
       }

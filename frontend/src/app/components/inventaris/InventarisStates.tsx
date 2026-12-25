@@ -30,10 +30,12 @@ interface InventarisEmptyProps {
   filterSummary: string | null;
   onClearFilters: () => void;
   onShowAll: () => void;
+  /** Absent for someone who may not add products. */
+  onAdd?: () => void;
 }
 
 /** One short sentence and at most one real button (state 6). */
-export function InventarisEmpty({ kind, filterSummary, onClearFilters, onShowAll }: InventarisEmptyProps) {
+export function InventarisEmpty({ kind, filterSummary, onClearFilters, onShowAll, onAdd }: InventarisEmptyProps) {
   const { t } = useTranslation();
   const title =
     kind === "store"
@@ -53,7 +55,9 @@ export function InventarisEmpty({ kind, filterSummary, onClearFilters, onShowAll
           ? { label: t("inventaris.empty.clear"), onClick: onClearFilters }
           : kind === "restock_none"
             ? { label: t("inventaris.empty.show_all"), onClick: onShowAll }
-            : null
+            : kind === "store" && onAdd
+              ? { label: t("inventaris.new"), onClick: onAdd }
+              : null
       }
     />
   );

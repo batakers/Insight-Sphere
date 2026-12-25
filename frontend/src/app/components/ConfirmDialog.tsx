@@ -75,7 +75,7 @@ export function ConfirmDialog({
               {cancelLabel}
             </Button>
           </AlertDialogCancel>
-          <Button variant={danger ? "danger" : "default"} size="lg" disabled={busy} onClick={() => void handleConfirm()}>
+          <Button variant={danger ? "danger" : "default"} size="lg" busy={busy} onClick={() => void handleConfirm()}>
             {confirmLabel}
           </Button>
         </AlertDialogFooter>

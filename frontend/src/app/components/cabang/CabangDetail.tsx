@@ -244,8 +244,14 @@ export function CabangDetail({
           <Button variant="outline" size="lg" onClick={onClose} disabled={busy}>
             {t("cabang.form.cancel")}
           </Button>
-          <Button type="submit" size="lg" disabled={busy || !dirty}>
-            {t(busy ? "cabang.form.saving" : branch ? "cabang.form.save" : "cabang.form.create")}
+          <Button
+            type="submit"
+            size="lg"
+            disabled={!dirty || (busy && from === "status")}
+            busy={busy && from === "form"}
+            busyLabel={t("cabang.form.saving")}
+          >
+            {t(branch ? "cabang.form.save" : "cabang.form.create")}
           </Button>
         </div>
       </form>
@@ -271,7 +277,8 @@ export function CabangDetail({
               <Button
                 variant="outline"
                 size="lg"
-                disabled={busy}
+                disabled={busy && from === "form"}
+                busy={busy && from === "status"}
                 onClick={() => void send(() => server.reactivate(branch.id), "reactivated")}
               >
                 {t("cabang.reactivate")}

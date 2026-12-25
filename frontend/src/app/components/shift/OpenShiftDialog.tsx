@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useId, useState } from "react";
-import { Loader2 } from "lucide-react";
 import { Button } from "@/app/components/ui/button";
 import { InputGroup, InputGroupInput } from "@/app/components/ui/input-group";
 import { Label } from "@/app/components/ui/label";
@@ -214,9 +213,14 @@ export function OpenShiftDialog({
       {error && <ErrorNote className="mt-3 shrink-0">{t(`shift.error.${error}`)}</ErrorNote>}
 
       <TaskFoot className="grid-cols-1 gap-1.5">
-        <Button size="xl" onClick={() => void submit()} disabled={!ready || submitting}>
-          {submitting && <Loader2 className="animate-spin" aria-hidden="true" />}
-          {submitting ? t("shift.open.submitting") : t("shift.open.submit")}
+        <Button
+          size="xl"
+          onClick={() => void submit()}
+          disabled={!ready}
+          busy={submitting}
+          busyLabel={t("shift.open.submitting")}
+        >
+          {t("shift.open.submit")}
         </Button>
         <Button variant="ghost" onClick={onLogout}>
           {cashierName ? t("shift.open.logout_name", { name: cashierName }) : t("shift.open.logout")}

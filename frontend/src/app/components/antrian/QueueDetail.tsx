@@ -37,7 +37,7 @@ export interface QueueDetailProps extends PanelFrame {
 export function QueueDetail({ order, now, move, onManualMessage, onClose, inDialog, titleId }: QueueDetailProps) {
   const { t } = useTranslation();
   const text = useQueueText(now);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<QueueStatus | null>(null);
   const [failure, setFailure] = useState<QueueFailure | null>(null);
   const late = lateMinutes(order, now);
   const next = nextStatus(order.status);
@@ -45,10 +45,10 @@ export function QueueDetail({ order, now, move, onManualMessage, onClose, inDial
   const manual = needsManualMessage(order) ? order.manual_message : null;
 
   const handleMove = async (status: QueueStatus) => {
-    setBusy(true);
+    setBusy(status);
     setFailure(null);
     const failed = await move(order, status);
-    setBusy(false);
+    setBusy(null);
     setFailure(failed);
   };
 
@@ -116,13 +116,24 @@ export function QueueDetail({ order, now, move, onManualMessage, onClose, inDial
       ) : null}
       <div className={ANTRIAN.formActions}>
         {previous ? (
-          <Button variant="outline" size="lg" disabled={busy} onClick={() => void handleMove(previous)}>
+          <Button
+            variant="outline"
+            size="lg"
+            disabled={busy !== null && busy !== previous}
+            busy={busy === previous}
+            onClick={() => void handleMove(previous)}
+          >
             <Undo2 aria-hidden="true" />
             {t("antrian.back")}
           </Button>
         ) : null}
         {next ? (
-          <Button size="lg" disabled={busy} onClick={() => void handleMove(next)}>
+          <Button
+            size="lg"
+            disabled={busy !== null && busy !== next}
+            busy={busy === next}
+            onClick={() => void handleMove(next)}
+          >
             {t(`antrian.next.${next}`)}
           </Button>
         ) : null}

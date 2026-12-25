@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { EyeOff, Loader2 } from "lucide-react";
+import { EyeOff } from "lucide-react";
 import { Button } from "@/app/components/ui/button";
 import { Field, FieldError } from "@/app/components/ui/field";
 import { Label } from "@/app/components/ui/label";
@@ -163,9 +163,14 @@ function CountStep({ count, onChange, busy, alert, onSave }: CountStepProps) {
       </TaskBody>
       {alert}
       <TaskFoot className="grid-cols-1">
-        <Button size="xl" onClick={() => void onSave()} disabled={total == null || busy}>
-          {busy && <Loader2 className="animate-spin" aria-hidden="true" />}
-          {busy ? t("shift.close.saving") : t("shift.close.save_count")}
+        <Button
+          size="xl"
+          onClick={() => void onSave()}
+          disabled={total == null}
+          busy={busy}
+          busyLabel={t("shift.close.saving")}
+        >
+          {t("shift.close.save_count")}
         </Button>
       </TaskFoot>
     </>
@@ -252,9 +257,8 @@ function ResultStep({ shift, note, noteMissing, onNote, busy, alert, onCountAgai
         <Button variant="outline" size="xl" onClick={onCountAgain} disabled={busy}>
           {t("shift.close.count_again")}
         </Button>
-        <Button size="xl" onClick={() => void onClose()} disabled={busy}>
-          {busy && <Loader2 className="animate-spin" aria-hidden="true" />}
-          {busy ? t("shift.close.closing") : t("shift.close.submit")}
+        <Button size="xl" onClick={() => void onClose()} busy={busy} busyLabel={t("shift.close.closing")}>
+          {t("shift.close.submit")}
         </Button>
       </TaskFoot>
     </>

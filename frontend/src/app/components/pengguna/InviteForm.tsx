@@ -104,8 +104,8 @@ export function InviteForm({ branches, server, onClose, onInvited, inDialog, tit
           value={form.email}
           onChange={(email) => edit({ email })}
         />
-        <Button type="submit" size="lg" disabled={busy}>
-          {busy ? t("pengguna.busy") : t("pengguna.invite.submit")}
+        <Button type="submit" size="lg" busy={busy} busyLabel={t("pengguna.busy")}>
+          {t("pengguna.invite.submit")}
         </Button>
       </form>
     </>

@@ -38,7 +38,7 @@ import {
   type RiwayatRow,
   type RiwayatTab,
 } from "@/app/lib/riwayat-view";
-import { shiftScreen } from "@/app/lib/shift-kas-view";
+import { dayBefore, shiftScreen } from "@/app/lib/shift-kas-view";
 import { cn } from "@/app/lib/utils";
 import { transactionService } from "@/app/services/transactionService";
 import type { TransactionDetail } from "@/app/types/pos";
@@ -244,6 +244,7 @@ function RiwayatView({ shiftId }: { shiftId: string | null }) {
                     filterSummary={filterSummary || null}
                     onClearFilters={clearFilters}
                     onShowAll={() => updateFilter({ tab: "all" })}
+                    onOtherDay={() => showDay(day === today ? dayBefore(today) : today)}
                   />
                 }
                 slice={{ ...shownPage, total: data?.total ?? 0 }}

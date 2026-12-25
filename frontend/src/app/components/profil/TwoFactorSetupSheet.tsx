@@ -279,10 +279,11 @@ export function TwoFactorSetupSheet({ username, onClose, startSetup, verifySetup
           type="submit"
           size="lg"
           form={FORM_ID}
-          disabled={!canVerifySetup(state)}
-          aria-busy={state.submitting}
+          disabled={!state.submitting && !canVerifySetup(state)}
+          busy={state.submitting}
+          busyLabel={t("profil.twofa.verifying")}
         >
-          {state.submitting ? t("profil.twofa.verifying") : t("profil.twofa.verify")}
+          {t("profil.twofa.verify")}
         </Button>
       </>
     );

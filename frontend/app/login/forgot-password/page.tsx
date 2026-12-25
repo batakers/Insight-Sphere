@@ -138,7 +138,7 @@ export default function ForgotPinPage() {
             <SubmitButton
               variant="outline"
               busy={submitting}
-              disabled={submitting || wait > 0}
+              disabled={wait > 0}
               aria-describedby={wait > 0 ? "forgot-wait" : undefined}
             >
               {t("auth.forgotpin.resend")}

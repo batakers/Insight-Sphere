@@ -183,8 +183,9 @@ Urutannya dari riset design system 25 Desember 2026. Pemilik menyetujui satu lan
 - [ ] **T11-02** Kartu ketepatan di MLOps memakai kartu angka yang sama.
 - [x] **T11-03** Tabel dengan dua tinggi baris, judul kolom yang menempel, dan angka stok yang dekat dengan nama barang.
 - [x] **T11-04** Satu kepala halaman untuk semua halaman: satu tombol arang, aksi lain di balik "…" di HP, dan jalan kembali di atas judul.
+- [x] **T11-05** Keadaan layar yang sama: tombol menunggu dengan putaran, daftar kosong dengan satu tombol, dan pesan gagal yang menyebut langkah berikutnya.
 
-Belum disetujui: keadaan komponen dan katalog.
+Belum disetujui: katalog.
 
 ## Kecil, belum dijadwalkan
 

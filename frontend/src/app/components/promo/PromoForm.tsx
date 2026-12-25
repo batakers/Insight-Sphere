@@ -230,8 +230,8 @@ export function PromoForm({
           <Button variant="outline" size="lg" disabled={busy} onClick={onClose}>
             {t("promo.form.cancel")}
           </Button>
-          <Button type="submit" size="lg" disabled={busy}>
-            {t(busy ? "promo.form.saving" : "promo.form.save")}
+          <Button type="submit" size="lg" busy={busy} busyLabel={t("promo.form.saving")}>
+            {t("promo.form.save")}
           </Button>
         </div>
       </form>

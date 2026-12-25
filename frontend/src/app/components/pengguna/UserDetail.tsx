@@ -229,8 +229,14 @@ export function UserDetail({
           />
 
           <div className={PENGGUNA.formActions}>
-            <Button type="submit" size="lg" disabled={busy != null || !hasChanges}>
-              {busy === "save" ? t("pengguna.busy") : t("pengguna.edit.save")}
+            <Button
+              type="submit"
+              size="lg"
+              disabled={!hasChanges}
+              busy={busy === "save"}
+              busyLabel={t("pengguna.busy")}
+            >
+              {t("pengguna.edit.save")}
             </Button>
             <Button
               variant="outline"
@@ -297,7 +303,9 @@ export function UserDetail({
                 <Button
                   variant="outline"
                   size="lg"
-                  disabled={busy != null}
+                  disabled={busy != null && busy !== "reactivate"}
+                  busy={busy === "reactivate"}
+                  busyLabel={t("pengguna.busy")}
                   onClick={() =>
                     void perform(
                       "reactivate",
@@ -306,7 +314,7 @@ export function UserDetail({
                     )
                   }
                 >
-                  {busy === "reactivate" ? t("pengguna.busy") : t("pengguna.action.reactivate")}
+                  {t("pengguna.action.reactivate")}
                 </Button>
               ) : null}
               {actions.canDeactivate ? (
@@ -329,11 +337,13 @@ export function UserDetail({
                   <Button
                     variant="outline"
                     size="lg"
-                    disabled={busy != null}
+                    disabled={busy != null && busy !== "reset"}
+                    busy={busy === "reset"}
+                    busyLabel={t("pengguna.reset.busy")}
                     onClick={() => void resetPin()}
                     aria-describedby={fieldId("reset-help")}
                   >
-                    {busy === "reset" ? t("pengguna.reset.busy") : t("pengguna.reset.button")}
+                    {t("pengguna.reset.button")}
                   </Button>
                   <p id={fieldId("reset-help")} className={PENGGUNA.actionHelp}>
                     {t("pengguna.reset.help", { name: firstName })}
@@ -348,13 +358,15 @@ export function UserDetail({
                   <Button
                     variant="outline"
                     size="lg"
-                    disabled={busy != null}
+                    disabled={busy != null && busy !== "unlock"}
+                    busy={busy === "unlock"}
+                    busyLabel={t("pengguna.busy")}
                     onClick={() =>
                       void perform("unlock", () => server.unlock(row.id), t("pengguna.done.unlocked", { name: row.name }))
                     }
                     aria-describedby={fieldId("unlock-help")}
                   >
-                    {busy === "unlock" ? t("pengguna.busy") : t("pengguna.action.unlock")}
+                    {t("pengguna.action.unlock")}
                   </Button>
                   <p id={fieldId("unlock-help")} className={PENGGUNA.actionHelp}>
                     {t("pengguna.action.unlock_help")}

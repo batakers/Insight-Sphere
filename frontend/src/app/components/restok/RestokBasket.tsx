@@ -1,6 +1,6 @@
 "use client";
 
-import { Download, Loader2 } from "lucide-react";
+import { Download } from "lucide-react";
 import { Button } from "@/app/components/ui/button";
 import { cn } from "@/app/lib/utils";
 import { useTranslation } from "@/app/i18n";
@@ -37,12 +37,8 @@ export function RestokBasket({ count, total, state, onDownload, onClear }: Resto
       <Button variant="outline" onClick={onClear}>
         {t("restok.basket.clear")}
       </Button>
-      <Button size="lg" onClick={onDownload} disabled={state === "busy"}>
-        {state === "busy" ? (
-          <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden="true" />
-        ) : (
-          <Download aria-hidden="true" />
-        )}
+      <Button size="lg" onClick={onDownload} busy={state === "busy"}>
+        <Download aria-hidden="true" />
         {t("restok.basket.download")}
       </Button>
     </section>

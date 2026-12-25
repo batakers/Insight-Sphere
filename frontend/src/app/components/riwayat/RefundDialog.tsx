@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { Check, Loader2, Minus, Plus, Printer } from "lucide-react";
+import { Check, Minus, Plus, Printer } from "lucide-react";
 import { Button } from "@/app/components/ui/button";
 import { CheckField, SelectField, TextField } from "@/app/components/ui/field";
 import { Input } from "@/app/components/ui/input";
@@ -161,9 +161,14 @@ function FindSale({ onFind, onClose }: { onFind: (number: string) => Promise<voi
         <Button variant="outline" size="xl" onClick={onClose}>
           {t("refund.cancel")}
         </Button>
-        <Button size="xl" onClick={() => void find()} disabled={!number || searching}>
-          {searching ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
-          {t(searching ? "refund.number.searching" : "refund.number.find")}
+        <Button
+          size="xl"
+          onClick={() => void find()}
+          disabled={!number}
+          busy={searching}
+          busyLabel={t("refund.number.searching")}
+        >
+          {t("refund.number.find")}
         </Button>
       </TaskFoot>
     </>
@@ -361,9 +366,14 @@ function RefundForm({ sale, needsApproval, onSubmit, onClose }: RefundFormProps)
         <Button variant="outline" size="xl" onClick={onClose}>
           {t("refund.cancel")}
         </Button>
-        <Button size="xl" onClick={() => void submit()} disabled={!ready || submitting}>
-          {submitting ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
-          {t(submitting ? "refund.saving" : needsApproval ? "refund.approve" : "refund.submit")}
+        <Button
+          size="xl"
+          onClick={() => void submit()}
+          disabled={!ready}
+          busy={submitting}
+          busyLabel={t("refund.saving")}
+        >
+          {t(needsApproval ? "refund.approve" : "refund.submit")}
         </Button>
       </TaskFoot>
     </>

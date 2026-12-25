@@ -32,7 +32,7 @@ import { cn } from "@/app/lib/utils";
 import { BranchSelect } from "../BranchSelect";
 import { DockedPanel } from "../DockedPanel";
 import { ListCard } from "../ListCard";
-import { ErrorNote } from "../Notes";
+import { EmptyNote, ErrorNote } from "../Notes";
 import { PageFacts } from "../PageFacts";
 import { PageHead } from "../PageHead";
 import { RestokBasket } from "../restok/RestokBasket";
@@ -83,6 +83,11 @@ export function SaranRestokPage() {
       }
       return next;
     });
+  };
+  const showAll = () => {
+    setQuery("");
+    setTab("all");
+    setPage(1);
   };
   const handleDownload = async () => {
     setDownload("busy");
@@ -154,7 +159,16 @@ export function SaranRestokPage() {
                 <ListCard
                   label={t("restok.title")}
                   loading={advice ? null : t("restok.loading")}
-                  empty={t(items.length > 0 ? "restok.no_match" : "restok.empty")}
+                  empty={
+                    items.length > 0 ? (
+                      <EmptyNote
+                        title={t("restok.no_match")}
+                        action={{ label: t(query.trim() ? "common.clear_filters" : "common.show_all"), onClick: showAll }}
+                      />
+                    ) : (
+                      t("restok.empty")
+                    )
+                  }
                   slice={slice}
                   onPage={setPage}
                 >

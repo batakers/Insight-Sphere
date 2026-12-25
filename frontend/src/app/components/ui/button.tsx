@@ -1,5 +1,6 @@
 import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
+import { Loader2 } from "lucide-react";
 import { Slot } from "radix-ui";
 
 import { cn } from "@/app/lib/utils";
@@ -36,13 +37,51 @@ const buttonVariants = cva(
   },
 );
 
-type ButtonProps = React.ComponentProps<"button"> & VariantProps<typeof buttonVariants> & { asChild?: boolean };
+type ButtonProps = React.ComponentProps<"button"> &
+  VariantProps<typeof buttonVariants> & {
+    asChild?: boolean;
+    /** The server is working on it: a spinner takes the place of the icon, and another press does nothing. */
+    busy?: boolean;
+    /** What the button says meanwhile: "Menyimpan…". */
+    busyLabel?: React.ReactNode;
+  };
 
 /** shadcn/ui button in the Ritma style: pills of at least 44 px. */
-function Button({ className, variant, size, asChild = false, type = "button", ...props }: ButtonProps) {
+function Button({
+  className,
+  variant,
+  size,
+  asChild = false,
+  type = "button",
+  busy = false,
+  busyLabel,
+  onClick,
+  children,
+  ...props
+}: ButtonProps) {
   const classes = cn(buttonVariants({ variant, size }), className);
-  if (asChild) return <Slot.Root data-slot="button" className={classes} {...props} />;
-  return <button data-slot="button" type={type} className={classes} {...props} />;
+  if (asChild) {
+    return (
+      <Slot.Root data-slot="button" className={classes} onClick={onClick} {...props}>
+        {children}
+      </Slot.Root>
+    );
+  }
+  return (
+    <button
+      data-slot="button"
+      type={type}
+      className={cn(classes, busy && "cursor-progress [&_svg:not([data-spinner])]:hidden")}
+      // Not `disabled`: that would take the focus away while someone waits.
+      aria-disabled={busy || undefined}
+      aria-busy={busy || undefined}
+      onClick={busy ? (event) => event.preventDefault() : onClick}
+      {...props}
+    >
+      {busy ? <Loader2 data-spinner className="animate-spin motion-reduce:animate-none" aria-hidden="true" /> : null}
+      {busy && busyLabel ? busyLabel : children}
+    </button>
+  );
 }
 
 export { Button };

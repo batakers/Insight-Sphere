@@ -217,8 +217,8 @@ export function LayananForm({ service, categories, save, onSaved, onClose, inDia
           <Button variant="outline" size="lg" disabled={busy} onClick={onClose}>
             {t("layanan.form.cancel")}
           </Button>
-          <Button type="submit" size="lg" disabled={busy}>
-            {t(busy ? "layanan.form.saving" : "layanan.form.save")}
+          <Button type="submit" size="lg" busy={busy} busyLabel={t("layanan.form.saving")}>
+            {t("layanan.form.save")}
           </Button>
         </div>
       </form>

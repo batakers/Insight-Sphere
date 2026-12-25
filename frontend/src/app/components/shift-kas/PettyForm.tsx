@@ -159,8 +159,8 @@ export function PettyForm({ shifts, record, onClose, draft, inDialog, titleId }:
           <Button variant="outline" size="lg" disabled={busy} onClick={onClose}>
             {t("shiftkas.petty.form.cancel")}
           </Button>
-          <Button type="submit" size="lg" disabled={busy}>
-            {busy ? t("shiftkas.petty.form.saving") : t("shiftkas.petty.form.save")}
+          <Button type="submit" size="lg" busy={busy} busyLabel={t("shiftkas.petty.form.saving")}>
+            {t("shiftkas.petty.form.save")}
           </Button>
         </div>
       </form>

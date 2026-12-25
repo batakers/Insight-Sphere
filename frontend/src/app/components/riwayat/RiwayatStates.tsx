@@ -14,10 +14,21 @@ interface RiwayatEmptyProps {
   filterSummary: string | null;
   onClearFilters: () => void;
   onShowAll: () => void;
+  /** Yesterday from today, today from any other day. */
+  onOtherDay: () => void;
 }
 
 /** One short sentence and at most one real button. */
-export function RiwayatEmpty({ kind, tab, isToday, inShift, filterSummary, onClearFilters, onShowAll }: RiwayatEmptyProps) {
+export function RiwayatEmpty({
+  kind,
+  tab,
+  isToday,
+  inShift,
+  filterSummary,
+  onClearFilters,
+  onShowAll,
+  onOtherDay,
+}: RiwayatEmptyProps) {
   const { t } = useTranslation();
   const title =
     kind === "day"
@@ -35,7 +46,9 @@ export function RiwayatEmpty({ kind, tab, isToday, inShift, filterSummary, onCle
           ? { label: t("riwayat.empty.clear"), onClick: onClearFilters }
           : kind === "tab"
             ? { label: t("riwayat.empty.show_all"), onClick: onShowAll }
-            : null
+            : inShift
+              ? null
+              : { label: t(isToday ? "day.yesterday" : "day.today"), onClick: onOtherDay }
       }
     />
   );

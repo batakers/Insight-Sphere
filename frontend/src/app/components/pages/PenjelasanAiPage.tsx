@@ -28,7 +28,7 @@ import { cn } from "@/app/lib/utils";
 import { BranchSelect } from "../BranchSelect";
 import { DockedPanel } from "../DockedPanel";
 import { ListCard } from "../ListCard";
-import { ErrorNote } from "../Notes";
+import { EmptyNote, ErrorNote } from "../Notes";
 import { PageFacts } from "../PageFacts";
 import { PageHead } from "../PageHead";
 import { ForecastDetail } from "../ai/ForecastDetail";
@@ -186,7 +186,23 @@ export function PenjelasanAiPage() {
                 <ListCard
                   label={t("ai.title")}
                   loading={forecasts ? null : t("ai.loading")}
-                  empty={t(items.length > 0 ? "ai.no_match" : "ai.empty")}
+                  empty={
+                    items.length > 0 ? (
+                      <EmptyNote
+                        title={t("ai.no_match")}
+                        action={{
+                          label: t(query.trim() ? "common.clear_filters" : "common.show_all"),
+                          onClick: () => {
+                            setTab("all");
+                            setQuery("");
+                            setPage(1);
+                          },
+                        }}
+                      />
+                    ) : (
+                      t("ai.empty")
+                    )
+                  }
                   slice={slice}
                   onPage={setPage}
                 >
