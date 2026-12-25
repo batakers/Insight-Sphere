@@ -74,12 +74,14 @@ test("R2 reads the role rules of routes.tsx unchanged", () => {
       settings: "all",
       // R9: Profil is its own page for every role, reached through NAV_PROFILE.
       profile: "all",
+      // T11-06: tanpa data toko, dan tidak ditemukan di luar pengembangan.
+      catalog: "all",
     },
   );
 });
 
-// Opened from their parent page.
-const SUB_PAGES = ["product_import", "services", "stock_count"];
+// Opened from their parent page; the catalogue only by its address.
+const SUB_PAGES = ["product_import", "services", "stock_count", "catalog"];
 
 test("R2 menu groups follow SPEC 4.11 and cover every route except the sub-pages", () => {
   assert.deepEqual(

@@ -18,6 +18,7 @@ import {
   User,
   FlaskConical,
   Store,
+  Shapes,
 } from "lucide-react";
 import { ROLE_SETS } from "@/app/domain/constants";
 
@@ -189,6 +190,15 @@ export const routes = [
     path: "/profil",
     labelKey: "menu.profile",
     icon: User,
+    allowedRoles: ROLE_SETS.all,
+  },
+  // The standard shapes, only while developing. Not in the menu; a store shows "Halaman Tidak Ditemukan".
+  {
+    id: "catalog",
+    group: "system",
+    path: "/katalog",
+    labelKey: "katalog.title",
+    icon: Shapes,
     allowedRoles: ROLE_SETS.all,
   },
 ] as const;

@@ -205,6 +205,7 @@ Hasil audit dengan skill dashboard-design, disetujui 20 Des 2026.
 - Warna dipakai lewat kelas token (`bg-bg-panel`, `text-text-secondary`, `text-danger-text`), yang berganti sendiri di mode gelap tanpa `dark:`. Untuk grafik pakai `COLOR_TOKENS`. Test `ritma-tokens` menjaga keduanya sama.
 - Ukuran huruf memakai kelas `text-display-lg`, `text-body`, `text-caption`, dan seterusnya. Judul halaman memakai `T.pageTitle`.
 - Kontrol dasar (tombol, isian, pilihan, tab, tabel, kartu, panel) memakai komponen di `src/app/components/ui/`, dan gerak halaman memakai `src/app/components/motion/`. Jangan menulis tombol atau isian sendiri di halaman.
+- Semua bentuk baku tampil di `/katalog`, yang hanya ada saat pengembangan. Komponen bersama yang baru, atau pilihan baru di komponen lama, ditambahkan ke sana di PR yang sama.
 - Pesan memakai `Alert`, daftar kosong `Empty`, isian `Field`, baris daftar `Item`, dan pencarian yang memilih `Command`.
 - Keterangan singkat memakai `Tip`, bukan `title` bawaan browser. HP tidak menampilkannya, jadi jangan menaruh informasi yang hanya ada di sana.
 - "Yakin?" untuk tindakan yang tidak bisa dibatalkan memakai `ConfirmDialog`: judulnya menyebut nama barangnya, fokus mulai di tombol batal, dan jendela tetap terbuka sampai server menjawab.

@@ -17,6 +17,5 @@ export const AI = {
   driver: "flex min-h-11 items-center justify-between gap-3 border-b border-border-divider py-2 text-body last:border-b-0",
   /* ---------- MLOps ---------- */
   cards: "m-0 grid list-none grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-3 p-0",
-  accuracyValue: "m-0 mt-1 text-number-kpi font-medium tabular-nums",
   effect: "shrink-0 font-medium tabular-nums",
 } as const;
