@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import test from "node:test";
 
 // R2 (SPEC 7, Tahap 1R): kerangka Ritma. Sidebar dan bar atas di layar
-// >= 1024 px, bar atas dengan sidebar geser di bawahnya. Menu diambil
+// >= 1024 px, bar atas dan bar kelompok di bawahnya. Menu diambil
 // dari routes.tsx, jadi aturan peran tetap satu sumber.
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
@@ -16,9 +16,6 @@ const readBytes = (path) => readFileSync(join(root, path));
 const { ROLE_SETS, ROLE_CODES } = await import("../../src/app/domain/constants.ts");
 const navMenu = await import("../../src/app/lib/nav-menu.ts");
 const { COLOR_TOKENS } = await import("../../src/app/lib/colors.ts");
-
-/** The source of the phone drawer tokens (nav.ts imports without extension, so Node cannot load it). */
-const menuDrawer = () => read("src/app/components/ui/sheet.tsx").match(/\n  menu:\n([\s\S]*?)\n\} as const;/)[1];
 
 /**
  * routes.tsx is TSX (lucide icons, `@/` imports), so Node cannot import it.
@@ -176,14 +173,13 @@ test("R2 menu links only to routes that exist in app/", () => {
   assert.equal(navMenu.NAV_PROFILE.path, "/profil");
 });
 
-test("the phone drawer and the desktop sidebar draw the same menu", () => {
-  const nav = read("src/app/components/SidebarNav.tsx");
-  assert.match(nav, /buildNavMenu\(routes, role\)/);
-  for (const file of ["src/app/components/Sidebar.tsx", "src/app/components/MobileMenu.tsx"]) {
-    const source = read(file);
-    assert.match(source, /<SidebarNav\b/, file);
-    assert.doesNotMatch(source, /buildNavMenu|NAV_ICONS/, `${file} must not build its own menu`);
+test("the group bar and the desktop sidebar draw the same menu", () => {
+  for (const file of ["src/app/components/SidebarNav.tsx", "src/app/components/GroupBar.tsx", "src/app/components/GroupPages.tsx"]) {
+    assert.match(read(file), /buildNavMenu\(routes, role\)/, file);
   }
+  const sidebar = read("src/app/components/Sidebar.tsx");
+  assert.match(sidebar, /<SidebarNav\b/);
+  assert.doesNotMatch(sidebar, /buildNavMenu|NAV_ICONS/, "the sidebar must not build its own menu");
 });
 
 test("R2 every menu label exists in i18n for ID and EN", () => {
@@ -225,36 +221,11 @@ test("R2 theme-color follows the class-based theme toggle", () => {
   assert.match(read("src/app/components/Layout.tsx"), /useThemeColorSync\(\)/);
 });
 
-test("R2 mobile menu is a real dialog that slides in from the left", () => {
-  const menu = read("src/app/components/MobileMenu.tsx");
-  // Radix Dialog: focus trap, Escape closes, focus returns to the trigger,
-  // aria-hidden on the rest of the page, and RemoveScroll through Overlay.
-  for (const part of ["Sheet", "SheetTrigger", "SheetContent", "SheetTitle", "SheetClose"]) {
-    assert.match(menu, new RegExp(`<${part}\\b`), part);
-  }
-  assert.match(menu, /side="menu"/);
-  const sheet = read("src/app/components/ui/sheet.tsx");
-  assert.match(sheet, /import \{ Dialog as SheetPrimitive \} from "radix-ui"/);
-  assert.match(sheet, /<SheetPrimitive\.Overlay\b/);
-  assert.match(menu, /aria-expanded=\{open\}/);
-  assert.match(menu, /aria-modal="true"/);
-  const drawer = menuDrawer();
-  assert.match(read("src/app/lib/nav.ts"), /\n  nav:\s*"[^"]*overscroll-contain/);
-  // A strip of the page stays visible beside the drawer, so tapping it closes the menu.
-  assert.match(drawer, /\bleft-0\b/);
-  assert.match(drawer, /w-\[min\(19rem,calc\(100vw-3\.5rem\)\)\]/);
-  assert.match(drawer, /data-open:slide-in-from-left\b/);
-  assert.match(drawer, /data-closed:slide-out-to-left\b/);
-  assert.match(drawer, /\bh-dvh\b/);
-});
-
-test("R2 top bar: safe area on phones, Ctrl K search, Buka kasir, and the menu button", () => {
+test("R2 top bar: safe area on phones, Ctrl K search, and Buka kasir", () => {
   const header = read("src/app/components/Header.tsx");
   assert.match(header, /env\(safe-area-inset-top\)/);
   assert.match(header, /<CommandPalette\b/);
   assert.match(header, /<NotificationCenter\b/);
-  // The drawer comes from the left, so its button is the first thing in the bar.
-  assert.ok(header.indexOf("<MobileMenu") > 0 && header.indexOf("<MobileMenu") < header.indexOf("<RitmaLogo"));
   assert.match(header, /href="\/kasir"/);
   assert.match(header, /t\("shell\.open_kasir"\)/);
   assert.match(header, /lg:hidden/);
@@ -268,7 +239,7 @@ test("R2 app shell uses 100dvh and keeps Kasir fullscreen without the shell", ()
   assert.match(layout, /h-dvh/);
   const fullscreen = layout.match(/if \(shellMode === "fullscreen"\) \{([\s\S]*?)\n  \}\n/)?.[1];
   assert.ok(fullscreen, "fullscreen branch not found");
-  assert.doesNotMatch(fullscreen, /<Sidebar|<Header|<MobileMenu/);
+  assert.doesNotMatch(fullscreen, /<Sidebar|<Header|<GroupBar/);
   assert.match(fullscreen, /<MirrorModeBanner \/>/);
 });
 
@@ -292,7 +263,8 @@ test("R2 shell components use Ritma tokens, not raw hex or old palette classes",
     "src/app/components/Sidebar.tsx",
     "src/app/components/Header.tsx",
     "src/app/components/Layout.tsx",
-    "src/app/components/MobileMenu.tsx",
+    "src/app/components/GroupBar.tsx",
+    "src/app/components/GroupPages.tsx",
     "src/app/components/SidebarNav.tsx",
     "src/app/components/AccountMenu.tsx",
     "src/app/components/HelpButton.tsx",
@@ -386,16 +358,16 @@ test("R2 command palette quick actions follow the route rules per role", () => {
   assert.doesNotMatch(palette, /router\.push\("\/(?:inventaris|kasir|laporan|saran-restok|pengaturan)"\)/);
 });
 
-test("R2 phone menu closes when the page changes", () => {
+test("R2 the card of Lainnya closes when the page changes", () => {
   const open = { open: true, pathname: "/" };
   assert.equal(navMenu.syncMenuSheet(open, "/"), open, "same page keeps the same state");
   assert.deepEqual(navMenu.syncMenuSheet(open, "/profil"), { open: false, pathname: "/profil" });
   const closed = { open: false, pathname: "/" };
   assert.deepEqual(navMenu.syncMenuSheet(closed, "/laporan"), { open: false, pathname: "/laporan" });
 
-  const menu = read("src/app/components/MobileMenu.tsx");
-  assert.match(menu, /syncMenuSheet\(sheet, pathname\)/);
-  // Profil in the account menu closes the sheet even when the redirect keeps the URL.
+  const menu = read("src/app/components/GroupBar.tsx");
+  assert.match(menu, /syncMenuSheet\(menu, pathname\)/);
+  // Profil in the account menu closes the card even when the redirect keeps the URL.
   assert.match(menu, /<AccountMenu[^>]*onNavigate=\{close\}/);
   assert.match(read("src/app/components/AccountMenu.tsx"), /onSelect=\{onNavigate\}/);
 });
@@ -421,11 +393,6 @@ test("R2 landscape notch: left and right safe areas on the shell", () => {
   const fullscreen = layout.match(/if \(shellMode === "fullscreen"\) \{([\s\S]*?)\n  \}\n/)?.[1] ?? "";
   assert.match(fullscreen, /SAFE_AREA\.all/);
   assert.match(layoutTokens, /all:[\s\S]*?safe-area-inset-top[\s\S]*?safe-area-inset-bottom/);
-
-  // The drawer sits on the left edge: it keeps clear of the notch on three sides.
-  for (const side of ["top", "bottom", "left"]) {
-    assert.match(menuDrawer(), new RegExp(`env\\(safe-area-inset-${side},0px\\)`), side);
-  }
 });
 
 test("R2 shell touch targets are at least 44 px and the delete button shows on touch screens", () => {

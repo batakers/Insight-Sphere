@@ -15,15 +15,12 @@ import { NavLink } from "./NavLink";
 interface SidebarNavProps {
   /** Icons only (collapsed desktop sidebar). */
   collapsed?: boolean;
-  /** Called when a page is opened (the drawer closes itself). */
-  onNavigate?: () => void;
 }
 
 /**
- * Menu halaman per kelompok sesuai peran. Dipakai sidebar desktop dan menu
- * geser di tablet, jadi isi dan urutannya selalu sama.
+ * Menu halaman per kelompok sesuai peran, di sidebar desktop.
  */
-export function SidebarNav({ collapsed = false, onNavigate }: SidebarNavProps) {
+export function SidebarNav({ collapsed = false }: SidebarNavProps) {
   const pathname = usePathname() || "/";
   const { t } = useTranslation();
   const { role } = useAuth();
@@ -55,7 +52,6 @@ export function SidebarNav({ collapsed = false, onNavigate }: SidebarNavProps) {
                 active={item.id === activeId}
                 stockAlerts={stockAlerts}
                 collapsed={collapsed}
-                onClick={onNavigate}
               />
             ))}
           </div>

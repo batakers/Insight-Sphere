@@ -14,12 +14,12 @@ import { Z } from "@/app/lib/elevation";
 import {
   NAV_PROFILE,
   buildNavMenu,
-  buildPhoneTabs,
-  phoneTabOf,
+  buildBarTabs,
+  barTabOf,
   syncMenuSheet,
   type MenuSheetState,
 } from "@/app/lib/nav-menu";
-import { PHONE_BAR, SIDEBAR } from "@/app/lib/nav";
+import { GROUP_BAR, SIDEBAR } from "@/app/lib/nav";
 import { matchesRoutePrefix } from "@/app/lib/route-policy";
 import { cn } from "@/app/lib/utils";
 import { AccountMenu } from "./AccountMenu";
@@ -30,12 +30,13 @@ import { NAV_ICONS } from "./navIcons";
 import { NavLink } from "./NavLink";
 
 /**
- * Bar bawah untuk HP, < 768 px (DESIGN 12): kelompok menu yang sama dengan
- * sidebar. Tiap tombol langsung membuka halaman utama kelompoknya; halaman
- * lainnya ada di deretan tab di atas (PhoneTabs). Hanya "Lainnya" yang membuka
- * kartu: akun, Pengaturan, mode gelap, dan bantuan.
+ * Menu di bawah 1024 px (DESIGN 12): kelompok yang sama dengan sidebar, di
+ * bawah layar di HP dan di sisi kiri di tablet. Tiap tombol langsung membuka
+ * halaman utama kelompoknya; halaman lainnya ada di deretan tab di atas
+ * (GroupPages). Hanya "Lainnya" yang membuka kartu: akun, Pengaturan, mode
+ * gelap, dan bantuan.
  */
-export function PhoneBar() {
+export function GroupBar() {
   const { t } = useTranslation();
   const { user, role, actualRole } = useAuth();
   const { isDark, toggle } = useThemeSwitch();
@@ -45,7 +46,7 @@ export function PhoneBar() {
   const pathname = usePathname() || "/";
   const [menu, setMenu] = useState<MenuSheetState>(() => ({ open: false, pathname }));
 
-  // A new page closes the card, the same way as the tablet drawer (MobileMenu).
+  // A new page closes the card.
   const current = syncMenuSheet(menu, pathname);
   if (current !== menu) setMenu(current);
   const { open } = current;
@@ -71,11 +72,11 @@ export function PhoneBar() {
     close();
   };
 
-  const tabs = buildPhoneTabs(buildNavMenu(routes, role));
+  const tabs = buildBarTabs(buildNavMenu(routes, role));
   const pages = [...tabs.flatMap((tab) => tab.items), NAV_PROFILE];
   const activeId = pages.find((page) => matchesRoutePrefix(pathname, page.path))?.id ?? null;
 
-  const shown = open ? "more" : phoneTabOf(tabs, activeId);
+  const shown = open ? "more" : barTabOf(tabs, activeId);
   const more = tabs[tabs.length - 1].items;
 
   const name = user?.name || user?.username || "";
@@ -87,11 +88,11 @@ export function PhoneBar() {
       <div
         aria-hidden="true"
         onClick={close}
-        className={cn(Z.overlay, PHONE_BAR.scrim, !open && "pointer-events-none opacity-0")}
+        className={cn(Z.overlay, GROUP_BAR.scrim, !open && "pointer-events-none opacity-0")}
       />
-      <nav aria-label={t("shell.nav_label")} onBlur={onBlur} className={cn(Z.modal, PHONE_BAR.root)}>
-        <div className={PHONE_BAR.bar}>
-          <ActivePill selector="[data-shown=true]" activeKey={shown} className={PHONE_BAR.pill} />
+      <nav aria-label={t("shell.nav_label")} onBlur={onBlur} className={cn(Z.modal, GROUP_BAR.root)}>
+        <div className={GROUP_BAR.bar}>
+          <ActivePill selector="[data-shown=true]" activeKey={shown} className={GROUP_BAR.pill} />
           {tabs.map((tab) => {
             const opensCard = tab.id === "more";
             const Icon = opensCard ? Menu : NAV_ICONS[tab.items[0].id];
@@ -102,7 +103,7 @@ export function PhoneBar() {
                 <span className="max-w-full truncate">{t(tab.labelKey)}</span>
                 {alerts !== null && (
                   <>
-                    <span aria-hidden="true" className={cn(SIDEBAR.badgeCollapsed, SIDEBAR.badgeWarning, PHONE_BAR.badge)}>
+                    <span aria-hidden="true" className={cn(SIDEBAR.badgeCollapsed, SIDEBAR.badgeWarning, GROUP_BAR.badge)}>
                       {alerts}
                     </span>
                     <span className="sr-only">{`, ${t("shell.badge.stock_alerts", { count: alerts })}`}</span>
@@ -110,7 +111,7 @@ export function PhoneBar() {
                 )}
               </>
             );
-            const className = cn(PHONE_BAR.tab, shown === tab.id ? PHONE_BAR.tabShown : null);
+            const className = cn(GROUP_BAR.tab, shown === tab.id ? GROUP_BAR.tabShown : null);
 
             return opensCard ? (
               <Button
@@ -121,7 +122,7 @@ export function PhoneBar() {
                 aria-expanded={open}
                 aria-controls={cardId}
                 onClick={() => setMenu({ open: !open, pathname })}
-                className={className}
+                className={cn(className, GROUP_BAR.more)}
               >
                 {content}
               </Button>
@@ -141,8 +142,8 @@ export function PhoneBar() {
           })}
         </div>
 
-        <div id={cardId} inert={!open} className={cn(PHONE_BAR.card, !open && PHONE_BAR.cardClosed)}>
-          <div className={PHONE_BAR.account}>
+        <div id={cardId} inert={!open} className={cn(GROUP_BAR.card, !open && GROUP_BAR.cardClosed)}>
+          <div className={GROUP_BAR.account}>
             <span className={SIDEBAR.avatar} aria-hidden="true">
               {initial}
             </span>
@@ -166,12 +167,12 @@ export function PhoneBar() {
                 active={item.id === activeId}
                 stockAlerts={stockAlerts}
                 onClick={close}
-                className={PHONE_BAR.page}
+                className={GROUP_BAR.page}
               />
             ))}
           </div>
 
-          <div className={PHONE_BAR.tools}>
+          <div className={GROUP_BAR.tools}>
             <div className="min-w-0 flex-1">
               <ConnectionStatus />
             </div>

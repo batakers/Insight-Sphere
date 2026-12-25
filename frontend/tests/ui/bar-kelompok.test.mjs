@@ -1,14 +1,14 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 
 import * as navMenu from "../../src/app/lib/nav-menu.ts";
 
-// Bar bawah HP (T10-02, DESIGN 12): lima kelompok menu di bawah layar. Tiap tombol
-// langsung membuka halaman utamanya; halaman lain di kelompok itu jadi tab di atas.
-// Menggantikan menu geser di bawah 768 px.
+// Menu di bawah 1024 px (T10-02 dan T10-03, DESIGN 12): lima kelompok, di bawah layar
+// di HP dan di sisi kiri di tablet. Tiap tombol langsung membuka halaman utamanya;
+// halaman lain di kelompok itu jadi tab di atas. Menggantikan menu geser.
 const root = fileURLToPath(new URL("../..", import.meta.url));
 const read = (path) => readFileSync(join(root, path), "utf8");
 
@@ -25,7 +25,7 @@ const routes = [
   route("branches", ["admin", "owner"]),
   route("settings"),
 ];
-const tabsFor = (role) => navMenu.buildPhoneTabs(navMenu.buildNavMenu(routes, role));
+const tabsFor = (role) => navMenu.buildBarTabs(navMenu.buildNavMenu(routes, role));
 
 test("pemilik mendapat lima kelompok, dan Pengaturan menjadi Lainnya", () => {
   assert.deepEqual(tabsFor("owner").map((tab) => [tab.id, tab.labelKey]), [
@@ -64,25 +64,25 @@ test("kelompok yang isinya satu halaman memakai nama halamannya", () => {
 
 test("Lainnya selalu ada, karena akun dan mode gelap ada di sana", () => {
   const menu = navMenu.buildNavMenu([route("dashboard")], "cashier");
-  assert.deepEqual(navMenu.buildPhoneTabs(menu).at(-1), { id: "more", labelKey: "menu.group.more", items: [] });
+  assert.deepEqual(navMenu.buildBarTabs(menu).at(-1), { id: "more", labelKey: "menu.group.more", items: [] });
 });
 
 test("penanda berada di kelompok halaman yang terbuka; Profil ada di Lainnya", () => {
   const tabs = tabsFor("owner");
-  assert.equal(navMenu.phoneTabOf(tabs, "stock_movement"), "stock");
-  assert.equal(navMenu.phoneTabOf(tabs, "dashboard"), "home");
-  assert.equal(navMenu.phoneTabOf(tabs, navMenu.NAV_PROFILE.id), "more");
-  assert.equal(navMenu.phoneTabOf(tabs, null), null);
+  assert.equal(navMenu.barTabOf(tabs, "stock_movement"), "stock");
+  assert.equal(navMenu.barTabOf(tabs, "dashboard"), "home");
+  assert.equal(navMenu.barTabOf(tabs, navMenu.NAV_PROFILE.id), "more");
+  assert.equal(navMenu.barTabOf(tabs, null), null);
 });
 
-const bar = read("src/app/components/PhoneBar.tsx");
+const bar = read("src/app/components/GroupBar.tsx");
 const styles = read("src/app/lib/nav.ts");
-const phoneBar = styles.match(/export const PHONE_BAR = \{([\s\S]*?)\n\} as const;/)?.[1] ?? "";
+const phoneBar = styles.match(/export const GROUP_BAR = \{([\s\S]*?)\n\} as const;/)?.[1] ?? "";
 const layout = read("src/app/components/Layout.tsx");
 const header = read("src/app/components/Header.tsx");
 
 test("bar memakai menu, baris, dan penanda yang sama dengan sidebar", () => {
-  assert.match(bar, /buildPhoneTabs\(buildNavMenu\(routes, role\)\)/);
+  assert.match(bar, /buildBarTabs\(buildNavMenu\(routes, role\)\)/);
   assert.match(bar, /<NavLink\b/);
   assert.match(read("src/app/components/SidebarNav.tsx"), /<NavLink\b/);
   assert.match(bar, /<ActivePill\b/);
@@ -96,31 +96,48 @@ test("hanya Lainnya yang membuka kartu; tombol lain adalah tautan", () => {
 
 test("kartu Lainnya tertutup lewat halaman yang redup, Esc, dan halaman baru, dan tidak bisa difokus saat tertutup", () => {
   assert.match(bar, /syncMenuSheet\(menu, pathname\)/);
-  assert.match(bar, /onClick=\{close\}\s*className=\{cn\([^)]*PHONE_BAR\.scrim/);
+  assert.match(bar, /onClick=\{close\}\s*className=\{cn\([^)]*GROUP_BAR\.scrim/);
   assert.match(bar, /inert=\{!open\}/);
   assert.match(bar, /document\.addEventListener\("keydown", onKeyDown\)/, "Safari tidak memberi fokus ke tombol yang diklik");
   assert.match(bar, /event\.key !== "Escape" \|\| event\.defaultPrevented/, "Esc di menu akun hanya menutup menu akun");
   assert.match(bar, /moreRef\.current\?\.focus\(\)/);
 });
 
-test("halaman sekelompok jadi deretan tab di atas isi halaman, hanya di HP", () => {
-  const tabs = read("src/app/components/PhoneTabs.tsx");
+test("halaman sekelompok jadi deretan tab di atas isi halaman, di HP dan tablet", () => {
+  const tabs = read("src/app/components/GroupPages.tsx");
   assert.match(tabs, /aria-current=\{item\.id === activeId \? "page" : undefined\}/);
   assert.match(tabs, /group\.items\.length < 2/, "kelompok satu halaman tidak butuh tab");
   assert.match(tabs, /tab\.id !== "more"/, "halaman di Lainnya sudah punya daftarnya sendiri");
-  assert.match(layout, /\{tablet \? null : <PhoneTabs \/>\}\s*<PageFade>/);
-  assert.match(phoneBar, /tabs:[\s\S]*?overflow-x-auto[\s\S]*?md:hidden/);
+  assert.match(layout, /\{wide \? null : <GroupPages \/>\}\s*<PageFade>/);
+  assert.match(phoneBar, /tabs:[\s\S]*?overflow-x-auto[\s\S]*?lg:hidden/);
   assert.match(phoneBar, /tabLink:[\s\S]*?min-h-11/);
   assert.match(phoneBar, /tabLink:[\s\S]*?scroll-mt-4/, "halaman baru mulai dari paling atas, termasuk jaraknya");
 });
 
-test("bar hanya untuk HP, dan menu geser mulai dari tablet", () => {
-  assert.match(layout, /const tablet = useBreakpoint\("md"\);/);
-  assert.match(layout, /\{tablet \? null : <PhoneBar \/>\}/);
-  assert.match(header, /\{tablet \? <MobileMenu \/> : null\}/);
-  assert.match(header, /<BranchLabel plain\b/, "cabang tetap bisa dipilih di HP");
+test("sampai 1023 px bar kelompok yang tampil, dan sidebar mulai 1024 px", () => {
+  assert.match(layout, /\{wide \? <Sidebar \/> : <GroupBar \/>\}/);
+  assert.match(phoneBar, /root:[\s\S]*?lg:hidden/);
+  assert.match(header, /<BranchLabel plain\b/, "cabang tetap bisa dipilih di HP dan tablet");
   const fullscreen = layout.match(/if \(shellMode === "fullscreen"\) \{([\s\S]*?)\n  \}\n/)?.[1] ?? "";
-  assert.doesNotMatch(fullscreen, /PhoneBar/, "Kasir tetap layar penuh");
+  assert.doesNotMatch(fullscreen, /GroupBar/, "Kasir tetap layar penuh");
+});
+
+test("menu geser lama sudah tidak ada", () => {
+  assert.ok(!existsSync(join(root, "src/app/components/MobileMenu.tsx")));
+  assert.doesNotMatch(header, /MobileMenu/);
+  assert.doesNotMatch(read("src/app/components/ui/sheet.tsx"), /\n  menu:/);
+  assert.doesNotMatch(read("src/app/i18n.tsx"), /"shell\.menu\.(?:open|close)"/);
+});
+
+test("di tablet bar berdiri di sisi kiri, dengan nama di bawah ikon dan jarak aman layar berponi", () => {
+  const root = phoneBar.match(/root:([\s\S]*?),\n/)?.[1] ?? "";
+  assert.match(root, /md:relative/);
+  assert.match(root, /md:border-r/);
+  for (const side of ["top", "bottom", "left"]) assert.match(root, new RegExp(`md:p[tbl]-\\[[^\\]]*env\\(safe-area-inset-${side},0px\\)`), side);
+  assert.match(phoneBar, /bar:[\s\S]*?md:flex-col/);
+  assert.match(phoneBar, /more:\s*"md:mt-auto"/, "Lainnya di ujung bawah, di samping kartunya");
+  assert.match(phoneBar, /card:[\s\S]*?md:left-full/, "kartu terbuka di samping bar");
+  assert.doesNotMatch(bar, /useBreakpoint/, "satu susunan untuk HP dan tablet");
 });
 
 test("isi halaman dan tombol yang menempel di bawah tidak tertutup bar", () => {
@@ -141,4 +158,11 @@ test("bayangan kartu tidak jatuh di atas bar", () => {
 
 test("nama Lainnya ada dalam dua bahasa", () => {
   assert.equal((read("src/app/i18n.tsx").match(/"menu\.group\.more":/g) ?? []).length, 2);
+});
+
+test("di tablet tulisan tidak terpotong walaupun halaman 88 px lebih sempit", () => {
+  assert.match(phoneBar, /card:[\s\S]*?md:w-84/, "status koneksi muat di samping dua tombol");
+  assert.match(styles, /branch: "[^"]*\bmd:max-w-44\b/, "kolom cari mendapat sisanya");
+  assert.match(read("src/app/components/CommandPalette.tsx"), /<Kbd className="ml-auto pointer-coarse:hidden">/, "Ctrl K tidak berguna di layar sentuh");
+  assert.match(read("src/app/components/beranda/BranchHeatmapCard.tsx"), /className="min-w-140 text-small"/, "kolom Omzet terlihat di 768 px");
 });

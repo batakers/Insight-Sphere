@@ -12,7 +12,7 @@ interface ConnectionStatusProps {
 }
 
 /**
- * Status koneksi di sidebar desktop dan sidebar geser HP (SPEC 4.11 "status sinkron").
+ * Status koneksi di sidebar desktop dan di "Lainnya" di bar kelompok (SPEC 4.11 "status sinkron").
  * Belum ada data sinkron per cabang, jadi yang tampil hanya koneksi internet
  * perangkat ini, yang memang nyata. Status tidak hanya ditandai warna:
  * selalu ada teks.

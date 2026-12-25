@@ -545,7 +545,7 @@ test("R9 the account menu, the phone menu, and Ctrl K open /profil", () => {
   const navMenu = read("src/app/lib/nav-menu.ts");
   assert.match(navMenu, /path: "\/profil"/);
   assert.match(read("src/app/components/AccountMenu.tsx"), /href=\{NAV_PROFILE\.path\}/);
-  assert.match(read("src/app/components/MobileMenu.tsx"), /href=\{NAV_PROFILE\.path\}/);
+  assert.match(read("src/app/components/GroupBar.tsx"), /href=\{NAV_PROFILE\.path\}/);
   // The profile and security quick actions now open Profil, not Pengaturan.
   for (const id of ["settings-profile", "settings-security"]) {
     assert.match(navMenu, new RegExp(`id: "${id}",\\s*routeId: "profile"`), id);

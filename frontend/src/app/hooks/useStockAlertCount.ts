@@ -15,7 +15,7 @@ import { isDemoDataEnabled } from "@/app/lib/demo-mode";
  *
  * Mengembalikan `null` (tanpa angka) kalau peran tidak boleh membuka
  * Inventaris, mode demo aktif (tanpa backend), atau datanya belum ada.
- * Sidebar dan sidebar geser HP memakai query yang sama, jadi hanya ada satu
+ * Sidebar dan bar kelompok memakai query yang sama, jadi hanya ada satu
  * permintaan.
  */
 export function useStockAlertCount(): number | null {
