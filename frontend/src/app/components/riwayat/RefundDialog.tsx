@@ -12,6 +12,7 @@ import { formatNumber, formatRupiah } from "@/app/lib/format";
 import { KASIR } from "@/app/lib/kasir-ui";
 import {
   classifyRefundError,
+  classifySearchError,
   emptyRefund,
   isDamaged,
   isRefundReady,
@@ -126,7 +127,7 @@ function FindSale({ onFind, onClose }: { onFind: (number: string) => Promise<voi
     try {
       await onFind(number);
     } catch (failure) {
-      setError(classifyRefundError(failure));
+      setError(classifySearchError(failure));
       setSearching(false);
     }
   };

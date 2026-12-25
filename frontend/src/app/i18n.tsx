@@ -2201,6 +2201,8 @@ const translations: Record<string, Record<string, string>> = {
     "refund.error.rate_limited": "Terlalu banyak percobaan. Tunggu 1 menit, lalu coba lagi.",
     "refund.error.unreachable": "Tidak bisa terhubung ke server, jadi refund belum pasti tercatat. Coba lagi; refund yang sama tidak akan tercatat dua kali.",
     "refund.error.unknown": "Refund belum bisa disimpan. Coba lagi.",
+    "refund.error.search_unreachable": "Transaksi belum bisa dicari. Cek koneksi, lalu coba lagi.",
+    "refund.error.search_unknown": "Transaksi belum bisa dicari. Coba lagi.",
     // Pengguna (Tahap 2, Ritma)
     "pengguna.title": "Pengguna",
     "pengguna.facts.active": "{count} akun aktif",
@@ -4692,6 +4694,8 @@ const translations: Record<string, Record<string, string>> = {
     "refund.error.rate_limited": "Too many attempts. Wait 1 minute, then try again.",
     "refund.error.unreachable": "Cannot reach the server, so the refund may not be recorded yet. Try again; the same refund is never recorded twice.",
     "refund.error.unknown": "The refund could not be saved. Try again.",
+    "refund.error.search_unreachable": "The sale could not be looked up. Check your connection, then try again.",
+    "refund.error.search_unknown": "The sale could not be looked up. Try again.",
     // Pengguna (Tahap 2, Ritma)
     "pengguna.title": "Users",
     "pengguna.facts.active": "{count} active accounts",
