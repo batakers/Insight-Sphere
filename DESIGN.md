@@ -44,6 +44,9 @@ Satu-satunya acuan tampilan: merek, warna, huruf, navigasi, pola halaman, dan ke
   - Menu yang aktif tampil sebagai pil putih dengan ikon berlatar lime. Menu bisa membawa angka, misalnya Antrian 6 (arang) dan Inventaris 7 kritis (kuning).
   - Bar atas berisi pencarian (Ctrl K), mode gelap, bantuan, notifikasi, dan tombol lime "Buka kasir".
   - Kepala halaman: judul (di Beranda berupa sapaan "Selamat siang, Sari" berukuran 28 px, supaya tidak mengalahkan angka), lalu satu baris keterangan seperti tanggal dan status cabang. Status sinkron hanya ada di sidebar. Di kanan ada rentang waktu dan tombol halaman.
+    - Kepala halaman memakai `PageHead`: judul 24 px di HP dan 36 px mulai tablet, dengan aksi utama sebagai satu-satunya tombol arang di ujung kanan.
+    - Aksi lain bergaris di sebelah kirinya. Di HP semuanya ada di balik tombol "…", supaya isi halaman tidak terdorong ke bawah. Aksi yang cuma satu-satunya tetap terlihat.
+    - Halaman turunan (Impor barang, Layanan, Stock opname) punya tautan kembali bernama halaman induknya di atas judul.
   - Filter daftar memakai tab berangka (misalnya Semua 1.284, Tunai 872), lalu satu baris filter: cari, cabang, kasir, dan tanggal.
   - Detail data yang dipilih tampil di panel kanan setinggi halaman. Panel ini berisi linimasa status, daftar barang, total, orang yang terlibat, dan tombol aksi.
   - Pil menu aktif bergeser ke menu baru, dan halaman lama memudar dengan blur. Gerak lainnya ada di bagian 8.

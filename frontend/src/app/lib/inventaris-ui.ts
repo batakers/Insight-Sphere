@@ -23,16 +23,11 @@ export const INVENTARIS = {
   main: "flex min-w-0 flex-col gap-3 md:gap-3.5",
 
   /* ---------- Header ---------- */
-  header: "flex flex-wrap items-end justify-between gap-3 md:gap-4",
-  /** Page title: Bricolage 800, 28 px on phones, 36 px from tablet up. */
-  title: "font-display text-number-kpi font-extrabold md:text-display-lg",
-  facts: "mt-1 text-small text-text-secondary tabular-nums md:mt-1.5 md:text-body",
   /** Tappable partial-value fact: the hit area grows to 44 px without moving the line. */
   factsPartial:
     "relative cursor-pointer rounded-xs text-left underline decoration-dotted decoration-border-input underline-offset-4 " +
     "outline-none focus-visible:outline-2 focus-visible:outline-focus-ring after:absolute after:inset-x-0 after:-inset-y-3.5",
   factsTip: "mt-1 text-caption text-text-secondary",
-  headerTools: "flex flex-wrap items-center gap-2",
 
   /* ---------- Tabs (underline, with counts) ---------- */
   /** Layanan, beside the tabs: services have no stock, so they have their own list. */

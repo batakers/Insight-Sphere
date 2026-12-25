@@ -12,7 +12,6 @@ export const AI = {
   /* Holds the place of the accuracy sentence while it loads. */
   aboutPending: "appear-late rounded-xl bg-bg-muted box-decoration-clone text-transparent select-none",
   aboutLink: "text-text-primary underline underline-offset-3",
-  headEnd: "flex flex-wrap items-center gap-2",
   chips: "mt-1.5 mb-0 flex flex-wrap items-center gap-1.5",
   drivers: "m-0 flex list-none flex-col p-0",
   driver: "flex min-h-11 items-center justify-between gap-3 border-b border-border-divider py-2 text-body last:border-b-0",

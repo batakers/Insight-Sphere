@@ -18,13 +18,6 @@ export const PENGGUNA = {
   layoutWithPanel: "xl:grid-cols-[minmax(0,1fr)_22rem]",
   main: "flex min-w-0 flex-col gap-3 md:gap-3.5",
 
-  /* ---------- Header ---------- */
-  header: "flex flex-wrap items-end justify-between gap-3 md:gap-4",
-  /** "Pengguna": Bricolage 800, 24 px on phones, 36 px from tablet up. */
-  title: "m-0 font-display text-display-md font-extrabold md:text-display-lg",
-  facts: "mt-1 mb-0 text-small text-text-secondary tabular-nums md:mt-1.5 md:text-body",
-  headerTools: "flex flex-wrap items-center gap-2",
-
   /* ---------- Tabs and filter row ---------- */
   tabCount: "font-normal text-text-secondary tabular-nums",
   filters: "flex flex-wrap items-center gap-2",

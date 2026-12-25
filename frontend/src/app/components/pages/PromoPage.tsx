@@ -7,7 +7,6 @@
  */
 import { useMemo, useState } from "react";
 import { Plus } from "lucide-react";
-import { RevealTitle } from "@/app/components/motion/Reveal";
 import { Button } from "@/app/components/ui/button";
 import { SearchInput } from "@/app/components/ui/search-input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/app/components/ui/tabs";
@@ -26,6 +25,7 @@ import { DockedPanel } from "../DockedPanel";
 import { ListCard } from "../ListCard";
 import { ErrorNote } from "../Notes";
 import { PageFacts } from "../PageFacts";
+import { PageHead } from "../PageHead";
 import { PromoDetail } from "../promo/PromoDetail";
 import { PromoForm } from "../promo/PromoForm";
 import { PromoRows } from "../promo/PromoRows";
@@ -86,18 +86,15 @@ export function PromoPage() {
     <div className={PROMO.page}>
       <div className={cn(PROMO.layout, docked && open && PROMO.layoutWithPanel)}>
         <div className={PROMO.main}>
-          <div className={PROMO.header}>
-            <div className="min-w-0">
-              <RevealTitle text={t("promo.title")} className={PROMO.title} />
-              <PageFacts sample={loading ? sample : null}>{promos.length > 0 ? facts.join(" · ") : null}</PageFacts>
-            </div>
-            <div className={PROMO.headerTools}>
-              <Button variant="outline" onClick={() => openForm("new")}>
-                <Plus aria-hidden="true" />
-                {t("promo.new")}
-              </Button>
-            </div>
-          </div>
+          <PageHead
+            title={t("promo.title")}
+            facts={<PageFacts sample={loading ? sample : null}>{promos.length > 0 ? facts.join(" · ") : null}</PageFacts>}
+          >
+            <Button onClick={() => openForm("new")}>
+              <Plus aria-hidden="true" />
+              {t("promo.new")}
+            </Button>
+          </PageHead>
 
           {isError ? (
             <ErrorNote onRetry={retry} retrying={isRetrying}>

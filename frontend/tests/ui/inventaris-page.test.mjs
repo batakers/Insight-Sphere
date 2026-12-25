@@ -60,7 +60,7 @@ test("R8 fetches through the inventory client and shows sample data only in demo
 test("T3-06 Ekspor downloads the server's file for the branch in the sidebar", () => {
   assert.match(page, /downloadProductList\(picked \?\? undefined\)/);
   assert.match(read("src/app/lib/inventory-client.ts"), /"\/inventory\/products\/export"/);
-  assert.match(read("src/app/components/inventaris/InventarisHeader.tsx"), /onClick=\{onExport\}/);
+  assert.match(read("src/app/components/inventaris/InventarisHeader.tsx"), /onSelect: onExport/);
 });
 
 test("R8 uses Ritma tokens, not raw palette classes or hardcoded labels", () => {

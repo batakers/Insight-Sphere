@@ -1,9 +1,7 @@
 "use client";
 
 import { useId, useState, type RefObject } from "react";
-import Link from "next/link";
 import { Download, Plus, Upload } from "lucide-react";
-import { RevealTitle } from "@/app/components/motion/Reveal";
 import { Badge } from "@/app/components/ui/badge";
 import { Button } from "@/app/components/ui/button";
 import { Skeleton } from "@/app/components/ui/skeleton";
@@ -13,6 +11,8 @@ import { formatNumber, formatRupiahJuta } from "@/app/lib/format";
 import { INVENTARIS } from "@/app/lib/inventaris-ui";
 import type { InventarisView } from "@/app/lib/inventaris-view";
 import { RefreshingBadge } from "../Notes";
+import { PageFacts } from "../PageFacts";
+import { PageHead } from "../PageHead";
 
 interface InventarisHeaderProps {
   /** null while loading or without data: never zeros. */
@@ -84,12 +84,12 @@ export function InventarisHeader({
   }
 
   return (
-    <div className={INVENTARIS.header}>
-      <div className="min-w-0">
-        <RevealTitle text={t("inventaris.title")} className={INVENTARIS.title} />
-        {facts.length > 0 ? (
+    <PageHead
+      title={t("inventaris.title")}
+      facts={
+        facts.length > 0 ? (
           <>
-            <p className={INVENTARIS.facts}>
+            <PageFacts>
               {facts.map((fact, index) => (
                 <span key={fact.text}>
                   {index > 0 ? " · " : null}
@@ -110,7 +110,7 @@ export function InventarisHeader({
                   )}
                 </span>
               ))}
-            </p>
+            </PageFacts>
             {stockValue?.kind === "partial" ? (
               <p id={tipId} hidden={!showTip} className={INVENTARIS.factsTip}>
                 {t("inventaris.facts.value_partial_tip")}
@@ -119,32 +119,36 @@ export function InventarisHeader({
           </>
         ) : factsPending ? (
           <Skeleton aria-hidden="true" className="appear-late mt-2 h-4 w-56" />
-        ) : null}
-      </div>
-      {refreshing || showDemoChip || canAdd ? (
-        <div className={INVENTARIS.headerTools}>
-          {refreshing ? <RefreshingBadge /> : null}
-          {showDemoChip ? <Badge className="px-3 py-1.5 text-text-primary">{t("inventaris.demo_chip")}</Badge> : null}
-          {canAdd ? (
-            <>
-              <Button variant="outline" disabled={exporting} onClick={onExport}>
-                <Download aria-hidden="true" />
-                {t(exporting ? "inventaris.exporting" : "inventaris.export")}
-              </Button>
-              <Button asChild variant="outline">
-                <Link href="/inventaris/impor">
-                  <Upload aria-hidden="true" />
-                  {t("impor.open")}
-                </Link>
-              </Button>
-              <Button ref={addButtonRef} variant="outline" onClick={onAdd} aria-expanded={adding}>
-                <Plus aria-hidden="true" />
-                {t("inventaris.new")}
-              </Button>
-            </>
-          ) : null}
-        </div>
+        ) : null
+      }
+      marks={
+        refreshing || showDemoChip ? (
+          <>
+            {refreshing ? <RefreshingBadge /> : null}
+            {showDemoChip ? <Badge className="px-3 py-1.5 text-text-primary">{t("inventaris.demo_chip")}</Badge> : null}
+          </>
+        ) : null
+      }
+      more={
+        canAdd
+          ? [
+              {
+                label: t(exporting ? "inventaris.exporting" : "inventaris.export"),
+                icon: Download,
+                onSelect: onExport,
+                disabled: exporting,
+              },
+              { label: t("impor.open"), icon: Upload, href: "/inventaris/impor" },
+            ]
+          : undefined
+      }
+    >
+      {canAdd ? (
+        <Button ref={addButtonRef} onClick={onAdd} aria-expanded={adding}>
+          <Plus aria-hidden="true" />
+          {t("inventaris.new")}
+        </Button>
       ) : null}
-    </div>
+    </PageHead>
   );
 }

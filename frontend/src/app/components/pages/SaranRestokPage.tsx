@@ -5,7 +5,6 @@
  * the shop's own sales of the last four. Advice only: nothing is ordered here.
  */
 import { useMemo, useState } from "react";
-import { RevealTitle } from "@/app/components/motion/Reveal";
 import { useSortedRows } from "@/app/components/ui/data-table";
 import { SearchInput } from "@/app/components/ui/search-input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/app/components/ui/tabs";
@@ -35,6 +34,7 @@ import { DockedPanel } from "../DockedPanel";
 import { ListCard } from "../ListCard";
 import { ErrorNote } from "../Notes";
 import { PageFacts } from "../PageFacts";
+import { PageHead } from "../PageHead";
 import { RestokBasket } from "../restok/RestokBasket";
 import { RestokDetail } from "../restok/RestokDetail";
 import { RestokRows, useRestokColumns } from "../restok/RestokRows";
@@ -104,12 +104,10 @@ export function SaranRestokPage() {
     <div className={RESTOK.page}>
       <div className={cn(RESTOK.layout, compact && RESTOK.layoutWithPanel)}>
         <div className={RESTOK.main}>
-          <div className={RESTOK.header}>
-            <div className="min-w-0">
-              <RevealTitle text={t("restok.title")} className={RESTOK.title} />
-              <PageFacts sample={loading ? sample : null}>{items.length > 0 ? facts.join(" · ") : null}</PageFacts>
-            </div>
-          </div>
+          <PageHead
+            title={t("restok.title")}
+            facts={<PageFacts sample={loading ? sample : null}>{items.length > 0 ? facts.join(" · ") : null}</PageFacts>}
+          />
 
           {isError ? (
             <ErrorNote onRetry={retry} retrying={isRetrying}>

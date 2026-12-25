@@ -65,7 +65,7 @@ test("Impor: diperiksa dulu, baru disimpan, dan berkasnya sama", () => {
   const client = read("src/app/lib/inventory-client.ts");
   assert.match(client, /"\/inventory\/products\/import"/);
   assert.match(client, /`\/inventory\/products\/import\/\$\{jobId\}\/failed`/);
-  assert.match(read("src/app/components/inventaris/InventarisHeader.tsx"), /href="\/inventaris\/impor"/);
+  assert.match(read("src/app/components/inventaris/InventarisHeader.tsx"), /href: "\/inventaris\/impor"/);
   assert.match(read("src/app/routes.tsx"), /path: "\/inventaris\/impor"/);
 });
 

@@ -1,11 +1,10 @@
 "use client";
 
 import { LogOut } from "lucide-react";
-import { RevealTitle } from "@/app/components/motion/Reveal";
-import { Button } from "@/app/components/ui/button";
 import { Skeleton } from "@/app/components/ui/skeleton";
 import { useTranslation } from "@/app/i18n";
-import { PROFIL } from "@/app/lib/profil-ui";
+import { PageFacts } from "../PageFacts";
+import { PageHead } from "../PageHead";
 
 interface ProfilHeaderProps {
   /** "Sari Wulandari", "Pemilik", "Semua cabang"; null while the profile loads. */
@@ -21,19 +20,16 @@ export function ProfilHeader({ name, role, branch, onLogout }: ProfilHeaderProps
   const facts = [name, role, branch].filter((part): part is string => Boolean(part));
 
   return (
-    <header className={PROFIL.header}>
-      <div className="min-w-0">
-        <RevealTitle text={t("profil.title")} className={PROFIL.title} />
-        {facts.length > 0 ? (
-          <p className={PROFIL.facts}>{facts.join(" · ")}</p>
+    <PageHead
+      title={t("profil.title")}
+      facts={
+        facts.length > 0 ? (
+          <PageFacts>{facts.join(" · ")}</PageFacts>
         ) : (
           <Skeleton aria-hidden="true" className="mt-2 h-4 w-56" />
-        )}
-      </div>
-      <Button variant="outline" onClick={onLogout}>
-        <LogOut aria-hidden="true" />
-        {t("profil.logout")}
-      </Button>
-    </header>
+        )
+      }
+      more={[{ label: t("profil.logout"), icon: LogOut, onSelect: onLogout }]}
+    />
   );
 }

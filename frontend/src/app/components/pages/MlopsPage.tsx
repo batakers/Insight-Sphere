@@ -5,7 +5,6 @@
  * demo model? Every number is measured; the shop's own model comes later.
  */
 import { useState } from "react";
-import { RevealTitle } from "@/app/components/motion/Reveal";
 import { Badge } from "@/app/components/ui/badge";
 import { useSortedRows } from "@/app/components/ui/data-table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/app/components/ui/tabs";
@@ -21,6 +20,8 @@ import { cn } from "@/app/lib/utils";
 import { DockedPanel } from "../DockedPanel";
 import { ListCard } from "../ListCard";
 import { ErrorNote, Note } from "../Notes";
+import { PageFacts } from "../PageFacts";
+import { PageHead } from "../PageHead";
 import { AccuracyCards } from "../ai/AccuracyCards";
 import { BatchDetail } from "../ai/BatchDetail";
 import { BatchRows, useBatchColumns } from "../ai/BatchRows";
@@ -50,17 +51,15 @@ export function MlopsPage() {
     <div className={AI.page}>
       <div className={cn(AI.layout, docked && selected && AI.layoutWithPanel)}>
         <div className={AI.main}>
-          <div className={AI.header}>
-            <div className="min-w-0">
-              <RevealTitle text={t("mlops.title")} className={AI.title} />
-              <p className={AI.facts}>
+          <PageHead
+            title={t("mlops.title")}
+            facts={
+              <PageFacts>
                 {[...(trained ? [t("mlops.trained", { date: trained })] : []), t("mlops.schedule")].join(" · ")}
-              </p>
-            </div>
-            <div className={AI.headEnd}>
-              <Badge variant="warning" className="px-3 py-1.5">{t("ai.demo")}</Badge>
-            </div>
-          </div>
+              </PageFacts>
+            }
+            marks={<Badge variant="warning" className="px-3 py-1.5">{t("ai.demo")}</Badge>}
+          />
 
           {isError ? (
             <ErrorNote onRetry={retry} retrying={isRetrying}>

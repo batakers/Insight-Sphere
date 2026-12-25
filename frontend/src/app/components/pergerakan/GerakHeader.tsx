@@ -1,18 +1,17 @@
 "use client";
 
 import type { Ref } from "react";
-import Link from "next/link";
 import { ClipboardCheck, Plus } from "lucide-react";
-import { RevealTitle } from "@/app/components/motion/Reveal";
 import { Badge } from "@/app/components/ui/badge";
 import { Button } from "@/app/components/ui/button";
 import { useTranslation } from "@/app/i18n";
 import { formatFactsDate } from "@/app/lib/beranda-view";
 import { formatNumber, formatRupiahJuta } from "@/app/lib/format";
 import type { StockMovementSource } from "@/app/lib/inventory-client";
-import { GERAK } from "@/app/lib/pergerakan-ui";
 import type { GerakFacts } from "@/app/lib/pergerakan-view";
 import { RefreshingBadge } from "../Notes";
+import { PageFacts } from "../PageFacts";
+import { PageHead } from "../PageHead";
 
 interface GerakHeaderProps {
   /** The WIB day on screen (YYYY-MM-DD). */
@@ -61,29 +60,25 @@ export function GerakHeader({
   }
 
   return (
-    <div className={GERAK.header}>
-      <div className="min-w-0">
-        <RevealTitle text={t("gerak.title")} className={GERAK.title} />
-        <p className={GERAK.facts}>{parts.join(" · ")}</p>
-      </div>
-      <div className={GERAK.headerTools}>
-        {refreshing ? <RefreshingBadge /> : null}
-        {showDemoChip ? <Badge className="px-3 py-1.5 text-text-primary">{t("gerak.demo_chip")}</Badge> : null}
-        {canRecord ? (
+    <PageHead
+      title={t("gerak.title")}
+      facts={<PageFacts>{parts.join(" · ")}</PageFacts>}
+      marks={
+        refreshing || showDemoChip ? (
           <>
-            <Button asChild variant="outline">
-              <Link href="/pergerakan-stok/opname">
-                <ClipboardCheck aria-hidden="true" />
-                {t("opname.open")}
-              </Link>
-            </Button>
-            <Button ref={recordButtonRef} variant="outline" onClick={onRecord} aria-expanded={recording}>
-              <Plus aria-hidden="true" />
-              {t("gerak.record")}
-            </Button>
+            {refreshing ? <RefreshingBadge /> : null}
+            {showDemoChip ? <Badge className="px-3 py-1.5 text-text-primary">{t("gerak.demo_chip")}</Badge> : null}
           </>
-        ) : null}
-      </div>
-    </div>
+        ) : null
+      }
+      more={canRecord ? [{ label: t("opname.open"), icon: ClipboardCheck, href: "/pergerakan-stok/opname" }] : undefined}
+    >
+      {canRecord ? (
+        <Button ref={recordButtonRef} onClick={onRecord} aria-expanded={recording}>
+          <Plus aria-hidden="true" />
+          {t("gerak.record")}
+        </Button>
+      ) : null}
+    </PageHead>
   );
 }

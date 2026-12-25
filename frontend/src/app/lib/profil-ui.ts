@@ -16,12 +16,6 @@ export const PROFIL = {
   page: "flex flex-col gap-3 pb-4 md:gap-4",
   cards: "grid grid-cols-1 items-start gap-3 md:gap-4",
 
-  /* ---------- Header ---------- */
-  header: "flex flex-wrap items-end justify-between gap-3 md:gap-4",
-  /** "Profil": Bricolage 800, 24 px on phones, 36 px from tablet up. */
-  title: "m-0 font-display text-display-md font-extrabold md:text-display-lg",
-  facts: "mt-1 mb-0 text-small text-text-secondary tabular-nums md:mt-1.5 md:text-body",
-
   /* ---------- Cards ---------- */
   cardHead: "flex flex-wrap items-center justify-between gap-x-3 gap-y-1",
   /** Same size as `CardTitle`. */

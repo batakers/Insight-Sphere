@@ -7,11 +7,7 @@
  * counted again.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
-import { RevealTitle } from "@/app/components/motion/Reveal";
-import { Button } from "@/app/components/ui/button";
 import { Card } from "@/app/components/ui/card";
 import { useAuth } from "@/app/context/AuthContext";
 import { hasRole, ROLE_SETS } from "@/app/domain/constants";
@@ -25,9 +21,10 @@ import { fetchStockMatrix } from "@/app/lib/inventory-client";
 import { OPNAME } from "@/app/lib/opname-ui";
 import { afterSave, buildSheet, countPayload, reviewSheet, type CountScope } from "@/app/lib/opname-view";
 import type { MovementFailure } from "@/app/lib/pergerakan-view";
-import { cn } from "@/app/lib/utils";
 import { LIST_CARD, ListSkeleton } from "../ListCard";
 import { EmptyNote, ErrorNote, SavedNote } from "../Notes";
+import { PageFacts } from "../PageFacts";
+import { PageHead } from "../PageHead";
 import { OpnameReview } from "../opname/OpnameReview";
 import { OpnameSetup } from "../opname/OpnameSetup";
 import { OpnameSheet } from "../opname/OpnameSheet";
@@ -125,27 +122,18 @@ export function OpnamePage() {
   return (
     <div className={OPNAME.page}>
       <div className={OPNAME.column}>
-        <div className={OPNAME.header}>
-          <div className="min-w-0">
-            <RevealTitle
-              ref={headingRef}
-              tabIndex={-1}
-              text={step === "review" ? t("opname.review.title") : t("opname.title")}
-              className={cn(OPNAME.title, "outline-none")}
-            />
-            {draft ? (
-              <p className={OPNAME.facts}>
+        <PageHead
+          titleRef={headingRef}
+          title={step === "review" ? t("opname.review.title") : t("opname.title")}
+          back={{ href: "/pergerakan-stok", label: t("gerak.title") }}
+          facts={
+            draft ? (
+              <PageFacts>
                 {draft.branch} · {draft.scope ?? t("opname.scope.all")}
-              </p>
-            ) : null}
-          </div>
-          <Button asChild variant="outline">
-            <Link href="/pergerakan-stok">
-              <ArrowLeft aria-hidden="true" />
-              {t("gerak.title")}
-            </Link>
-          </Button>
-        </div>
+              </PageFacts>
+            ) : null
+          }
+        />
 
         {saved && step !== "review" ? (
           <SavedNote className={OPNAME.message}>{saved}</SavedNote>

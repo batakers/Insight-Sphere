@@ -6,7 +6,7 @@
  * every branch at once.
  */
 import { useState } from "react";
-import { RevealGroup, RevealTitle } from "@/app/components/motion/Reveal";
+import { RevealGroup } from "@/app/components/motion/Reveal";
 import { Card } from "@/app/components/ui/card";
 import { SearchInput } from "@/app/components/ui/search-input";
 import { Skeleton } from "@/app/components/ui/skeleton";
@@ -23,6 +23,8 @@ import { useBreakpoint } from "@/app/lib/responsive";
 import { cn } from "@/app/lib/utils";
 import { DockedPanel } from "../DockedPanel";
 import { EmptyNote, ErrorNote } from "../Notes";
+import { PageFacts } from "../PageFacts";
+import { PageHead } from "../PageHead";
 import { QueueColumns } from "../antrian/QueueColumns";
 import { QueueDetail } from "../antrian/QueueDetail";
 import { useQueueText } from "../antrian/useQueueText";
@@ -58,12 +60,7 @@ export function AntrianPage() {
     <div className={ANTRIAN.page}>
       <div className={cn(ANTRIAN.layout, docked && selected && ANTRIAN.layoutWithPanel)}>
         <div className={ANTRIAN.main}>
-          <div className={ANTRIAN.header}>
-            <div className="min-w-0">
-              <RevealTitle text={t("antrian.title")} className={ANTRIAN.title} />
-              {board ? <p className={ANTRIAN.facts}>{facts.join(" · ")}</p> : null}
-            </div>
-          </div>
+          <PageHead title={t("antrian.title")} facts={board ? <PageFacts>{facts.join(" · ")}</PageFacts> : null} />
 
           {isError ? (
             <ErrorNote onRetry={retry} retrying={isRetrying}>

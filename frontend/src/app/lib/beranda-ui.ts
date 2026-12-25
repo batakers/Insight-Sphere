@@ -16,13 +16,6 @@ export const BERANDA = {
   /** Page column: header, error note, KPI row, boards. */
   page: "flex flex-col gap-3 pb-4 md:gap-3.5",
 
-  /* ---------- Header ---------- */
-  header: "flex flex-wrap items-end justify-between gap-3 md:gap-4",
-  /** Greeting: Bricolage 800, 24 px on phones, 28 px from tablet up (SPEC 4.11). */
-  greeting: "font-display text-display-md font-extrabold md:text-number-kpi md:leading-[1.1]",
-  facts: "mt-1 text-small text-text-secondary tabular-nums md:mt-1.5 md:text-body",
-  headerTools: "flex flex-wrap items-center gap-2",
-
   /* ---------- States ---------- */
   /** Old numbers while a retry runs: dimmed and not clickable. */
   stale: "pointer-events-none opacity-55 transition-opacity",

@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useCallback, useState } from "react";
-import { RevealGroup, RevealTitle } from "@/app/components/motion/Reveal";
+import { RevealGroup } from "@/app/components/motion/Reveal";
 import { Card, CardContent } from "@/app/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/app/components/ui/tabs";
 import { useAuth } from "@/app/context/AuthContext";
@@ -10,6 +10,7 @@ import { hasRole, ROLE_SETS } from "@/app/domain/constants";
 import { useTranslation } from "@/app/i18n";
 import { PROFIL } from "@/app/lib/profil-ui";
 import { ListSkeleton } from "../ListCard";
+import { PageHead } from "../PageHead";
 
 type SettingsTab = "store" | "whatsapp" | "profile" | "security" | "logout";
 
@@ -69,7 +70,7 @@ export function PengaturanPage() {
 
   return (
     <Tabs value={activeTab} onValueChange={(tab) => setActiveTab(tab as SettingsTab)} className={PROFIL.page}>
-      <RevealTitle text={t("set.header")} className={PROFIL.title} />
+      <PageHead title={t("set.header")} />
 
       <TabsList value={activeTab} aria-label={t("set.aria.navigation")}>
         {tabs.map((tab) => (

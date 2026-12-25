@@ -25,7 +25,7 @@ export const STATUS_PAGE = {
   root: "flex flex-1 flex-col items-center justify-center bg-bg-page px-4 py-16 text-text-primary " + SAFE_AREA.x,
   card: "w-full max-w-md rounded-3xl border border-border-panel bg-bg-panel p-8 text-center sm:p-10",
   /** The big "404" / "403": display font, quiet grey, hidden from screen readers. */
-  code: `${T.pageTitle} text-8xl leading-none text-text-display select-none tabular-nums`,
+  code: "font-display text-8xl leading-none font-extrabold text-text-display select-none tabular-nums",
   /** Neutral icon square (404). */
   icon: `${ICON_BOX} bg-bg-muted text-text-strong`,
   /** Problem icon square (403, error). */
