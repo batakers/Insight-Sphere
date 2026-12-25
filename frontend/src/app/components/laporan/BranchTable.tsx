@@ -144,8 +144,8 @@ export function BranchTable({
   };
 
   return (
-    <Card aria-labelledby="lap-branch-title" className="px-3 pb-2 sm:px-4">
-      <CardContent className="flex items-center justify-between gap-2.5 px-1 pb-1 sm:px-2">
+    <Card aria-labelledby="lap-branch-title" className="pb-2">
+      <CardContent className="flex items-center justify-between gap-2.5 pb-1">
         <CardTitle id="lap-branch-title">{title}</CardTitle>
         <span className={cn(T.small, "text-text-secondary md:hidden")}>{sortedLabel}</span>
       </CardContent>
@@ -154,7 +154,7 @@ export function BranchTable({
       <CardContent className="md:hidden">
         <ul className="m-0 list-none p-0">
           {rows.map((row) => (
-            <li key={row.storeNbr} className="border-b border-border-divider px-1 py-3 last:border-b-0">
+            <li key={row.storeNbr} className="border-b border-border-divider py-3 last:border-b-0">
               <div className={cn(T.body, "flex items-baseline justify-between gap-3")}>
                 <span className="min-w-0 text-text-primary">{name(row)}</span>
                 <span className="shrink-0 tabular-nums text-text-primary">{formatMoney(row.revenue)}</span>

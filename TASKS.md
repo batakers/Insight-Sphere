@@ -11,7 +11,7 @@ Apa yang sedang dan akan dikerjakan. Aturan bisnis ada di [`SPEC.md`](SPEC.md), 
 
 ## Sekarang
 
-Tahap 4 selesai pada 23 Desember 2026, dan langkah 9 sudah dicoba di laptop dengan selisih kas Rp 0. Kode Tahap 5 selesai; sisanya menunggu pemilik memasang hosting. Kode Tahap 6 selesai kecuali T6-02. Tahap 8 dan 9 selesai pada 24 Desember 2026, dan Tahap 10 pada 25 Desember 2026. Tahap 7 menunggu persetujuan rencananya, karena pemilik mendahulukan tampilan.
+Tahap 4 selesai pada 23 Desember 2026, dan langkah 9 sudah dicoba di laptop dengan selisih kas Rp 0. Kode Tahap 5 selesai; sisanya menunggu pemilik memasang hosting. Kode Tahap 6 selesai kecuali T6-02. Tahap 8 dan 9 selesai pada 24 Desember 2026, dan Tahap 10 pada 25 Desember 2026. Yang berjalan sekarang adalah Tahap 11. Tahap 7 menunggu persetujuan rencananya, karena pemilik mendahulukan tampilan.
 
 ## Tahap 2 — Halaman operasional tersambung
 
@@ -174,6 +174,15 @@ Bentuk dan gerak menu mengikuti dua video referensi pemilik; rencananya disetuju
 - [x] **T10-03** Tablet memakai lima kelompok yang sama di sisi kiri, dengan nama di bawah ikon, menggantikan menu geser.
 
 **Selesai kalau:** semua halaman bisa dibuka dari menu di HP, tablet, dan desktop, dan tidak ada tombol yang tertutup bar bawah (Opname dan Saran restok dicek khusus).
+
+## Tahap 11 — Tampilan seragam
+
+Urutannya dari riset design system 25 Desember 2026. Pemilik menyetujui satu langkah setiap kali dan melihat contohnya dulu. Angka, hak akses, uang, dan backend tidak berubah.
+
+- [x] **T11-01** Judul kartu 18 px di semua halaman. Beranda dan Laporan memakai satu kartu angka, jarak yang sama, dan lime hanya untuk angka utama.
+- [ ] **T11-02** Kartu ketepatan di Penjelasan AI memakai kartu angka yang sama.
+
+Belum disetujui: ukuran tabel, template halaman, keadaan komponen, dan katalog.
 
 ## Kecil, belum dijadwalkan
 

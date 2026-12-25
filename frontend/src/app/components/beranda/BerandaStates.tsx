@@ -34,14 +34,14 @@ export function BerandaSkeleton({ kpiCount }: { kpiCount: number }) {
     <div role="status" aria-label={t("beranda.loading")} className="appear-late flex flex-col gap-3 md:gap-3.5">
       <div className={BERANDA.kpiGrid}>
         {Array.from({ length: kpiCount }, (_, index) => (
-          <div key={index} className={cn(BERANDA.blank, BERANDA.kpi)}>
+          <div key={index} className={cn(BERANDA.blank, "flex flex-col gap-2.5 p-4 sm:p-5")}>
             <Skeleton aria-hidden="true" className="h-3 w-1/2" />
             <Skeleton aria-hidden="true" className="h-7 w-4/5" />
             <Skeleton aria-hidden="true" className="h-3 w-2/3" />
           </div>
         ))}
       </div>
-      <div className={cn(BERANDA.blank, "flex flex-col gap-3 p-4 md:p-5")}>
+      <div className={cn(BERANDA.blank, "flex flex-col gap-3 p-4 sm:p-5")}>
         <Skeleton aria-hidden="true" className="h-5 w-40" />
         {Array.from({ length: 6 }, (_, row) => (
           <div key={row} className="flex items-center gap-2">
