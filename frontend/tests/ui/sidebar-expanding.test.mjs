@@ -4,13 +4,13 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 
-// Sidebar desktop "Expanding" (pilihan pemilik project, 25 Des 2026, DESIGN 3):
-// deretan ikon yang melebar di atas halaman saat tombolnya ditekan.
+// Sidebar desktop (DESIGN 3): lebar dengan nama menu sejak awal, dan bisa
+// diciutkan jadi deretan ikon dengan gerak Expanding pilihan pemilik project.
 const root = fileURLToPath(new URL("../..", import.meta.url));
 const read = (path) => readFileSync(join(root, path), "utf8");
 
 const sidebar = read("src/app/components/Sidebar.tsx");
-const nav = read("src/app/components/SidebarNav.tsx");
+const nav = read("src/app/components/SidebarNav.tsx") + read("src/app/components/NavLink.tsx");
 const branch = read("src/app/components/BranchLabel.tsx");
 const account = read("src/app/components/AccountMenu.tsx");
 const i18n = read("src/app/i18n.tsx");
@@ -21,36 +21,39 @@ const classes = (name) => {
   return [...value.matchAll(/"([^"]*)"/g)].map((part) => part[1]).join("");
 };
 
-test("sidebar mulai sebagai deretan ikon dan tertutup lagi di halaman baru", () => {
-  assert.doesNotMatch(sidebar, /localStorage/, "keadaan terbuka tidak disimpan");
-  assert.match(sidebar, /useState<MenuSheetState>\(\(\) => \(\{ open: false, pathname \}\)\)/);
-  assert.match(sidebar, /syncMenuSheet\(menu, pathname\)/);
-  assert.match(sidebar, /<SidebarNav collapsed=\{!open\} onNavigate=\{close\} \/>/);
+test("sidebar mulai lebar, dan pilihan menciutkannya diingat di browser", () => {
+  assert.match(sidebar, /localStorage\.getItem\(SIDEBAR_KEY\) === "true"/, "tanpa pilihan tersimpan, sidebar lebar");
+  assert.match(sidebar, /localStorage\.setItem\(SIDEBAR_KEY, String\(next\)\)/);
+  assert.match(sidebar, /<SidebarNav collapsed=\{collapsed\} \/>/, "membuka halaman tidak mengubah lebarnya");
 });
 
-test("satu tombol di atas deretan ikon membuka dan menutup menu", () => {
+test("sidebar tetap jalan kalau browser menolak penyimpanan", () => {
+  assert.equal((sidebar.match(/try \{[^}]*localStorage/g) ?? []).length, 2, "saat membaca dan saat menyimpan");
+});
+
+test("satu tombol di atas menu menciutkan dan melebarkannya", () => {
   const toggle = sidebar.match(/<Button\b[\s\S]*?<\/Button>/)?.[0] ?? "";
-  assert.match(toggle, /aria-expanded=\{open\}/);
+  assert.match(toggle, /aria-expanded=\{!collapsed\}/);
   assert.match(toggle, /aria-controls=/);
-  assert.match(toggle, /t\(open \? "shell\.account\.collapse" : "shell\.account\.expand"\)/);
+  assert.match(sidebar, /t\(collapsed \? "shell\.account\.expand" : "shell\.account\.collapse"\)/);
+  assert.match(toggle, /aria-label=\{toggleLabel\}/);
   assert.doesNotMatch(account, /onToggleCollapsed|PanelLeft/, "tidak ada tombol kedua di menu akun");
   for (const key of ["collapse", "expand"]) {
     assert.equal((i18n.match(new RegExp(`"shell\\.account\\.${key}":`, "g")) ?? []).length, 2, `ID dan EN: ${key}`);
   }
 });
 
-test("menu melebar di atas halaman, jadi halaman tidak bergeser", () => {
-  assert.match(sidebar, /<div className=\{cn\("relative h-full shrink-0", LAYOUT_CLASS\.sidebarCollapsed\)\}>/);
-  assert.match(classes("aside"), /\babsolute\b/);
-  assert.match(classes("aside"), /transition-\[width\] duration-320 ease-out/);
+test("sidebar berada di samping halaman, tanpa menutup atau meredupkannya", () => {
+  assert.match(sidebar, /ref=\{boxRef\} className=\{cn\("relative h-full shrink-0", width\)\}/, "tempatnya selebar sidebar");
+  assert.doesNotMatch(sidebar, /scrim|Z\./);
 });
 
-test("halaman meredup, dan ketukan di luar atau Esc menutup menu", () => {
-  assert.match(sidebar, /className=\{cn\([^)]*SIDEBAR\.scrim[^)]*\)\}\s*onClick=\{close\}|onClick=\{close\}\s*className=\{cn\([^)]*SIDEBAR\.scrim/);
-  assert.match(classes("scrim"), /\bfixed inset-0\b/);
-  assert.match(sidebar, /document\.addEventListener\("keydown", onKeyDown\)/, "Safari tidak memberi fokus ke tombol yang diklik");
-  assert.match(sidebar, /event\.key !== "Escape" \|\| event\.defaultPrevented/, "Esc di menu akun hanya menutup menu akun");
-  assert.match(sidebar, /toggleRef\.current\?\.focus\(\)/);
+test("halaman berubah ukuran sekali, lalu meluncur bersama tepi sidebar", () => {
+  assert.match(classes("aside"), /\babsolute\b/, "lebar sidebar yang bergerak tidak mengubah ukuran halaman di tiap langkah");
+  assert.match(classes("aside"), /transition-\[width\] duration-320 ease-out/);
+  assert.match(sidebar, /flushSync\(\(\) => setCollapsed\(next\)\)/);
+  assert.match(sidebar, /\.animate\(\[\{ translate: [\s\S]*?MOTION_MS\.sidebar/);
+  assert.match(sidebar, /useReducedMotion\(\)/, "WAAPI tidak ikut aturan kurangi gerak di CSS");
 });
 
 test("ikon tidak bergeser saat menu melebar", () => {

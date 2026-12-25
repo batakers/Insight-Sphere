@@ -12,15 +12,23 @@ import { SIDEBAR } from "@/app/lib/nav";
 import { T } from "@/app/lib/typography";
 import { cn } from "@/app/lib/utils";
 
+interface BranchLabelProps {
+  /** Icon only (collapsed desktop sidebar). */
+  collapsed?: boolean;
+  /** Without the store tile: the top bar on phones is too narrow for it. */
+  plain?: boolean;
+  className?: string;
+}
+
 /**
- * Cabang di sidebar desktop dan sidebar geser HP (SPEC 4.5). Admin dan pemilik
+ * Cabang di sidebar desktop, menu geser tablet, dan bar atas HP (SPEC 4.5). Admin dan pemilik
  * memilih satu cabang atau semua cabang, dan pilihannya berlaku di semua
  * halaman operasional. Kasir dan manajer stok melihat nama cabangnya
  * sendiri (nomornya sampai namanya datang), atau "Cabang belum diatur" kalau akunnya belum punya cabang.
  * Selama daftar cabang belum datang, atau kalau cabangnya cuma satu, ini
  * tetap label biasa.
  */
-export function BranchLabel({ collapsed = false, className }: { collapsed?: boolean; className?: string }) {
+export function BranchLabel({ collapsed = false, plain = false, className }: BranchLabelProps) {
   const { t } = useTranslation();
   const { user, role } = useAuth();
   const { canChoose, picked, branches, choose } = useBranchScope();
@@ -56,9 +64,11 @@ export function BranchLabel({ collapsed = false, className }: { collapsed?: bool
       <div
         className={cn(SIDEBAR.branch, collapsed && "border-transparent", picker && SIDEBAR.branchPicker, className)}
       >
-        <span className={SIDEBAR.branchTile} aria-hidden="true">
-          <Store className="size-4.5" />
-        </span>
+        {plain ? null : (
+          <span className={SIDEBAR.branchTile} aria-hidden="true">
+            <Store className="size-4.5" />
+          </span>
+        )}
         <span
           className={cn(SIDEBAR.label, "text-ellipsis text-body font-medium", collapsed && "opacity-0")}
           aria-hidden={picker ? true : undefined}

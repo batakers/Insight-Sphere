@@ -1,7 +1,7 @@
 /**
  * Ritma navigation menu (SPEC 4.11, R2)
  * =====================================
- * Which pages the sidebar (desktop and phone drawer) shows, in which group, and with
+ * Which pages the menu (sidebar, tablet drawer, phone bar) shows, in which group, and with
  * which label. Access rules are NOT defined here: every item points to a
  * route in `src/app/routes.tsx`, and `buildNavMenu` keeps only the items whose
  * route allows the current role. Hiding a link is not security; the route
@@ -21,6 +21,7 @@ export interface NavRouteLike {
   readonly id: string;
   readonly path: string;
   readonly allowedRoles?: readonly string[];
+  readonly layout?: string;
 }
 
 /** Badges a menu item may carry. Each one is fed by real data in the shell. */
@@ -141,6 +142,40 @@ export function buildNavMenu<R extends NavRouteLike>(routes: readonly R[], role:
       return [{ id: route.id, labelKey: item.labelKey, path: route.path, badge: item.badge, route }];
     }),
   })).filter((group) => group.items.length > 0);
+}
+
+/* -------------------------------------------------------------------------
+ * Phone bar: the same menu as at most five tabs
+ * -----------------------------------------------------------------------*/
+
+export type PhoneTabId = Exclude<NavGroupId, "settings"> | "more";
+
+export interface PhoneTab<R extends NavRouteLike = NavRouteLike> {
+  readonly id: PhoneTabId;
+  readonly labelKey: string;
+  readonly items: readonly NavMenuItem<R>[];
+}
+
+/**
+ * One tab per menu group; it opens the first page of the group. A group with
+ * one page carries the name of that page. Kasir is left out: it is a full
+ * screen without this bar, with its own button in the top bar. Pengaturan
+ * becomes "Lainnya", which is always there: the account and dark mode live in it too.
+ */
+export function buildPhoneTabs<R extends NavRouteLike>(menu: readonly NavMenuGroup<R>[]): PhoneTab<R>[] {
+  const tabs = menu.flatMap(({ id, labelKey, items }): PhoneTab<R>[] => {
+    if (id === "settings") return [];
+    const pages = items.filter((item) => item.route.layout !== "fullscreen");
+    return [{ id, labelKey: pages.length === 1 ? pages[0].labelKey : labelKey, items: pages }];
+  });
+  const more = menu.find((group) => group.id === "settings")?.items ?? [];
+  return [...tabs, { id: "more", labelKey: "menu.group.more", items: more }];
+}
+
+/** The tab of the open page. Profil has no menu item, but opens from "Lainnya". */
+export function phoneTabOf(tabs: readonly PhoneTab[], routeId: string | null): PhoneTabId | null {
+  if (routeId === NAV_PROFILE.id) return "more";
+  return tabs.find((tab) => tab.items.some((item) => item.id === routeId))?.id ?? null;
 }
 
 /* -------------------------------------------------------------------------

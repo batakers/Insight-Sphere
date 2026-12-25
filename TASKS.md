@@ -170,8 +170,8 @@ Susunan yang masih buatan sendiri diganti shadcn/ui. Warna, ukuran, uang, hak ak
 Bentuk dan gerak menu mengikuti dua video referensi pemilik; rencananya disetujui 25 Desember 2026. Isi menu, hak akses, uang, dan backend tidak berubah.
 
 - [x] **T10-01** Sidebar desktop jadi deretan ikon yang melebar di atas halaman (Expanding).
-- [ ] **T10-02** Menu HP jadi bar bawah: lima kelompok dengan penanda cair, dan kartu berisi halamannya. Pemilik menilai contohnya di laptop dulu.
-- [ ] **T10-03** Tablet memakai sidebar ikon yang sama dengan desktop, menggantikan menu geser.
+- [x] **T10-02** Sidebar desktop mulai lebar dan pilihannya diingat; menu HP jadi bar bawah yang langsung membuka halaman, dengan halaman sekelompok sebagai tab di atas.
+- [ ] **T10-03** Tablet memakai deretan ikon dengan nama di bawahnya, menggantikan menu geser.
 
 **Selesai kalau:** semua halaman bisa dibuka dari menu di HP, tablet, dan desktop, dan tidak ada tombol yang tertutup bar bawah (Opname dan Saran restok dicek khusus).
 

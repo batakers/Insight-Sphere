@@ -6,6 +6,8 @@ import { SkipLink } from "./SkipLink";
 import { Header } from "./Header";
 import { MirrorModeBanner } from "./MirrorModeBanner";
 import { PageFade } from "./motion/PageFade";
+import { PhoneBar } from "./PhoneBar";
+import { PhoneTabs } from "./PhoneTabs";
 import { RouteGuard } from "./RouteGuard";
 import { usePathname } from "next/navigation";
 import { getShellMode } from "@/app/lib/route-policy";
@@ -23,8 +25,8 @@ interface LayoutProps {
  * - public: login dan undangan, tanpa kerangka.
  * - fullscreen: Kasir, layar penuh tanpa sidebar dan bar atas (SPEC 4.11),
  *   dari tepi ke tepi seperti papan "Kasir" (R4).
- * - app: sidebar di >= 1024 px (deretan ikon yang bisa melebar); di bawahnya hanya bar atas dengan
- *   tombol sidebar geser (MobileMenu).
+ * - app: sidebar di >= 1024 px (bisa diciutkan jadi deretan ikon), menu geser
+ *   dari bar atas di tablet (MobileMenu), dan bar bawah di HP (PhoneBar).
  *
  * Tinggi memakai 100dvh (`h-dvh`) supaya mengikuti bar browser di HP.
  * Dengan `viewport-fit=cover`, sisi kiri dan kanan isi halaman memakai jarak
@@ -34,6 +36,7 @@ export function Layout({ children }: LayoutProps) {
   const pathname = usePathname();
   const shellMode = getShellMode(pathname);
   const wide = useBreakpoint("lg");
+  const tablet = useBreakpoint("md");
   useThemeColorSync();
 
   if (shellMode === "public") {
@@ -65,17 +68,26 @@ export function Layout({ children }: LayoutProps) {
         {/* From 1024 px; below that the top bar opens MobileMenu, and a hidden sidebar would only cost time. */}
         {wide ? <Sidebar /> : null}
 
-        <div className="flex h-full min-w-0 flex-1 flex-col overflow-hidden">
+        <div className="relative flex h-full min-w-0 flex-1 flex-col overflow-hidden">
           <MirrorModeBanner />
           <Header />
           <main
             id="main-content"
-            className={cn("flex-1 overflow-y-auto has-[[data-sticky-bar]]:scroll-pb-28 pt-4 pb-8 text-text-primary md:pt-6 lg:pt-1.5 lg:pb-12", SAFE_AREA.page)}
+            className={cn(
+              "flex-1 overflow-y-auto pt-4 text-text-primary md:pt-6 lg:pt-1.5",
+              // A focused field scrolls clear of the phone bar and of a bar that sticks to the bottom.
+              "scroll-pb-24 has-[[data-sticky-bar]]:scroll-pb-44 md:scroll-pb-0 md:has-[[data-sticky-bar]]:scroll-pb-28",
+              SAFE_AREA.phoneBar,
+              "lg:pb-12",
+              SAFE_AREA.page,
+            )}
           >
             <div className="mx-auto w-full max-w-[1920px]">
+              {tablet ? null : <PhoneTabs />}
               <PageFade>{children}</PageFade>
             </div>
           </main>
+          {tablet ? null : <PhoneBar />}
         </div>
       </RouteGuard>
     </div>

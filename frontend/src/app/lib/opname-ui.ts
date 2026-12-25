@@ -28,7 +28,7 @@ export const OPNAME = {
 
   /** Stays in reach while a long sheet scrolls; the negative offset eats the page's own bottom padding (Layout). */
   bar:
-    "sticky -bottom-6 z-10 flex flex-wrap items-center gap-2 rounded-3xl border border-border-panel bg-bg-panel px-4 py-3 " +
+    "sticky bottom-0 md:-bottom-6 z-10 flex flex-wrap items-center gap-2 rounded-3xl border border-border-panel bg-bg-panel px-4 py-3 " +
     "lg:-bottom-10 [&>button]:flex-1 md:[&>button]:flex-none",
   progress: "m-0 mr-auto w-full text-body font-medium tabular-nums md:w-auto",
   reviewFacts: "m-0 flex flex-col gap-1 px-2 text-small text-text-secondary tabular-nums",

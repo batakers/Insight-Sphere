@@ -12,7 +12,9 @@ import { ROLE_CODES, hasRole } from "@/app/domain/constants";
 import { TOPBAR } from "@/app/lib/nav";
 import { Z } from "@/app/lib/elevation";
 import { useThemeSwitch } from "@/app/hooks/useThemeSwitch";
+import { useBreakpoint } from "@/app/lib/responsive";
 import { cn } from "@/app/lib/utils";
+import { BranchLabel } from "./BranchLabel";
 import { CommandPalette } from "./CommandPalette";
 import { HelpButton } from "./HelpButton";
 import { MobileMenu } from "./MobileMenu";
@@ -25,10 +27,11 @@ import { RitmaLogo } from "./RitmaLogo";
  * - >= 1024 px: pencarian Ctrl K, mode gelap, bantuan, notifikasi, dan
  *   tombol lime "Buka kasir". Logo ada di sidebar.
  * - 768–1023 px: tombol menu, logo, pencarian, "Buka kasir", notifikasi.
- * - < 768 px: tombol menu, logo, "Kasir", notifikasi.
+ * - < 768 px: simbol, cabang, "Kasir", notifikasi. Menunya ada di bar bawah
+ *   (PhoneBar).
  *
- * Di bawah 1024 px mode gelap dan bantuan ada di sidebar geser
- * (MobileMenu). Satu komponen untuk semua lebar, jadi CommandPalette dan
+ * Di bawah 1024 px mode gelap dan bantuan ada di menu geser (MobileMenu) atau
+ * di "Lainnya" (PhoneBar). Satu komponen untuk semua lebar, jadi CommandPalette dan
  * NotificationCenter hanya dipasang sekali (satu pintasan Ctrl K, satu
  * polling notifikasi).
  */
@@ -36,6 +39,7 @@ export function Header() {
   const { t } = useTranslation();
   const { role, actualRole } = useAuth();
   const { isDark, toggle } = useThemeSwitch();
+  const tablet = useBreakpoint("md");
 
   // "Buka kasir" follows the kasir route rules in routes.tsx.
   const kasirRoute = routes.find((route) => route.id === "kasir");
@@ -48,11 +52,12 @@ export function Header() {
     >
       <RevealGroup once="header">
         <RevealItem className={TOPBAR.row}>
-          <MobileMenu />
+          {tablet ? <MobileMenu /> : null}
 
           <Link href="/" aria-label={t("shell.home_link")} className={TOPBAR.logoLink}>
-            <RitmaLogo className={TOPBAR.logo} />
+            <RitmaLogo variant={tablet ? "word" : "symbol"} tight className={TOPBAR.logo} />
           </Link>
+          {tablet ? null : <BranchLabel plain className={TOPBAR.branch} />}
 
           {/* Ctrl K. The trigger looks like a search field from 768 px up. */}
           <CommandPalette triggerClassName={TOPBAR.search} />
