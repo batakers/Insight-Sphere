@@ -2,7 +2,7 @@
 
 import { RevealRow } from "@/app/components/motion/Reveal";
 import { Card, CardContent, CardTitle } from "@/app/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/app/components/ui/table";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableRowHead } from "@/app/components/ui/table";
 import { Tip } from "@/app/components/ui/tooltip";
 import { useTranslation } from "@/app/i18n";
 import { BERANDA, HEAT_CHIP, HEAT_DOT, HEAT_TODAY } from "@/app/lib/beranda-ui";
@@ -145,9 +145,7 @@ export function BranchHeatmapCard({ heatmap, lang }: BranchHeatmapCardProps) {
           <TableBody>
             {heatmap.rows.map((row) => (
               <TableRow key={row.storeNbr}>
-                <th scope="row" className={cn(BERANDA.heatCell, "border-b border-border-divider text-left font-medium")}>
-                  {row.name}
-                </th>
+                <TableRowHead className={cn(BERANDA.heatCell, "font-medium")}>{row.name}</TableRowHead>
                 {row.cells.map((cell) => (
                   <TableCell key={cell.date} className={BERANDA.heatCell}>
                     {chip(cell)}
@@ -162,9 +160,7 @@ export function BranchHeatmapCard({ heatmap, lang }: BranchHeatmapCardProps) {
           {showTotal ? (
             <tfoot>
               <TableRow>
-                <th scope="row" className={cn(BERANDA.heatTotal, "text-left")}>
-                  {t("beranda.heat.total")}
-                </th>
+                <TableRowHead className={cn(BERANDA.heatTotal, "border-b-0")}>{t("beranda.heat.total")}</TableRowHead>
                 <td colSpan={heatmap.days.length} className="border-t border-border-divider" />
                 <td className={cn(BERANDA.heatTotal, "text-right tabular-nums")}>{formatRupiahJuta(heatmap.total)}</td>
               </TableRow>

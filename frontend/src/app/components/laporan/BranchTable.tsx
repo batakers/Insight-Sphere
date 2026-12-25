@@ -22,6 +22,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  TableRowHead,
 } from "@/app/components/ui/table";
 import { cn } from "@/app/lib/utils";
 import { T } from "@/app/lib/typography";
@@ -178,7 +179,7 @@ export function BranchTable({
 
       {/* Tablet and up: the table. */}
       <CardContent className="hidden md:block">
-        <Table aria-labelledby="lap-branch-title">
+        <Table tall aria-labelledby="lap-branch-title">
           <TableHeader>
             {table.getHeaderGroups().map((group) => (
               <TableRow key={group.id}>
@@ -204,9 +205,7 @@ export function BranchTable({
           <TableBody>
             {table.getRowModel().rows.map((row) => (
               <TableRow key={row.id}>
-                <th scope="row" className="border-b border-border-divider px-2 py-2.5 text-left font-normal">
-                  {name(row.original)}
-                </th>
+                <TableRowHead>{name(row.original)}</TableRowHead>
                 {NUMBER_COLUMNS.map((id) => (
                   <TableCell key={id} className="text-right tabular-nums">
                     {cells[id](row.original)}

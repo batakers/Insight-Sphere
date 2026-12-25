@@ -72,7 +72,7 @@ export function Layout({ children }: LayoutProps) {
           <main
             id="main-content"
             className={cn(
-              "flex-1 overflow-y-auto pt-4 text-text-primary md:pt-6 lg:pt-1.5",
+              "flex-1 overflow-y-auto text-text-primary",
               // A focused field scrolls clear of the phone bar and of a bar that sticks to the bottom.
               "scroll-pb-24 has-[[data-sticky-bar]]:scroll-pb-44 md:scroll-pb-0 md:has-[[data-sticky-bar]]:scroll-pb-28",
               SAFE_AREA.phoneBar,
@@ -80,7 +80,8 @@ export function Layout({ children }: LayoutProps) {
               SAFE_AREA.page,
             )}
           >
-            <div className="mx-auto w-full max-w-[1920px]">
+            {/* The room above the page is in here: on the scrolling box it would hold sticky table titles below the edge. */}
+            <div className="mx-auto w-full max-w-[1920px] pt-4 md:pt-6 lg:pt-1.5">
               {wide ? null : <GroupPages />}
               <PageFade>{children}</PageFade>
             </div>

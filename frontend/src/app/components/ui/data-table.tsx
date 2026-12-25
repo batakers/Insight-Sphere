@@ -119,14 +119,14 @@ export function SortHead<Row>({
           {column.title}
         </SortButton>
       ) : (
-        <span className={cn("flex min-h-11 items-center", column.numeric && "justify-end")}>{column.title}</span>
+        <span className={cn("flex min-h-11 items-center pointer-fine:min-h-7.5", column.numeric && "justify-end")}>{column.title}</span>
       )}
     </TableHead>
   );
 }
 
-/** The box is 20 px, the place to tap 44. */
-const CHOOSE = "flex size-11 cursor-pointer items-center justify-center";
+/** The box is 20 px, the place to tap 44 (36 high for a mouse, so the row stays 40). */
+const CHOOSE = "flex size-11 cursor-pointer items-center justify-center pointer-fine:h-9";
 
 interface DataTableProps<Row> {
   label: string;
@@ -145,6 +145,8 @@ interface DataTableProps<Row> {
   rowLabel?: (row: Row) => string;
   /** Rows that no longer take part, such as a closed account: grey. */
   quiet?: (row: Row) => boolean;
+  /** Rows with two lines. */
+  tall?: boolean;
   className?: string;
 }
 
@@ -165,10 +167,11 @@ export function DataTable<Row>({
   openColumn = headers[0]?.column.id,
   rowLabel,
   quiet,
+  tall,
   className,
 }: DataTableProps<Row>) {
   return (
-    <Table aria-label={label} className={className}>
+    <Table aria-label={label} tall={tall} className={className}>
       <TableHeader>
         <TableRow>
           {choose ? <TableHead className="w-11 p-0 align-middle"><label className={CHOOSE}>{choose.head}</label></TableHead> : null}
@@ -195,7 +198,7 @@ export function DataTable<Row>({
               ) : null}
               {headers.map(({ column }) => {
                 const className = cn(
-                  "py-1.5",
+                  "py-1",
                   column.numeric && "text-right whitespace-nowrap tabular-nums",
                   column.className,
                   marked,
@@ -206,7 +209,7 @@ export function DataTable<Row>({
                       type="button"
                       aria-pressed={selected}
                       aria-label={rowLabel?.(row)}
-                      className="pressable flex min-h-11 w-full items-center gap-2 rounded-xl px-0.5 text-left outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-ring"
+                      className="pressable flex min-h-11 w-full items-center gap-2 rounded-xl px-0.5 text-left outline-none pointer-fine:min-h-7.5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-ring"
                     >
                       {column.cell(row)}
                     </button>

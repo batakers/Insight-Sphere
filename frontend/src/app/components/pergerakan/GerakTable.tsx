@@ -1,7 +1,7 @@
 "use client";
 
 import { Badge } from "@/app/components/ui/badge";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/app/components/ui/table";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableRowHead } from "@/app/components/ui/table";
 import { useTranslation } from "@/app/i18n";
 import { formatClock } from "@/app/lib/beranda-view";
 import { GERAK, GERAK_TAG } from "@/app/lib/pergerakan-ui";
@@ -20,7 +20,7 @@ export function GerakTable({ rows, compact }: GerakTableProps) {
   const { t, lang } = useTranslation();
 
   return (
-    <Table aria-label={t("gerak.table.label")} className={cn(!compact && GERAK.tableFull)}>
+    <Table tall aria-label={t("gerak.table.label")} className={cn(!compact && GERAK.tableFull)}>
       <TableHeader>
         <TableRow>
           <TableHead>{t("gerak.table.time")}</TableHead>
@@ -39,11 +39,11 @@ export function GerakTable({ rows, compact }: GerakTableProps) {
             <TableCell>
               <Badge className={GERAK_TAG[row.kind]}>{t(`gerak.kind.${row.kind}`)}</Badge>
             </TableCell>
-            <th scope="row" className="border-b border-border-divider px-2 py-2.5 text-left align-middle font-normal">
+            <TableRowHead>
               <span className={GERAK.product}>{row.product}</span>
               <span className={GERAK.note}>{noteLabel(t, row)}</span>
               {compact ? <span className={GERAK.note}>{row.branch}</span> : null}
-            </th>
+            </TableRowHead>
             {compact ? null : <TableCell>{row.branch}</TableCell>}
             <TableCell className={GERAK.quantity}>{quantityLabel(row)}</TableCell>
             <TableCell className={GERAK.money}>{stockLabel(row)}</TableCell>

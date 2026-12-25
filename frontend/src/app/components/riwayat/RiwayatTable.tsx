@@ -83,6 +83,7 @@ export function RiwayatTable({ rows, day, mine, selectedId, onSelect, compact }:
 
   return (
     <DataTable
+      tall={compact}
       label={t("riwayat.table.label")}
       headers={plainHeaders(columns.filter((column) => column !== false))}
       rows={rows}

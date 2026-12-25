@@ -161,6 +161,9 @@ Hasil audit dengan skill dashboard-design, disetujui 20 Des 2026.
 ## 10. Pola halaman
 
 - Judul dan satu baris keterangan, lalu tab berangka, satu baris filter, tabel, dan panel kanan dengan tombol tutup. Angka tab berwarna merah kalau menandai masalah, misalnya Ada selisih.
+- Baris tabel punya dua tinggi: 56 px untuk sentuhan dan untuk baris berisi dua teks (`tall`), dan 40 px untuk mouse. Teks yang panjang boleh meninggikan barisnya.
+- Judul kolom menempel di atas saat halaman digulir, kecuali tabelnya harus digeser ke samping.
+- Di Inventaris kolom nama selebar 36% tabel, supaya angka stoknya dekat. Kalau cabangnya cuma satu, sisa lebarnya kosong di kanan.
 - Tabel yang semua barisnya sudah dimuat bisa diurutkan lewat judul kolom, dan klik ketiga kembali ke urutan semula. Tabel yang dibagi halaman oleh server (Riwayat, Pergerakan stok) tetap urut terbaru dulu.
 - Formulir dibuka di panel kanan. Tombolnya ada di kepala halaman. Mengubah satu data memakai panel yang sama dengan rinciannya.
 - Panel ada di kanan mulai 1280 px. Di bawahnya menjadi lembar: dari kanan di tablet, dari bawah di HP. Tugas di kasir (diskon, refund, buka dan tutup shift) memakai jendela tengah, yang di HP memenuhi layar. Kotak konfirmasi di dalam lembar harus langsung terlihat utuh.

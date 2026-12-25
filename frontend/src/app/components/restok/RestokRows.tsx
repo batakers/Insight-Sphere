@@ -144,6 +144,7 @@ export function RestokRows({ headers, items, selectedKey, onSelect, onSort, chos
     <>
       <RevealItem className="hidden md:block">
         <DataTable
+          tall={compact && showBranch}
           label={t("restok.title")}
           headers={headers}
           rows={items}

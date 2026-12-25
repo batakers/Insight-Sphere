@@ -58,8 +58,9 @@ export const BERANDA = {
 
   /* ---------- Heatmap ---------- */
   heatTh: "border-b-0 px-1",
-  heatCell: "px-1 py-0.75",
-  heatTotal: "border-t border-border-divider px-1 pt-2.5 font-medium",
+  /** 40 px on tablets too: nothing here is tapped. */
+  heatCell: "h-10 px-1 py-0.75",
+  heatTotal: "h-10 border-t border-border-divider px-1 pt-2.5 font-medium",
   heatTodayPill: "rounded-full bg-action-ink px-2.5 py-1 font-medium text-on-ink",
   heatChip: "block rounded-full py-1.25 text-center tabular-nums",
   heatDot: "block size-2.5 rounded-xs",
