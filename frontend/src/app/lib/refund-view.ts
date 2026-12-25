@@ -131,6 +131,8 @@ export const REFUND_ERRORS = [
   "rate_limited",
   "unreachable",
   "unknown",
+  "search_unreachable",
+  "search_unknown",
 ] as const;
 
 export type RefundError = (typeof REFUND_ERRORS)[number];
@@ -156,4 +158,11 @@ export function classifyRefundError(error: unknown): RefundError {
   // Tanpa status atau 0: permintaan tidak sampai. 502–504: proxy tidak menjangkau backend.
   if (typeof status !== "number" || status === 0 || (status >= 502 && status <= 504)) return "unreachable";
   return "unknown";
+}
+
+/** Mencari nomor struk belum menyimpan apa pun, jadi pesannya tidak boleh menyebut refund. */
+export function classifySearchError(error: unknown): RefundError {
+  const kind = classifyRefundError(error);
+  if (kind === "unreachable") return "search_unreachable";
+  return kind === "unknown" ? "search_unknown" : kind;
 }

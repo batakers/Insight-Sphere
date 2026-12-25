@@ -94,6 +94,22 @@ test("server answers become one of our own messages", () => {
   assert.equal(failed(500), "unknown");
 });
 
+test("a failed search never speaks of a refund, because nothing was saved yet", () => {
+  assert.equal(refund.classifySearchError(new TypeError("offline")), "search_unreachable");
+  assert.equal(refund.classifySearchError({ status: 503, raw: { detail: "x" } }), "search_unreachable");
+  assert.equal(refund.classifySearchError({ status: 500, raw: { detail: "x" } }), "search_unknown");
+  const notFound = { status: 404, raw: { detail: { code: "TRANSAKSI_TIDAK_DITEMUKAN" } } };
+  assert.equal(refund.classifySearchError(notFound), "not_found", "jawaban yang jelas tetap dipakai");
+  const texts = [...read("src/app/i18n.tsx").matchAll(/"refund\.error\.search_[a-z]+": "([^"]+)"/g)].map((match) => match[1]);
+  assert.equal(texts.length, 4, "dua pesan dalam dua bahasa");
+  for (const text of texts) assert.doesNotMatch(text, /refund/i);
+  // Saat menyimpan, ketidakpastian itu benar dan tetap harus dikatakan.
+  assert.equal(refund.classifyRefundError(new TypeError("offline")), "unreachable");
+  const [find, form] = dialog().split("function RefundForm(");
+  assert.match(find, /setError\(classifySearchError\(failure\)\)/);
+  assert.match(form, /classifyRefundError\(failure\)/);
+});
+
 /* ---------- Layar ---------- */
 
 const dialog = () => read("src/app/components/riwayat/RefundDialog.tsx");
