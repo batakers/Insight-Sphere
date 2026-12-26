@@ -98,6 +98,16 @@ async def lifespan(app: FastAPI):
         misfire_grace_time=3600,
         id='queue_forget_phones',
     )
+    # Percobaan masuk yang gagal dihapus setelah 90 hari (SPEC 4.12), dengan jadwal yang sama.
+    from domains.identity.tasks import forget_old_failed_logins_tick
+    scheduler.add_job(
+        forget_old_failed_logins_tick,
+        'interval',
+        hours=6,
+        next_run_time=datetime.now(timezone.utc),
+        misfire_grace_time=3600,
+        id='identity_forget_failed_logins',
+    )
     if fonnte.is_enabled():
         scheduler.add_job(send_messages_tick, 'interval', seconds=10, misfire_grace_time=30, id='queue_whatsapp')
         logger.info("[Job Scheduler] WhatsApp antrian lewat Fonnte aktif.")

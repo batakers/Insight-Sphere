@@ -201,6 +201,7 @@ Dari audit keamanan seluruh repo, 26 Desember 2026. Pemilik menyetujui rencanany
 - [x] **T12-08** Batas isian, unduhan Excel dan CSV, gambar, tautan, dan pesan WhatsApp. ([PR 106](https://github.com/batakers/Insight-Sphere/pull/106))
 - [x] **T12-09** Log, pesan galat, dan konfigurasi server. ([PR 107](https://github.com/batakers/Insight-Sphere/pull/107))
 - [ ] **T12-10** Pemindaian ulang setelah semuanya selesai.
+- [x] **T12-11** **(izin)** Percobaan masuk yang gagal terhapus otomatis setelah 90 hari. ([PR 108](https://github.com/batakers/Insight-Sphere/pull/108))
 
 **Selesai kalau:** pemindaian ulang tidak menemukan celah tinggi atau sedang yang tersisa tanpa keputusan pemilik.
 

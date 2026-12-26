@@ -103,6 +103,19 @@ def login_failures_of(
     return [tuple(row) for row in _counted_failures(db, usernames, reasons, since).all()]
 
 
+def delete_failures_before(db: Session, reasons: Iterable[str], before: datetime) -> int:
+    """Hapus percobaan gagal dengan alasan ini sebelum `before`; berapa yang dihapus. Pemanggil yang commit."""
+    return (
+        db.query(LoginActivity)
+        .filter(
+            LoginActivity.status == LoginStatus.FAILED,
+            LoginActivity.failure_reason.in_(tuple(reasons)),
+            LoginActivity.timestamp < before,
+        )
+        .delete(synchronize_session=False)
+    )
+
+
 def last_login_times(db: Session, user_ids: Iterable[UUID]) -> dict[UUID, datetime]:
     """Masuk terakhir yang berhasil per pengguna; yang belum pernah masuk tidak ada di hasil."""
     ids = list(user_ids)

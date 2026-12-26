@@ -72,6 +72,11 @@ LOGIN_UNLOCK_REASON = "admin_unlock"
 PIN_CHANGED_REASON = "pin_changed"
 LOGIN_CLEARING_REASONS = (LOGIN_UNLOCK_REASON, PIN_CHANGED_REASON)
 
+# Percobaan masuk yang gagal dihapus setelah ini (SPEC 4.12). PIN salah di sesi yang sudah masuk,
+# seperti persetujuan di kasir, bukan percobaan masuk dan tetap disimpan.
+FAILED_LOGIN_RETENTION = timedelta(days=90)
+FORGOTTEN_LOGIN_REASONS = (*SIGN_IN_FAILURE_REASONS, LOGIN_LOCKED_REASON)
+
 # ---- Lupa PIN ----
 # Jarak antar email untuk satu akun. Setelah PIN_RESETS_PER_DAY kali dalam sehari jaraknya satu
 # jam, sama dengan umur tautannya, jadi pemilik akun selalu punya tautan yang masih berlaku.
