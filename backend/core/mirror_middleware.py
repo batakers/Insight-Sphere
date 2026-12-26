@@ -23,7 +23,7 @@ from fastapi import Request
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import JSONResponse, Response
 
-from core.client_ip import client_ip
+from core.client_ip import client_ip, client_user_agent
 from core.config import settings
 from core.database import SessionLocal, get_db
 from domains.identity import mirror_service
@@ -53,7 +53,7 @@ def _is_allowed(path: str, allowed: Iterable[str]) -> bool:
 
 def _extract_client_meta(request: Request) -> tuple[str, str | None]:
     """IP tepercaya (`core.client_ip`) & User-Agent. X-Forwarded-For tidak dipercaya."""
-    return client_ip(request), request.headers.get("user-agent")
+    return client_ip(request), client_user_agent(request)
 
 
 class MirrorReadOnlyMiddleware(BaseHTTPMiddleware):

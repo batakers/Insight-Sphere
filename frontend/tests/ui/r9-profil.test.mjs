@@ -585,7 +585,7 @@ test("R9 PIN and 2FA changes renew this session's cookie; other sessions sign ou
   // the session that made the change. The proxy sets it as the httpOnly
   // cookie and never forwards the token to the browser.
   const helper = read("src/app/lib/session-renewal.ts");
-  assert.match(helper, /setSessionCookie\(response, token\)/);
+  assert.match(helper, /setCookies\(response, \{ accessToken: token/);
   assert.match(helper, /delete body\.access_token/);
   // Only route handlers import the cookie helpers (security PR #23 rule).
   assert.doesNotMatch(helper, /@\/app\/lib\/auth-cookie/);
@@ -594,7 +594,7 @@ test("R9 PIN and 2FA changes renew this session's cookie; other sessions sign ou
     "app/api/auth/2fa/setup/verify/route.ts",
     "app/api/auth/2fa/disable/route.ts",
   ]) {
-    assert.match(read(path), /renewSessionCookie\(data, backendResponse\.status, setAuthCookie\)/, path);
+    assert.match(read(path), /renewSessionCookie\(data, backendResponse\.status, setSignInCookies\)/, path);
     assert.match(read(path), /backendFetch\(/, path);
   }
   const i18n = read("src/app/i18n.tsx");

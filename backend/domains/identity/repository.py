@@ -3,14 +3,14 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Iterable
+from typing import Iterable, Optional
 from uuid import UUID
 
 from sqlalchemy import func, or_, text
 from sqlalchemy.orm import Session, joinedload
 
-from domains.identity.constants import ROLE_ADMIN
-from domains.identity.models import LoginActivity, LoginStatus, RevokedSession, User, UserInvite
+from domains.identity.constants import LOGIN_CLEARING_REASONS, ROLE_ADMIN
+from domains.identity.models import LoginActivity, LoginStatus, PasswordReset, RevokedSession, User, UserInvite
 
 # Sama dengan panjang kolom `login_activities.username_attempted`; service
 # memotong username sepanjang ini saat mencatat.
@@ -36,7 +36,7 @@ def lock_login_attempts(db: Session, username: str) -> None:
     """Jalankan cek kunci → periksa PIN/kode → catat berurutan per username.
 
     Tanpa ini, permintaan serentak semuanya lolos cek sebelum ada yang tercatat
-    gagal. Dipanggil sebelum `count_login_failures_since`; dilepas saat baris
+    gagal. Dipanggil sebelum `login_failure_times`; dilepas saat baris
     riwayat masuk di-commit.
     """
     _advisory_xact_lock(db, _LOGIN_ATTEMPT_LOCK_SPACE, username[:USERNAME_ATTEMPTED_MAX_LENGTH])
@@ -52,58 +52,14 @@ def any_user_exists(db: Session) -> bool:
     return db.query(User.id).limit(1).first() is not None
 
 
-def count_login_failures_since(
-    db: Session,
-    username: str,
-    since: datetime,
-    reasons: Iterable[str],
-) -> int:
-    """Jumlah percobaan gagal untuk `username` sejak `since` dan sejak baris SUCCESS terakhir.
+def _counted_failures(db: Session, usernames: Iterable[str], reasons: Iterable[str], since: datetime):
+    """Percobaan gagal sejak `since`, setelah kunci terakhir dibuka atau PIN terakhir diganti.
 
-    Baris SUCCESS adalah masuk yang berhasil atau buka kunci oleh admin/pemilik.
-    Dua query agregat lewat indeks `ix_login_activities_username_time`; tidak ada
-    baris yang dimuat. Baris dengan `failure_reason` di luar `reasons` (mis.
-    percobaan saat terkunci) tidak dihitung dan tidak memengaruhi hasil.
-    """
-    name = username[:USERNAME_ATTEMPTED_MAX_LENGTH]
-    last_success = (
-        db.query(func.max(LoginActivity.timestamp))
-        .filter(
-            LoginActivity.username_attempted == name,
-            LoginActivity.status == LoginStatus.SUCCESS,
-            LoginActivity.timestamp >= since,
-        )
-        .scalar()
-    )
-    after = LoginActivity.timestamp > last_success if last_success is not None else LoginActivity.timestamp >= since
-    count = (
-        db.query(func.count(LoginActivity.id))
-        .filter(
-            LoginActivity.username_attempted == name,
-            LoginActivity.status == LoginStatus.FAILED,
-            LoginActivity.failure_reason.in_(tuple(reasons)),
-            after,
-        )
-        .scalar()
-    )
-    return int(count or 0)
-
-
-def usernames_with_login_failures(
-    db: Session,
-    usernames: Iterable[str],
-    since: datetime,
-    reasons: Iterable[str],
-    minimum: int,
-) -> set[str]:
-    """Username yang gagal masuk sedikitnya `minimum` kali, dengan aturan `count_login_failures_since`.
-
-    Satu query untuk seluruh daftar pengguna.
+    Baris dengan `failure_reason` di luar `reasons` (mis. percobaan saat terkunci)
+    tidak dihitung. Memakai indeks `ix_login_activities_username_time`.
     """
     names = {username[:USERNAME_ATTEMPTED_MAX_LENGTH] for username in usernames}
-    if not names:
-        return set()
-    last_success = (
+    cleared = (
         db.query(
             LoginActivity.username_attempted.label("username"),
             func.max(LoginActivity.timestamp).label("at"),
@@ -111,26 +67,40 @@ def usernames_with_login_failures(
         .filter(
             LoginActivity.username_attempted.in_(names),
             LoginActivity.status == LoginStatus.SUCCESS,
+            LoginActivity.failure_reason.in_(LOGIN_CLEARING_REASONS),
             LoginActivity.timestamp >= since,
         )
         .group_by(LoginActivity.username_attempted)
         .subquery()
     )
-    rows = (
-        db.query(LoginActivity.username_attempted)
-        .outerjoin(last_success, last_success.c.username == LoginActivity.username_attempted)
+    return (
+        db.query(LoginActivity.username_attempted, LoginActivity.device_id, LoginActivity.timestamp)
+        .outerjoin(cleared, cleared.c.username == LoginActivity.username_attempted)
         .filter(
             LoginActivity.username_attempted.in_(names),
             LoginActivity.status == LoginStatus.FAILED,
             LoginActivity.failure_reason.in_(tuple(reasons)),
             LoginActivity.timestamp >= since,
-            or_(last_success.c.at.is_(None), LoginActivity.timestamp > last_success.c.at),
+            or_(cleared.c.at.is_(None), LoginActivity.timestamp > cleared.c.at),
         )
-        .group_by(LoginActivity.username_attempted)
-        .having(func.count(LoginActivity.id) >= minimum)
-        .all()
+        .order_by(LoginActivity.timestamp.desc())
     )
-    return {username for (username,) in rows}
+
+
+def login_failure_times(
+    db: Session, username: str, reasons: Iterable[str], device_id: Optional[str], since: datetime, limit: int
+) -> list[datetime]:
+    """Waktu `limit` percobaan gagal terakhir, terbaru dulu. `device_id` None = semua perangkat yang tidak dikenal."""
+    same_device = LoginActivity.device_id == device_id if device_id else LoginActivity.device_id.is_(None)
+    rows = _counted_failures(db, [username], reasons, since).filter(same_device).limit(limit).all()
+    return [at for _, _, at in rows]
+
+
+def login_failures_of(
+    db: Session, usernames: Iterable[str], reasons: Iterable[str], since: datetime
+) -> list[tuple[str, Optional[str], datetime]]:
+    """(username, perangkat, waktu) untuk seluruh daftar pengguna sekaligus, terbaru dulu."""
+    return [tuple(row) for row in _counted_failures(db, usernames, reasons, since).all()]
 
 
 def last_login_times(db: Session, user_ids: Iterable[UUID]) -> dict[UUID, datetime]:
@@ -174,3 +144,19 @@ def revoke_session(db: Session, session_id: str, expires_at: datetime, now: date
     """Catat sesi yang diakhiri, dan lupakan yang tokennya sudah kedaluwarsa. Pemanggil yang commit."""
     db.query(RevokedSession).filter(RevokedSession.expires_at < now).delete(synchronize_session=False)
     db.merge(RevokedSession(session_id=session_id, expires_at=expires_at))
+
+
+def lock_user(db: Session, user_id: UUID) -> None:
+    """Satu permintaan Lupa PIN untuk satu akun dalam satu waktu."""
+    db.query(User.id).filter(User.id == user_id).with_for_update().first()
+
+
+def reset_link_times(db: Session, user_id: UUID, since: datetime) -> list[datetime]:
+    """Kapan tautan reset PIN akun ini dibuat, terbaru dulu."""
+    rows = (
+        db.query(PasswordReset.created_at)
+        .filter(PasswordReset.user_id == user_id, PasswordReset.created_at >= since)
+        .order_by(PasswordReset.created_at.desc())
+        .all()
+    )
+    return [at for (at,) in rows]

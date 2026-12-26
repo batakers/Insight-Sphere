@@ -35,6 +35,8 @@ export function hasRole(set: readonly UserRole[], role: UserRole): boolean {
 
 export const AUTH_SESSION_DAYS = 7;
 export const AUTH_COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24 * AUTH_SESSION_DAYS;
+/** Same as backend `DEVICE_TOKEN_DAYS`. */
+export const DEVICE_COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24 * 180;
 
 export const INVENTORY_CATEGORIES = [
   { value: "Toner", labelKey: "sm.category.toner" },

@@ -163,8 +163,10 @@ python -m scripts.create_admin <username>
 python -m scripts.demo_data --mark-demo
 ```
 
-Perintah kedua membuat tabel. Yang ketiga membuat admin pertama; PIN-nya ditanya dua kali dan tidak
-ditampilkan (`--promote` hanya untuk menjadikan user yang sudah ada admin). Yang keempat menandai
+Perintah kedua membuat tabel. Yang ketiga membuat admin pertama; PIN 6 angkanya ditanya dua kali dan
+tidak ditampilkan, lalu verifikasi 2 langkah dipasang saat ia pertama masuk. `--promote` hanya untuk
+menjadikan user yang sudah ada admin, atau untuk admin yang kehilangan HP dan semua kode cadangannya:
+PIN-nya diganti dan verifikasi 2 langkahnya dipasang ulang. Yang keempat menandai
 database yang masih kosong ini sebagai demo dan mengisinya dengan data contoh. Tutup terminalnya
 setelah selesai, supaya perintah lain tidak memakai database staging.
 

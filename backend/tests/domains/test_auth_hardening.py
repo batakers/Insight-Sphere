@@ -19,16 +19,16 @@ from core.client_ip import CLIENT_IP_HEADER, PROXY_SECRET_HEADER
 from core.config import settings
 from core.security import get_current_user_payload
 from domains.identity import service
-from domains.identity.constants import (
-    LOGIN_FAILURE_LIMIT,
-    LOGIN_UNLOCK_REASON,
-)
+from domains.identity.constants import LOGIN_UNLOCK_REASON
 from domains.identity.models import LoginActivity, LoginStatus, User
 from domains.identity.schemas import RoleEnum, UserCreate
 from domains.observability.models import AuditEvent
 from main import app
+from domains.identity.constants import CONFIRM_FAILURE_REASONS, SIGN_IN_FAILURE_REASONS
+from tests.conftest_values import LOGIN_FAILURE_LIMIT
+from tests.factories import counted_failures
 
-PIN = "4826"
+PIN = "482615"
 WRONG_PIN = "0000"
 SECRET = "test-proxy-secret-0123456789abcdef"
 ADMIN_BODY = {"username": "first_admin", "pin": "482615", "role": "admin", "full_name": "Admin Pertama"}
@@ -127,7 +127,7 @@ def test_admin_can_unlock_a_locked_user(admin_client, db_session):
     response = admin_client.post(f"/auth/users/{target.id}/unlock-login", headers=_via_proxy())
 
     assert response.status_code == 200, response.text
-    assert service.count_recent_login_failures(db_session, "kasir_terkunci") == 0
+    assert counted_failures(db_session, "kasir_terkunci", SIGN_IN_FAILURE_REASONS) == 0
     assert _login(admin_client, "kasir_terkunci", PIN).status_code == 200
 
     marker = (
@@ -191,14 +191,11 @@ def test_change_password_failures_count_toward_the_lock(client, db_session, sign
     signed_in_as(user)
     body = {"current_pin": WRONG_PIN, "new_pin": "135790"}
 
-    for _ in range(4):
+    for _ in range(LOGIN_FAILURE_LIMIT):
         assert client.post("/auth/change-password", json=body, headers=_via_proxy()).status_code == 401
-    for _ in range(LOGIN_FAILURE_LIMIT - 4):
-        assert _login(client, "pemilik_ganti_pin", WRONG_PIN).status_code == 401
 
     reasons = {row.failure_reason for row in db_session.query(LoginActivity).filter_by(user_id=user.id)}
-    assert "change_password_invalid_pin" in reasons
-    assert _login(client, "pemilik_ganti_pin", PIN).status_code == 429
+    assert reasons == {"change_password_invalid_pin"}
     locked = client.post("/auth/change-password", json={**body, "current_pin": PIN}, headers=_via_proxy())
     assert locked.status_code == 429
 
@@ -226,14 +223,16 @@ def test_disable_2fa_error_does_not_say_which_factor_failed(client, db_session, 
     assert wrong_pin.json() == wrong_code_resp.json()
     reasons = [row.failure_reason for row in db_session.query(LoginActivity).filter_by(user_id=user.id)]
     assert reasons.count("2fa_disable_failed") == 2
-    assert service.count_recent_login_failures(db_session, "pemilik_2fa_off") == 2
+    assert counted_failures(db_session, "pemilik_2fa_off", CONFIRM_FAILURE_REASONS) == 2
 
 
 def test_disable_2fa_is_refused_while_locked(client, db_session, signed_in_as):
     secret = pyotp.random_base32()
     user = _make_user(db_session, "pemilik_2fa_locked", two_factor_secret=secret)
-    _lock(client, "pemilik_2fa_locked")
     signed_in_as(user)
+    for _ in range(LOGIN_FAILURE_LIMIT):
+        wrong = client.post("/auth/2fa/disable", json={"pin": WRONG_PIN, "code": "000000"}, headers=_via_proxy())
+        assert wrong.status_code == 401
 
     response = client.post(
         "/auth/2fa/disable",
@@ -268,14 +267,13 @@ def test_another_users_success_does_not_reset_the_count(client, db_session):
     assert _login(client, "kasir_korban", PIN).status_code == 429
 
 
-def test_successful_2fa_step_resets_the_count(client, db_session):
+def test_a_successful_2fa_step_does_not_reset_the_count(client, db_session):
     secret = pyotp.random_base32()
     _make_user(db_session, "pemilik_2fa_reset", two_factor_secret=secret)
     for _ in range(LOGIN_FAILURE_LIMIT - 1):
         assert _login(client, "pemilik_2fa_reset", WRONG_PIN).status_code == 401
 
     challenge = _login(client, "pemilik_2fa_reset", PIN).json()["challenge_token"]
-    assert service.count_recent_login_failures(db_session, "pemilik_2fa_reset") == LOGIN_FAILURE_LIMIT - 1
     verified = client.post(
         "/auth/login/verify-2fa",
         json={"challenge_token": challenge, "code": pyotp.TOTP(secret).now()},
@@ -285,6 +283,4 @@ def test_successful_2fa_step_resets_the_count(client, db_session):
     rows = db_session.query(LoginActivity).filter_by(username_attempted="pemilik_2fa_reset", status=LoginStatus.SUCCESS)
     assert rows.count() == 1
 
-    # Tanpa pengosongan, percobaan kedua di sini sudah 429.
-    for _ in range(LOGIN_FAILURE_LIMIT - 1):
-        assert _login(client, "pemilik_2fa_reset", WRONG_PIN).status_code == 401
+    assert counted_failures(db_session, "pemilik_2fa_reset", SIGN_IN_FAILURE_REASONS) == LOGIN_FAILURE_LIMIT - 1

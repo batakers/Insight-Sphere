@@ -4,9 +4,10 @@ Pemakaian, dari folder `backend/`:
 
     python -m scripts.create_admin <username> [--full-name "Nama"] [--email alamat] [--promote]
 
-- PIN ditanya dua kali lewat `getpass` (4–6 angka) dan tidak pernah dicetak.
+- PIN ditanya dua kali lewat `getpass` (6 angka) dan tidak pernah dicetak.
 - User yang sudah ada tidak diubah, kecuali `--promote` diberikan: perannya
-  menjadi admin dan PIN-nya diganti dengan PIN yang baru diketik.
+  menjadi admin, PIN-nya diganti dengan PIN yang baru diketik, dan 2FA-nya
+  dipasang ulang saat ia masuk (juga untuk admin yang kehilangan HP-nya).
 - Tidak ada username atau PIN bawaan.
 
 Untuk instalasi baru tanpa akses shell, admin pertama juga bisa dibuat lewat
@@ -26,10 +27,11 @@ BACKEND_ROOT = Path(__file__).resolve().parents[1]
 if str(BACKEND_ROOT) not in sys.path:
     sys.path.insert(0, str(BACKEND_ROOT))
 
-from domains.identity import account_security, models, service  # noqa: E402
+from domains.identity import models, service  # noqa: E402
 from domains.identity.constants import ROLE_ADMIN  # noqa: E402
+from domains.identity.pin_policy import pin_problem  # noqa: E402
 
-PIN_PATTERN = re.compile(r"[0-9]{4,6}")
+PIN_PATTERN = re.compile(r"[0-9]{6}")
 
 
 class AdminScriptError(Exception):
@@ -47,7 +49,7 @@ def parse_args(argv: Optional[list[str]] = None) -> argparse.Namespace:
     parser.add_argument(
         "--promote",
         action="store_true",
-        help="kalau username sudah ada: jadikan admin dan ganti PIN-nya",
+        help="kalau username sudah ada: jadikan admin, ganti PIN-nya, dan pasang ulang 2FA-nya",
     )
     args = parser.parse_args(argv)
     args.username = args.username.strip()
@@ -58,9 +60,11 @@ def parse_args(argv: Optional[list[str]] = None) -> argparse.Namespace:
 
 def read_pin(prompt: Callable[[str], str] = getpass.getpass) -> str:
     """Tanya PIN dua kali tanpa menampilkannya."""
-    pin = prompt("PIN admin (4-6 angka): ")
+    pin = prompt("PIN admin (6 angka): ")
     if not PIN_PATTERN.fullmatch(pin):
-        raise AdminScriptError("PIN harus 4-6 angka.")
+        raise AdminScriptError("PIN harus 6 angka.")
+    if pin_problem(ROLE_ADMIN, pin):
+        raise AdminScriptError("PIN ini mudah ditebak. Pilih angka yang tidak berurutan dan tidak berulang.")
     if prompt("Ulangi PIN: ") != pin:
         raise AdminScriptError("PIN tidak sama.")
     return pin
@@ -84,9 +88,8 @@ def create_or_promote(
                 "untuk menjadikannya admin dan mengganti PIN-nya."
             )
         existing.role = ROLE_ADMIN
-        existing.pin_hash = service.get_pin_hash(pin)
-        account_security.bump_token_version(existing)  # sesi lama tidak ikut menjadi admin
-        service.cancel_reset_links(db, existing)
+        service.set_new_pin(db, existing, pin)  # sesi lama tidak ikut menjadi admin
+        service.clear_2fa(existing)
         db.commit()
         return "promoted"
 
@@ -139,7 +142,7 @@ def main(
     if outcome == "created":
         print(f"[OK] Admin '{args.username}' dibuat.")
     else:
-        print(f"[OK] User '{args.username}' sekarang admin, dengan PIN baru.")
+        print(f"[OK] User '{args.username}' sekarang admin, dengan PIN baru. 2FA dipasang saat ia masuk.")
     return 0
 
 

@@ -23,7 +23,7 @@ from tests.factories import add_branch
 
 PRICE = 10_000.0
 COST = 4_000.0
-PIN = "4826"
+PIN = "482615"
 PEOPLE = {
     # username: (peran, cabang)
     "kasir_a": ("cashier", 1),

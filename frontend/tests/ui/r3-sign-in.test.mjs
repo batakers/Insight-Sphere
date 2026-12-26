@@ -33,14 +33,14 @@ test("R3 a PIN is 4 to 6 digits", () => {
 });
 
 test("R3 new PIN checklist: length, then both PINs equal", () => {
-  assert.deepEqual(signIn.newPinChecks("", ""), { length: false, match: false });
-  assert.deepEqual(signIn.newPinChecks("1234", ""), { length: true, match: false });
-  assert.deepEqual(signIn.newPinChecks("1234", "123"), { length: true, match: false });
-  assert.deepEqual(signIn.newPinChecks("1234", "1234"), { length: true, match: true });
-  assert.deepEqual(signIn.newPinChecks("12", "12"), { length: false, match: true });
-  assert.equal(signIn.canSaveNewPin("1234", "1234"), true);
+  assert.deepEqual(signIn.newPinChecks("", ""), { length: false, strong: false, match: false });
+  assert.deepEqual(signIn.newPinChecks("4826", ""), { length: true, strong: true, match: false });
+  assert.deepEqual(signIn.newPinChecks("4826", "482"), { length: true, strong: true, match: false });
+  assert.deepEqual(signIn.newPinChecks("4826", "4826"), { length: true, strong: true, match: true });
+  assert.deepEqual(signIn.newPinChecks("48", "48"), { length: false, strong: false, match: true });
+  assert.equal(signIn.canSaveNewPin("4826", "4826"), true);
   assert.equal(signIn.canSaveNewPin("12", "12"), false);
-  assert.equal(signIn.canSaveNewPin("1234", "1235"), false);
+  assert.equal(signIn.canSaveNewPin("4826", "4827"), false);
 });
 
 test("R3 2FA code: 6 digits from the app, or an 8-character backup code", () => {
@@ -95,7 +95,7 @@ test("R3 countdown shows minutes and seconds, never below zero", () => {
   assert.equal(signIn.formatCountdown(252, "."), "4.12");
   assert.equal(signIn.formatCountdown(5, "."), "0.05");
   assert.equal(signIn.formatCountdown(300, ":"), "5:00");
-  assert.equal(signIn.RESEND_COOLDOWN_SECONDS, 60);
+  assert.equal(signIn.RESEND_COOLDOWN_SECONDS, 120);
 });
 
 test("R3 invite deadline is shown in WIB, like the board", () => {
@@ -256,7 +256,7 @@ test("R3 login and verify-2fa share one helper that fetches the profile and sets
   const helper = read("src/app/lib/auth-session.ts");
   assert.match(helper, /export async function completeSignIn/);
   assert.match(helper, /\/auth\/me/);
-  assert.match(helper, /setAuthCookie/);
+  assert.match(helper, /setSignInCookies/);
   for (const path of ["app/api/auth/login/route.ts", "app/api/auth/login/verify-2fa/route.ts"]) {
     assert.match(read(path), /completeSignIn\(/, `${path} should use completeSignIn`);
   }
@@ -270,7 +270,7 @@ test("R3 the session cookie is set as soon as the backend issues a token", () =>
   // { user: null } and the browser loads the profile itself.
   const helper = read("src/app/lib/auth-session.ts");
   const code = helper.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
-  assert.equal(code.match(/setAuthCookie\(/g)?.length, 1, "one setAuthCookie call");
+  assert.equal(code.match(/setSignInCookies\(/g)?.length, 1, "one setSignInCookies call");
   assert.doesNotMatch(code, /status:\s*50\d/, "no 5xx after the token was issued");
   assert.match(code, /signedInBody\(/);
 

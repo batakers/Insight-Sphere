@@ -1,10 +1,10 @@
 """
 PIN atasan di layar kasir (SPEC 4.1): dipakai untuk menyetujui diskon.
 
-Memakai batas percobaan gagal per username yang sama dengan halaman Masuk
-(`login_activities`), jadi layar kasir tidak bisa dipakai menebak PIN atasan lebih
-banyak daripada halaman Masuk. PIN yang benar di sini bukan "masuk": tidak ada baris
-SUCCESS, jadi hitungan gagalnya tidak dikosongkan.
+Batas percobaan gagalnya sama dengan halaman Masuk (`LOGIN_LOCK_TIERS`) tetapi dihitung
+terpisah, jadi orang luar yang salah PIN di halaman Masuk tidak menghentikan persetujuan,
+dan salah PIN di sini tidak mengunci atasan dari akunnya. PIN yang benar bukan "masuk":
+tidak ada baris SUCCESS.
 """
 from __future__ import annotations
 
@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from domains.identity import service
 from domains.identity.constants import (
     ADMIN_OWNER_ROLES,
+    APPROVAL_FAILURE_REASONS,
     LOGIN_LOCKED_REASON,
     ROLE_INVENTORY_MANAGER,
     SUPERVISOR_APPROVAL_FAILED_REASON,
@@ -27,7 +28,11 @@ class SupervisorPinRejected(Exception):
 
 
 class SupervisorPinLocked(Exception):
-    """Username ini sudah mencapai batas percobaan gagal."""
+    """Username ini sudah mencapai batas percobaan gagal; `wait` detik lagi terbuka."""
+
+    def __init__(self, wait: int):
+        super().__init__(wait)
+        self.wait = wait
 
 
 def can_approve_at(user: Optional[User], store_nbr: int) -> bool:
@@ -67,9 +72,10 @@ def verify_supervisor_pin(
             failure_reason=reason,
         )
 
-    if service.is_login_locked(db, username):
+    wait = service.login_lock_wait(db, username, APPROVAL_FAILURE_REASONS)
+    if wait:
         record_failure(LOGIN_LOCKED_REASON)
-        raise SupervisorPinLocked()
+        raise SupervisorPinLocked(wait)
     if user is None:
         service.check_pin_against_dummy(pin)  # waktu jawab sama dengan akun yang ada
     if user is None or not service.verify_pin(pin, user.pin_hash) or not service.is_user_active(user):

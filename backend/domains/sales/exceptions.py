@@ -6,8 +6,6 @@ Turunan ValueError supaya penangan lama yang menangkap ValueError tetap jalan.
 """
 from typing import Any, Optional
 
-from domains.identity.constants import LOGIN_FAILURE_WINDOW_MINUTES
-
 
 class CheckoutError(ValueError):
     status_code = 400
@@ -211,8 +209,11 @@ class ApproverNotAllowedError(CheckoutError):
 
 
 class ApproverLockedError(CheckoutError):
-    """Terlalu banyak PIN salah untuk username atasan ini (batas yang sama dengan halaman Masuk)."""
+    """Terlalu banyak PIN salah untuk username atasan ini."""
 
     status_code = 429
     code = "PENYETUJU_TERKUNCI"
-    headers = {"Retry-After": str(LOGIN_FAILURE_WINDOW_MINUTES * 60)}
+
+    def __init__(self, message: str, wait: int):
+        super().__init__(message)
+        self.headers = {"Retry-After": str(wait)}

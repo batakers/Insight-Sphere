@@ -5,7 +5,8 @@
  * baru, and Terima undangan. No React, no fetch, and no imports, so
  * `node --test` can load this file directly (tests/ui/r3-sign-in.test.mjs).
  *
- *   - PIN: 4–6 digits (backend `schemas.py`, min 4 max 6).
+ *   - PIN: 4–6 digits (backend `schemas.py`, min 4 max 6). A new PIN of an
+ *     admin or owner has 6, and easy ones are refused (`pin_policy.py`).
  *   - 2FA code: 6 digits from the authenticator app, or one 8-character
  *     backup code (backend `TwoFactorLoginRequest.code`, 6–8 characters).
  *   - The 2FA challenge token lasts 5 minutes (backend
@@ -31,17 +32,47 @@ export function isValidPin(pin: string): boolean {
   return /^[0-9]{4,6}$/.test(pin);
 }
 
-/** The two checks under "Atur PIN baru" and "Terima undangan". */
-export function newPinChecks(pin: string, confirm: string): { length: boolean; match: boolean } {
+/** Popular PINs that the patterns in `isEasyPin` miss. Same list as backend `pin_policy.py`. */
+const COMMON_PINS = [
+  "1122", "2580", "102030", "111222", "112233", "123321", "123654", "147258", "159357", "159753",
+];
+
+/** One digit repeated (1111), a run (1234, 4321), or a repeated block (1212, 123123). */
+export function isEasyPin(pin: string): boolean {
+  const digits = Array.from(pin, Number);
+  const steps = new Set(digits.slice(1).map((digit, index) => (digit - digits[index] + 10) % 10));
+  if (steps.size === 1 && [0, 1, 9].some((step) => steps.has(step))) return true;
+  for (let size = 2; size <= pin.length / 2; size += 1) {
+    if (pin === pin.slice(0, size).repeat(Math.floor(pin.length / size))) return true;
+  }
+  return COMMON_PINS.includes(pin);
+}
+
+/** The checks under every new PIN. `fullAccess`: an admin or owner, who needs 6 digits. */
+export function newPinChecks(
+  pin: string,
+  confirm: string,
+  fullAccess = false,
+): { length: boolean; strong: boolean; match: boolean } {
   return {
-    length: isValidPin(pin),
+    length: isValidPin(pin) && (!fullAccess || pin.length === PIN_MAX_LENGTH),
+    strong: isValidPin(pin) && !isEasyPin(pin),
     match: confirm.length > 0 && pin === confirm,
   };
 }
 
-export function canSaveNewPin(pin: string, confirm: string): boolean {
-  const checks = newPinChecks(pin, confirm);
-  return checks.length && checks.match;
+export function canSaveNewPin(pin: string, confirm: string, fullAccess = false): boolean {
+  const checks = newPinChecks(pin, confirm, fullAccess);
+  return checks.length && checks.strong && checks.match;
+}
+
+export type PinRefusal = "pin_six" | "pin_easy";
+
+/** Backend 400 with `detail.code` from `pin_policy.py`. */
+export function pinRefusal(detail: unknown): PinRefusal | null {
+  const code = detail && typeof detail === "object" ? (detail as { code?: unknown }).code : undefined;
+  if (code === "PIN_WAJIB_6_ANGKA") return "pin_six";
+  return code === "PIN_MUDAH_DITEBAK" ? "pin_easy" : null;
 }
 
 /** Backend `InviteAccept.username`: 3–50 characters, no spaces, capitals ignored. */
@@ -90,8 +121,8 @@ export function isCompleteTwoFactorCode(code: string, mode: TwoFactorCodeMode): 
 /** Same as backend `CHALLENGE_TOKEN_EXPIRE_MINUTES = 5`. */
 export const TWO_FACTOR_CHALLENGE_TTL_MS = 5 * 60 * 1000;
 
-/** Wait before "Kirim ulang" on Lupa PIN (backend allows 3 per minute). */
-export const RESEND_COOLDOWN_SECONDS = 60;
+/** Wait before "Kirim ulang" on Lupa PIN (backend `PIN_RESET_INTERVAL`; sooner sends nothing). */
+export const RESEND_COOLDOWN_SECONDS = 120;
 
 /** Whole seconds left until `deadline` (ms), rounded up, never below 0. */
 export function secondsLeft(deadline: number, now: number): number {
@@ -261,12 +292,15 @@ export type ResetPinErrorCode =
   | "link_used"
   | "link_expired"
   | "invalid_pin"
+  | PinRefusal
   | "network"
   | "server";
 
 export function classifyResetPinError(status: number, detail: unknown): ResetPinErrorCode {
   const text = detailText(detail);
   if (status === 404) return "link_invalid";
+  const refusal = pinRefusal(detail);
+  if (refusal) return refusal;
   if (status === 400) {
     if (/used/i.test(text)) return "link_used";
     if (/expired/i.test(text)) return "link_expired";
@@ -283,6 +317,7 @@ export type InviteErrorCode =
   | "invite_expired"
   | "branch_inactive"
   | "username_taken"
+  | PinRefusal
   | "invalid_input"
   | "network"
   | "server";
@@ -292,6 +327,8 @@ export function classifyInviteError(status: number, detail: unknown): InviteErro
   const text = detailText(detail);
   if (status === 404) return "invite_invalid";
   if (status === 409) return "username_taken";
+  const refusal = pinRefusal(detail);
+  if (refusal) return refusal;
   if (status === 400) {
     if (detail && typeof detail === "object" && (detail as { code?: unknown }).code === "CABANG_TIDAK_VALID") {
       return "branch_inactive";

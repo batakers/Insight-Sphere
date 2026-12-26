@@ -20,11 +20,12 @@ const ERROR_ID = "newpin-error";
 type NewPinError = ResetPinErrorCode | "not_ready";
 
 /**
- * Atur PIN baru (R3): tujuan tautan di email Lupa PIN. PIN 4–6 angka dengan
+ * Atur PIN baru (R3): tujuan tautan di email Lupa PIN. PIN baru dengan
  * ulangan, disimpan lewat `POST /auth/reset-password/{token}`. Pesan sukses
  * hanya tampil setelah server menyimpan. Tautan berlaku 1 jam dan sekali
- * pakai; belum ada API untuk membaca nama akun dan batas waktu tautan
- * sebelum disimpan, jadi keduanya belum tampil seperti di papan.
+ * pakai; belum ada API untuk membaca nama akun, peran, dan batas waktu tautan
+ * sebelum disimpan. Jadi syarat 6 angka untuk admin dan pemilik ditulis di
+ * daftar syaratnya, dan server yang menegakkannya.
  */
 export default function ResetPinPage() {
   const { t } = useTranslation();
@@ -47,7 +48,7 @@ export default function ResetPinPage() {
     if (submitting) return;
     if (!canSaveNewPin(pin, confirm)) {
       setError("not_ready");
-      (checks.length ? confirmRef : pinRef).current?.focus();
+      (checks.length && checks.strong ? confirmRef : pinRef).current?.focus();
       return;
     }
     setSubmitting(true);
@@ -101,7 +102,12 @@ export default function ResetPinPage() {
             setError(null);
           }}
           autoComplete="new-password"
-          invalid={error === "invalid_pin" || (error === "not_ready" && !checks.length)}
+          invalid={
+            error === "invalid_pin" ||
+            error === "pin_six" ||
+            error === "pin_easy" ||
+            (error === "not_ready" && !(checks.length && checks.strong))
+          }
           describedBy={error ? ERROR_ID : undefined}
           inputRef={pinRef}
           autoFocus
@@ -124,6 +130,7 @@ export default function ResetPinPage() {
           label={t("auth.newpin.checks_label")}
           items={[
             { done: checks.length, label: t("auth.newpin.check_length") },
+            { done: checks.strong, label: t("auth.newpin.check_strong") },
             { done: checks.match, label: t("auth.newpin.check_match") },
           ]}
         />

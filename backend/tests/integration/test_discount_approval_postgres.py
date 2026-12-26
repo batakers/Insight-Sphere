@@ -11,7 +11,6 @@ from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
-from domains.identity.constants import LOGIN_FAILURE_LIMIT
 from domains.identity.models import LoginActivity, User
 from domains.inventory.models import Inventory, Product
 from domains.sales import service as sales_service
@@ -19,6 +18,7 @@ from domains.sales.exceptions import CheckoutError
 from domains.sales.models import DiscountApproval, Transaction
 from domains.sales.schemas import DiscountApprovalRequest, DiscountedItem, TransactionCreate, TransactionItemCreate
 from tests.factories import add_branch, add_open_shift
+from tests.conftest_values import LOGIN_FAILURE_LIMIT
 from tests.integration.test_alembic_upgrade import (  # noqa: F401  (fixture)
     _alembic,
     _assert_ok,
@@ -28,7 +28,7 @@ from tests.integration.test_alembic_upgrade import (  # noqa: F401  (fixture)
 
 PREVIOUS = "d9e8f7a6b5c4"
 STORE_NBR = 941
-PIN = "4826"
+PIN = "482615"
 ATTEMPTS = 6
 
 TRANSACTION_COLUMNS = {"subtotal_amount", "discount_pct", "discount_amount", "discount_approved_by"}

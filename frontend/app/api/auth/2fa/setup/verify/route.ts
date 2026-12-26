@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getAuthCookie, getBackendUrl, backendFetch, setAuthCookie } from "@/app/lib/auth-cookie";
+import { getAuthCookie, getBackendUrl, backendFetch, setSignInCookies } from "@/app/lib/auth-cookie";
 import { renewSessionCookie } from "@/app/lib/session-renewal";
 
 export async function POST(request: NextRequest) {
@@ -33,5 +33,5 @@ export async function POST(request: NextRequest) {
 
   const data = await backendResponse.json().catch(() => ({}));
   // PIN or 2FA changed: other sessions are signed out, this one gets the new token as its cookie.
-  return renewSessionCookie(data, backendResponse.status, setAuthCookie);
+  return renewSessionCookie(data, backendResponse.status, setSignInCookies);
 }

@@ -1,7 +1,7 @@
 from typing import List, Optional
 
 import jwt
-from fastapi import HTTPException, Security, status, Depends
+from fastapi import HTTPException, Request, Security, status, Depends
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
 from core.database import get_db
@@ -16,6 +16,16 @@ ALGORITHM = "HS256"
 # diterima; token lain (challenge 2FA dengan `purpose`, atau `type` selain
 # "access") bukan sesi.
 ACCESS_TOKEN_TYPE = "access"
+
+
+# Yang masih bisa dipakai akun yang PIN atau 2FA-nya belum dibereskan (SPEC 4.12).
+OPEN_WHILE_SECURING = {
+    ("GET", "/auth/me"),
+    ("POST", "/auth/logout"),
+    ("POST", "/auth/change-password"),
+    ("POST", "/auth/2fa/setup/init"),
+    ("POST", "/auth/2fa/setup/verify"),
+}
 
 
 def is_access_token_payload(payload: dict) -> bool:
@@ -34,12 +44,14 @@ def _credentials_error() -> HTTPException:
 
 
 def get_current_user_payload(
+    request: Request,
     credentials: HTTPAuthorizationCredentials = Security(oauth2_scheme),
     db: Session = Depends(get_db),
 ):
     """Payload sesi yang sah. Raise 401 kalau token tidak valid, bukan access
     token (mis. challenge atau setup 2FA), user-nya sudah tidak ada, nonaktif, atau
     dihapus, versinya lebih lama dari `users.token_version`, atau sudah keluar.
+    Raise 403 `AKUN_BELUM_AMAN` selama PIN wajib diganti atau 2FA admin belum nyala.
 
     Peran dan cabangnya selalu dari tabel users, bukan dari token (SPEC 4.12)."""
     from domains.identity import account_security, repository, service
@@ -61,6 +73,11 @@ def get_current_user_payload(
     session_id = payload.get("sid")
     if session_id and repository.is_session_revoked(db, session_id):
         raise _credentials_error()
+    if (request.method, request.url.path) not in OPEN_WHILE_SECURING and account_security.secure_steps(user):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={"code": "AKUN_BELUM_AMAN", "message": "Ganti PIN atau nyalakan 2FA dulu."},
+        )
     return {**payload, "role": user.role, "store_nbr": user.store_nbr}
 
 def require_roles(allowed_roles: List[str]):

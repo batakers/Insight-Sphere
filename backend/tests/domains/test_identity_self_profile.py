@@ -21,7 +21,7 @@ from domains.identity.models import LoginActivity, LoginStatus
 from domains.identity.schemas import RoleEnum, UserCreate
 from tests.factories import add_branch
 
-PIN = "4826"
+PIN = "482615"
 
 
 @pytest.fixture(autouse=True)
@@ -34,7 +34,7 @@ def _reset_rate_limits():
     identity_router.limiter.reset()
 
 
-def _make_user(db_session, username, *, role=RoleEnum.ADMIN, store_nbr=None, email=None):
+def _make_user(db_session, username, *, role=RoleEnum.OWNER, store_nbr=None, email=None):
     if store_nbr is not None:
         add_branch(db_session, store_nbr)
     return service.create_user(

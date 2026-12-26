@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { useTranslation } from "@/app/i18n";
 import { T } from "@/app/lib/typography";
 import { cn } from "@/app/lib/utils";
+import { SecureAccountGate } from "@/app/components/auth/SecureAccountGate";
 import { LOGIN_PATH, isLoginPath, isPublicPath } from "@/app/lib/route-policy";
 
 /** Rute dan semua turunannya; rute tanpa `allowedRoles` terbuka untuk semua peran. */
@@ -68,5 +69,6 @@ export function RouteGuard({ children }: { children: React.ReactNode }) {
     );
   }
 
+  if (user && !isPublicPath(pathname)) return <SecureAccountGate user={user}>{children}</SecureAccountGate>;
   return <>{children}</>;
 }

@@ -7,7 +7,7 @@ import uuid
 
 from sqlalchemy import (
     BigInteger, Column, String, Integer, Boolean, Text, DateTime, ForeignKey, Index,
-    Enum as SQLAlchemyEnum, func, text,
+    Enum as SQLAlchemyEnum, false, func, text,
 )
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import relationship
@@ -48,6 +48,8 @@ class User(AbstractBase):
     #   langkah itu atau sebelumnya ditolak (anti-replay).
     token_version = Column(Integer, nullable=False, default=0, server_default=text("0"))
     last_totp_step = Column(BigInteger, nullable=True)
+    # Masuk dengan PIN yang tidak lagi memenuhi aturan; hilang saat PIN-nya diganti (SPEC 4.12).
+    must_change_pin = Column(Boolean, nullable=False, default=False, server_default=false())
 
     __table_args__ = (
         # Email unik tanpa beda huruf besar; disimpan huruf kecil oleh service.
@@ -100,6 +102,8 @@ class LoginActivity(Base):
         index=True,
     )
     failure_reason = Column(String(255), nullable=True)  # mis. "user_not_found", "invalid_pin"
+    # Perangkat yang pernah masuk dengan benar ke akun ini (account_security.known_device_id).
+    device_id = Column(String(36), nullable=True)
     timestamp = Column(
         DateTime(timezone=True),
         nullable=False,

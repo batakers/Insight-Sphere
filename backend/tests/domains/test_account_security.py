@@ -28,8 +28,11 @@ from core.security import ALGORITHM, SECRET_KEY
 from domains.identity import account_security, service
 from domains.identity.models import User
 from domains.identity.schemas import InviteAccept, RoleEnum, UserCreate
+from domains.identity.constants import CONFIRM_FAILURE_REASONS
+from tests.conftest_values import LOGIN_FAILURE_LIMIT
+from tests.factories import counted_failures
 
-PIN = "4826"
+PIN = "482615"
 NEW_PIN = "135790"
 REAUTH_DETAIL = "Re-authentication failed"
 
@@ -60,7 +63,7 @@ def sent_mail(monkeypatch):
 def _make_user(db_session, username, *, email=None, two_factor_secret=None):
     user = service.create_user(
         db_session,
-        UserCreate(username=username, pin=PIN, role=RoleEnum.ADMIN, full_name=username.title(), email=email),
+        UserCreate(username=username, pin=PIN, role=RoleEnum.OWNER, full_name=username.title(), email=email),
     )
     if two_factor_secret:
         user.two_factor_secret = two_factor_secret
@@ -673,28 +676,17 @@ def _reasons(db_session, user):
     return [row.failure_reason for row in db_session.query(LoginActivity).filter_by(user_id=user.id)]
 
 
-def _fail_logins(client, username, count, via_proxy):
-    for _ in range(count):
-        response = client.post(
-            "/auth/login", data={"username": username, "password": "0000"}, headers=via_proxy()
-        )
-        assert response.status_code == 401
-
-
 def test_wrong_pins_for_an_email_change_count_toward_the_lock(client, db_session, via_proxy, sent_mail):
-    from domains.identity.constants import LOGIN_FAILURE_LIMIT
-
     user = _make_user(db_session, "kunci_email", email="kunci@example.com")
     token = _session(client, user.username)
     body = {"email": "kunci.baru@example.com", "current_pin": "0000"}
 
-    for _ in range(4):
+    for _ in range(LOGIN_FAILURE_LIMIT):
         response = client.patch("/auth/me", json=body, headers=via_proxy(token))
         assert response.status_code == 401
-    _fail_logins(client, user.username, LOGIN_FAILURE_LIMIT - 4, via_proxy)
 
-    assert _reasons(db_session, user).count("email_reauth_failed") == 4
-    assert service.count_recent_login_failures(db_session, user.username) == LOGIN_FAILURE_LIMIT
+    assert _reasons(db_session, user).count("email_reauth_failed") == LOGIN_FAILURE_LIMIT
+    assert counted_failures(db_session, user.username, CONFIRM_FAILURE_REASONS) == LOGIN_FAILURE_LIMIT
     locked = client.patch("/auth/me", json={**body, "current_pin": PIN}, headers=via_proxy(token))
     assert locked.status_code == 429
     db_session.refresh(user)
@@ -714,18 +706,15 @@ def test_email_change_is_rate_limited_per_ip(client, db_session, sent_mail):
 
 
 def test_wrong_pins_at_2fa_setup_count_toward_the_lock(client, db_session, via_proxy):
-    from domains.identity.constants import LOGIN_FAILURE_LIMIT
-
     user = _make_user(db_session, "kunci_setup")
     token = _session(client, user.username)
     init = client.post("/auth/2fa/setup/init", headers=_bearer(token)).json()
     body = {"setup_token": init["setup_token"], "code": _current_code(init["secret"]), "pin": "0000"}
 
-    for _ in range(4):
+    for _ in range(LOGIN_FAILURE_LIMIT):
         assert client.post("/auth/2fa/setup/verify", json=body, headers=via_proxy(token)).status_code == 401
-    _fail_logins(client, user.username, LOGIN_FAILURE_LIMIT - 4, via_proxy)
 
-    assert _reasons(db_session, user).count("2fa_setup_failed") == 4
+    assert _reasons(db_session, user).count("2fa_setup_failed") == LOGIN_FAILURE_LIMIT
     locked = client.post("/auth/2fa/setup/verify", json={**body, "pin": PIN}, headers=via_proxy(token))
     assert locked.status_code == 429
     db_session.refresh(user)
@@ -746,7 +735,7 @@ def test_a_wrong_code_at_2fa_setup_does_not_count(client, db_session, via_proxy)
 
     assert response.status_code == 400
     assert "2fa_setup_failed" not in _reasons(db_session, user)
-    assert service.count_recent_login_failures(db_session, user.username) == 0
+    assert counted_failures(db_session, user.username, CONFIRM_FAILURE_REASONS) == 0
 
 
 def test_2fa_setup_is_rate_limited_per_ip(client, db_session):

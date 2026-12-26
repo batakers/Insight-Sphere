@@ -21,8 +21,9 @@ from core.client_ip import CLIENT_IP_HEADER, PROXY_SECRET_HEADER
 from core.config import settings
 from core.database import get_db
 from domains.identity import service
-from domains.identity.constants import LOGIN_FAILURE_LIMIT, LOGIN_LOCKED_REASON
+from domains.identity.constants import LOGIN_LOCKED_REASON
 from domains.identity.models import LoginActivity, LoginStatus, User
+from tests.conftest_values import LOGIN_FAILURE_LIMIT
 
 SECRET = "pytest-proxy-secret-0123456789abcdef"
 CONCURRENT_ATTEMPTS = 40
@@ -98,7 +99,7 @@ def test_concurrent_wrong_pins_check_at_most_the_limit(pg_app, monkeypatch, exis
             db.add(
                 User(
                     username=username,
-                    pin_hash=bcrypt.hashpw(b"4826", bcrypt.gensalt(rounds=4)).decode(),
+                    pin_hash=bcrypt.hashpw(b"482615", bcrypt.gensalt(rounds=4)).decode(),
                     role="owner",
                     full_name=username,
                     is_active=True,
@@ -140,3 +141,22 @@ def test_advisory_lock_is_a_no_op_outside_postgres():
     session = FakeSession()
     repository.lock_login_attempts(session, "anyone")
     assert session.executed == []
+
+
+def test_concurrent_forgot_pin_requests_send_one_email(pg_app, monkeypatch):
+    _, SessionLocal = pg_app
+    sent = []
+    monkeypatch.setattr(service, "send_password_reset_email", lambda to, token: sent.append(token))
+    email = "pg_lock_lupa@example.com"
+    with SessionLocal() as db:
+        db.add(User(username="pg_lock_lupa", pin_hash="x", role="owner", email=email, is_active=True))
+        db.commit()
+
+    def ask(_):
+        with SessionLocal() as db:
+            service.request_pin_reset(db, email)
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        list(pool.map(ask, range(8)))
+
+    assert len(sent) == 1

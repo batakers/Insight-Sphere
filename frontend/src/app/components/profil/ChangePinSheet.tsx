@@ -14,11 +14,14 @@ import {
   sanitizePin,
   submitReducer,
 } from "@/app/lib/profil-view";
+import { newPinChecks } from "@/app/lib/sign-in";
 import type { ActionResult } from "@/app/hooks/useProfilActions";
 import { ErrorNote } from "../Notes";
 import { ProfilSheet } from "./ProfilSheet";
 
 interface ChangePinSheetProps {
+  /** Admin or owner: the new PIN needs 6 digits. */
+  fullAccess: boolean;
   onClose: () => void;
   onSubmit: (payload: { current_pin: string; new_pin: string }) => Promise<ActionResult<{ message: string }>>;
   /** Called only after the server saved the new PIN. */
@@ -29,10 +32,10 @@ const FORM_ID = "profil-change-pin";
 
 /**
  * Ganti PIN (papan Profil, baris PIN): PIN sekarang, lalu PIN baru dua kali,
- * 4–6 angka dengan keyboard angka, lewat `/api/auth/change-password`.
+ * dengan keyboard angka, lewat `/api/auth/change-password`.
  * Menggantikan form "Ganti Password" lama yang meminta 8 karakter.
  */
-export function ChangePinSheet({ onClose, onSubmit, onChanged }: ChangePinSheetProps) {
+export function ChangePinSheet({ fullAccess, onClose, onSubmit, onChanged }: ChangePinSheetProps) {
   const { t } = useTranslation();
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
@@ -40,7 +43,8 @@ export function ChangePinSheet({ onClose, onSubmit, onChanged }: ChangePinSheetP
   const [state, dispatch] = useReducer(submitReducer, SUBMIT_IDLE);
   const submitting = state.status === "submitting";
   const checks = changePinChecks(current, next, confirm);
-  const ready = canSubmitChangePin(current, next, confirm);
+  const rules = newPinChecks(next, confirm, fullAccess);
+  const ready = canSubmitChangePin(current, next, confirm) && rules.length && rules.strong;
   const errorId = state.error ? `${FORM_ID}-error` : undefined;
 
   const change = (setter: (value: string) => void) => (value: string) => {
@@ -62,7 +66,8 @@ export function ChangePinSheet({ onClose, onSubmit, onChanged }: ChangePinSheetP
   };
 
   const checklist = [
-    { done: checks.length, label: t("profil.pin.check_length") },
+    { done: rules.length, label: t(fullAccess ? "auth.newpin.check_six" : "profil.pin.check_length") },
+    { done: rules.strong, label: t("auth.newpin.check_strong") },
     { done: checks.match, label: t("profil.pin.check_match") },
     { done: checks.differs, label: t("profil.pin.check_differs") },
   ];

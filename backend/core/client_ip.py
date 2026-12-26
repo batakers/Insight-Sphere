@@ -54,6 +54,7 @@ IPV6_RATE_LIMIT_PREFIX = 64
 
 # Kolom `login_activities.ip_address` muat 45 karakter (IPv6 terpanjang).
 _MAX_IP_LENGTH = 45
+MAX_USER_AGENT_LENGTH = 512
 
 _monotonic = time.monotonic
 _last_mismatch_warning: float | None = None
@@ -158,6 +159,11 @@ def _client_address(request: Request) -> ipaddress.IPv4Address | ipaddress.IPv6A
             return forwarded
     peer = _peer_ip(request)
     return _parse_ip(peer) or peer
+
+
+def client_user_agent(request: Request) -> str | None:
+    """User-Agent untuk riwayat masuk dan audit, dipotong karena isinya bebas dari pengirim."""
+    return request.headers.get("user-agent", "")[:MAX_USER_AGENT_LENGTH] or None
 
 
 def client_ip(request: Request) -> str:

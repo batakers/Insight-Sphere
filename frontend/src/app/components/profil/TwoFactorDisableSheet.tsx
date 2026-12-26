@@ -22,6 +22,8 @@ import { ErrorNote } from "../Notes";
 import { ProfilSheet } from "./ProfilSheet";
 
 interface TwoFactorDisableSheetProps {
+  /** Admin: must set it up again right away, so this is for changing phones. */
+  required: boolean;
   onClose: () => void;
   onSubmit: (payload: { pin: string; code: string }) => Promise<ActionResult<{ message: string }>>;
   /** Called only after the server turned 2FA off. */
@@ -34,7 +36,7 @@ const FORM_ID = "profil-twofa-off";
  * Matikan verifikasi 2 langkah lewat `/api/auth/2fa/disable`: PIN dan satu
  * kode, dari aplikasi (6 angka) atau kode cadangan (8 karakter).
  */
-export function TwoFactorDisableSheet({ onClose, onSubmit, onDisabled }: TwoFactorDisableSheetProps) {
+export function TwoFactorDisableSheet({ required, onClose, onSubmit, onDisabled }: TwoFactorDisableSheetProps) {
   const { t } = useTranslation();
   const [pin, setPin] = useState("");
   const [code, setCode] = useState("");
@@ -146,7 +148,7 @@ export function TwoFactorDisableSheet({ onClose, onSubmit, onDisabled }: TwoFact
         </Button>
 
         <div className={PROFIL.box}>
-          {t("profil.twofa_off.note")} {t("profil.session.others_out")}
+          {t(required ? "profil.twofa_off.note_required" : "profil.twofa_off.note")} {t("profil.session.others_out")}
         </div>
 
         {state.error ? <ErrorNote id={errorId}>{t(`profil.error.${state.error}`)}</ErrorNote> : null}

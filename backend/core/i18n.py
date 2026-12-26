@@ -23,7 +23,9 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
     "id": {
         # ---- auth ----
         "auth.invalid_credentials": "Username atau PIN salah",
-        "auth.too_many_attempts": "Terlalu banyak percobaan masuk yang gagal. Tunggu 15 menit, lalu coba lagi.",
+        "auth.too_many_attempts": (
+            "Terlalu banyak percobaan yang gagal. Coba lagi nanti, atau minta admin atau pemilik membuka kuncinya."
+        ),
         "auth.token_expired": "Token telah kedaluwarsa",
         "auth.unauthorized": "Anda tidak memiliki akses",
         "auth.forbidden": "Operasi tidak diizinkan untuk role Anda",
@@ -56,7 +58,9 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
     "en": {
         # ---- auth ----
         "auth.invalid_credentials": "Invalid username or PIN",
-        "auth.too_many_attempts": "Too many failed sign-in attempts. Wait 15 minutes, then try again.",
+        "auth.too_many_attempts": (
+            "Too many failed attempts. Try again later, or ask an admin or the owner to unlock it."
+        ),
         "auth.token_expired": "Token has expired",
         "auth.unauthorized": "Unauthorized access",
         "auth.forbidden": "Operation not permitted for your role",

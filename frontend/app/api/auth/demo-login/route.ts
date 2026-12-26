@@ -22,5 +22,5 @@ export async function POST(request: NextRequest) {
   if (!response.ok || !data.access_token) {
     return NextResponse.json({ detail: data.detail ?? "Login gagal" }, { status: response.ok ? 502 : response.status });
   }
-  return completeSignIn(data.access_token, "/api/auth/demo-login");
+  return completeSignIn({ access_token: data.access_token }, "/api/auth/demo-login");
 }
