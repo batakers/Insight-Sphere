@@ -80,11 +80,14 @@ class Settings(BaseSettings):
                 return f"{POSTGRES_DRIVER_SCHEME}://{value[len(scheme):]}"
         return value
 
+    @property
+    def is_live(self) -> bool:
+        """Server staging atau produksi, yang bisa dijangkau orang lain."""
+        return self.APP_ENV.strip().lower() in PRODUCTION_ENV_VALUES
+
     @model_validator(mode="after")
     def apply_environment_guardrails(self):
-        is_production = self.APP_ENV.strip().lower() in PRODUCTION_ENV_VALUES
-
-        if not is_production:
+        if not self.is_live:
             self.DATABASE_URL = self.DATABASE_URL or DEV_DATABASE_URL
             self.SECRET_KEY = self.SECRET_KEY or DEV_SECRET_KEY
             self.FRONTEND_URL = self.FRONTEND_URL or DEV_FRONTEND_URL

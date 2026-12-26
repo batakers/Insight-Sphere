@@ -3,6 +3,7 @@ import uuid
 from domains.identity.schemas import RoleEnum, UserCreate
 from domains.identity.service import create_user
 from domains.identity.models import User
+from tests.conftest_values import TEST_PIN
 from tests.factories import add_branch
 
 
@@ -223,7 +224,9 @@ def test_invite_preview_includes_branch_name(admin_client, client, db_session):
 
 def test_invite_preview_branch_name_is_null_without_branch(admin_client, client, db_session):
     email = f"tanpa-cabang-{uuid.uuid4()}@example.com"
-    created = admin_client.post("/auth/invite-user", json={"email": email, "role": "owner"})
+    created = admin_client.post(
+        "/auth/invite-user", json={"email": email, "role": "owner", "current_pin": TEST_PIN}
+    )
     assert created.status_code == 201, created.text
 
     response = client.get(f"/auth/invite-preview/{_invite_token(db_session, email)}")

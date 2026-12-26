@@ -386,6 +386,7 @@ test("form Ubah: peran akun sendiri tidak pernah dikirim", () => {
   const raka = byId("u-raka");
   assert.deepEqual(editChanges(raka, { ...editFormFrom(raka), role: "cashier", storeNbr: 1 }, true), {});
   assert.deepEqual(editChanges(raka, { ...editFormFrom(raka), fullName: "Raka P." }, true), { full_name: "Raka P." });
+  assert.deepEqual(editChanges(raka, { ...editFormFrom(raka), email: "baru@example.test" }, true), {}, "email sendiri di Profil");
 });
 
 test("form Ubah: nama wajib, email dan nomor HP dicek dulu", () => {
@@ -536,4 +537,19 @@ test("error undangan dan reset PIN punya kalimat sendiri", () => {
   assert.equal(code(409, { code: "USER_HAS_EMAIL" }), "has_email");
   assert.equal(code(409, { code: "USER_INACTIVE" }), "inactive");
   assert.equal(code(403, { code: "NOT_STORE_STAFF" }), "not_staff");
+  assert.equal(code(403, { code: "KONFIRMASI_GAGAL" }), "wrong_pin");
+  assert.equal(code(400, { code: "GANTI_LEWAT_PROFIL" }), "own_email");
+  assert.equal(code(429, "Terlalu banyak percobaan"), "too_many");
+});
+
+test("memberi hak pemilik atau admin meminta PIN sendiri; pegawai toko tidak (T12-04)", () => {
+  assert.equal(view.givesFullAccess("owner"), true);
+  assert.equal(view.givesFullAccess("admin"), true);
+  assert.equal(view.givesFullAccess("cashier"), false);
+  assert.equal(view.givesFullAccess(undefined), false, "perannya tidak diubah");
+  for (const file of ["InviteForm", "UserDetail"]) {
+    const source = readFileSync(new URL(`../../src/app/components/pengguna/${file}.tsx`, import.meta.url), "utf8");
+    assert.match(source, /givesFullAccess\([\s\S]*?setConfirming\(true\)/, file);
+    assert.match(source, /<ReauthSheet/, file);
+  }
 });

@@ -468,11 +468,17 @@ export function editChanges(row: UserRow, form: EditForm, isSelf: boolean): User
     changes.store_nbr = null;
   }
 
-  const email = form.email.trim() || null;
+  // Your own email changes in Profil, which asks for the PIN.
+  const email = isSelf ? row.email : form.email.trim() || null;
   if ((email?.toLowerCase() ?? null) !== (row.email?.toLowerCase() ?? null)) changes.email = email;
   const phone = form.phone.trim() || null;
   if (phone !== row.phone) changes.phone = phone;
   return changes;
+}
+
+/** The server asks for your own PIN before someone becomes owner or admin. */
+export function givesFullAccess(role: string | null | undefined): boolean {
+  return role != null && !needsBranch(role);
 }
 
 /* ---------------------------------------------------------------------------
@@ -535,6 +541,9 @@ export const PENGGUNA_ERROR_CODES = [
   "has_email",
   "inactive",
   "not_staff",
+  "wrong_pin",
+  "too_many",
+  "own_email",
   "invalid_input",
   "not_found",
   "forbidden",
@@ -551,6 +560,8 @@ const CODE_BY_DETAIL: ReadonlyMap<string, PenggunaErrorCode> = new Map([
   ["USER_HAS_EMAIL", "has_email"],
   ["USER_INACTIVE", "inactive"],
   ["NOT_STORE_STAFF", "not_staff"],
+  ["KONFIRMASI_GAGAL", "wrong_pin"],
+  ["GANTI_LEWAT_PROFIL", "own_email"],
 ]);
 
 export function classifyUserError(failure: { status: number; detail: unknown }): PenggunaErrorCode {
@@ -566,6 +577,7 @@ export function classifyUserError(failure: { status: number; detail: unknown }):
   if (status === 404) return "not_found";
   if (status === 409) return "email_taken";
   if (status === 422) return "invalid_input";
+  if (status === 429) return "too_many";
   if (status === 400) {
     if (/own role/i.test(text)) return "self_role";
     if (/(?:deactivate|delete) your own/i.test(text)) return "self_deactivate";

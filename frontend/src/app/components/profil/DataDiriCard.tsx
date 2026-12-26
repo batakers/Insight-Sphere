@@ -23,7 +23,7 @@ import {
 import { cn } from "@/app/lib/utils";
 import type { ActionResult } from "@/app/hooks/useProfilActions";
 import { ErrorNote, SavedNote } from "../Notes";
-import { EmailReauthSheet } from "./EmailReauthSheet";
+import { ReauthSheet, type ReauthCredentials } from "./ReauthSheet";
 
 interface DataDiriCardProps {
   user: BackendUser;
@@ -74,7 +74,7 @@ export function DataDiriCard({ user, twoFactorEnabled, locked = false, onSave }:
   };
 
   /** Send the changes; `credentials` (PIN, code) only when the email changes. */
-  const save = async (credentials?: { current_pin: string; code?: string }) => {
+  const save = async (credentials?: ReauthCredentials) => {
     dispatch({ type: "submitted" });
     const result = await onSave(credentials ? { ...changes, ...credentials } : changes);
     if (result.ok) {
@@ -187,18 +187,22 @@ export function DataDiriCard({ user, twoFactorEnabled, locked = false, onSave }:
       </CardContent>
 
       {reauthOpen ? (
-        <EmailReauthSheet
-          newEmail={changes.email ?? null}
-          hasOldEmail={Boolean(user.email)}
+        <ReauthSheet
+          title={t("profil.reauth.title")}
+          submitLabel={t("profil.reauth.submit")}
           twoFactorEnabled={twoFactorEnabled}
           submitting={submitting}
-          error={state.status === "failed" ? state.error : null}
+          error={state.status === "failed" ? t(`profil.error.${state.error}`) : null}
+          refused={state.status === "failed" && state.error === "reauth_failed"}
           onClose={() => {
             setReauthOpen(false);
             dispatch({ type: "edited" });
           }}
           onConfirm={(credentials) => void save(credentials)}
-        />
+        >
+          {changes.email ? t("profil.reauth.new_email", { email: changes.email }) : t("profil.reauth.removed")}
+          {user.email ? ` ${t("profil.reauth.note")}` : null}
+        </ReauthSheet>
       ) : null}
     </Card>
   );

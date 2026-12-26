@@ -285,16 +285,20 @@ Pindah ke [`DESIGN.md`](DESIGN.md).
 - Jawaban gagal tidak membocorkan apa pun: isi dan lamanya sama untuk akun yang ada dan tidak ada, dan pesan tidak menyebut faktor mana yang salah.
 - Kasir dan manajer stok wajib punya cabang aktif. Admin dan pemilik tidak terikat cabang. Admin tidak bisa mengubah peran atau menonaktifkan akunnya sendiri.
 - Peran admin hanya diberikan, diubah, dan dicabut oleh admin. Pemilik ditolak saat mengundang admin, mengubah atau menonaktifkan akun admin, dan tidak melihat undangan admin.
-- Undangan berlaku 7 hari dan sekali pakai. Emailnya boleh kosong, dan nama wajib diisi kalau email kosong.
-- Admin dan pemilik bisa membuat tautan atur ulang PIN untuk kasir dan manajer stok aktif yang tidak punya email. Tautan berlaku 1 jam, sekali pakai, menggantikan tautan sebelumnya, dan tercatat di audit (`PIN_RESET_LINK`) tanpa isi tautannya. Akun admin dan pemilik, serta pegawai yang punya email, tetap lewat Lupa PIN.
-- Email disimpan huruf kecil, dan satu email hanya untuk satu akun.
+- Undangan berlaku 7 hari dan sekali pakai. Emailnya boleh kosong, dan nama wajib diisi kalau email kosong. Undangan batal saat peran pengundangnya berubah atau akunnya dinonaktifkan.
+- Mengundang admin atau pemilik, dan menjadikan seseorang admin atau pemilik, meminta PIN sendiri (dan kode kalau 2FA aktif).
+- Email dan peran pemilik hanya bisa diubah admin, dan kunci akun admin hanya bisa dibuka admin. Email sendiri hanya diganti di Profil.
+- Mengubah peran, cabang, status, atau email akun lain tercatat di audit (`USER_CHANGED`, dengan email disamarkan). Email yang diganti dikabarkan ke alamat lama.
+- Admin dan pemilik bisa membuat tautan atur ulang PIN untuk kasir dan manajer stok aktif yang tidak punya email. Tautan berlaku 1 jam, sekali pakai, menggantikan tautan sebelumnya, dan tercatat di audit (`PIN_RESET_LINK`) tanpa isi tautannya. Akun admin dan pemilik, serta pegawai yang punya email, tetap lewat Lupa PIN. Semua tautan atur ulang PIN mati saat PIN, email, peran, cabang, atau status akunnya berubah.
+- Email disimpan huruf kecil, dan satu email hanya untuk satu akun. Mencoba email milik akun lain di Profil dihitung sebagai percobaan gagal.
+- Struk digital menampilkan nama lengkap kasir, tidak pernah username-nya.
 - Username tidak membedakan huruf besar dan kecil di mana pun diketik, termasuk di batas percobaan, dan disimpan huruf kecil. Username baru tidak boleh berisi spasi.
 - Akun yang dinonaktifkan atau dihapus langsung ditolak di semua endpoint, termasuk sesi yang sedang berjalan.
 - Peran dan cabang selalu dibaca dari data akun sekarang. Mengubah peran, cabang, atau status akun mengakhiri semua sesinya, juga lewat `scripts/create_admin.py --promote`.
 - Sesi berlaku 7 hari dan tidak bisa diperpanjang. Keluar mengakhiri sesi itu di server dan di semua tab browsernya. Kalau server tidak menjawab, layar mengatakan akunnya masih terbuka.
 - Ganti PIN, atur ulang PIN, serta menyalakan dan mematikan 2FA mengeluarkan semua perangkat lain. Mengganti email meminta PIN (dan kode kalau 2FA aktif), dan alamat lama mendapat pemberitahuan.
 - Kunci 2FA, kode cadangan, dan PIN tidak pernah ditulis ke log atau disimpan di browser. Kode TOTP hanya bisa dipakai sekali.
-- `register-admin` hanya bisa dipakai selama tabel pengguna kosong. Setelah itu admin dibuat lewat `scripts/create_admin.py`. Batch ML hanya bisa dipicu admin.
+- `register-admin` hanya ada saat pengembangan dan selama tabel pengguna kosong. Di server, admin dibuat lewat `scripts/create_admin.py`. Batch ML hanya bisa dipicu admin.
 - **IP browser:** backend hanya memercayai IP yang dikirim server Next bersama `PROXY_SHARED_SECRET` (minimal 32 karakter, sama di Render dan Vercel). Tanpa itu backend tetap menyala, tetapi batas per IP dibagi semua pengguna dan log mencatat CRITICAL. `X-Forwarded-For` dari pihak lain diabaikan.
 - **Risiko yang diterima:**
   - Orang yang tahu sebuah username bisa menguncinya 15 menit dengan 10 PIN salah.

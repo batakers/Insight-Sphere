@@ -11,6 +11,7 @@ import {
   classifyUserError,
   editBranchOptions,
   EMPTY_INVITE_FORM,
+  givesFullAccess,
   inviteFormErrors,
   inviteRequest,
   NAME_MAX_LENGTH,
@@ -19,12 +20,16 @@ import {
 } from "@/app/lib/pengguna-view";
 import { ErrorNote } from "../Notes";
 import { PanelHead, PanelMeta, type PanelFrame } from "../PanelHead";
+import { ReauthSheet, type ReauthCredentials } from "../profil/ReauthSheet";
 import { BranchField, RoleField } from "./AccessFields";
+import { roleLabel } from "./UserTable";
 
 interface InviteFormProps extends PanelFrame {
   /** null until the branch list loaded. */
   branches: PenggunaBranch[] | null;
   server: Pick<PenggunaActions, "invite">;
+  /** The signed-in admin uses 2FA, so an owner or admin invite asks for a code too. */
+  selfTwoFactor: boolean;
   onClose: () => void;
   /** The server made the invite: the panel switches to its link. */
   onInvited: (inviteId: string) => void;
@@ -34,12 +39,21 @@ interface InviteFormProps extends PanelFrame {
  * "Undang pegawai": name, role, branch, and an optional email. The employee
  * picks a username and PIN on the invite page, so neither is asked here.
  */
-export function InviteForm({ branches, server, onClose, onInvited, inDialog, titleId }: InviteFormProps) {
+export function InviteForm({
+  branches,
+  server,
+  selfTwoFactor,
+  onClose,
+  onInvited,
+  inDialog,
+  titleId,
+}: InviteFormProps) {
   const { t } = useTranslation();
   const [form, setForm] = useState<InviteFormValues>(EMPTY_INVITE_FORM);
   const [showErrors, setShowErrors] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<PenggunaErrorCode | null>(null);
+  const [confirming, setConfirming] = useState(false);
 
   const errors = showErrors ? inviteFormErrors(form) : {};
   const fieldId = (name: string) => `${titleId}-${name}`;
@@ -50,17 +64,23 @@ export function InviteForm({ branches, server, onClose, onInvited, inDialog, tit
   };
 
   const { formRef, refuse } = useRefusedForm();
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+  const send = async (credentials?: ReauthCredentials) => {
+    setBusy(true);
+    setError(null);
+    const result = await server.invite({ ...inviteRequest(form), ...credentials });
+    setBusy(false);
+    if (result.ok) onInvited(result.data.id);
+    else setError(classifyUserError(result.failure));
+  };
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (busy) return;
     setShowErrors(true);
     if (Object.keys(inviteFormErrors(form)).length > 0) return refuse();
-    setBusy(true);
-    setError(null);
-    const result = await server.invite(inviteRequest(form));
-    setBusy(false);
-    if (result.ok) onInvited(result.data.id);
-    else setError(classifyUserError(result.failure));
+    if (givesFullAccess(form.role)) {
+      setError(null);
+      setConfirming(true);
+    } else void send();
   };
 
   return (
@@ -69,7 +89,7 @@ export function InviteForm({ branches, server, onClose, onInvited, inDialog, tit
         <PanelMeta>{t("pengguna.invite.intro")}</PanelMeta>
       </PanelHead>
 
-      {error ? <ErrorNote>{t(`pengguna.error.${error}`)}</ErrorNote> : null}
+      {error && !confirming ? <ErrorNote>{t(`pengguna.error.${error}`)}</ErrorNote> : null}
 
       <form ref={formRef} noValidate onSubmit={handleSubmit} className={PENGGUNA.form} aria-label={t("pengguna.invite.title")}>
         <TextField
@@ -108,6 +128,21 @@ export function InviteForm({ branches, server, onClose, onInvited, inDialog, tit
           {t("pengguna.invite.submit")}
         </Button>
       </form>
+
+      {confirming ? (
+        <ReauthSheet
+          title={t("pengguna.grant.title")}
+          submitLabel={t("pengguna.invite.submit")}
+          twoFactorEnabled={selfTwoFactor}
+          submitting={busy}
+          error={error ? t(`pengguna.error.${error}`) : null}
+          refused={error === "wrong_pin"}
+          onClose={() => setConfirming(false)}
+          onConfirm={(credentials) => void send(credentials)}
+        >
+          {t("pengguna.grant.note", { name: form.fullName.trim(), role: roleLabel(t, form.role) })}
+        </ReauthSheet>
+      ) : null}
     </>
   );
 }

@@ -34,6 +34,9 @@ LOGIN_FAILURE_WINDOW_MINUTES = 15
 # PIN atasan salah saat menyetujui diskon di layar kasir (domains.identity.supervisor).
 SUPERVISOR_APPROVAL_FAILED_REASON = "supervisor_approval_failed"
 
+GRANT_REAUTH_FAILED_REASON = "grant_reauth_failed"
+EMAIL_TAKEN_REASON = "email_taken"
+
 # `failure_reason` di riwayat masuk yang dihitung sebagai percobaan gagal.
 # "awaiting_2fa" (PIN benar, menunggu kode) dan LOGIN_LOCKED_REASON tidak dihitung,
 # jadi percobaan saat terkunci tidak memperpanjang kunci.
@@ -47,6 +50,9 @@ LOGIN_COUNTED_FAILURE_REASONS = (
     # R9: PIN (dan kode) untuk ganti email, PIN di langkah 2 aktivasi 2FA.
     "email_reauth_failed",
     "2fa_setup_failed",
+    # T12-04: PIN sebelum memberi hak pemilik atau admin, dan mencoba email akun lain di Profil.
+    GRANT_REAUTH_FAILED_REASON,
+    EMAIL_TAKEN_REASON,
     SUPERVISOR_APPROVAL_FAILED_REASON,
 )
 LOGIN_LOCKED_REASON = "too_many_attempts"

@@ -527,7 +527,7 @@ const PROFIL_FILES = [
   "src/app/components/profil/ChangePinSheet.tsx",
   "src/app/components/profil/TwoFactorSetupSheet.tsx",
   "src/app/components/profil/TwoFactorDisableSheet.tsx",
-  "src/app/components/profil/EmailReauthSheet.tsx",
+  "src/app/components/profil/ReauthSheet.tsx",
 ];
 const PROFIL_LIBS = ["src/app/lib/profil-view.ts", "src/app/lib/profil-ui.ts"];
 
@@ -625,14 +625,13 @@ test("R9 2FA activation sends the setup token, the code, and the PIN, never a ke
 test("R9 changing the email opens a PIN sheet before saving", () => {
   const data = read("src/app/components/profil/DataDiriCard.tsx");
   assert.match(data, /needsReauth\(changes\)/);
-  assert.match(data, /<EmailReauthSheet/);
-  const sheet = read("src/app/components/profil/EmailReauthSheet.tsx");
+  assert.match(data, /<ReauthSheet/);
+  const sheet = read("src/app/components/profil/ReauthSheet.tsx");
   assert.match(sheet, /autoComplete="current-password"/);
   assert.match(sheet, /autoComplete="one-time-code"/);
   assert.match(sheet, /twoFactorEnabled/);
   // The old address is only told when there was one.
-  assert.match(sheet, /hasOldEmail \? \{" "\} \+ t\("profil\.reauth\.note"\)|hasOldEmail \? ` \$\{t\("profil\.reauth\.note"\)\}`/);
-  assert.match(data, /hasOldEmail=\{Boolean\(user\.email\)\}/);
+  assert.match(data, /user\.email \? ` \$\{t\("profil\.reauth\.note"\)\}`/);
 });
 
 test("R9 the history header says how many rows it shows", () => {

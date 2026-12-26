@@ -18,12 +18,12 @@ interface PenggunaPanelProps extends Omit<UserDetailProps, "row"> {
 }
 
 export function PenggunaPanel({ view, docked, onInvited, onRevoked, ...detail }: PenggunaPanelProps) {
-  const { server, branches, onClose } = detail;
+  const { server, branches, selfTwoFactor, onClose } = detail;
   return (
     <DockedPanel open={view != null} docked={docked} onClose={onClose}>
       {(frame) => {
         if (!view) return null;
-        if (view.kind === "form") return <InviteForm {...{ server, branches, onClose, onInvited }} {...frame} />;
+        if (view.kind === "form") return <InviteForm {...{ server, branches, selfTwoFactor, onClose, onInvited }} {...frame} />;
         const { row, justCreated } = view;
         return row.kind === "invite" ? (
           <InviteDetail key={row.id} {...{ row, justCreated, server, onClose, onRevoked }} {...frame} />

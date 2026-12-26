@@ -296,7 +296,10 @@ export interface UserUpdateRequest {
   phone?: string | null;
   position?: string | null;
   avatar_url?: string | null;
-  is_active?: boolean | null;
+  is_active?: boolean;
+  /** Your own PIN (and 2FA code), when someone becomes owner or admin. */
+  current_pin?: string;
+  code?: string;
 }
 
 export interface InviteUserRequest {
@@ -305,6 +308,9 @@ export interface InviteUserRequest {
   role: string;
   store_nbr?: number | null;
   full_name?: string | null;
+  /** Your own PIN (and 2FA code), for an owner or admin invite. */
+  current_pin?: string;
+  code?: string;
 }
 
 export function updateUser(

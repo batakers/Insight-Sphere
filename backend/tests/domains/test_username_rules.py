@@ -40,6 +40,7 @@ def _invite(db, token):
     db.add(
         UserInvite(
             token=token, role="admin", full_name="Dewi", expires_at=get_utc_now() + timedelta(days=1),
+            invited_by=_make_user(db, "pengundang").id,
         )
     )
     db.commit()

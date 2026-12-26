@@ -153,6 +153,7 @@ export function UserManagementPage() {
       setNotice(t("pengguna.invite.cancelled", { name }));
     },
     selfId: user?.id ?? null,
+    selfTwoFactor: user?.twoFactorEnabled ?? false,
     branches,
     server,
     demo,

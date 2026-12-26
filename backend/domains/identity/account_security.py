@@ -68,6 +68,13 @@ class ReauthFailed(HTTPException):
         super().__init__(status_code=status.HTTP_401_UNAUTHORIZED, detail=REAUTH_FAILED_DETAIL)
 
 
+class EmailTaken(HTTPException):
+    """Email dipakai akun lain (409). Dihitung sebagai percobaan gagal, supaya tidak dipakai menebak email orang."""
+
+    def __init__(self) -> None:
+        super().__init__(status_code=status.HTTP_409_CONFLICT, detail="Email already registered to another user.")
+
+
 class SetupPinIncorrect(HTTPException):
     """PIN salah di langkah 2 aktivasi 2FA (401)."""
 

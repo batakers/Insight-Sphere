@@ -13,6 +13,8 @@ from core.rate_limit import limiter
 from domains.identity import account_security, mirror_service, service, schemas
 from domains.identity.constants import (
     ADMIN_OWNER_ROLES,
+    EMAIL_TAKEN_REASON,
+    GRANT_REAUTH_FAILED_REASON,
     LOGIN_FAILURE_WINDOW_MINUTES,
     LOGIN_LOCKED_REASON,
     ROLE_ADMIN,
@@ -23,7 +25,6 @@ from core.security import (
     ACCESS_TOKEN_TYPE,
     get_current_user,
     get_current_user_payload,
-    require_owner_or_admin,
 )
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -60,6 +61,41 @@ def _record_locked_attempt(
         user_id=user.id, ip_address=ip_address, user_agent=user_agent,
         failure_reason=LOGIN_LOCKED_REASON,
     )
+
+
+def _require_admin_or_owner_user(current_user: User = Depends(get_current_user)) -> User:
+    """Dependency: return User object, raise 403 jika role bukan admin/owner."""
+    if current_user.role not in ADMIN_OWNER_ROLES:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Requires owner or admin privileges",
+        )
+    return current_user
+
+
+def _confirm_grant(
+    db: Session, request: Request, actor: User, pin: Optional[str], code: Optional[str], lang: str
+) -> None:
+    """PIN (dan kode 2FA) sebelum memberi hak admin atau pemilik, supaya layar yang ditinggal terbuka
+    tidak cukup untuk membuat akun baru yang berkuasa. Yang salah dihitung di batas per username."""
+    ip_address, user_agent = _extract_client_meta(request)
+    service.lock_login_attempts(db, actor.username)
+    db.refresh(actor)  # langkah TOTP terbaru setelah kunci
+    if service.is_login_locked(db, actor.username):
+        _record_locked_attempt(db, actor, ip_address, user_agent)
+        raise _login_locked_error(lang)
+    try:
+        account_security.require_reauth(db, actor, pin, code)
+    except account_security.ReauthFailed:
+        service.record_login_activity(
+            db, username_attempted=actor.username, status=LoginStatus.FAILED,
+            user_id=actor.id, ip_address=ip_address, user_agent=user_agent,
+            failure_reason=GRANT_REAUTH_FAILED_REASON,
+        )
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            {"code": "KONFIRMASI_GAGAL", "message": "PIN atau kode salah."},
+        )
 
 
 def _issue_access_token(user: User) -> dict:
@@ -279,11 +315,12 @@ def update_users_me(
             raise _login_locked_error(lang)
     try:
         user = service.update_self_profile(db, current_user, payload)
-    except account_security.ReauthFailed:
+    except (account_security.ReauthFailed, account_security.EmailTaken) as error:
+        taken = isinstance(error, account_security.EmailTaken)
         service.record_login_activity(
             db, username_attempted=current_user.username, status=LoginStatus.FAILED,
             user_id=current_user.id, ip_address=ip_address, user_agent=user_agent,
-            failure_reason=account_security.EMAIL_REAUTH_FAILED_REASON,
+            failure_reason=EMAIL_TAKEN_REASON if taken else account_security.EMAIL_REAUTH_FAILED_REASON,
         )
         raise
     # Email diganti (sudah dikonfirmasi dengan PIN): kabari alamat lama.
@@ -385,15 +422,16 @@ def register_admin(user: schemas.UserCreate, db: Session = Depends(get_db)):
 )
 def invite_user(
     payload: schemas.InviteCreate,
+    request: Request,
     background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
-    auth_payload: dict = Depends(require_owner_or_admin),
+    inviter: User = Depends(_require_admin_or_owner_user),
+    lang: str = Depends(get_language),
 ):
-    # Resolve current user (untuk simpan invited_by)
-    inviter = service.get_user_by_username(db, auth_payload.get("sub"))
-    if not inviter:
-        raise HTTPException(status_code=404, detail="Inviter user not found")
+    """Undangan admin atau pemilik meminta PIN pengundangnya (dan kode 2FA)."""
     service.require_admin_for_admin_role(inviter.role, payload.role.value)
+    if payload.role.value in ADMIN_OWNER_ROLES:
+        _confirm_grant(db, request, inviter, payload.current_pin, payload.code, lang)
 
     invite = service.create_invite(
         db,
@@ -420,9 +458,9 @@ def invite_user(
 def list_invitations(
     limit: int = Query(100, ge=1, le=500),
     db: Session = Depends(get_db),
-    auth_payload: dict = Depends(require_owner_or_admin),
+    actor: User = Depends(_require_admin_or_owner_user),
 ):
-    invites = service.list_pending_invites(db, limit=limit, viewer_role=auth_payload["role"])
+    invites = service.list_pending_invites(db, limit=limit, viewer_role=actor.role)
     return [service.invite_details(invite) for invite in invites]
 
 
@@ -435,9 +473,9 @@ def list_invitations(
 def revoke_invitation(
     invite_id: UUID = Path(...),
     db: Session = Depends(get_db),
-    auth_payload: dict = Depends(require_owner_or_admin),
+    actor: User = Depends(_require_admin_or_owner_user),
 ):
-    service.revoke_invite(db, invite_id, actor_role=auth_payload["role"])
+    service.revoke_invite(db, invite_id, actor_role=actor.role)
     return None
 
 
@@ -638,16 +676,6 @@ def two_factor_disable(
 # USER MANAGEMENT (ADR-005) — admin/owner only
 # ============================================================
 
-def _require_admin_or_owner_user(current_user: User = Depends(get_current_user)) -> User:
-    """Dependency: return User object, raise 403 jika role bukan admin/owner."""
-    if current_user.role not in ADMIN_OWNER_ROLES:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Requires owner or admin privileges",
-        )
-    return current_user
-
-
 @router.get(
     "/users",
     response_model=List[schemas.UserListItem],
@@ -693,9 +721,12 @@ def list_users_endpoint(
 )
 def update_user_endpoint(
     payload: schemas.UserUpdate,
+    request: Request,
+    background_tasks: BackgroundTasks,
     user_id: UUID = Path(..., description="UUID user yang akan di-update"),
     db: Session = Depends(get_db),
     actor: User = Depends(_require_admin_or_owner_user),
+    lang: str = Depends(get_language),
 ):
     """
     Partial update user. Hanya field yang dikirim yang berubah.
@@ -705,9 +736,20 @@ def update_user_endpoint(
     - User tidak boleh deactivate akun-nya sendiri.
     - Role `cashier` / `inventory_manager` wajib punya `store_nbr`.
     - Email yang di-update harus unik.
-    - Pemilik tidak bisa memberi peran admin atau mengubah akun admin (403 `ADMIN_ONLY`).
+    - Pemilik tidak bisa memberi peran admin, mengubah akun admin, atau mengubah email dan
+      peran pemilik lain (403 `ADMIN_ONLY`).
+    - Menjadikan seseorang admin atau pemilik meminta PIN sendiri (dan kode 2FA).
+    - Email yang diganti dikabarkan ke alamat lama.
     """
-    return service.update_user(db, user_id=user_id, payload=payload, actor=actor)
+    target = service.get_user_by_id(db, user_id)
+    old_email = target.email if target else None
+    if target and payload.role and payload.role.value in ADMIN_OWNER_ROLES and payload.role.value != target.role:
+        service.require_admin_for_admin_role(actor.role, target.role, payload.role.value)
+        _confirm_grant(db, request, actor, payload.current_pin, payload.code, lang)
+    user = service.update_user(db, user_id=user_id, payload=payload, actor=actor)
+    if old_email and user.email != old_email:
+        background_tasks.add_task(account_security.send_email_changed_notice, old_email, user.email)
+    return user
 
 
 @router.delete(
@@ -741,6 +783,7 @@ def soft_delete_user_endpoint(
     response_model=schemas.GenericMessage,
     summary="Buka kunci percobaan masuk seorang pengguna (admin/owner only). Diaudit.",
 )
+@limiter.limit("10/minute")
 def unlock_login_endpoint(
     request: Request,
     user_id: UUID = Path(..., description="UUID user yang kuncinya dibuka"),
@@ -752,6 +795,8 @@ def unlock_login_endpoint(
     target = service.get_user_by_id(db, user_id)
     if target is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+    # Pemilik yang bisa membuka kunci admin berulang kali bisa menebak PIN-nya tanpa batas.
+    service.require_admin_for_admin_role(actor.role, target.role)
     ip_address, user_agent = _extract_client_meta(request)
     service.unlock_login(db, actor=actor, target=target, ip_address=ip_address, user_agent=user_agent)
     return {"message": "Kunci masuk dibuka."}

@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache
+from html import escape
 from typing import Optional, List
 from uuid import UUID as UUIDType
 import base64
@@ -21,11 +22,13 @@ from domains.identity.models import (
 )
 from domains.identity.schemas import InviteEmailStatus, SelfProfileUpdate, UserCreate, UserResponse, UserUpdate
 from domains.identity.constants import (
+    ADMIN_OWNER_ROLES,
     LOGIN_COUNTED_FAILURE_REASONS,
     LOGIN_FAILURE_LIMIT,
     LOGIN_FAILURE_WINDOW_MINUTES,
     LOGIN_UNLOCK_REASON,
     ROLE_ADMIN,
+    ROLE_OWNER,
     STORE_SCOPED_ROLES,
 )
 from domains.identity import account_security
@@ -50,6 +53,7 @@ def verify_pin(plain_pin: str, hashed_pin: str) -> bool:
 PIN_HASH_ROUNDS = 12
 EVENT_LOGIN_UNLOCK = "LOGIN_UNLOCK"
 EVENT_PIN_RESET_LINK = "PIN_RESET_LINK"
+EVENT_USER_CHANGED = "USER_CHANGED"
 
 
 def get_pin_hash(pin: str) -> str:
@@ -91,7 +95,7 @@ def require_assignable_branch(db: Session, store_nbr: Optional[int]) -> None:
     """User dan undangan hanya boleh ditugaskan ke cabang yang ada dan aktif (400)."""
     if store_nbr is None:
         return
-    branch = branch_repo.get_branch_by_store_nbr(db, store_nbr)
+    branch = branch_repo.lock_assigned_branch(db, store_nbr)
     if branch is None or not branch.is_active:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -277,7 +281,12 @@ def unlock_login(
 
 
 def bootstrap_first_admin(db: Session, user: UserCreate) -> User:
-    """Buat admin pertama, hanya selama tabel users masih kosong (403 setelahnya)."""
+    """Buat admin pertama, hanya di laptop pengembangan dan selama tabel users masih kosong (403 setelahnya).
+
+    Di server, siapa pun yang lebih dulu memanggilnya akan menjadi admin; di sana dipakai `scripts/create_admin.py`.
+    """
+    if settings.is_live:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not Found")
     identity_repo.lock_admin_bootstrap(db)
     if identity_repo.any_user_exists(db):
         raise HTTPException(
@@ -311,6 +320,7 @@ def get_user_by_email(db: Session, email: str) -> Optional[User]:
 
 def update_user_pin(db: Session, user: User, new_pin: str) -> User:
     user.pin_hash = get_pin_hash(new_pin)
+    cancel_reset_links(db, user)
     # PIN baru: semua sesi lama keluar (review keamanan R9).
     account_security.bump_token_version(user)
     db.commit()
@@ -334,10 +344,8 @@ def update_self_profile(db: Session, user: User, payload: SelfProfileUpdate) -> 
             updates["email"] = new_email
             existing = get_user_by_email(db, new_email) if new_email else None
             if existing and existing.id != user.id:
-                raise HTTPException(
-                    status_code=409,
-                    detail="Email already registered to another user.",
-                )
+                raise account_security.EmailTaken()
+            cancel_reset_links(db, user)  # tautan yang terkirim ke alamat lama
 
     for field, value in updates.items():
         setattr(user, field, value)
@@ -443,7 +451,7 @@ def update_user(
 
     # Self-protection: tidak boleh downgrade atau deactivate diri sendiri
     is_self = user.id == actor.id
-    updates = payload.model_dump(exclude_unset=True)
+    updates = payload.model_dump(exclude_unset=True, exclude={"current_pin", "code"})
 
     if is_self:
         if "role" in updates and updates["role"] != user.role:
@@ -471,6 +479,17 @@ def update_user(
     # Email uniqueness check jika email berubah
     if "email" in updates:
         updates["email"] = normalize_email(updates["email"])
+        if updates["email"] == normalize_email(user.email):
+            del updates["email"]
+        elif is_self:
+            # Di Profil, ganti email meminta PIN dan mengabari alamat lama.
+            raise HTTPException(
+                status_code=400,
+                detail={"code": "GANTI_LEWAT_PROFIL", "message": "Email sendiri diganti di halaman Profil"},
+            )
+    if user.role == ROLE_OWNER and ("email" in updates or effective_role != user.role):
+        # Keduanya cukup untuk mengambil alih akunnya, jadi bukan urusan sesama pemilik.
+        require_admin_for_admin_role(actor.role, ROLE_ADMIN)
     new_email = updates.get("email")
     if new_email and new_email != user.email:
         existing = get_user_by_email(db, new_email)
@@ -482,6 +501,7 @@ def update_user(
 
     # Peran, cabang, atau status berubah: semua sesi lama berakhir (SPEC 4.12).
     rights_before = (user.role, user.store_nbr, user.is_active)
+    before = {field: getattr(user, field) for field in AUDITED_FIELDS}
     # Apply updates — handle role enum to string conversion
     for field, value in updates.items():
         if field == "role" and hasattr(value, "value"):
@@ -490,11 +510,45 @@ def update_user(
 
     if (user.role, user.store_nbr, user.is_active) != rights_before:
         account_security.bump_token_version(user)
+    _record_user_changes(db, user, actor, before)
 
     db.commit()
     db.refresh(user)
     logger.info("User updated id=%s by=%s fields=%s", user.id, actor.id, list(updates.keys()))
     return user
+
+
+AUDITED_FIELDS = ("role", "store_nbr", "is_active", "email")
+
+
+def _record_user_changes(db: Session, user: User, actor: User, before: dict) -> None:
+    """Audit perubahan akun, dan akhiri undangan serta tautan reset yang bergantung padanya. Pemanggil yang commit."""
+    changes = {
+        field: {"old": old, "new": getattr(user, field)} for field, old in before.items() if getattr(user, field) != old
+    }
+    if not changes:
+        return
+    cancel_reset_links(db, user)
+    if "role" in changes or "is_active" in changes:
+        identity_repo.delete_pending_invites_of(db, user.id)
+    if "email" in changes:
+        changes["email"] = {
+            key: account_security.mask_email(value) if value else None for key, value in changes["email"].items()
+        }
+    db.add(
+        AuditEvent(
+            store_nbr=user.store_nbr,
+            event_type=EVENT_USER_CHANGED,
+            event_data={
+                "actor_user_id": str(actor.id),
+                "actor_username": actor.username,
+                "actor_role": actor.role,
+                "target_user_id": str(user.id),
+                "target_username": user.username,
+                "changes": changes,
+            },
+        )
+    )
 
 
 def soft_delete_user(
@@ -522,11 +576,13 @@ def soft_delete_user(
             detail="Cannot delete your own account.",
         )
 
-    if not user.is_active:
+    if user.is_active is False:
         # Idempotent — already deactivated
         return user
 
+    before = {field: getattr(user, field) for field in AUDITED_FIELDS}
     user.is_active = False
+    _record_user_changes(db, user, actor, before)
     account_security.bump_token_version(user)  # sesi lama tidak hidup lagi kalau akunnya diaktifkan
     db.commit()
     db.refresh(user)
@@ -633,6 +689,14 @@ def get_invite_by_token(db: Session, token: str) -> Optional[UserInvite]:
     return db.query(UserInvite).filter(UserInvite.token == token).first()
 
 
+def _inviter_may_give(invite: UserInvite) -> bool:
+    """Pengundangnya masih aktif dan masih boleh memberi peran di undangan ini."""
+    inviter = invite.inviter
+    if inviter is None or not is_user_active(inviter) or inviter.role not in ADMIN_OWNER_ROLES:
+        return False
+    return invite.role != ROLE_ADMIN or inviter.role == ROLE_ADMIN
+
+
 def get_invite_preview(db: Session, token: str) -> dict:
     """Data undangan untuk layar Terima undangan (publik, tanpa token).
 
@@ -646,11 +710,10 @@ def get_invite_preview(db: Session, token: str) -> dict:
     if invite.accepted:
         raise HTTPException(status_code=400, detail="Undangan ini sudah diterima")
     expires_at = _as_utc(invite.expires_at)
-    if expires_at < _utcnow():
+    if expires_at < _utcnow() or not _inviter_may_give(invite):
         raise HTTPException(status_code=400, detail="Undangan sudah kedaluwarsa")
 
-    inviter = get_user_by_id(db, invite.invited_by) if invite.invited_by else None
-    inviter_name = (inviter.full_name or inviter.username) if inviter else settings.APP_NAME
+    inviter_name = invite.inviter.full_name or settings.APP_NAME
 
     branch_name = None
     if invite.store_nbr is not None:
@@ -696,12 +759,13 @@ def accept_invite(
     Tukar token invite menjadi akun aktif.
     Validasi: invite ada, belum accepted, belum expired, username belum dipakai.
     """
-    invite = get_invite_by_token(db, token)
+    # Dikunci sampai akunnya tersimpan, jadi dua permintaan serentak tidak membuat dua akun.
+    invite = db.query(UserInvite).filter(UserInvite.token == token).with_for_update().first()
     if not invite:
         raise HTTPException(status_code=404, detail="Invalid invitation token")
     if invite.accepted:
         raise HTTPException(status_code=400, detail="Invitation already accepted")
-    if _as_utc(invite.expires_at) < _utcnow():
+    if _as_utc(invite.expires_at) < _utcnow() or not _inviter_may_give(invite):
         raise HTTPException(status_code=400, detail="Invitation has expired")
     # Cabang bisa dinonaktifkan setelah undangan dibuat.
     require_assignable_branch(db, invite.store_nbr)
@@ -846,7 +910,7 @@ def send_invitation_email(to_email: str, token: str, full_name: Optional[str] = 
         f"Kalau kamu tidak merasa diundang, abaikan email ini."
     )
     html = (
-        f"<p>{salutation}</p>"
+        f"<p>{escape(salutation)}</p>"
         f"<p>Kamu diundang untuk bergabung di <b>{settings.APP_NAME}</b>.</p>"
         f'<p><a href="{accept_link}">Buka di sini untuk membuat akunmu</a></p>'
         f"<p>Tautan berlaku {settings.INVITE_TOKEN_EXPIRE_HOURS // 24} hari.</p>"

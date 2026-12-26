@@ -64,6 +64,16 @@ class UserUpdate(BaseModel):
     position: Optional[str] = None
     avatar_url: Optional[str] = None
     is_active: Optional[bool] = Field(None, description="True=aktif, False=soft-deleted")
+    current_pin: Optional[str] = Field(None, max_length=6, description="PIN sendiri, saat menjadikan admin/pemilik")
+    code: Optional[str] = Field(None, max_length=20, description="Kode 2FA atau kode cadangan kalau 2FA aktif")
+
+    @field_validator("role", "is_active")
+    @classmethod
+    def _not_empty(cls, value):
+        """Boleh tidak dikirim, tetapi tidak boleh dikosongkan: status kosong lolos dari penonaktifan."""
+        if value is None:
+            raise ValueError("Tidak boleh kosong")
+        return value
 
 
 SELF_NAME_MAX_LENGTH = 100
@@ -212,6 +222,8 @@ class InviteCreate(BaseModel):
     role: RoleEnum = RoleEnum.CASHIER
     store_nbr: Optional[int] = None
     full_name: Optional[str] = Field(None, max_length=150)
+    current_pin: Optional[str] = Field(None, max_length=6, description="PIN sendiri, untuk undangan admin/pemilik")
+    code: Optional[str] = Field(None, max_length=20, description="Kode 2FA atau kode cadangan kalau 2FA aktif")
 
     @field_validator("email", "full_name", mode="before")
     @classmethod
