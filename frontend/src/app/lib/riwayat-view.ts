@@ -9,7 +9,7 @@
  * `date` and `time` already come in WIB from the server.
  * No value imports (types only), so `node --test` can load this file.
  */
-import type { TransactionDetail, TransactionHistoryItem, TransactionHistoryPage } from "../types/pos";
+import type { TransactionDetail, TransactionHistoryPage, TransactionHistoryRow } from "../types/pos";
 
 export const RIWAYAT_RULES = {
   /** Rows per page (board: "1–10 dari 1.284"). */
@@ -45,7 +45,8 @@ export interface RiwayatRow {
   discountPct: number;
   /** Every discount: per item and on the order. */
   discount: number;
-  total: number;
+  /** null while the drawer is not counted yet; the other amounts are 0 then. */
+  total: number | null;
   /** null for QRIS, and when the cash was not recorded. */
   received: number | null;
   /** Negative when the customer paid too little. */
@@ -63,14 +64,14 @@ function transactionCode(id: string): string {
 }
 
 /** Whole rupiah: the API stores floats. `|| 0` drops −0. */
-const rupiah = (value: number) => Math.round(value) || 0;
+const rupiah = (value: number | null) => Math.round(value ?? 0) || 0;
 
 function methodOf(name: string): RiwayatMethod {
   const code = name.trim().toUpperCase();
   return code === "CASH" ? "cash" : code === "QRIS" ? "qris" : "other";
 }
 
-export function buildTransactionRows(items: readonly TransactionHistoryItem[]): RiwayatRow[] {
+export function buildTransactionRows(items: readonly TransactionHistoryRow[]): RiwayatRow[] {
   return items.map((item): RiwayatRow => {
     const [hours, minutes] = item.time.split(":").map(Number);
     return {
@@ -88,7 +89,7 @@ export function buildTransactionRows(items: readonly TransactionHistoryItem[]): 
       promo: rupiah(item.promo_amount),
       discountPct: item.discount_pct,
       discount: rupiah(item.discount_amount),
-      total: rupiah(item.total_amount),
+      total: item.total_amount == null ? null : rupiah(item.total_amount),
       received: item.cash_received == null ? null : rupiah(item.cash_received),
       change: item.change_amount == null ? null : rupiah(item.change_amount),
       approver: item.discount_approved_by_name?.trim() || null,

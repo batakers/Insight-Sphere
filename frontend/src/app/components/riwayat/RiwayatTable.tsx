@@ -3,12 +3,11 @@
 import { DataTable, plainHeaders, type DataColumn } from "@/app/components/ui/data-table";
 import { useTranslation } from "@/app/i18n";
 import { formatClock } from "@/app/lib/beranda-view";
-import { formatRupiah } from "@/app/lib/format";
 import { RIWAYAT } from "@/app/lib/riwayat-ui";
 import type { RiwayatRow } from "@/app/lib/riwayat-view";
 import { cn } from "@/app/lib/utils";
 import { branchLabel, cashierLabel, shortDate } from "../shift-kas/shift-text";
-import { methodLabel, rowLabel } from "./riwayat-text";
+import { methodLabel, rowLabel, totalText } from "./riwayat-text";
 import { RiwayatTags } from "./RiwayatTags";
 
 export interface RiwayatRowsProps {
@@ -73,7 +72,7 @@ export function RiwayatTable({ rows, day, mine, selectedId, onSelect, compact }:
       numeric: true,
       cell: (row) => (
         <>
-          {formatRupiah(row.total)}
+          {totalText(t, row)}
           {compact ? tags(row, "mt-0.5 justify-end") : null}
         </>
       ),

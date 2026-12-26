@@ -147,6 +147,8 @@ class SalesOverviewResponse(BaseModel):
     series: List[SalesSeriesPoint]
     # Omzet per metode bayar di periode berjalan, urut omzet terbesar.
     payment_methods: List[SalesPaymentMethod]
+    # Menunggu semua laci cabang ini dihitung (SPEC 4.3).
+    payment_methods_hidden: bool = False
 
 
 class ExportHistoryItem(BaseModel):

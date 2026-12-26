@@ -7,6 +7,8 @@ from uuid import UUID
 from sqlalchemy.orm import Session
 
 from core import clock
+from domains.identity.constants import ADMIN_OWNER_ROLES
+from domains.identity.models import User
 from domains.queue import messages, repository
 from domains.queue.exceptions import QueueChangedError, QueueInvalidError, QueueNotFoundError, QueueStepError
 from domains.queue.models import CANCELLED, CREATED, READY, STEPS, TAKEN, QueueOrder
@@ -66,11 +68,14 @@ def open_order(db: Session, sale: Transaction, items: Iterable[TransactionItem],
     messages.note(db, order, CREATED)
 
 
-def _response(order: QueueOrder, store_name: str) -> QueueOrderResponse:
+def _response(order: QueueOrder, store_name: str, viewer: User) -> QueueOrderResponse:
+    """Penjualan orang lain hanya dibuka dengan nomor di struknya (SPEC 4.4), jadi nomornya tidak ikut."""
+    sale = ("transaction_id", "total_amount", "payment_method")
+    sees_sale = viewer.role in ADMIN_OWNER_ROLES or order.transaction.cashier_id == viewer.id
     return QueueOrderResponse(
         **{name: getattr(order, name) for name in (
-            "id", "transaction_id", "code", "status", "customer_name", "customer_phone", "due_at", "events",
-            "messages", "store_nbr", "branch_name", "total_amount", "payment_method",
+            "id", "code", "status", "customer_name", "customer_phone", "due_at", "events",
+            "messages", "store_nbr", "branch_name", *(sale if sees_sale else ()),
         )},
         day=order.day.isoformat(),
         jobs=[job for job in order.jobs if job.quantity > 0],
@@ -78,21 +83,21 @@ def _response(order: QueueOrder, store_name: str) -> QueueOrderResponse:
     )
 
 
-def get_board(db: Session, store_nbr: Optional[int]) -> QueueBoardResponse:
+def get_board(db: Session, store_nbr: Optional[int], viewer: User) -> QueueBoardResponse:
     today = clock.today_wib()
     start_of_day = _utc(datetime.combine(today, time.min, clock.WIB))
     times = repository.list_day_times(db, store_nbr, today)
     finished = [(_utc(end) - _utc(start)).total_seconds() / 60 for start, end in times if end is not None]
     store_name = settings_service.get_store_name(db)
     return QueueBoardResponse(
-        items=[_response(order, store_name) for order in repository.list_board(db, store_nbr, start_of_day)],
+        items=[_response(order, store_name, viewer) for order in repository.list_board(db, store_nbr, start_of_day)],
         today_count=len(times),
         average_minutes=round(sum(finished) / len(finished)) if finished else None,
     )
 
 
 def move(
-    db: Session, order_id: UUID, request: QueueMove, *, user_id: UUID, store_nbr: Optional[int]
+    db: Session, order_id: UUID, request: QueueMove, *, user: User, store_nbr: Optional[int]
 ) -> QueueOrderResponse:
     """Maju atau mundur satu langkah. `store_nbr`: cabang pengguna; None untuk admin dan pemilik."""
     try:
@@ -106,7 +111,7 @@ def move(
         if order.status != request.current:
             raise QueueChangedError("Someone else already changed this order.", status=order.status)
         order.status = request.status
-        repository.add_event(db, order, at=_utc(clock.now_wib()), user_id=user_id)
+        repository.add_event(db, order, at=_utc(clock.now_wib()), user_id=user.id)
         if request.status == READY and request.current != TAKEN:
             messages.note(db, order, READY)
         elif request.current == READY and request.status != TAKEN:
@@ -115,11 +120,11 @@ def move(
     except Exception:
         db.rollback()
         raise
-    return get_order(db, order_id)
+    return get_order(db, order_id, user)
 
 
-def get_order(db: Session, order_id: UUID) -> QueueOrderResponse:
-    return _response(repository.load(db, order_id), settings_service.get_store_name(db))
+def get_order(db: Session, order_id: UUID, viewer: User) -> QueueOrderResponse:
+    return _response(repository.load(db, order_id), settings_service.get_store_name(db), viewer)
 
 
 def forget_old_phones(db: Session) -> int:

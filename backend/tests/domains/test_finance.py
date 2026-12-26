@@ -138,13 +138,13 @@ def test_close_rejects_session_of_other_store(login_as, role):
     assert response.status_code == 403
 
 
-def test_store_manager_can_close_session_of_own_store(login_as):
+def test_store_manager_cannot_close_the_session_of_a_cashier(login_as):
     session_id = _open_session(login_as("cashier", store_nbr=1)).json()["id"]
     manager_client = login_as("inventory_manager", store_nbr=1)
 
     response = _close(manager_client, session_id)
 
-    assert response.status_code == 200, response.text
+    assert response.status_code == 403, response.text
 
 
 @pytest.mark.parametrize("role", ["admin", "owner"])

@@ -265,9 +265,6 @@ def main():
         print("  [POST] /transactions/ ... [SKIPPED] Requires valid product_id")
         stats["skipped"] += 1
     
-    # 22. Batch Sync
-    api_test("POST", "/transactions/batch", "207 400", body={"transactions": []})
-    
     # 23. List Transactions
     api_test("GET", "/transactions/?limit=5", "200")
     

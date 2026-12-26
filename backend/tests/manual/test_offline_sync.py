@@ -93,68 +93,9 @@ def test_idempotency_single():
     print(f"  [OK] Same ID returned → NO DUPLICATE!")
 
 
-def test_idempotency_batch():
-    """Patch #1: /transactions/batch harus detect duplicate via client_txn_id."""
-    header("TEST 2: Idempotency pada POST /transactions/batch")
-
-    data = get_test_data()
-    token, store_nbr, product = data["token"], data["store_nbr"], data["product"]
-    headers = {"Authorization": f"Bearer {token}"}
-
-    # Buat 3 transaksi unik dengan WAKTU BERBEDA
-    # Catatan: DB punya unique constraint (store_nbr, date, time) untuk mencegah
-    # double-entry di detik yang sama. Offset 1 detik per transaksi.
-    cids = [f"batch-{uuid.uuid4()}" for _ in range(3)]
-    base_time = datetime.now()
-
-    def make_tx(cid, idx):
-        tx_time = base_time.replace(second=(base_time.second + idx) % 60)
-        return {
-            "store_nbr": store_nbr,
-            "date": tx_time.date().isoformat(),
-            "time": tx_time.time().strftime("%H:%M:%S"),
-            "payment_method": "CASH",
-            "client_txn_id": cid,
-            "items": [
-                {
-                    "product_id": product["id"],
-                    "quantity": 1,
-                    "unit_price_at_time": 5000.0,
-                }
-            ],
-        }
-
-    batch_payload = {"transactions": [make_tx(cid, i) for i, cid in enumerate(cids)]}
-
-    # Sync pertama — semua harus sukses
-    r1 = requests.post(f"{BASE_URL}/transactions/batch", json=batch_payload, headers=headers)
-    print(f"  Batch sync 1: HTTP {r1.status_code}")
-    body1 = r1.json()
-    print(f"    Synced: {body1['synced']}, Failed: {body1['failed']}, Duplicate: {body1.get('duplicate', 0)}")
-    # Debug: print error details
-    for detail in body1.get("details", []):
-        if detail.get("status") == "failed":
-            print(f"    FAIL detail: {detail}")
-    assert body1["synced"] == 3, f"Expected 3 synced, got {body1['synced']}"
-
-    # Sync kedua dengan SAMA client_txn_id — harus semua jadi duplicate
-    r2 = requests.post(f"{BASE_URL}/transactions/batch", json=batch_payload, headers=headers)
-    print(f"  Batch sync 2 (retry): HTTP {r2.status_code}")
-    body2 = r2.json()
-    print(f"    Synced: {body2['synced']}, Failed: {body2['failed']}, Duplicate: {body2.get('duplicate', 0)}")
-    assert body2["duplicate"] == 3, f"Expected 3 duplicates, got {body2.get('duplicate', 0)}"
-    assert body2["synced"] == 0, f"Expected 0 new, got {body2['synced']}"
-
-    # Verifikasi client_txn_id di-echo di response
-    for detail in body2["details"]:
-        assert detail["client_txn_id"] in cids, f"Missing client_txn_id echo: {detail}"
-        assert detail["status"] == "duplicate"
-    print(f"  [OK] All 3 detected as duplicate → IDEMPOTENT RETRY!")
-
-
 def test_incremental_product_sync():
     """Patch #2: /inventory/products?updated_since=... untuk incremental sync."""
-    header("TEST 3: GET /inventory/products?updated_since=... (incremental sync)")
+    header("TEST 2: GET /inventory/products?updated_since=... (incremental sync)")
 
     token = login()
     headers = {"Authorization": f"Bearer {token}"}
@@ -195,7 +136,6 @@ def main():
 
     tests = [
         ("Idempotency (single)", test_idempotency_single),
-        ("Idempotency (batch)", test_idempotency_batch),
         ("Incremental product sync", test_incremental_product_sync),
     ]
 

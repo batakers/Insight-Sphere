@@ -76,17 +76,6 @@ export const transactionService = {
     });
   },
 
-  /**
-   * Sinkronisasi tumpukan transaksi offline (Batch Sync).
-   * Digunakan oleh fitur PWA offline-first di Phase selanjutnya.
-   */
-  async syncBatch(transactions: Array<TransactionCreate | StoreTransactionCreate>): Promise<TransactionResponse[]> {
-    return await api<TransactionResponse[]>("/transactions/batch", {
-      method: "POST",
-      body: { transactions },
-    });
-  },
-
   /** Satu halaman riwayat. Kasir hanya menerima penjualannya sendiri. */
   async fetchHistory(params: TransactionHistoryQuery): Promise<TransactionHistoryPage> {
     return await api<TransactionHistoryPage>("/transactions/history", { query: toQuery({ ...params }) });

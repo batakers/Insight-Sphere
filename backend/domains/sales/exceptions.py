@@ -133,12 +133,6 @@ class DiscountApprovalRequiredError(CheckoutError):
     code = "DISKON_BUTUH_PERSETUJUAN"
 
 
-class DiscountOfflineError(CheckoutError):
-    """Penjualan offline tidak boleh membawa diskon: persetujuannya butuh server."""
-
-    code = "DISKON_BUTUH_KONEKSI"
-
-
 class DiscountApprovalInvalidError(CheckoutError):
     """Kode tidak dikenal, sudah dipakai, lewat 5 menit, atau milik kasir atau cabang lain."""
 

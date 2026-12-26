@@ -119,42 +119,6 @@ def test_transactions_summary_range_authorized(admin_client, db_session, monkeyp
     assert data["series"] == [{"date": "2026-05-05", "revenue": 30000.0, "transactions": 1}]
 
 
-def test_sync_offline_transactions(admin_client, db_session):
-    # Get valid product and branch
-    prod_res = admin_client.post("/inventory/products", json={
-        "sku": "OFF-TXN-SKU-2", "name": "Offline Item 2", "family": "G", "category": "C",
-        "base_price": 10000, "cost_price": 5000
-    })
-    assert prod_res.status_code == 201
-    product_id = prod_res.json()["id"]
-    store_nbr = _create_store_inventory(db_session, product_id)
-    add_open_shift(db_session, "admin_test", 1)
-    client_txn_id = uuid.uuid4()
-    payload = {
-        "transactions": [
-            {
-                "store_nbr": store_nbr,
-                "date": "2026-04-19",
-                "time": "15:00:00",
-                "payment_method": "QRIS",
-                "client_txn_id": str(client_txn_id),
-                "items": [
-                    {
-                        "product_id": product_id,
-                        "quantity": 2,
-                        "unit_price_at_time": 10000.0,
-                        "version_at_transaction": 1
-                    }
-                ]
-            }
-        ]
-    }
-    response = admin_client.post("/transactions/batch", json=payload)
-    assert response.status_code == 207, response.text # 207 Multi-Status is expected
-    data = response.json()
-    assert data["synced"] >= 0
-    assert data["failed"] >= 0
-
 def test_create_transaction_validation_errors(admin_client):
     payload = {
         "store_nbr": "bukan-angka",

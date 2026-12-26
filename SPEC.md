@@ -126,12 +126,14 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 - Setiap transaksi membawa `client_txn_id`, supaya pengiriman ulang tidak mencatat penjualan dua kali. Kiriman ulang dengan cabang, metode bayar, dan jumlah per barang yang sama mengembalikan transaksi yang sudah tercatat. Id yang sama untuk penjualan lain ditolak (409 `TRANSAKSI_SUDAH_TERCATAT`) tanpa mencatat apa pun, dengan id dan total transaksi lama kalau cabangnya sama.
 - Kasir dan cabang diambil dari akun yang login, bukan dari kiriman browser.
 - Tanggal dan jam memakai waktu Indonesia Barat (Asia/Jakarta). Untuk penjualan biasa, server yang menentukan. Untuk penjualan offline, dipakai jam perangkat kasir saat transaksi terjadi.
+- API penjualan offline ditutup sampai Tahap 7 membangunnya, dengan batas umur dan jam penjualan yang diperiksa server.
+- Satu penjualan paling banyak 200 baris.
 - Metode bayar hanya Tunai dan QRIS, dan server menolak yang lain. QRIS hanya dicatat, tanpa terhubung ke bank. Bayar Split tidak dipakai.
 - Kalau hasil bayar tidak pasti (jaringan putus, server error), bayar berikutnya mengirim `client_txn_id` yang sama, juga setelah halaman dimuat ulang. Id itu dilepas hanya setelah jawaban pasti dari server atau lewat "Mulai transaksi baru".
 - Uang diterima paling banyak total + Rp 1.000.000, supaya barcode yang tidak sengaja di-scan ke kolom uang tidak menghasilkan kembalian yang salah.
 - Uang diterima dan kembalian disimpan untuk penjualan tunai. Kurang dari total berarti kurang bayar; kosong berarti tidak tercatat, dan tidak pernah ditebak.
 - Pesanan yang belum dibayar dan yang ditahan disimpan di perangkat itu, per pengguna dan cabang. Uang diterima dan data pelanggan ikut kosong saat pesanannya dikosongkan atau ditahan.
-- Riwayat transaksi disaring, dihitung, dan dibagi per halaman di server. Admin dan pemilik melihat semua penjualan; yang lain hanya miliknya sendiri. Struk cetak ulang memakai angka yang tersimpan, bukan harga sekarang.
+- Riwayat transaksi disaring, dihitung, dan dibagi per halaman di server. Admin dan pemilik melihat semua penjualan; yang lain hanya miliknya sendiri, tanpa uang dari laci yang belum dihitung (4.3). Struk cetak ulang memakai angka yang tersimpan, bukan harga sekarang.
 - Setiap baris penjualan menyimpan harga modal barang saat terjual (T3-07). Nilai kosong berarti harga modalnya belum diisi saat itu.
 
 ### 4.3 Shift dan kas
@@ -143,9 +145,10 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 - Tutup shift memakai hitung buta: kasir mengisi jumlah uang fisik tanpa melihat saldo seharusnya. Selisih baru ditampilkan setelah disimpan.
 - Selisih = uang fisik − saldo seharusnya. Selisih selalu dicatat di log audit, dan catatan wajib diisi kalau selisihnya tidak nol.
 - Tutup shift dua langkah: simpan hitungan, lalu tutup. Hitungan batal kalau setelahnya ada penjualan atau kas kecil, dan laci dihitung lagi.
-- Laci boleh dihitung ulang. Setiap hitungan tercatat di log audit, dan selisih pertama tetap disimpan.
+- Laci boleh dihitung ulang. Setiap hitungan tercatat di log audit. Selisih terbesar dari hitungan sebelum saldonya terlihat disimpan di shift, jadi hitungan lain tidak menutupinya.
 - Uang shift yang masih buka (penjualan tunai dan saldo seharusnya) hanya dikirim ke admin dan pemilik. Yang lain melihatnya setelah laci dihitung.
-- Kasir hanya melihat dan menutup shiftnya sendiri. Admin dan pemilik boleh semua shift, dan hanya mereka yang bisa menandai shift yang sudah ditutup sebagai sudah dicek.
+- Sampai laci itu dihitung, Riwayat Transaksi tidak menulis jumlah uangnya, dan Laporan serta unduhan manajer stok tidak menulis metode bayarnya. Rincian satu penjualan tetap bisa dibuka untuk cetak ulang dan refund. Omzet cabang di Beranda tetap tampil, karena tidak dipecah per metode bayar.
+- Kasir hanya melihat shiftnya sendiri, dan manajer stok melihat shift cabangnya. Menghitung, menutup, dan mencatat kas kecil hanya boleh orang yang bershift, admin, dan pemilik. Admin dan pemilik boleh semua shift, dan hanya mereka yang bisa menandai shift yang sudah ditutup sebagai sudah dicek.
 - Kas kecil dicatat dalam rupiah bulat, dengan keperluan dan nama pencatat dari akun yang masuk, dan hanya ke shift yang masih buka.
 
 ### 4.4 Refund
@@ -246,7 +249,7 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 - Status maju atau mundur satu langkah. Kalau orang lain sudah lebih dulu mengubahnya, perubahan ditolak dan layar menampilkan status terbaru.
 - Satu transaksi mendapat satu nomor antrian, walau isinya beberapa pekerjaan. Nomornya mulai lagi setiap hari di tiap cabang.
 - Perkiraan selesai dihitung dari lama kerja bawaan tiap layanan, memakai pekerjaan yang paling lama, dan kasir bisa mengubahnya. Pesanan yang tidak diambil lebih dari 7 hari diberi tanda.
-- Semua pegawai di cabang itu boleh mengubah status antrian, dan setiap perubahan mencatat orang dan jamnya. Pembatalan dilakukan lewat refund: antrian batal kalau semua pekerjaannya di-refund.
+- Semua pegawai di cabang itu boleh mengubah status antrian, dan setiap perubahan mencatat orang dan jamnya. Nomor transaksi, total, dan metode bayarnya hanya terlihat oleh yang menjualnya, admin, dan pemilik. Pembatalan dilakukan lewat refund: antrian batal kalau semua pekerjaannya di-refund.
 - Antrian mencatat nama pelanggan (wajib) dan nomor HP (opsional). Nomor HP dihapus setelah 30 hari.
 - Kalau ada nomor HP, WhatsApp otomatis dikirim lewat Fonnte dua kali: saat pesanan dibuat (nomor antrian dan perkiraan selesai) dan saat selesai. Kalau Fonnte gagal, staf bisa mengirim manual lewat tombol. Fonnte memakai nomor WhatsApp biasa, jadi pesan dibatasi pada dua kejadian itu untuk mengurangi risiko nomor diblokir. Satu nomor dipakai untuk semua cabang, dan selama token Fonnte belum diisi, pesan hanya dicatat dan dikirim lewat tombol manual. Token disimpan di pengaturan server dan tidak pernah tampil di aplikasi. Teks pesannya tetap.
 - Pesan otomatis dikirim di belakang layar, paling cepat 15 detik setelah dicatat, supaya salah tekan masih bisa dibatalkan. Setiap pesan dicoba satu kali, dan yang tertahan lebih dari 60 menit tidak dikirim. Catatan pesan tidak menyimpan nomor HP dan isinya.

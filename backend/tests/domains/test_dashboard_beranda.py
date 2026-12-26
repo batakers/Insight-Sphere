@@ -404,7 +404,7 @@ def test_beranda_one_minute_before_midnight_is_still_the_same_day(admin_client, 
 
 @pytest.mark.parametrize("role", STORE_SCOPED_ROLE_CASES)
 def test_beranda_store_role_sees_only_own_branch(login_as, beranda_data, role):
-    data = _get(login_as(role, store_nbr=1))
+    data = login_as(role, store_nbr=1).get(URL).json()  # kasir tidak boleh mengirim `as_of`; jamnya sudah AS_OF
 
     assert list(_branches(data)) == [1]
     hourly = data["hourly"]

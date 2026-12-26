@@ -20,11 +20,12 @@ from typing import List, Optional, Tuple
 from uuid import UUID as UUIDType
 
 import pandas as pd
-from sqlalchemy import Date, func, literal
+from sqlalchemy import Date, and_, case, func, literal
 from sqlalchemy.orm import Session
 
 from core import clock
 from domains.finance.models import PettyCashTransaction, CashSession
+from domains.finance.repository import UNCOUNTED
 from domains.inventory.models import Inventory, Product, StockMovement
 from domains.inventory.service import get_stock_summary
 from domains.reporting import repository as reporting_repo
@@ -199,10 +200,12 @@ class ReportingService:
         export_format: ExportFormat,
         requested_by: UUIDType,
         store_nbr: Optional[int] = None,
+        hide_split: bool = False,
     ) -> Tuple[io.BytesIO, str, int]:
         """
         Dispatch ke generator yg sesuai, hasilkan buffer + filename + row_count.
-        Audit row di-insert sebelum return.
+        Audit row di-insert sebelum return. `hide_split`: metode bayar kosong untuk
+        penjualan di laci yang belum dihitung (SPEC 4.3).
         """
         start, end = _resolve_period(period)
         logger.info(
@@ -211,7 +214,7 @@ class ReportingService:
         )
 
         if export_type == ExportType.SALES:
-            df = self._build_sales_df(start, end, store_nbr)
+            df = self._build_sales_df(start, end, store_nbr, hide_split)
         elif export_type == ExportType.PROFIT_LOSS:
             df = self._build_profit_loss_df(start, end, store_nbr)
         elif export_type == ExportType.WASTAGE:
@@ -250,9 +253,12 @@ class ReportingService:
     # ============================================================
 
     def _build_sales_df(
-        self, start: date, end: date, store_nbr: Optional[int]
+        self, start: date, end: date, store_nbr: Optional[int], hide_split: bool = False
     ) -> pd.DataFrame:
         """SALES: transaksi POS per item. Refund menjadi baris minus di hari refundnya."""
+        def method(column):
+            return case((and_(*UNCOUNTED), ""), else_=column) if hide_split else column
+
         sold = (
             self.db.query(
                 literal("sale").label("type"),
@@ -260,7 +266,7 @@ class ReportingService:
                 Transaction.date.label("date"),
                 Transaction.time.label("time"),
                 Transaction.store_nbr.label("store_nbr"),
-                Transaction.payment_method.label("payment_method"),
+                method(Transaction.payment_method).label("payment_method"),
                 Product.sku.label("product_sku"),
                 Product.name.label("product_name"),
                 TransactionItem.quantity.label("quantity"),
@@ -273,6 +279,7 @@ class ReportingService:
             )
             .join(TransactionItem, TransactionItem.transaction_id == Transaction.id)
             .join(Product, Product.id == TransactionItem.product_id)
+            .outerjoin(CashSession, CashSession.id == Transaction.cash_session_id)
             .filter(Transaction.date >= start, Transaction.date <= end)
         )
         # Potongan promo sama untuk setiap satuan, jadi pembagiannya selalu bulat.
@@ -284,7 +291,7 @@ class ReportingService:
                 Refund.date,
                 Refund.time,
                 Refund.store_nbr,
-                Refund.payment_method,
+                method(Refund.payment_method),
                 Product.sku,
                 Product.name,
                 -RefundItem.quantity,
@@ -297,6 +304,7 @@ class ReportingService:
             .join(RefundItem, RefundItem.refund_id == Refund.id)
             .join(TransactionItem, TransactionItem.id == RefundItem.transaction_item_id)
             .join(Product, Product.id == TransactionItem.product_id)
+            .outerjoin(CashSession, CashSession.id == Refund.cash_session_id)
             .filter(Refund.date >= start, Refund.date <= end)
         )
         if store_nbr is not None:
@@ -549,6 +557,7 @@ def get_sales_overview(
     period: ExportPeriod | str = ExportPeriod.MONTH,
     store_nbr: Optional[int] = None,
     as_of: Optional[datetime] = None,
+    hide_split: bool = False,
 ) -> SalesOverviewResponse:
     """Laporan penjualan satu periode, sebagai satu potret sampai `as_of` (default sekarang).
 
@@ -636,5 +645,6 @@ def get_sales_overview(
         ],
         series_unit=unit,
         series=_series(current, unit, current_rows),
-        payment_methods=_payment_methods(current_rows),
+        payment_methods=[] if hide_split else _payment_methods(current_rows),
+        payment_methods_hidden=hide_split,
     )

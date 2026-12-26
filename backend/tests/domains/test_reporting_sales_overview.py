@@ -175,7 +175,7 @@ def test_sales_overview_returns_expected_shape(admin_client, report_data):
 
     assert set(data) == {
         "as_of", "period", "windows", "totals", "branches", "services_revenue", "top_products",
-        "series_unit", "series", "payment_methods",
+        "series_unit", "series", "payment_methods", "payment_methods_hidden",
     }
     assert data["as_of"] == "2026-12-18T14:30:00+07:00"
     assert data["period"] == "month"  # bawaan

@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from core.database import get_db
@@ -48,7 +48,9 @@ def dashboard_beranda(
     Ringkasan Beranda: omzet per jam (hari ini dan kemarin sampai jam yang sama), omzet
     cabang 7 hari dengan "biasa" (median 4 hari sejenis sampai jam yang sama), barang
     terlaris hari ini, dan jam transaksi terakhir per cabang. Akses cabang sama dengan
-    `/dashboard/overview`.
+    `/dashboard/overview`. Kasir hanya mendapat keadaan sekarang: `as_of` darinya ditolak (403).
     """
+    if as_of is not None and payload.get("role") not in STOCK_ROLES:
+        raise HTTPException(status_code=403, detail="Reports of another moment are not open to cashiers.")
     store_nbr = resolve_store_scope(store_nbr, payload)
     return get_dashboard_beranda(db, store_nbr=store_nbr, as_of=as_of)

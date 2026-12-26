@@ -1,20 +1,45 @@
 """
 Riwayat dan rincian transaksi (SPEC 4.2). Admin/owner melihat semua penjualan; peran lain
-hanya penjualannya sendiri dan yang refundnya ia proses.
+hanya penjualannya sendiri dan yang refundnya ia proses, tanpa uang dari laci yang belum
+dihitung (SPEC 4.3).
 """
 import re
-from datetime import date
+from datetime import date, timezone
 from typing import Optional
 from uuid import UUID
 
 from sqlalchemy.orm import Session
 
 from core import clock
+from domains.finance import repository as finance_repo
+from domains.finance.models import CashSession
 from domains.identity.constants import ADMIN_OWNER_ROLES
 from domains.sales import repository as sales_repo
 from domains.sales.exceptions import TransactionAccessDeniedError, TransactionNotFoundError
 from domains.sales.models import Transaction
+from domains.sales.schemas import TransactionHistoryRow
 from domains.sales.service import CheckoutActor
+
+
+def _opened_on(shift: CashSession) -> date:
+    started = shift.start_time if shift.start_time.tzinfo else shift.start_time.replace(tzinfo=timezone.utc)
+    return started.astimezone(clock.WIB).date()
+
+
+def _row(sale: Transaction, uncounted: Optional[UUID]) -> TransactionHistoryRow:
+    """Satu baris riwayat; `uncounted`: shift yang uangnya belum boleh terlihat."""
+    row = TransactionHistoryRow.model_validate(sale)
+    if uncounted is None or uncounted not in (
+        sale.cash_session_id, *(refund.cash_session_id for refund in sale.refunds)
+    ):
+        return row
+    return row.model_copy(update={
+        **dict.fromkeys((
+            "subtotal_amount", "promo_amount", "discount_amount", "total_amount", "refunded_amount",
+            "cash_received", "change_amount",
+        )),
+        "amounts_hidden": True,
+    })
 
 
 def list_history(
@@ -61,6 +86,11 @@ def list_history(
         limit=limit,
         offset=offset,
     )
+    shift = None if own is None else finance_repo.get_uncounted_session_by_cashier(db, own)
+    hidden = shift is not None and (
+        cash_session_id == shift.id
+        or (cash_session_id is None and day >= _opened_on(shift))
+    )
     numbers = sales_repo.count_history(db, scope)
     refunds = sales_repo.count_refunds(db, refund_scope)
     cashiers = [
@@ -68,7 +98,8 @@ def list_history(
         for user in sales_repo.history_cashiers(db, scope, cashier_id)
     ]
     return {
-        "items": items,
+        "items": [_row(sale, shift.id if shift else None) for sale in items],
+        "amounts_hidden": hidden,
         "total": total,
         "counts": {
             "all": numbers["all"],
@@ -80,9 +111,9 @@ def list_history(
         "summary": {
             "count": numbers["all"],
             "branches": numbers["branches"],
-            "revenue": numbers["revenue"] - refunds["amount"],
-            "discount": numbers["discount"],
-            "refund": refunds["amount"],
+            "revenue": None if hidden else numbers["revenue"] - refunds["amount"],
+            "discount": None if hidden else numbers["discount"],
+            "refund": None if hidden else refunds["amount"],
         },
         "cashiers": sorted(cashiers, key=lambda cashier: cashier["name"].casefold()),
         "branches": sales_repo.history_branches(db, everywhere, store_nbr),

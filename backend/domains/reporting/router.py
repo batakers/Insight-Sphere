@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 from core.database import get_db
 from core.security import get_current_user, get_current_user_payload, require_roles, resolve_store_scope
 from domains.branches import repository as branch_repo
+from domains.finance.service import split_is_hidden
 from domains.identity.constants import ADMIN_OWNER_ROLES, STOCK_ROLES
 from domains.identity.models import User
 from domains.reporting.models import ExportPeriod
@@ -101,7 +102,9 @@ def sales_overview(
     total seluruh periode sebelumnya. Role cabang hanya tokonya sendiri.
     """
     store_nbr = resolve_store_scope(store_nbr, user_payload)
-    return get_sales_overview(db, period=period, store_nbr=store_nbr, as_of=as_of)
+    return get_sales_overview(
+        db, period=period, store_nbr=store_nbr, as_of=as_of, hide_split=split_is_hidden(db, user_payload, store_nbr)
+    )
 
 
 @router.post(
@@ -136,6 +139,7 @@ def generate_export(
         export_format=payload.export_format,
         requested_by=current_user.id,
         store_nbr=effective_store_nbr,
+        hide_split=split_is_hidden(service.db, user_payload, effective_store_nbr),
     )
 
     return StreamingResponse(

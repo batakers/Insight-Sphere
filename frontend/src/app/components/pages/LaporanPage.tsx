@@ -473,7 +473,7 @@ export function LaporanPage() {
                     labels={{ cash: t("lap.pay.cash"), qris: t("lap.pay.qris"), other: t("lap.pay.other") }}
                     formatMoney={money}
                     countText={(value) => plural("lap.branch.transactions_count", value)}
-                    emptyText={t("lap.pay.empty")}
+                    emptyText={t(overview?.payment_methods_hidden ? "lap.pay.hidden" : "lap.pay.empty")}
                   />
                   <MixCard
                     titleId="lap-kind-title"

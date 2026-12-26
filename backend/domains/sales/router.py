@@ -19,6 +19,7 @@ from core.security import (
     require_store_access,
     resolve_store_scope,
 )
+from domains.finance.service import split_is_hidden
 from domains.identity.constants import STOCK_ROLES
 from domains.identity.models import User
 from domains.sales.schemas import (
@@ -33,7 +34,6 @@ from domains.sales.schemas import (
     TransactionDetailResponse,
     TransactionHistoryResponse,
     TransactionResponse,
-    TransactionBatchCreate,
     TransactionSummaryResponse,
 )
 from domains.sales import history as sales_history
@@ -122,45 +122,6 @@ def approve_discount(
         raise HTTPException(status_code=400, detail=str(e))
 
 
-@router.post("/batch", status_code=207)
-def sync_offline_transactions(
-    batch: TransactionBatchCreate,
-    db: Session = Depends(get_db),
-    actor: sales_service.CheckoutActor = Depends(get_checkout_actor),
-):
-    """
-    Offline Sync Endpoint:
-    Menerima tumpukan keranjang transaksi dari browser kasir yang sempat mati internet.
-    Aturan login dan toko sama dengan `POST /transactions/`; transaksi untuk toko lain
-    gagal sendiri (`error_code` AKSES_TOKO_DITOLAK) tanpa menghentikan batch. Transaksi
-    berdiskon ditolak (`DISKON_BUTUH_KONEKSI`).
-    """
-    return sales_service.sync_offline_transactions(db, batch, actor)
-
-
-@router.get("/mine", response_model=List[TransactionResponse])
-def read_my_transactions(
-    skip: int = Query(0, ge=0),
-    limit: int = Query(100, ge=1, le=500),
-    date_from: Optional[date] = Query(None, description="Filter tanggal awal (inklusif)"),
-    date_to: Optional[date] = Query(None, description="Filter tanggal akhir (inklusif)"),
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-):
-    """
-    Transaksi milik kasir yang sedang login (Transaksi Saya).
-    cashier_id diambil dari JWT — tidak bisa di-spoof oleh client.
-    """
-    return sales_repo.get_transactions_with_items(
-        db,
-        skip=skip,
-        limit=limit,
-        cashier_id=current_user.id,
-        date_from=date_from,
-        date_to=date_to,
-    )
-
-
 @router.get("/", response_model=List[TransactionResponse])
 def read_transactions(
     skip: int = Query(0, ge=0),
@@ -175,7 +136,7 @@ def read_transactions(
     """
     Endpoint Dashboard Admin/Owner:
     Mengambil list transaksi semua toko dengan filter opsional (cashier, tanggal) dan Eager Loading.
-    Role lain mendapat 403; kasir memakai `GET /transactions/mine`.
+    Role lain mendapat 403; kasir memakai `GET /transactions/history`.
     """
     return sales_repo.get_transactions_with_items(
         db,
@@ -208,6 +169,7 @@ def transaction_summary(
             date_to=date_to,
             group_by=group_by,
             store_nbr=store_nbr,
+            hide_split=split_is_hidden(db, payload, store_nbr, date_to),
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
@@ -310,7 +272,8 @@ receipts_router = APIRouter(prefix="/receipts", tags=["Receipts"])
 
 
 @receipts_router.get("/{code}", response_model=PublicReceipt)
-def get_public_receipt(code: str, response: Response, db: Session = Depends(get_db)):
+@limiter.limit("60/minute")
+def get_public_receipt(request: Request, code: str, response: Response, db: Session = Depends(get_db)):
     """Struk digital untuk pembeli, tanpa login. Berlaku 30 hari."""
     response.headers["Cache-Control"] = "private, no-store"
     try:

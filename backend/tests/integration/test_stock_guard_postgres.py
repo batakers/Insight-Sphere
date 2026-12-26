@@ -6,7 +6,6 @@ import random
 import threading
 import time
 import uuid
-from datetime import date, time as clock_time
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session, sessionmaker
@@ -16,9 +15,8 @@ from domains.dataset.models import Store
 from domains.identity.models import User
 from domains.inventory import repository as inv_repo
 from domains.inventory.models import Inventory, Product
-from domains.sales import repository as sales_repo
 from domains.sales import service as sales_service
-from domains.sales.schemas import TransactionBatchCreate, TransactionCreate, TransactionItemCreate
+from domains.sales.schemas import TransactionCreate, TransactionItemCreate
 from tests.factories import add_open_shift
 
 
@@ -122,44 +120,8 @@ def _seed_cashier(session: Session, store_nbr: int) -> sales_service.CheckoutAct
     return sales_service.CheckoutActor(user_id=user.id, role=user.role, store_nbr=store_nbr)
 
 
-def _offline_transaction(store_nbr: int, product_id: str, client_txn_id: str) -> TransactionCreate:
-    return TransactionCreate(
-        store_nbr=store_nbr,
-        date=date(2026, 12, 16),
-        time=clock_time(10, 0),
-        payment_method="CASH",
-        client_txn_id=client_txn_id,
-        items=[
-            TransactionItemCreate(
-                product_id=uuid.UUID(product_id),
-                quantity=1,
-                unit_price_at_time=10_000.0,
-                version_at_transaction=1,
-            )
-        ],
+def _cash_sale(store_nbr: int, product_id: str, client_txn_id: str) -> TransactionCreate:
+    line = TransactionItemCreate(
+        product_id=uuid.UUID(product_id), quantity=1, unit_price_at_time=10_000.0, version_at_transaction=1
     )
-
-
-def test_batch_sync_recovers_after_database_error(pg_session: Session, monkeypatch) -> None:
-    product_id, store_nbr = _seed_inventory(pg_session, stock=5)
-    cashier = _seed_cashier(pg_session, store_nbr)
-    broken_id = f"pg-broken-{uuid.uuid4().hex[:8]}"
-    real_lookup = sales_repo.get_transaction_by_client_id
-
-    def lookup_with_database_error(db: Session, client_txn_id: str):
-        if client_txn_id == broken_id:
-            db.execute(text("SELECT 1 / 0"))  # error Postgres sungguhan: transaksi jadi aborted
-        return real_lookup(db, client_txn_id)
-
-    monkeypatch.setattr(sales_repo, "get_transaction_by_client_id", lookup_with_database_error)
-    batch = TransactionBatchCreate(
-        transactions=[
-            _offline_transaction(store_nbr, product_id, broken_id),
-            _offline_transaction(store_nbr, product_id, f"pg-ok-{uuid.uuid4().hex[:8]}"),
-        ]
-    )
-
-    result = sales_service.sync_offline_transactions(pg_session, batch, cashier)
-
-    assert (result["synced"], result["failed"]) == (1, 1), result
-    assert _snapshot(pg_session, product_id, store_nbr) == (4, 2)
+    return TransactionCreate(store_nbr=store_nbr, payment_method="CASH", client_txn_id=client_txn_id, items=[line])

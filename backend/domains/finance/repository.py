@@ -16,6 +16,10 @@ from domains.sales.models import Refund, Transaction
 from domains.observability.models import AuditEvent
 
 
+# Laci yang uangnya belum boleh dilihat kasir dan manajer stok (SPEC 4.3).
+UNCOUNTED = (CashSession.status == "open", CashSession.counted_at.is_(None))
+
+
 def lock_user(db: Session, user_id: UUID) -> None:
     """Kunci baris pengguna, supaya dua permintaan buka shift orang yang sama berjalan bergantian."""
     db.query(User.id).filter(User.id == user_id).with_for_update(key_share=True).first()
@@ -23,6 +27,20 @@ def lock_user(db: Session, user_id: UUID) -> None:
 
 def get_open_session_by_cashier(db: Session, cashier_id: UUID) -> Optional[CashSession]:
     return _with_names(db).filter(CashSession.cashier_id == cashier_id, CashSession.status == "open").first()
+
+
+def get_uncounted_session_by_cashier(db: Session, cashier_id: UUID) -> Optional[CashSession]:
+    """Shift terbuka milik orang ini yang lacinya belum dihitung sejak uangnya terakhir berubah."""
+    return db.query(CashSession).filter(CashSession.cashier_id == cashier_id, *UNCOUNTED).first()
+
+
+def has_uncounted_session(db: Session, store_nbr: Optional[int], until: Optional[datetime]) -> bool:
+    query = db.query(CashSession.id).filter(*UNCOUNTED)
+    if store_nbr is not None:
+        query = query.filter(CashSession.store_nbr == store_nbr)
+    if until is not None:
+        query = query.filter(CashSession.start_time < until)
+    return query.first() is not None
 
 
 def lock_open_session_by_cashier(db: Session, cashier_id: UUID) -> Optional[CashSession]:

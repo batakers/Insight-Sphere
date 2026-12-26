@@ -22,6 +22,7 @@ def _at_most_two_decimals(value: float) -> float:
 PAYMENT_CASH = "CASH"
 PAYMENT_QRIS = "QRIS"
 PAYMENT_METHODS = (PAYMENT_CASH, PAYMENT_QRIS)
+MAX_LINES = 200  # baris per penjualan
 
 # Uang diterima paling banyak total + batas ini (SPEC 4.2).
 MAX_CHANGE = 1_000_000
@@ -79,7 +80,7 @@ class TransactionCreate(BaseModel):
     store_nbr: Optional[int] = Field(None, description="Cabang penjualan. Role cabang boleh kosong (tokonya sendiri).")
     date: Optional[DateValue] = Field(
         default=None,
-        description="Diisi server (WIB) untuk checkout biasa; dipakai apa adanya hanya di /transactions/batch.",
+        description="Diabaikan: server yang mengisi (WIB).",
     )
     time: Optional[TimeValue] = Field(default=None, description="Lihat `date`.")
     payment_method: str = Field(
@@ -97,8 +98,9 @@ class TransactionCreate(BaseModel):
     )
     client_txn_id: Optional[str] = Field(
         default=None,
+        min_length=1,
         max_length=64,
-        description="Client-generated UUID for idempotent offline sync. Prevent duplicate on retry.",
+        description="Id dari browser, supaya kiriman ulang tidak tercatat dua kali.",
     )
     discount_pct: DiscountPct = Field(
         0, description="Persen diskon transaksi, dihitung dari sisa setelah diskon per barang."
@@ -115,7 +117,7 @@ class TransactionCreate(BaseModel):
         description="Potongan promo yang dilihat kasir; beda dengan hitungan server berarti 409 `PROMO_BERUBAH`.",
     )
     queue: Optional[QueueRequest] = Field(None, description="Wajib kalau ada `items[].queued`.")
-    items: List[TransactionItemCreate] = Field(..., min_length=1)
+    items: List[TransactionItemCreate] = Field(..., min_length=1, max_length=MAX_LINES)
 
     @model_validator(mode="after")
     def check_queue(self):
@@ -192,6 +194,17 @@ class TransactionHistoryItem(TransactionResponse):
     queue_code: str | None = Field(None, description="Nomor antrian, kalau ada pekerjaan yang ditunggu.")
 
 
+class TransactionHistoryRow(TransactionHistoryItem):
+    """Baris riwayat. Uangnya kosong selama lacinya belum dihitung; rinciannya tetap bisa dibuka (SPEC 4.3)."""
+
+    subtotal_amount: float | None
+    promo_amount: float | None
+    discount_amount: float | None
+    total_amount: float | None
+    refunded_amount: float | None = None
+    amounts_hidden: bool = False
+
+
 class HistoryCounts(BaseModel):
     all: int
     cash: int
@@ -203,9 +216,9 @@ class HistoryCounts(BaseModel):
 class HistorySummary(BaseModel):
     count: int
     branches: int
-    revenue: float = Field(description="Penjualan dikurangi refund.")
-    discount: float
-    refund: float
+    revenue: float | None = Field(description="Penjualan dikurangi refund. Tiga ini kosong kalau `amounts_hidden`.")
+    discount: float | None
+    refund: float | None
 
 
 class CashierChoice(BaseModel):
@@ -227,7 +240,8 @@ class TransactionHistoryResponse(BaseModel):
     seluruh hari (atau shift) itu, supaya angkanya tidak berubah saat daftarnya disaring.
     """
 
-    items: List[TransactionHistoryItem]
+    items: List[TransactionHistoryRow]
+    amounts_hidden: bool = Field(description="Ada penjualan di laci sendiri yang belum dihitung.")
     total: int
     counts: HistoryCounts
     summary: HistorySummary
@@ -255,7 +269,7 @@ class RefundItemCreate(BaseModel):
 class RefundCreate(BaseModel):
     """Selain admin dan pemilik wajib membawa username dan PIN atasan. PIN dicek sekali dan tidak disimpan."""
 
-    items: List[RefundItemCreate] = Field(..., min_length=1)
+    items: List[RefundItemCreate] = Field(..., min_length=1, max_length=MAX_LINES)
     reason: Literal["damaged", "wrong_item", "changed_mind", "other"]
     note: Optional[Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)]] = Field(
         None, description="Wajib untuk alasan `other`."
@@ -317,7 +331,9 @@ class DiscountApprovalRequest(BaseModel):
     pin: str = Field(..., min_length=1, max_length=64, description="PIN atasan.")
     store_nbr: Optional[int] = Field(None, description="Cabang penjualan. Kosong = cabang pengguna yang login.")
     discount_pct: DiscountPct = Field(0, description="Persen diskon transaksi.")
-    items: List[DiscountedItem] = Field(..., min_length=1, description="Seluruh isi keranjang.")
+    items: List[DiscountedItem] = Field(
+        ..., min_length=1, max_length=MAX_LINES, description="Seluruh isi keranjang."
+    )
 
     model_config = ConfigDict(
         json_schema_extra={
@@ -355,27 +371,6 @@ class DiscountApprovalResponse(BaseModel):
     items: List[TransactionItemResponse]
 
 
-class TransactionBatchCreate(BaseModel):
-    transactions: List[TransactionCreate]
-
-
-class BatchItemResult(BaseModel):
-    """Hasil sync per-item dalam batch offline."""
-    status: str  # "success" | "failed" | "duplicate"
-    client_txn_id: Optional[str] = None  # Echo untuk korelasi di frontend
-    id: Optional[str] = None  # Server-generated ID kalau sukses
-    error: Optional[str] = None  # Error message kalau gagal
-    error_code: Optional[str] = None  # Kode error checkout (mis. STOK_TIDAK_CUKUP) kalau ada
-
-
-class BatchSyncResponse(BaseModel):
-    """Response untuk POST /transactions/batch (offline sync)."""
-    synced: int
-    failed: int
-    duplicate: int = 0
-    details: List[BatchItemResult]
-
-
 class TransactionSummarySeriesItem(BaseModel):
     date: str
     revenue: float = 0
@@ -393,6 +388,7 @@ class TransactionSummaryResponse(BaseModel):
     total_transactions: int = 0
     total_items: int = 0
     payment_methods: list[TransactionPaymentMethodSummary] = Field(default_factory=list)
+    payment_methods_hidden: bool = Field(False, description="Menunggu semua laci cabang ini dihitung (SPEC 4.3).")
     series: list[TransactionSummarySeriesItem] = Field(default_factory=list)
 
 
