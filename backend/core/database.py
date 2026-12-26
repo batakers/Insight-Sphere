@@ -14,6 +14,10 @@ engine = create_engine(
     # Auto-rotate connection setiap 30 menit untuk menghindari kasus
     # firewall/router memutus TCP secara silent.
     pool_recycle=1800,
+    # Kalau semua koneksi terpakai, permintaan gagal setelah 10 detik, bukan menumpuk 30 detik.
+    pool_timeout=10,
+    # Pesan error database tidak membawa nilainya (email, hash PIN) ke log.
+    hide_parameters=True,
 )
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 

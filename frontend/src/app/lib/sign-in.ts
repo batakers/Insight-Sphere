@@ -321,6 +321,7 @@ export type InviteErrorCode =
   | "invite_expired"
   | "branch_inactive"
   | "username_taken"
+  | "email_taken"
   | PinRefusal
   | "invalid_input"
   | "network"
@@ -330,13 +331,12 @@ export type InviteErrorCode =
 export function classifyInviteError(status: number, detail: unknown): InviteErrorCode {
   const text = detailText(detail);
   if (status === 404) return "invite_invalid";
-  if (status === 409) return "username_taken";
+  const code = detail && typeof detail === "object" ? (detail as { code?: unknown }).code : undefined;
+  if (status === 409) return code === "EMAIL_SUDAH_DIPAKAI" ? "email_taken" : "username_taken";
   const refusal = pinRefusal(detail);
   if (refusal) return refusal;
   if (status === 400) {
-    if (detail && typeof detail === "object" && (detail as { code?: unknown }).code === "CABANG_TIDAK_VALID") {
-      return "branch_inactive";
-    }
+    if (code === "CABANG_TIDAK_VALID") return "branch_inactive";
     if (/accepted|diterima/i.test(text)) return "invite_used";
     if (/expired|kedaluwarsa/i.test(text)) return "invite_expired";
     return "invite_invalid";

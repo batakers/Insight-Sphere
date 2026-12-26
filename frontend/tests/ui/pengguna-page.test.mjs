@@ -58,6 +58,15 @@ test("Pengguna: undangan lewat client auth dan proxy Next", () => {
   assert.match(reset, /UUID_PATTERN\.test\(id\)/);
 });
 
+test("Pengguna: id selain UUID berhenti di server web, sebelum alamat backend dan log", () => {
+  const route = read("app/api/auth/users/[id]/route.ts");
+  for (const method of ["PATCH", "DELETE"]) {
+    const handler = route.slice(route.indexOf(`export async function ${method}`));
+    const check = handler.indexOf("UUID_PATTERN.test(id)");
+    assert.ok(check > 0 && check < handler.indexOf("backendFetch("), method);
+  }
+});
+
 test("Pengguna: tautan bisa disalin atau dibuka di WhatsApp, dan pesannya jujur", () => {
   const share = component("ShareLink.tsx");
   assert.match(share, /buildShareUrl\("whatsapp"/);

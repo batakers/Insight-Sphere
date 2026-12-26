@@ -7,10 +7,11 @@ services:
     restart: always # Docker otomatis menyalakan ulang service jika mati/PC mati
     environment:
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres_password_sangat_rahasia # Sangat disarankan ganti via .env asli!
+      # Diisi di .env di folder ini (huruf dan angka saja, karena dipakai juga di alamat database).
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?isi POSTGRES_PASSWORD di .env}
       POSTGRES_DB: pos_cerdas_db
-    ports:
-      - "5433:5432"
+    ports: # 127.0.0.1: hanya dari komputer ini, bukan dari jaringan
+      - "127.0.0.1:5433:5432"
     volumes:
       # Local Path : Container Path => Data PostgreSQL tidak akan hilang saat layanan mati
       - ./pgdata:/var/lib/postgresql/data
@@ -26,9 +27,9 @@ services:
     environment:
       # Pengecualian pada docker khusus ini (menimpa default .env.example agar sinkron dgn nama server DB)
       # Host harus "db" (merujuk pada nama layanan database di atas), bkn localhost !
-      - DATABASE_URL=postgresql+psycopg2://postgres:postgres_password_sangat_rahasia@db:5432/pos_cerdas_db
+      - DATABASE_URL=postgresql+psycopg2://postgres:${POSTGRES_PASSWORD}@db:5432/pos_cerdas_db
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     depends_on:
       - db
     volumes:

@@ -227,6 +227,7 @@ test("R3 invite errors", () => {
   assert.equal(signIn.classifyInviteError(400, "Invitation has expired"), "invite_expired");
   assert.equal(signIn.classifyInviteError(400, { code: "CABANG_TIDAK_VALID" }), "branch_inactive");
   assert.equal(signIn.classifyInviteError(409, "Username already taken"), "username_taken");
+  assert.equal(signIn.classifyInviteError(409, { code: "EMAIL_SUDAH_DIPAKAI" }), "email_taken");
   assert.equal(signIn.classifyInviteError(422, undefined), "invalid_input");
   assert.equal(signIn.classifyInviteError(0, undefined), "network");
   assert.equal(signIn.classifyInviteError(500, undefined), "server");

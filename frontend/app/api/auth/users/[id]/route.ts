@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthCookie, getBackendUrl, backendFetch } from "@/app/lib/auth-cookie";
 
+// Account ids are UUIDs; anything else never reaches the backend path or the log.
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -11,6 +14,9 @@ export async function PATCH(
   }
 
   const { id } = await params;
+  if (!UUID_PATTERN.test(id)) {
+    return NextResponse.json({ detail: "User not found" }, { status: 404 });
+  }
 
   let body: unknown;
   try {
@@ -49,6 +55,9 @@ export async function DELETE(
   }
 
   const { id } = await params;
+  if (!UUID_PATTERN.test(id)) {
+    return NextResponse.json({ detail: "User not found" }, { status: 404 });
+  }
 
   let backendResponse: Response;
   try {
