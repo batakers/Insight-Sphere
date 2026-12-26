@@ -58,7 +58,7 @@ def test_a_huge_row_number_is_refused():
 
 def test_rows_past_the_last_readable_one_are_not_dropped_in_silence():
     cell = b'<row r="%d"><c r="A%d"><v>1</v></c></row></sheetData>' % (((product_import.LAST_ROW + 1),) * 2)
-    content = _file(["A-1", "Pensil", "Alat tulis", 2_000], change={SHEET: lambda data: data.replace(b"</sheetData>", cell)})
+    content = _file(change={SHEET: lambda data: data.replace(b"</sheetData>", cell)})
 
     assert _refused(content) == "BERKAS_TERLALU_BESAR"
 
