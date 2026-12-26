@@ -56,7 +56,7 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 - Kasir dan manajer stok hanya boleh membaca dan mengubah data cabangnya sendiri. Backend yang menegakkan aturan ini, bukan hanya tampilan.
 - Kasir hanya melihat transaksi dan shift miliknya sendiri. Laporan dan unduhannya ditolak untuk kasir.
 - Diskon, refund, dan pembukaan kunci masuk hanya untuk peran yang disebut di bagian 4.
-- **Mode Cermin:** admin bisa melihat aplikasi sebagai peran lain selama maksimal 30 menit. Mode ini hanya baca. Semua percobaan mengubah data ditolak dan dicatat.
+- **Mode Cermin:** admin bisa melihat aplikasi sebagai peran lain selama maksimal 30 menit. Mode ini hanya baca. Semua percobaan mengubah data ditolak, dan paling banyak 50 di antaranya dicatat per sesi. Mode ini berakhir saat PIN, 2FA, peran, atau status akunnya berubah.
 
 ## 3. Kondisi fitur
 
@@ -309,6 +309,7 @@ Pindah ke [`DESIGN.md`](DESIGN.md).
 - Sesi berlaku 7 hari dan tidak bisa diperpanjang. Keluar mengakhiri sesi itu di server dan di semua tab browsernya. Kalau server tidak menjawab, layar mengatakan akunnya masih terbuka.
 - Ganti PIN, atur ulang PIN, serta menyalakan dan mematikan 2FA mengeluarkan semua perangkat lain. Mengganti email meminta PIN (dan kode kalau 2FA aktif), dan alamat lama mendapat pemberitahuan.
 - Kunci 2FA, kode cadangan, dan PIN tidak pernah ditulis ke log atau disimpan di browser. Kode TOTP hanya bisa dipakai sekali.
+- Log server staging dan produksi tidak memuat tautan undangan dan atur ulang PIN, isi email yang gagal terkirim, nilai dari database, atau isi pengaturan rahasia. Jawaban ke luar tidak menjelaskan kenapa server gagal.
 - `register-admin` hanya ada saat pengembangan dan selama tabel pengguna kosong. Di server, admin dibuat lewat `scripts/create_admin.py`. Batch ML hanya bisa dipicu admin.
 - **IP browser:** backend hanya memercayai IP yang dikirim server Next bersama `PROXY_SHARED_SECRET` (minimal 32 karakter, sama di Render dan Vercel). Tanpa itu backend tetap menyala, tetapi batas per IP dibagi semua pengguna dan log mencatat CRITICAL. `X-Forwarded-For` dari pihak lain diabaikan.
 - **Risiko yang diterima:**

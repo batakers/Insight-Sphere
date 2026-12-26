@@ -35,6 +35,9 @@ from domains.identity.models import MirrorSession, User
 from domains.observability.models import AuditEvent
 
 MIRROR_SESSION_TTL_MINUTES = 30
+# Upaya yang dicatat per sesi, dan panjang alamatnya. Cukup untuk peringatan di `mirror_observability`.
+MAX_BLOCKED_ROWS = 50
+MAX_BLOCKED_PATH = 200
 MIRROR_TARGET_ROLES: tuple[str, ...] = (
     ROLE_OWNER,
     ROLE_INVENTORY_MANAGER,
@@ -47,6 +50,7 @@ EVENT_MIRROR_BLOCKED = "MIRROR_BLOCKED"
 
 END_REASON_MANUAL = "manual"
 END_REASON_EXPIRED = "expired"
+END_REASON_SIGNED_OUT = "signed_out"
 
 
 def _now() -> datetime:
@@ -106,12 +110,7 @@ def _is_expired(session: MirrorSession) -> bool:
 
 def get_active_session(db: Session, user: User) -> Optional[MirrorSession]:
     """Return active mirror session untuk user. Auto-end jika sudah expire."""
-    session: Optional[MirrorSession] = (
-        db.query(MirrorSession)
-        .filter(MirrorSession.actor_user_id == user.id)
-        .filter(MirrorSession.ended_at.is_(None))
-        .one_or_none()
-    )
+    session = _open_session(db, user)
     if session is None:
         return None
     if _is_expired(session):
@@ -170,6 +169,13 @@ def end_session_record(
 ) -> MirrorSession:
     if session.ended_at is not None:
         return session
+    _end(db, user, session, reason)
+    db.commit()
+    db.refresh(session)
+    return session
+
+
+def _end(db: Session, user: User, session: MirrorSession, reason: str) -> None:
     session.ended_at = _now()
     session.end_reason = reason
     _record_audit(
@@ -179,9 +185,15 @@ def end_session_record(
         session=session,
         extra={"end_reason": reason},
     )
-    db.commit()
-    db.refresh(session)
-    return session
+
+
+def _open_session(db: Session, user: User) -> Optional[MirrorSession]:
+    return (
+        db.query(MirrorSession)
+        .filter(MirrorSession.actor_user_id == user.id)
+        .filter(MirrorSession.ended_at.is_(None))
+        .one_or_none()
+    )
 
 
 def end_active_session(
@@ -190,15 +202,17 @@ def end_active_session(
     user: User,
     reason: str = END_REASON_MANUAL,
 ) -> Optional[MirrorSession]:
-    session = (
-        db.query(MirrorSession)
-        .filter(MirrorSession.actor_user_id == user.id)
-        .filter(MirrorSession.ended_at.is_(None))
-        .one_or_none()
-    )
+    session = _open_session(db, user)
     if session is None:
         return None
     return end_session_record(db, user=user, session=session, reason=reason)
+
+
+def end_with_sign_in(db: Session, user: User) -> None:
+    """Mode Cermin berakhir bersama sesi masuknya. Pemanggil yang commit."""
+    session = _open_session(db, user)
+    if session is not None:
+        _end(db, user, session, END_REASON_SIGNED_OUT)
 
 
 def serialize(session: Optional[MirrorSession]) -> Optional[dict]:
@@ -215,10 +229,21 @@ def record_block_audit(
     ip_address: Optional[str] = None,
     user_agent: Optional[str] = None,
 ) -> None:
-    """Catat upaya write yang diblokir saat Mode Cermin aktif."""
+    """Catat upaya write yang diblokir saat Mode Cermin aktif, paling banyak MAX_BLOCKED_ROWS per sesi."""
+    noted = (
+        db.query(AuditEvent.id)
+        .filter(
+            AuditEvent.event_type == EVENT_MIRROR_BLOCKED,
+            AuditEvent.event_data["session_id"].as_string() == str(session.id),
+        )
+        .limit(MAX_BLOCKED_ROWS)
+        .count()
+    )
+    if noted >= MAX_BLOCKED_ROWS:
+        return
     extra = {
         "method": method,
-        "path": path,
+        "path": path[:MAX_BLOCKED_PATH],
         "block_ip": ip_address,
         "block_user_agent": user_agent,
     }
@@ -238,10 +263,12 @@ __all__ = [
     "EVENT_MIRROR_STOP",
     "END_REASON_EXPIRED",
     "END_REASON_MANUAL",
+    "END_REASON_SIGNED_OUT",
     "MIRROR_SESSION_TTL_MINUTES",
     "MIRROR_TARGET_ROLES",
     "end_active_session",
     "end_session_record",
+    "end_with_sign_in",
     "get_active_session",
     "record_block_audit",
     "serialize",

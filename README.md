@@ -31,9 +31,11 @@ docs/research/      notebook eksplorasi data untuk model AI
 cp .env.example .env
 ```
 
-Isi `SECRET_KEY`, lalu sesuaikan password di `DATABASE_URL` dengan `POSTGRES_PASSWORD` di
-`docker-compose.yml`. Postgres dipublikasikan di host port **5433**. URL `postgresql://` tanpa
-driver otomatis dipakai dengan psycopg2 (`postgresql+psycopg2://`).
+Isi `POSTGRES_PASSWORD` (huruf dan angka saja), lalu pakai password yang sama di `DATABASE_URL`. Tanpa itu
+Docker Compose menolak jalan. Postgres hanya bisa dibuka dari komputer ini, di port **5433**. Kalau volume
+`pgdata/` sudah ada, isi password yang lama: Postgres hanya membacanya saat volumenya dibuat. `SECRET_KEY` boleh
+kosong di lokal, tetapi semua orang lalu masuk ulang setiap backend menyala. URL `postgresql://` tanpa driver
+otomatis dipakai dengan psycopg2 (`postgresql+psycopg2://`).
 
 Frontend: salin `frontend/.env.local.example` menjadi `frontend/.env.local`.
 
@@ -180,6 +182,9 @@ menanyakan dua nilai:
 
 `SECRET_KEY` dan `PROXY_SHARED_SECRET` dibuat Render. Migrasi berikutnya jalan sendiri setiap server
 dinyalakan (`scripts/start_server.sh`), dan versi baru di-deploy setelah CI di `main` lulus.
+
+Email (undangan dan Lupa PIN) baru terkirim kalau `SMTP_HOST`, `SMTP_USER`, dan `SMTP_PASSWORD` ditambahkan di
+Render. Tanpa itu backend mencatat peringatan saat menyala, dan tautannya disalin dari halaman Pengguna.
 
 **3. Frontend (Vercel).** Root directory `frontend`, install `npm ci`, build `npm run build`. Isi
 variabel ini, lalu deploy ulang:

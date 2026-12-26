@@ -199,7 +199,7 @@ Dari audit keamanan seluruh repo, 26 Desember 2026. Pemilik menyetujui rencanany
 - [x] **T12-06** Akun demo hanya melihat akun demo. ([PR 103](https://github.com/batakers/Insight-Sphere/pull/103))
 - [x] **T12-07** **(izin)** PIN persetujuan terpisah, siapa yang boleh menghitung laci, dan total shift yang disembunyikan sampai laci dihitung. ([PR 104](https://github.com/batakers/Insight-Sphere/pull/104), [PR 105](https://github.com/batakers/Insight-Sphere/pull/105))
 - [x] **T12-08** Batas isian, unduhan Excel dan CSV, gambar, tautan, dan pesan WhatsApp. ([PR 106](https://github.com/batakers/Insight-Sphere/pull/106))
-- [ ] **T12-09** Log, pesan galat, dan konfigurasi server.
+- [x] **T12-09** Log, pesan galat, dan konfigurasi server. ([PR 107](https://github.com/batakers/Insight-Sphere/pull/107))
 - [ ] **T12-10** Pemindaian ulang setelah semuanya selesai.
 
 **Selesai kalau:** pemindaian ulang tidak menemukan celah tinggi atau sedang yang tersisa tanpa keputusan pemilik.

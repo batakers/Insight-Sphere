@@ -1,7 +1,7 @@
 from secrets import token_urlsafe
 from typing import Optional
 
-from pydantic import field_validator, model_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from core.runtime_constants import (
     ACCESS_TOKEN_EXPIRE_MINUTES as DEFAULT_ACCESS_TOKEN_EXPIRE_MINUTES,
@@ -11,6 +11,8 @@ from core.runtime_constants import (
 
 PRODUCTION_ENV_VALUES = {"prod", "production", "staging"}
 PRODUCTION_SECRET_KEY_MIN_LENGTH = 32
+# Awalan nilai contoh di .env.example.
+EXAMPLE_VALUE_PREFIX = "replace-"
 
 DEV_DATABASE_URL = "postgresql+psycopg2://postgres:root@localhost:5433/pos_cerdas_db"
 DEV_SECRET_KEY = token_urlsafe(32)
@@ -33,8 +35,9 @@ class Settings(BaseSettings):
     # ---- Core ----
     # APP_ENV=production menolak default development dan wajib pakai env runtime.
     APP_ENV: str = "development"
-    DATABASE_URL: str = ""
-    SECRET_KEY: str = ""
+    # Rahasia memakai repr=False, supaya tidak ikut tercetak di log dan pesan error.
+    DATABASE_URL: str = Field("", repr=False)
+    SECRET_KEY: str = Field("", repr=False)
     # 7 hari — cukup panjang untuk POS offline mode tanpa auto-logout.
     # Trade-off: kalau device hilang/dicuri, attacker punya token valid s.d. 7 hari.
     # Mitigasi: token blacklist / revocation bisa ditambah kemudian.
@@ -52,21 +55,21 @@ class Settings(BaseSettings):
     # IP pengirim TCP (server Next), jadi semua pengguna berbagi satu batas login per
     # IP; batas per username tetap berlaku. Backend tetap menyala, tetapi di
     # staging/production mencatat CRITICAL saat start (core.client_ip).
-    PROXY_SHARED_SECRET: str = ""
+    PROXY_SHARED_SECRET: str = Field("", repr=False)
 
     # ---- Email (SMTP) ----
-    # Jika SMTP_HOST kosong → service jalan di MODE CONSOLE (log ke stdout, dev-friendly).
+    # Jika SMTP_HOST kosong: di development email ditulis ke log, di staging/production tidak terkirim.
     SMTP_HOST: Optional[str] = None
     SMTP_PORT: int = 587
     SMTP_USER: Optional[str] = None
-    SMTP_PASSWORD: Optional[str] = None
+    SMTP_PASSWORD: Optional[str] = Field(None, repr=False)
     SMTP_FROM_EMAIL: Optional[str] = None     # Default ke SMTP_USER kalau kosong
     SMTP_FROM_NAME: Optional[str] = None      # Default ke APP_NAME
     SMTP_USE_TLS: bool = True
 
     # ---- WhatsApp antrian (Fonnte) ----
     # Kosong: pesan hanya dicatat, dan staf mengirimnya lewat tombol di Antrian (SPEC 4.8).
-    FONNTE_TOKEN: str = ""
+    FONNTE_TOKEN: str = Field("", repr=False)
 
     # ---- Gambar ----
     # Host https yang boleh dipakai foto barang dan foto profil, dipisah koma (core.images).
@@ -124,6 +127,8 @@ class Settings(BaseSettings):
             errors.append(f"missing required production settings: {', '.join(missing)}")
         if defaulted:
             errors.append(f"production settings use development default: {', '.join(defaulted)}")
+        if self.SECRET_KEY.startswith(EXAMPLE_VALUE_PREFIX):
+            errors.append("production settings use an example value: SECRET_KEY")
         if (
             self.SECRET_KEY
             and len(self.SECRET_KEY) < PRODUCTION_SECRET_KEY_MIN_LENGTH
@@ -141,6 +146,7 @@ class Settings(BaseSettings):
         env_file=(".env", "../.env"),
         env_file_encoding="utf-8",
         extra="ignore",
+        hide_input_in_errors=True,  # tanpa ini, gagal menyala mencetak semua nilainya
     )
 
 

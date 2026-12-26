@@ -11,6 +11,8 @@ from core import fonnte
 from core.client_ip import report_proxy_secret_status
 from core.config import settings
 from core.database import get_db
+from core.email import report_email_status
+from core.log_filter import HideTokensFilter, hide_tokens
 from core.runtime_constants import MAX_BODY_BYTES
 
 # Import SEMUA domain models agar SQLAlchemy mendaftarkan tabel-tabelnya
@@ -53,6 +55,7 @@ logging.basicConfig(
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
     handlers=handlers
 )
+logging.getLogger("uvicorn.access").addFilter(HideTokensFilter())
 logger = logging.getLogger("SystemHealth")
 
 
@@ -62,6 +65,7 @@ async def lifespan(app: FastAPI):
     # Tanpa PROXY_SHARED_SECRET backend tetap menyala; di staging/production ini
     # mencatat satu CRITICAL karena batas login per IP dibagi semua pengguna.
     report_proxy_secret_status()
+    report_email_status()
 
     # Jika di Vercel, kita matikan Scheduler internal.
     if is_vercel:
@@ -128,7 +132,7 @@ def health_check(db = Depends(get_db)):
         return {"api": "healthy", "database": "connected"}
     except Exception as e:
         logger.error(f"Health check gagal! Database terputus. Reason: {e}")
-        return {"api": "healthy", "database": "disconnected", "error": str(e)}
+        return {"api": "healthy", "database": "disconnected"}
 
 # 4. Registrasi Router dari setiap Domain
 from domains.sales.router import receipts_router, router as sales_router
@@ -195,7 +199,7 @@ async def global_exception_handler(request: Request, exc: Exception):
     logger.error(
         "Unhandled exception while processing %s %s",
         request.method,
-        request.url.path,
+        hide_tokens(request.url.path),
         exc_info=(type(exc), exc, exc.__traceback__),
     )
     return JSONResponse(

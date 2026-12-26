@@ -120,6 +120,31 @@ def test_one_invite_makes_one_account(integration_engine: Engine) -> None:
         assert db.query(User).filter(User.store_nbr == code).count() == 1
 
 
+def test_two_people_who_take_the_same_name_at_once_get_one_account_and_one_clear_answer(
+    integration_engine: Engine, monkeypatch
+) -> None:
+    code = 930_000 + uuid.uuid4().int % 9_000
+    admin_id, _, first = _shop(integration_engine, code)
+    with Session(integration_engine) as db:
+        second = service.create_invite(
+            db, email=None, role="cashier", store_nbr=code, invited_by=admin_id, full_name="Dewi"
+        ).token
+    # Keduanya sudah melewati pemeriksaan nama sebelum salah satunya tersimpan.
+    ready = threading.Barrier(2)
+    monkeypatch.setattr(service, "get_pin_hash", lambda pin: f"x{ready.wait(10)}")
+
+    def join(token: str) -> int:
+        with Session(integration_engine) as db:
+            try:
+                service.accept_invite(db, token=token, username=f"dewi_{code}", pin="193745")
+                return 200
+            except HTTPException as refused:
+                return refused.status_code
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        assert sorted(pool.map(join, [first, second])) == [200, 409]
+
+
 def test_a_branch_does_not_close_while_someone_joins_it(integration_engine: Engine, monkeypatch) -> None:
     code = 920_000 + uuid.uuid4().int % 9_000
     admin_id, branch_id, token = _shop(integration_engine, code)

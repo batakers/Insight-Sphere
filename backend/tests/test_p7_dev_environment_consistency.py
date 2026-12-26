@@ -58,4 +58,4 @@ def test_host_postgres_urls_use_port_5433(relative_path: str) -> None:
 def test_docker_compose_publishes_postgres_on_host_port_5433() -> None:
     compose = (REPO_ROOT / "docker-compose.yml").read_text(encoding="utf-8")
 
-    assert re.findall(r"\"(\d+):5432\"", compose) == ["5433"]
+    assert re.findall(r"\"127\.0\.0\.1:(\d+):5432\"", compose) == ["5433"]

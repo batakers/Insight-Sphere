@@ -15,6 +15,7 @@ import pyotp
 import qrcode
 import bcrypt
 from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from fastapi import HTTPException, status
 
@@ -37,7 +38,7 @@ from domains.identity.constants import (
     SIGN_IN_FAILURE_REASONS,
     STORE_SCOPED_ROLES,
 )
-from domains.identity import account_security
+from domains.identity import account_security, mirror_service
 from domains.identity.pin_policy import PIN_REUSED, pin_error, require_good_pin
 from domains.identity import repository as identity_repo
 from domains.observability.models import AuditEvent
@@ -354,6 +355,13 @@ def get_user_by_email(db: Session, email: str) -> Optional[User]:
         return None
     return db.query(User).filter(func.lower(User.email) == email).first()
 
+
+def end_all_sessions(db: Session, user: User) -> None:
+    """Semua sesi masuk user ini berakhir, bersama Mode Cerminnya. Pemanggil yang commit."""
+    account_security.bump_token_version(user)
+    mirror_service.end_with_sign_in(db, user)
+
+
 def set_new_pin(db: Session, user: User, new_pin: str) -> None:
     """PIN baru: semua sesi dan tautan reset lama berakhir, dan kuncinya terbuka. Pemanggil yang commit."""
     require_good_pin(user.role, new_pin)
@@ -362,7 +370,7 @@ def set_new_pin(db: Session, user: User, new_pin: str) -> None:
     user.pin_hash = get_pin_hash(new_pin)
     user.must_change_pin = False
     cancel_reset_links(db, user)
-    account_security.bump_token_version(user)
+    end_all_sessions(db, user)
     _clear_login_failures(db, user, PIN_CHANGED_REASON)
 
 
@@ -578,7 +586,7 @@ def update_user(
         setattr(user, field, value)
 
     if (user.role, user.store_nbr, user.is_active) != rights_before:
-        account_security.bump_token_version(user)
+        end_all_sessions(db, user)
     _record_user_changes(db, user, actor, before)
 
     db.commit()
@@ -652,7 +660,7 @@ def soft_delete_user(
     before = {field: getattr(user, field) for field in AUDITED_FIELDS}
     user.is_active = False
     _record_user_changes(db, user, actor, before)
-    account_security.bump_token_version(user)  # sesi lama tidak hidup lagi kalau akunnya diaktifkan
+    end_all_sessions(db, user)  # sesi lama tidak hidup lagi kalau akunnya diaktifkan
     db.commit()
     db.refresh(user)
     logger.info("User soft-deleted id=%s by=%s", user.id, actor.id)
@@ -817,6 +825,17 @@ def revoke_invite(db: Session, invite_id: UUIDType, *, actor_role: str) -> None:
     db.commit()
 
 
+def _username_taken() -> HTTPException:
+    return HTTPException(status_code=409, detail="Username already taken")
+
+
+def _invite_email_taken() -> HTTPException:
+    return HTTPException(
+        status_code=409,
+        detail={"code": "EMAIL_SUDAH_DIPAKAI", "message": "Email di undangan ini sudah dipakai akun lain"},
+    )
+
+
 def accept_invite(
     db: Session,
     *,
@@ -841,7 +860,10 @@ def accept_invite(
     require_assignable_branch(db, invite.store_nbr)
 
     if get_user_by_username(db, username):
-        raise HTTPException(status_code=409, detail="Username already taken")
+        raise _username_taken()
+    email = normalize_email(invite.email)
+    if email and get_user_by_email(db, email):
+        raise _invite_email_taken()
 
     # Buat user
     user = User(
@@ -850,7 +872,7 @@ def accept_invite(
         role=invite.role,
         store_nbr=invite.store_nbr,
         full_name=invite.full_name,
-        email=normalize_email(invite.email),
+        email=email,
         is_active=True,
     )
     db.add(user)
@@ -859,7 +881,12 @@ def accept_invite(
     invite.accepted = True
     invite.accepted_at = _utcnow()
 
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError as taken:  # orang lain mendaftar di antara pemeriksaan dan penyimpanan
+        db.rollback()
+        constraint = getattr(getattr(taken.orig, "diag", None), "constraint_name", None) or ""
+        raise (_invite_email_taken() if "email" in constraint else _username_taken()) from None
     db.refresh(user)
     logger.info("Invite accepted id=%s -> user=%s", invite.id, user.id)
     return user
@@ -1125,7 +1152,7 @@ def setup_2fa_verify(db: Session, user: User, setup_token: str, code: str, pin: 
     user.two_factor_secret = secret
     user.two_factor_enabled = True
     user.backup_codes = _hash_backup_codes(backup_codes)
-    account_security.bump_token_version(user)
+    end_all_sessions(db, user)
     db.commit()
     db.refresh(user)
     logger.info("2FA enabled for user=%s", user.id)
@@ -1174,7 +1201,7 @@ def disable_2fa(db: Session, user: User, pin: str, code: str) -> bool:
         return False
 
     clear_2fa(user)
-    account_security.bump_token_version(user)
+    end_all_sessions(db, user)
     db.commit()
     db.refresh(user)
     logger.info("2FA disabled for user=%s", user.id)

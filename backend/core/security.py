@@ -43,36 +43,47 @@ def _credentials_error() -> HTTPException:
     )
 
 
+def read_session(db: Session, token: str) -> Optional[tuple]:
+    """(payload, user) dari token sesi yang masih berlaku, atau None: token rusak atau bukan
+    access token (mis. challenge atau setup 2FA), user-nya sudah tidak ada, nonaktif, atau
+    dihapus, versinya lebih lama dari `users.token_version`, atau sudah keluar."""
+    from domains.identity import account_security, repository, service
+
+    try:
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+    except jwt.PyJWTError:
+        return None
+    if not is_access_token_payload(payload):
+        return None
+    username = payload.get("username") or payload.get("sub")
+    user = service.get_user_by_username(db, username=username) if username else None
+    if user is None or not service.is_user_active(user):
+        return None
+    # Sesi dari sebelum PIN atau 2FA diganti (review keamanan R9). Token tanpa
+    # `ver` dihitung versi 0.
+    if not account_security.session_version_matches(payload, user):
+        return None
+    session_id = payload.get("sid")
+    if session_id and repository.is_session_revoked(db, session_id):
+        return None
+    return payload, user
+
+
 def get_current_user_payload(
     request: Request,
     credentials: HTTPAuthorizationCredentials = Security(oauth2_scheme),
     db: Session = Depends(get_db),
 ):
-    """Payload sesi yang sah. Raise 401 kalau token tidak valid, bukan access
-    token (mis. challenge atau setup 2FA), user-nya sudah tidak ada, nonaktif, atau
-    dihapus, versinya lebih lama dari `users.token_version`, atau sudah keluar.
+    """Payload sesi yang sah. Raise 401 kalau sesinya tidak berlaku (`read_session`).
     Raise 403 `AKUN_BELUM_AMAN` selama PIN wajib diganti atau 2FA admin belum nyala.
 
     Peran dan cabangnya selalu dari tabel users, bukan dari token (SPEC 4.12)."""
-    from domains.identity import account_security, repository, service
+    from domains.identity import account_security
 
-    try:
-        payload = jwt.decode(credentials.credentials, SECRET_KEY, algorithms=[ALGORITHM])
-    except jwt.PyJWTError:
+    session = read_session(db, credentials.credentials)
+    if session is None:
         raise _credentials_error()
-    if not is_access_token_payload(payload):
-        raise _credentials_error()
-    username = payload.get("username") or payload.get("sub")
-    user = service.get_user_by_username(db, username=username) if username else None
-    if user is None or not service.is_user_active(user):
-        raise _credentials_error()
-    # Sesi dari sebelum PIN atau 2FA diganti (review keamanan R9). Token tanpa
-    # `ver` dihitung versi 0.
-    if not account_security.session_version_matches(payload, user):
-        raise _credentials_error()
-    session_id = payload.get("sid")
-    if session_id and repository.is_session_revoked(db, session_id):
-        raise _credentials_error()
+    payload, user = session
     if (request.method, request.url.path) not in OPEN_WHILE_SECURING and account_security.secure_steps(user):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,

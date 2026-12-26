@@ -3,7 +3,8 @@ Core Email Service — pluggable backend (SMTP / Console).
 
 Strategy:
 - Bila `SMTP_HOST` di-set → kirim via smtplib (production / staging).
-- Bila tidak → tulis ke logger (dev mode, mempermudah testing tanpa SMTP).
+- Bila tidak, di development → tulis ke logger (mempermudah testing tanpa SMTP).
+- Bila tidak, di staging/production → tidak terkirim, dan isinya tidak masuk log: di dalamnya ada tautan reset PIN.
 - Pemanggilan disarankan via `BackgroundTasks` agar tidak blocking response.
 
 Catatan untuk migrasi ke Celery (Phase 4 / future):
@@ -50,6 +51,7 @@ class EmailService:
     ) -> bool:
         """
         Kirim 1 email. Return True kalau sukses (atau ter-log di console mode).
+        Return False kalau gagal, atau kalau server sungguhan belum punya SMTP.
 
         Args:
             to_email: Alamat tujuan.
@@ -58,6 +60,9 @@ class EmailService:
             body_html: Optional HTML body (akan jadi alternative content).
         """
         if not cls.is_smtp_configured():
+            if settings.is_live:
+                logger.error("Email NOT sent, SMTP is not configured. subject=%r", subject)
+                return False
             cls._console_log(to_email, subject, body_text, body_html)
             return True
 
@@ -99,4 +104,13 @@ class EmailService:
             "  SUBJECT: %s\n"
             "  BODY   :\n%s",
             to_email, subject, body_text,
+        )
+
+
+def report_email_status() -> None:
+    """Dipanggil sekali saat start: server sungguhan tanpa SMTP tidak bisa mengirim Lupa PIN."""
+    if settings.is_live and not EmailService.is_smtp_configured():
+        logger.warning(
+            "SMTP_HOST, SMTP_USER or SMTP_PASSWORD is not set: Forgot PIN and invitation emails are NOT sent. "
+            "Links can still be copied from the Users page."
         )
