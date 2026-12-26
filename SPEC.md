@@ -326,7 +326,8 @@ Pindah ke [`DESIGN.md`](DESIGN.md).
 
 - Demo di internet punya tombol masuk sebagai pemilik, kasir, dan manajer stok tanpa mengetik PIN. Peran admin tidak dibuka.
 - Tombol itu dan pengembalian data hanya jalan di lingkungan demo, yang databasenya terpisah dari toko.
-- Akun demo tidak bisa mengubah akun siapa pun: data diri, PIN, email, 2FA, undangan, dan pengguna lain.
+- Akun demo tidak bisa mengubah akun siapa pun: data diri, PIN, email, 2FA, undangan, dan pengguna lain. Yang terlihat olehnya hanya sesama akun demo, tanpa undangan dan tanpa riwayat masuk.
+- PIN atasan demo tidak pernah terkunci, karena PIN-nya memang terbuka.
 - Pesanan yang dibuat akun demo tidak mengirim WhatsApp otomatis, walau token Fonnte terpasang. Tombol Kabari tetap jalan.
 - Data demo kembali ke contoh awal setiap malam, dengan tanggal yang mengikuti hari itu. Semua isinya dihapus, kecuali akun admin dan data latih AI.
 - Database demo ditandai sekali, saat masih kosong. Tanpa tanda itu, tombol masuk dan pengembalian data menolak jalan.

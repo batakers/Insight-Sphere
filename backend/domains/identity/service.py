@@ -415,6 +415,7 @@ def list_users(
     search: Optional[str] = None,
     skip: int = 0,
     limit: int = 100,
+    usernames: Optional[Iterable[str]] = None,
 ) -> List[User]:
     """
     List users dengan filter optional.
@@ -425,11 +426,14 @@ def list_users(
     - `store_nbr`: integer
     - `search`: substring match (case-insensitive) pada username atau full_name
     - `skip` + `limit`: pagination
+    - `usernames`: hanya akun-akun ini (None = semua)
 
     Sorted by `created_at` descending (newest first).
     """
     query = db.query(User)
 
+    if usernames is not None:
+        query = query.filter(User.username.in_(usernames))
     if is_active is not None:
         query = query.filter(User.is_active == is_active)
     if role is not None:

@@ -6,7 +6,8 @@ from fastapi.routing import APIRoute
 
 from core.config import settings
 from core.security import get_current_user_payload
-from domains.identity.constants import ROLE_CASHIER
+from domains.identity import service, supervisor
+from domains.identity.constants import LOGIN_LOCK_TIERS, ROLE_CASHIER
 from domains.identity.demo import DEMO_ACCOUNTS, DEMO_PIN, forbid_demo_account
 from domains.identity.models import User
 from domains.identity.router import router
@@ -101,6 +102,53 @@ def test_a_demo_account_cannot_change_accounts(demo, db_session, method, path, b
     assert response.status_code == 403, response.text
     assert response.json()["detail"]["code"] == "AKUN_DEMO"
     assert {user.full_name for user in db_session.query(User)} == set(DEMO_ACCOUNTS.values())
+
+
+def _add_real_people(db):
+    """Admin asli dan pegawai yang diundangnya, di database demo yang sama."""
+    admin = User(username="admin_asli", full_name="Admin Asli", role="admin", pin_hash="x", email="asli@toko.id")
+    db.add_all([admin, User(username="kasir_asli", role="cashier", pin_hash="x", store_nbr=1)])
+    db.commit()
+    service.create_invite(db, email=None, role="owner", invited_by=admin.id, full_name="Pemilik Asli")
+
+
+def test_a_visitor_sees_only_the_demo_accounts(demo, db_session):
+    _add_real_people(db_session)
+    headers = _headers(demo, "owner")
+
+    for query in ("", "?role=admin", "?search=asli"):
+        listed = {user["username"] for user in demo.get(f"/auth/users{query}", headers=headers).json()}
+        assert listed <= set(DEMO_ACCOUNTS.values()), query
+    assert len(demo.get("/auth/users", headers=headers).json()) == len(DEMO_ACCOUNTS)
+    assert demo.get("/auth/invitations", headers=headers).json() == []
+
+
+def test_a_visitor_does_not_see_where_others_signed_in_from(demo):
+    """Akunnya dipakai bersama, jadi riwayatnya berisi IP dan perangkat orang lain."""
+    _headers(demo, "owner")
+    assert demo.get("/auth/login-history", headers=_headers(demo, "owner")).json() == []
+
+
+def test_the_owner_of_a_store_still_sees_everyone(client, db_session):
+    _fill(db_session, is_demo=False)
+    _add_real_people(db_session)
+    app.dependency_overrides[get_current_user_payload] = lambda: {"sub": DEMO_ACCOUNTS["owner"], "role": "owner"}
+
+    assert len(client.get("/auth/users").json()) == len(DEMO_ACCOUNTS) + 2
+    assert len(client.get("/auth/invitations").json()) == 1
+
+
+def test_a_visitor_cannot_lock_the_demo_supervisor(demo, db_session):
+    """PIN-nya memang terbuka, jadi kuncinya hanya akan mengganggu pengunjung lain."""
+    owner = DEMO_ACCOUNTS["owner"]
+    for _ in range(LOGIN_LOCK_TIERS[-1][0]):
+        with pytest.raises(supervisor.SupervisorPinRejected):
+            supervisor.verify_supervisor_pin(db_session, username=owner, pin="0000", ip_address=None, user_agent=None)
+
+    approved = supervisor.verify_supervisor_pin(
+        db_session, username=owner, pin=DEMO_PIN, ip_address=None, user_agent=None
+    )
+    assert approved.username == owner
 
 
 def test_a_visitor_never_sends_whatsapp_from_the_owner_number(shop, db_session):  # noqa: F811
