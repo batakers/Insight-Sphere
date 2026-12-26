@@ -1,6 +1,6 @@
 from datetime import timedelta
 from typing import List, Optional
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Path, Request, status, Query
 from fastapi.security import OAuth2PasswordRequestForm
@@ -19,7 +19,12 @@ from domains.identity.constants import (
 )
 from domains.identity.demo import DEMO_ACCOUNTS, forbid_demo_account, is_demo_account
 from domains.identity.models import LoginStatus, User
-from core.security import ACCESS_TOKEN_TYPE, get_current_user, require_owner_or_admin
+from core.security import (
+    ACCESS_TOKEN_TYPE,
+    get_current_user,
+    get_current_user_payload,
+    require_owner_or_admin,
+)
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -65,8 +70,10 @@ def _issue_access_token(user: User) -> dict:
         "store_nbr": user.store_nbr,
         # Bedakan dari challenge 2FA; dicek di core.security.get_current_user_payload.
         "type": ACCESS_TOKEN_TYPE,
-        # Versi sesi: naik saat PIN atau 2FA berubah (account_security).
+        # Versi sesi: naik saat PIN, 2FA, peran, cabang, atau status berubah (account_security).
         "ver": account_security.token_version(user),
+        # Id sesi, supaya Keluar bisa mengakhirinya di server.
+        "sid": str(uuid4()),
     }
     access_token = service.create_access_token(
         data=token_data, expires_delta=access_token_expires
@@ -193,7 +200,10 @@ def login_verify_2fa(
     user = service.get_user_by_username(db, decoded["sub"])
     # Akun dinonaktifkan setelah PIN benar: dijawab seperti challenge kedaluwarsa,
     # jadi layar masuk kembali ke langkah PIN (yang lalu menjawab "PIN salah").
-    if user is not None and not service.is_user_active(user):
+    # Begitu juga kalau PIN-nya diganti setelah langkah pertama.
+    if user is not None and not (
+        service.is_user_active(user) and account_security.session_version_matches(decoded, user)
+    ):
         raise HTTPException(status_code=401, detail="Invalid or expired challenge token")
     if not user or not user.two_factor_enabled:
         raise HTTPException(status_code=400, detail="2FA flow invalid")
@@ -329,19 +339,9 @@ def stop_mirror_session(
     return None
 
 
-@router.post(
-    "/refresh",
-    summary="Refresh access token (rotate tanpa login ulang)",
-)
-def refresh_access_token(current_user: User = Depends(get_current_user)):
-    """
-    Refresh access token tanpa perlu login ulang.
-    Client bisa panggil ini sebelum token expire untuk mempertahankan session.
-    
-    **Offline POS**: kasir yang sempat offline >1 jam bisa panggil ini saat online
-    untuk dapat token fresh, tanpa harus re-input username/PIN.
-    """
-    return _issue_access_token(current_user)
+@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT, summary="Akhiri sesi ini di server")
+def logout(payload: dict = Depends(get_current_user_payload), db: Session = Depends(get_db)):
+    service.end_session(db, payload)
 
 
 @router.get(

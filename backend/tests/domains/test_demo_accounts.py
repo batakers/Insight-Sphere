@@ -72,7 +72,7 @@ def test_a_store_database_has_no_demo_sign_in(client, db_session):
 
 
 # Yang boleh dilakukan akun demo selain membaca: sesi dan Mode Cermin.
-OPEN_TO_DEMO = {"refresh_access_token", "start_mirror_session", "stop_mirror_session"}
+OPEN_TO_DEMO = {"logout", "start_mirror_session", "stop_mirror_session"}
 
 
 def _uses(dependant, call):

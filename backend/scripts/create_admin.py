@@ -26,7 +26,7 @@ BACKEND_ROOT = Path(__file__).resolve().parents[1]
 if str(BACKEND_ROOT) not in sys.path:
     sys.path.insert(0, str(BACKEND_ROOT))
 
-from domains.identity import models, service  # noqa: E402
+from domains.identity import account_security, models, service  # noqa: E402
 from domains.identity.constants import ROLE_ADMIN  # noqa: E402
 
 PIN_PATTERN = re.compile(r"[0-9]{4,6}")
@@ -85,6 +85,8 @@ def create_or_promote(
             )
         existing.role = ROLE_ADMIN
         existing.pin_hash = service.get_pin_hash(pin)
+        account_security.bump_token_version(existing)  # sesi lama tidak ikut menjadi admin
+        service.cancel_reset_links(db, existing)
         db.commit()
         return "promoted"
 

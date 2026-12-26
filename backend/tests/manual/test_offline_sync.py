@@ -2,14 +2,12 @@
 """
 Test spesifik untuk fitur offline sync yang baru ditambahkan:
 1. Idempotency via client_txn_id (retry tidak bikin duplikat)
-2. /auth/refresh endpoint
-3. /inventory/products?updated_since=... (incremental sync)
+2. /inventory/products?updated_since=... (incremental sync)
 """
 
 import requests
 import uuid
 import json
-import time
 import os
 from datetime import datetime, timezone
 import pytest
@@ -154,34 +152,9 @@ def test_idempotency_batch():
     print(f"  [OK] All 3 detected as duplicate → IDEMPOTENT RETRY!")
 
 
-def test_token_refresh():
-    """Patch #2: /auth/refresh harus return token baru tanpa login ulang."""
-    header("TEST 3: POST /auth/refresh (token rotation)")
-
-    token_old = login()
-    headers = {"Authorization": f"Bearer {token_old}"}
-
-    # Sleep 1 detik supaya `exp` claim berbeda
-    time.sleep(1)
-
-    r = requests.post(f"{BASE_URL}/auth/refresh", headers=headers)
-    print(f"  Status: {r.status_code}")
-    assert r.status_code == 200, f"Refresh failed: {r.status_code} — {r.text[:200]}"
-
-    token_new = r.json()["access_token"]
-    print(f"  Old token: {token_old[:30]}...")
-    print(f"  New token: {token_new[:30]}...")
-    assert token_old != token_new, "Refresh returned SAME token — should be rotated!"
-
-    # Verifikasi token baru valid
-    r2 = requests.get(f"{BASE_URL}/auth/me", headers={"Authorization": f"Bearer {token_new}"})
-    assert r2.status_code == 200, f"New token invalid: {r2.status_code}"
-    print(f"  [OK] New token works → /auth/me returns {r2.status_code}")
-
-
 def test_incremental_product_sync():
-    """Patch #3: /inventory/products?updated_since=... untuk incremental sync."""
-    header("TEST 4: GET /inventory/products?updated_since=... (incremental sync)")
+    """Patch #2: /inventory/products?updated_since=... untuk incremental sync."""
+    header("TEST 3: GET /inventory/products?updated_since=... (incremental sync)")
 
     token = login()
     headers = {"Authorization": f"Bearer {token}"}
@@ -223,7 +196,6 @@ def main():
     tests = [
         ("Idempotency (single)", test_idempotency_single),
         ("Idempotency (batch)", test_idempotency_batch),
-        ("Token refresh", test_token_refresh),
         ("Incremental product sync", test_incremental_product_sync),
     ]
 

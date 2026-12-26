@@ -3,7 +3,7 @@
  *
  * Semua request frontend ke backend FastAPI lewat instance `api` ini.
  * Auth ditangani via httpOnly cookie yang di-set oleh Next.js API proxy
- * routes (/api/auth/login, /api/auth/refresh) — browser attach cookie
+ * routes (/api/auth/login) — browser attach cookie
  * otomatis via `credentials: "include"`. TIDAK ADA manual Bearer token.
  *
  * Error handling:
@@ -26,7 +26,7 @@ import { ofetch, type FetchOptions } from "ofetch";
  * jadi Bearer header di-inject server-side oleh Next route handler
  * (lihat `frontend/app/api/backend/[...path]/route.ts`).
  *
- * Auth endpoints (login/logout/refresh/me) punya route khusus di
+ * Auth endpoints (login/logout/me) punya route khusus di
  * `/api/auth/*` yang handle Set-Cookie — panggil via helper di `lib/auth-client.ts`,
  * bukan via `api` instance ini.
  */

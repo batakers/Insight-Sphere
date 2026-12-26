@@ -7,7 +7,7 @@
    10 menit) dan PIN. Kunci kiriman browser diabaikan.
 3. Setiap access token membawa `ver` (= `users.token_version`). Ganti PIN, atur
    PIN baru dari tautan, serta menyalakan dan mematikan 2FA menaikkan versinya,
-   jadi sesi lama (juga lewat `/auth/refresh`) ditolak 401. Yang mengubah dapat
+   jadi sesi lama ditolak 401. Yang mengubah dapat
    token baru di jawabannya.
 4. Kode TOTP yang sudah dipakai tidak bisa dipakai lagi (langkah waktu terakhir
    disimpan di `users.last_totp_step`), dan kode cadangan hanya sekali pakai.
@@ -396,7 +396,6 @@ def test_setup_token_is_not_a_session(client, db_session):
     setup_token = client.post("/auth/2fa/setup/init", headers=_bearer(token)).json()["setup_token"]
 
     assert client.get("/auth/me", headers=_bearer(setup_token)).status_code == 401
-    assert client.post("/auth/refresh", headers=_bearer(setup_token)).status_code == 401
 
 
 # ------------------------------------------------------------------
@@ -423,9 +422,7 @@ def test_changing_the_pin_signs_out_other_sessions(client, db_session):
     assert jwt.decode(renewed, options={"verify_signature": False})["ver"] == 1
     for stale in (old, other_device):
         assert client.get("/auth/me", headers=_bearer(stale)).status_code == 401
-        assert client.post("/auth/refresh", headers=_bearer(stale)).status_code == 401
     assert client.get("/auth/me", headers=_bearer(renewed)).status_code == 200
-    assert client.post("/auth/refresh", headers=_bearer(renewed)).status_code == 200
 
 
 def test_resetting_the_pin_by_link_signs_out_every_session(client, db_session):
@@ -437,7 +434,6 @@ def test_resetting_the_pin_by_link_signs_out_every_session(client, db_session):
 
     assert response.status_code == 200, response.text
     assert client.get("/auth/me", headers=_bearer(old)).status_code == 401
-    assert client.post("/auth/refresh", headers=_bearer(old)).status_code == 401
 
 
 def test_turning_2fa_on_and_off_signs_out_other_sessions(client, db_session):
@@ -468,7 +464,6 @@ def test_turning_2fa_on_and_off_signs_out_other_sessions(client, db_session):
     assert disable.status_code == 200, disable.text
     after_disable = disable.json()["access_token"]
     assert client.get("/auth/me", headers=_bearer(after_enable)).status_code == 401
-    assert client.post("/auth/refresh", headers=_bearer(after_enable)).status_code == 401
     assert client.get("/auth/me", headers=_bearer(after_disable)).status_code == 200
 
 
