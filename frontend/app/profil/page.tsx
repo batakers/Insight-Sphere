@@ -1,7 +1,6 @@
 import { ProfilPage } from "@/app/components/pages/ProfilPage";
 
 export const metadata = {
-  title: "Profil | Ritma",
   description: "Data diri, PIN, verifikasi 2 langkah, dan riwayat masuk.",
 };
 

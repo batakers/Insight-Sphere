@@ -47,6 +47,7 @@ Satu-satunya acuan tampilan: merek, warna, huruf, navigasi, pola halaman, dan ke
     - Kepala halaman memakai `PageHead`: judul 24 px di HP dan 36 px mulai tablet, dengan aksi utama sebagai satu-satunya tombol arang di ujung kanan.
     - Aksi lain bergaris di sebelah kirinya. Di HP semuanya ada di balik tombol "…", supaya isi halaman tidak terdorong ke bawah. Aksi yang cuma satu-satunya tetap terlihat.
     - Halaman turunan (Impor barang, Layanan, Stock opname) punya tautan kembali bernama halaman induknya di atas judul.
+    - Judul tab browser sama dengan judul halamannya dan ikut bahasa yang dipilih, misalnya "Inventaris | Ritma". Daftarnya di `src/app/lib/tab-title.ts`, bukan di `metadata` halaman.
   - Filter daftar memakai tab berangka (misalnya Semua 1.284, Tunai 872), lalu satu baris filter: cari, cabang, kasir, dan tanggal.
   - Detail data yang dipilih tampil di panel kanan setinggi halaman. Panel ini berisi linimasa status, daftar barang, total, orang yang terlibat, dan tombol aksi.
   - Pil menu aktif bergeser ke menu baru, dan halaman lama memudar dengan blur. Gerak lainnya ada di bagian 8.
@@ -78,6 +79,7 @@ Satu-satunya acuan tampilan: merek, warna, huruf, navigasi, pola halaman, dan ke
 - Target sentuh minimal 44 px.
 - Lime tidak dipakai untuk tombol yang bersebelahan dengan chip lime, supaya tombol dan label tidak tertukar.
 - Menonaktifkan, membatalkan, atau membuang sesuatu butuh dua langkah: tombol garis berteks merah, lalu kotak konfirmasi dengan tombol merah.
+- Isian Barang baru, Ubah barang, dan hitungan Opname yang belum disimpan tidak dibuang tanpa bertanya. Isian yang belum disentuh langsung tertutup.
 
 ## 5. Gaya bahasa
 

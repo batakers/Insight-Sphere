@@ -44,17 +44,17 @@ export function canSaveNewPin(pin: string, confirm: string): boolean {
   return checks.length && checks.match;
 }
 
-/** Backend `InviteAccept.username`: 3–50 characters. */
+/** Backend `InviteAccept.username`: 3–50 characters, no spaces, capitals ignored. */
 export const USERNAME_MIN_LENGTH = 3;
 export const USERNAME_MAX_LENGTH = 50;
 
 export function normalizeUsername(raw: string): string {
-  return raw.trim();
+  return raw.trim().toLowerCase();
 }
 
 export function isValidUsername(raw: string): boolean {
   const username = normalizeUsername(raw);
-  return username.length >= USERNAME_MIN_LENGTH && username.length <= USERNAME_MAX_LENGTH;
+  return username.length >= USERNAME_MIN_LENGTH && username.length <= USERNAME_MAX_LENGTH && !/\s/.test(username);
 }
 
 /** Catches obvious typos only; the backend validates the address. */

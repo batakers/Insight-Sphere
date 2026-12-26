@@ -118,6 +118,15 @@ export function editDraft(row: ProductRow): BarangDraft {
   };
 }
 
+/** Something was typed that closing the form would lose. */
+export function barangFormChanged(draft: BarangDraft, form: BarangForm): boolean {
+  const { stock, ...fields } = form;
+  return (
+    Object.values(stock).some((text) => text.trim() !== "") ||
+    Object.entries(fields).some(([field, text]) => text.trim() !== draft.initial[field as keyof typeof fields].trim())
+  );
+}
+
 /** Branches in view that do not sell this product yet. */
 export function openBranches(row: ProductRow): OpenBranch[] {
   return row.cells

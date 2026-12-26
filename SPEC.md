@@ -287,6 +287,7 @@ Pindah ke [`DESIGN.md`](DESIGN.md).
 - Undangan berlaku 7 hari dan sekali pakai. Emailnya boleh kosong, dan nama wajib diisi kalau email kosong.
 - Admin dan pemilik bisa membuat tautan atur ulang PIN untuk kasir dan manajer stok aktif yang tidak punya email. Tautan berlaku 1 jam, sekali pakai, menggantikan tautan sebelumnya, dan tercatat di audit (`PIN_RESET_LINK`) tanpa isi tautannya. Akun admin dan pemilik, serta pegawai yang punya email, tetap lewat Lupa PIN.
 - Email disimpan huruf kecil, dan satu email hanya untuk satu akun.
+- Username tidak membedakan huruf besar dan kecil di mana pun diketik, termasuk di batas percobaan, dan disimpan huruf kecil. Username baru tidak boleh berisi spasi.
 - Akun yang dinonaktifkan atau dihapus langsung ditolak di semua endpoint, termasuk sesi yang sedang berjalan.
 - Ganti PIN, atur ulang PIN, serta menyalakan dan mematikan 2FA mengeluarkan semua perangkat lain. Mengganti email meminta PIN (dan kode kalau 2FA aktif), dan alamat lama mendapat pemberitahuan.
 - Kunci 2FA, kode cadangan, dan PIN tidak pernah ditulis ke log atau disimpan di browser. Kode TOTP hanya bisa dipakai sekali.
@@ -485,3 +486,17 @@ HAVING count(*) > 1;
 ```
 
 Kalau hasilnya tidak kosong, ganti atau kosongkan email salah satu akun di tiap baris (lewat halaman Pengguna atau SQL), lalu ulangi migrasi.
+
+## Lampiran — Cek username kembar sebelum revisi `e0f1a2b3c4d5`
+
+Revisi Alembic `e0f1a2b3c4d5` menyimpan username dengan huruf kecil dan membuat indeks unik `lower(username)`. Kalau ada dua akun yang username-nya hanya beda huruf besar atau spasi di ujung, migrasi berhenti tanpa mengubah apa pun. Query ini hanya membaca:
+
+```sql
+-- Username yang dipakai lebih dari satu akun bila huruf besar dan spasi di ujung diabaikan.
+SELECT lower(btrim(username)) AS username_sama, array_agg(username) AS akun
+FROM users
+GROUP BY 1
+HAVING count(*) > 1;
+```
+
+Kalau hasilnya tidak kosong, ganti username salah satu akun di tiap baris lewat SQL, lalu ulangi migrasi.

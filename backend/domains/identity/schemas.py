@@ -1,7 +1,7 @@
 import re
 
-from pydantic import BaseModel, EmailStr, Field, ConfigDict, field_validator, model_validator
-from typing import Literal, Optional
+from pydantic import BaseModel, EmailStr, Field, ConfigDict, StringConstraints, field_validator, model_validator
+from typing import Annotated, Literal, Optional
 from datetime import datetime
 from enum import Enum
 from uuid import UUID
@@ -37,7 +37,13 @@ class UserBase(BaseModel):
 NEW_PIN_PATTERN = r"^[0-9]{4,6}$"
 
 
+# Username baru: tanpa spasi. Spasi di ujung dibuang (keyboard HP sering menambahkannya);
+# huruf besar diabaikan oleh service. Username lama tidak diperiksa.
+NewUsername = Annotated[str, StringConstraints(strip_whitespace=True, pattern=r"^\S+$")]
+
+
 class UserCreate(UserBase):
+    username: NewUsername = Field(..., description="Username untuk login")
     pin: str = Field(..., min_length=4, max_length=6, pattern=NEW_PIN_PATTERN, description="PIN angka 4-6 digit")
 
 
@@ -221,7 +227,7 @@ class InviteCreate(BaseModel):
 
 class InviteAccept(BaseModel):
     """Payload POST /auth/accept-invite/{token} (public)."""
-    username: str = Field(..., min_length=3, max_length=50)
+    username: NewUsername = Field(..., min_length=3, max_length=50)
     pin: str = Field(..., min_length=4, max_length=6, pattern=NEW_PIN_PATTERN, description="PIN 4-6 digit")
 
 

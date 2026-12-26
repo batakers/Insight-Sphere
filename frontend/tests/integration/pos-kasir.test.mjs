@@ -341,10 +341,10 @@ test("the Kasir loads every page of items, not only the first", async () => {
  * -----------------------------------------------------------------------*/
 
 test("the tab title is Kasir | Ritma", () => {
-  const page = read("app/kasir/page.tsx");
-
-  assert.match(page, /title: "Kasir \| Ritma"/);
-  assert.doesNotMatch(page, /InsightSphere/);
+  // Tested for every page in tests/ui/judul-tab.test.mjs.
+  assert.match(read("src/app/lib/tab-title.ts"), /"\/kasir": "kasir\.title"/);
+  assert.match(read("src/app/i18n.tsx"), /"kasir\.title": "Kasir"/);
+  assert.doesNotMatch(read("app/kasir/page.tsx"), /InsightSphere/);
 });
 
 test("the Kasir pays from the order panel with one Bayar button and F2", () => {

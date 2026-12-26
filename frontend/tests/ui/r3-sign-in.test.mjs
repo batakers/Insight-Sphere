@@ -61,6 +61,16 @@ test("R3 username is trimmed and needs 3 to 50 characters", () => {
   assert.equal(signIn.isValidUsername("x".repeat(51)), false);
 });
 
+test("Username ditulis huruf kecil dan ditolak kalau berisi spasi, dengan pesannya sendiri (K-17)", () => {
+  assert.equal(signIn.normalizeUsername(" Dewi "), "dewi");
+  assert.equal(signIn.isValidUsername("dewi kasir"), false);
+  const invite = readFileSync(new URL("../../app/accept-invite/[token]/page.tsx", import.meta.url), "utf8");
+  assert.match(invite, /username_space/);
+  assert.match(invite, /invalid=\{error === "username_short" \|\| error === "username_space" \|\| error === "username_taken"\}/);
+  const i18n = readFileSync(new URL("../../src/app/i18n.tsx", import.meta.url), "utf8");
+  assert.equal(i18n.split('"auth.join.error.username_space":').length, 3, "ID dan EN");
+});
+
 test("R3 email check only catches obvious typos", () => {
   assert.equal(signIn.isLikelyEmail("sari@example.com"), true);
   assert.equal(signIn.isLikelyEmail(" sari@example.com "), true);

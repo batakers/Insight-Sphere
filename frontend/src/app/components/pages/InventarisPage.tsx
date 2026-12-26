@@ -44,6 +44,7 @@ import { saveBlobAsFile } from "@/app/lib/reporting-client";
 import { useBreakpoint } from "@/app/lib/responsive";
 import { todayWib } from "@/app/lib/shift-kas-view";
 import { cn } from "@/app/lib/utils";
+import { BarangDiscardDialog } from "../inventaris/BarangDiscardDialog";
 import { BarangPanel } from "../inventaris/BarangPanel";
 import { InventarisHeader } from "../inventaris/InventarisHeader";
 import { InventarisEmpty, InventarisSkeleton } from "../inventaris/InventarisStates";
@@ -179,6 +180,13 @@ export function InventarisPage() {
   const saveBarang = useBarangSave();
   const canEdit = !demo && Boolean(user) && screen !== "no_branches";
   const editing = canEdit && editor.open;
+  const [draftChanged, setDraftChanged] = useState(false);
+  /** What was pressed while the form still held something typed; it waits for the answer. */
+  const [leaving, setLeaving] = useState<(() => void) | null>(null);
+  const leaveForm = (go: () => void) => {
+    if (editing && draftChanged) setLeaving(() => go);
+    else go();
+  };
 
   const [exportState, setExportState] = useState<"idle" | "busy" | "failed">("idle");
   /** Every active item of the branch in the sidebar, whatever the search shows. */
@@ -193,20 +201,25 @@ export function InventarisPage() {
   };
 
   const openEditor = (row: ProductRow | null) => {
-    setSaved(null);
-    if (!row) setSelectedId(null);
-    setEditor((current) =>
-      current.open && !row && !current.row ? current : { open: true, number: current.number + 1, row },
-    );
+    if (editor.open && !row && !editor.row) return;
+    leaveForm(() => {
+      setSaved(null);
+      if (!row) setSelectedId(null);
+      setEditor((current) => ({ open: true, number: current.number + 1, row }));
+    });
   };
   const closeEditor = () => {
-    setEditor((current) => ({ ...current, open: false }));
-    if (!editor.row) addButtonRef.current?.focus();
+    leaveForm(() => {
+      setEditor((current) => ({ ...current, open: false }));
+      if (!editor.row) addButtonRef.current?.focus();
+    });
   };
   const selectProduct = (id: string | null) => {
-    setSaved(null);
-    setSelectedId(id);
-    setEditor((current) => (current.open ? { ...current, open: false } : current));
+    leaveForm(() => {
+      setSaved(null);
+      setSelectedId(id);
+      setEditor((current) => (current.open ? { ...current, open: false } : current));
+    });
   };
 
   const updateFilter = (patch: Partial<InventarisFilter>) => {
@@ -362,7 +375,9 @@ export function InventarisPage() {
           categories={view?.categories ?? []}
           suppliers={suppliers}
           save={saveBarang}
+          onChanged={setDraftChanged}
           onSaved={(productId, mode) => {
+            setLeaving(null);
             setSelectedId(productId);
             setSaved({ productId, mode });
             setEditor((current) => ({ ...current, open: false }));
@@ -371,6 +386,7 @@ export function InventarisPage() {
         />
       </div>
 
+      <BarangDiscardDialog open={leaving != null} onClose={() => setLeaving(null)} onDiscard={() => leaving?.()} />
       <Suspense fallback={null}>
         <OpenFromAddress onOpen={() => openEditor(null)} />
       </Suspense>
