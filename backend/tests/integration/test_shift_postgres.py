@@ -22,7 +22,7 @@ from tests.integration.test_alembic_upgrade import (  # noqa: F401  (fixture)
     fresh_alembic_database,
 )
 from tests.integration.test_discount_approval_postgres import _shape
-from tests.integration.test_stock_guard_postgres import _offline_transaction, _seed_cashier, _seed_inventory
+from tests.integration.test_stock_guard_postgres import _cash_sale, _seed_cashier, _seed_inventory
 from tests.integration.test_stock_movements_postgres import _run_together
 
 PREVIOUS = "f2b3c4d5e6a7"
@@ -113,7 +113,7 @@ def test_sale_during_the_count_is_never_missing_from_the_shift(pg_session: Sessi
         product_id, store_nbr = _seed_inventory(pg_session, stock=5)
         actor = _seed_cashier(pg_session, store_nbr)
         shift_id = _shift_of(pg_session, actor).id
-        sale = _offline_transaction(store_nbr, product_id, f"pg-shift-{uuid.uuid4().hex}")
+        sale = _cash_sale(store_nbr, product_id, f"pg-shift-{uuid.uuid4().hex}")
 
         def count_and_close(db):
             user = db.get(User, actor.user_id)

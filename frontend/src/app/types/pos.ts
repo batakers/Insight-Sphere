@@ -186,15 +186,36 @@ export interface TransactionHistoryItem {
   refunded_amount: number; // Semua refund penjualan ini, di hari apa pun
 }
 
+/** One row of the history. Its money is null while the drawer it went into is not counted yet (SPEC 4.3). */
+export interface TransactionHistoryRow
+  extends Omit<
+    TransactionHistoryItem,
+    "subtotal_amount" | "promo_amount" | "discount_amount" | "total_amount" | "refunded_amount"
+  > {
+  subtotal_amount: number | null;
+  promo_amount: number | null;
+  discount_amount: number | null;
+  total_amount: number | null;
+  refunded_amount: number | null;
+}
+
 /**
  * `GET /transactions/history`: satu halaman. `total` mengikuti semua filter; `counts` dan
  * `summary` untuk seluruh hari (atau shift) itu.
  */
 export interface TransactionHistoryPage {
-  items: TransactionHistoryItem[];
+  items: TransactionHistoryRow[];
+  /** The signed-in cashier's drawer is not counted yet, so the money below is null. */
+  amounts_hidden?: boolean;
   total: number;
   counts: { all: number; cash: number; qris: number; discount: number; refund: number };
-  summary: { count: number; branches: number; revenue: number; discount: number; refund: number };
+  summary: {
+    count: number;
+    branches: number;
+    revenue: number | null;
+    discount: number | null;
+    refund: number | null;
+  };
   cashiers: { id: string; name: string }[];
   branches: { store_nbr: number; name: string }[];
 }

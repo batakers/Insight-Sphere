@@ -71,9 +71,11 @@ export function QueueDetail({ order, now, move, onManualMessage, onClose, inDial
         {late === null ? null : <Badge variant="danger">{t("antrian.late", { time: text.length(late) })}</Badge>}
         {isForgotten(order, now) ? <Badge variant="warning">{t("antrian.forgotten")}</Badge> : null}
         <Badge>{t(`antrian.status.${order.status}`)}</Badge>
-        <Badge>
-          {t("antrian.paid", { method: order.payment_method === "CASH" ? t("antrian.cash") : order.payment_method })}
-        </Badge>
+        {order.payment_method === null ? null : (
+          <Badge>
+            {t("antrian.paid", { method: order.payment_method === "CASH" ? t("antrian.cash") : order.payment_method })}
+          </Badge>
+        )}
       </div>
 
       <QueueTimeline ticket={order} now={now} />
@@ -87,16 +89,18 @@ export function QueueDetail({ order, now, move, onManualMessage, onClose, inDial
         </ul>
       </div>
 
-      <dl className={ANTRIAN.sums}>
-        <div className={ANTRIAN.sumRow}>
-          <dt className={ANTRIAN.sumLabel}>{t("antrian.transaction")}</dt>
-          <dd className={`${ANTRIAN.sumValue} font-mono`}>{shortTransactionCode(order.transaction_id)}</dd>
-        </div>
-        <div className={ANTRIAN.sumRow}>
-          <dt className="font-medium">{t("antrian.total")}</dt>
-          <dd className={ANTRIAN.total}>{formatRupiah(order.total_amount)}</dd>
-        </div>
-      </dl>
+      {order.transaction_id === null || order.total_amount === null ? null : (
+        <dl className={ANTRIAN.sums}>
+          <div className={ANTRIAN.sumRow}>
+            <dt className={ANTRIAN.sumLabel}>{t("antrian.transaction")}</dt>
+            <dd className={`${ANTRIAN.sumValue} font-mono`}>{shortTransactionCode(order.transaction_id)}</dd>
+          </div>
+          <div className={ANTRIAN.sumRow}>
+            <dt className="font-medium">{t("antrian.total")}</dt>
+            <dd className={ANTRIAN.total}>{formatRupiah(order.total_amount)}</dd>
+          </div>
+        </dl>
+      )}
 
       {failure ? (
         <ErrorNote>{t(`antrian.error.${failure}`)}</ErrorNote>

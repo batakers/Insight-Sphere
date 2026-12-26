@@ -63,6 +63,23 @@ def require_session_access(cash_session: CashSession, user: User, payload: dict)
         raise HTTPException(status_code=403, detail="Akses Ditolak. Anda hanya bisa membuka shift Anda sendiri.")
 
 
+def require_drawer_access(cash_session: CashSession, user: User, payload: dict) -> None:
+    """Menghitung, menutup, dan mencatat kas kecil: hanya orang yang bershift, admin, dan pemilik (403)."""
+    require_session_access(cash_session, user, payload)
+    if payload.get("role") not in ADMIN_OWNER_ROLES and cash_session.cashier_id != user.id:
+        raise HTTPException(status_code=403, detail="Akses Ditolak. Laci ini hanya dihitung oleh kasirnya.")
+
+
+def split_is_hidden(db: Session, payload: dict, store_nbr: Optional[int], until: Optional[date] = None) -> bool:
+    """
+    Omzet per metode bayar menunggu semua laci cabang itu dihitung, karena bagian tunainya
+    adalah isi laci. Admin dan pemilik selalu melihatnya. `until`: hari terakhir (WIB) yang dibaca.
+    """
+    if payload.get("role") in ADMIN_OWNER_ROLES:
+        return False
+    return finance_repo.has_uncounted_session(db, store_nbr, _day_range(until)[1] if until else None)
+
+
 def _own_only(user: User, payload: dict) -> Optional[UUID]:
     return user.id if payload.get("role") == ROLE_CASHIER else None
 
@@ -277,7 +294,7 @@ def _lock_open(db: Session, session_id: UUID, user: User, payload: dict) -> Cash
     session = finance_repo.lock_session(db, session_id)
     if session is None:
         raise ShiftNotFoundError("Cash session not found.")
-    require_session_access(session, user, payload)
+    require_drawer_access(session, user, payload)
     if session.status != "open":
         raise ShiftClosedError("Cash session is already closed.")
     return session
@@ -359,13 +376,17 @@ def count_shift(
         expected = _expected(session, _money_in_shift(db, [session])[session.id])
         difference = round(data.actual_closing_balance - expected, 2)
 
+        # Hitungan buta: saldo seharusnya belum pernah ditampilkan sejak uangnya berubah. Yang
+        # selisihnya paling besar disimpan, jadi hitungan lain tidak bisa menutupinya.
+        blind = session.counted_at is None
+        if blind and abs(difference) >= abs(session.first_difference or 0):
+            session.first_difference = difference
+
         session.expected_closing_balance = expected
         session.actual_closing_balance = data.actual_closing_balance
         session.difference = difference
         session.counted_at = datetime.now(timezone.utc)
         session.count_attempts = (session.count_attempts or 0) + 1
-        if session.count_attempts == 1:
-            session.first_difference = difference
         finance_repo.create_audit_event(db, store_nbr=session.store_nbr, event_type="CASH_COUNTED", event_data={
             "session_id": str(session.id),
             "attempt": session.count_attempts,

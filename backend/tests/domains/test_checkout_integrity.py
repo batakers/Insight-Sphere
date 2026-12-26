@@ -200,13 +200,6 @@ def _transaction(items, client_txn_id=None, store_nbr=STORE_NBR, **extra):
     return payload
 
 
-CHECKOUT_ENDPOINTS = [
-    pytest.param("/transactions/", lambda tx: tx, id="single"),
-    pytest.param("/transactions/batch", lambda tx: {"transactions": [tx]}, id="batch"),
-]
-
-
-@pytest.mark.parametrize(("path", "body"), CHECKOUT_ENDPOINTS)
 @pytest.mark.parametrize(
     "headers",
     [
@@ -214,12 +207,10 @@ CHECKOUT_ENDPOINTS = [
         pytest.param({"Authorization": "Bearer not-a-jwt"}, id="invalid-token"),
     ],
 )
-def test_checkout_endpoints_reject_unauthenticated_request(
-    anonymous_client, session_factory, path, body, headers
-):
+def test_checkout_rejects_an_unauthenticated_request(anonymous_client, session_factory, headers):
     product_id = _add_product(session_factory, sku="AUTH-1", base_price=5_000.0, stock=10)
 
-    response = anonymous_client.post(path, json=body(_transaction([_item(product_id, 1)])), headers=headers)
+    response = anonymous_client.post("/transactions/", json=_transaction([_item(product_id, 1)]), headers=headers)
 
     assert response.status_code == 401, response.text
     assert "available" not in response.text
@@ -244,19 +235,16 @@ def test_checkout_accepts_signed_cashier_token(anonymous_client, session_factory
     assert _stock(session_factory, product_id) == (8, 2)
 
 
-@pytest.mark.parametrize(("path", "body"), CHECKOUT_ENDPOINTS)
 @pytest.mark.parametrize("payload_cashier", ["other-user", "omitted"])
-def test_checkout_records_logged_in_user_as_cashier(
-    checkout_client, session_factory, path, body, payload_cashier
-):
+def test_checkout_records_logged_in_user_as_cashier(checkout_client, session_factory, payload_cashier):
     product_id = _add_product(session_factory, sku="CSH-1", base_price=5_000.0, stock=10)
     extra = {}
     if payload_cashier == "other-user":
         extra["cashier_id"] = str(_user_id(session_factory, ADMIN_USERNAME))
 
-    response = checkout_client.post(path, json=body(_transaction([_item(product_id, 1)], **extra)))
+    response = checkout_client.post("/transactions/", json=_transaction([_item(product_id, 1)], **extra))
 
-    assert response.status_code in (201, 207), response.text
+    assert response.status_code == 201, response.text
     with session_factory() as db:
         transaction = db.query(Transaction).one()
         assert transaction.cashier_id == _user_id(session_factory, CASHIER_USERNAME)
@@ -343,30 +331,6 @@ def test_checkout_works_at_branch_without_stores_row(admin_checkout_client, sess
     assert _stock(session_factory, product_id, NEW_BRANCH_STORE_NBR) == (1, 2)
 
 
-def test_batch_sync_fails_only_transactions_for_another_store(checkout_client, session_factory):
-    foreign_id = _add_product(session_factory, sku="SCP-4", base_price=5_000.0, stock=10, store_nbr=OTHER_STORE_NBR)
-    own_id = _add_product(session_factory, sku="SCP-5", base_price=5_000.0, stock=10)
-
-    response = checkout_client.post(
-        "/transactions/batch",
-        json={
-            "transactions": [
-                _transaction([_item(foreign_id, 1)], client_txn_id="offline-foreign", store_nbr=OTHER_STORE_NBR),
-                _transaction([_item(own_id, 1)], client_txn_id="offline-own"),
-            ]
-        },
-    )
-
-    assert response.status_code == 207, response.text
-    data = response.json()
-    assert (data["synced"], data["failed"]) == (1, 1)
-    assert data["details"][0]["status"] == "failed"
-    assert data["details"][0]["error_code"] == "AKSES_TOKO_DITOLAK"
-    assert data["details"][1]["status"] == "success"
-    assert _stock(session_factory, foreign_id, OTHER_STORE_NBR) == (10, 1)
-    assert _stock(session_factory, own_id) == (9, 2)
-
-
 @pytest.mark.parametrize(
     ("base_price", "default_price", "expected_unit_price"),
     [
@@ -444,58 +408,6 @@ def test_checkout_rejects_inactive_product_without_touching_stock(checkout_clien
     assert response.json()["detail"]["code"] == "PRODUK_TIDAK_TERSEDIA"
     assert _stock(session_factory, product_id) == (10, 1)
     assert _transaction_count(session_factory) == 0
-
-def test_batch_sync_rolls_back_partially_deducted_transaction(checkout_client, session_factory):
-    first_id = _add_product(session_factory, sku="BAT-1", base_price=5_000.0, stock=10)
-    stale_id = _add_product(session_factory, sku="BAT-2", base_price=5_000.0, stock=10, version=3)
-    other_id = _add_product(session_factory, sku="BAT-3", base_price=5_000.0, stock=10)
-
-    response = checkout_client.post(
-        "/transactions/batch",
-        json={
-            "transactions": [
-                _transaction([_item(first_id, 2), _item(stale_id, 1, version=1)], client_txn_id="offline-1"),
-                _transaction([_item(other_id, 1)], client_txn_id="offline-2"),
-            ]
-        },
-    )
-
-    assert response.status_code == 207, response.text
-    data = response.json()
-    assert (data["synced"], data["failed"]) == (1, 1)
-    assert data["details"][0]["status"] == "failed"
-    assert data["details"][0]["error_code"] == "STOK_CONFLICT"
-    assert _stock(session_factory, first_id) == (10, 1)
-    assert _stock(session_factory, stale_id) == (10, 3)
-    assert _stock(session_factory, other_id) == (9, 2)
-    assert _transaction_count(session_factory) == 1
-
-
-def test_batch_sync_applies_stock_and_price_rules(checkout_client, session_factory):
-    scarce_id = _add_product(session_factory, sku="BAT-4", base_price=5_000.0, stock=2)
-    priced_id = _add_product(session_factory, sku="BAT-5", base_price=8_000.0, default_price=7_500.0, stock=10)
-
-    response = checkout_client.post(
-        "/transactions/batch",
-        json={
-            "transactions": [
-                _transaction([_item(scarce_id, 3)], client_txn_id="offline-3"),
-                _transaction([_item(priced_id, 2, unit_price=1.0)], client_txn_id="offline-4"),
-            ]
-        },
-    )
-
-    assert response.status_code == 207, response.text
-    data = response.json()
-    assert (data["synced"], data["failed"]) == (1, 1)
-    assert data["details"][0]["error_code"] == "STOK_TIDAK_CUKUP"
-    assert _stock(session_factory, scarce_id) == (2, 1)
-    assert _stock(session_factory, priced_id) == (8, 2)
-    with session_factory() as db:
-        transaction = db.query(Transaction).one()
-        assert transaction.client_txn_id == "offline-4"
-        assert transaction.total_amount == 15_000.0
-
 
 def test_price_items_loads_all_products_in_one_query(session_factory):
     product_ids = [_add_product(session_factory, sku=f"NQ-{n}", base_price=1_000.0 + n) for n in range(3)]
@@ -592,46 +504,6 @@ def test_checkout_accepts_payload_without_date_and_time(checkout_client, session
     assert (data["date"], data["time"]) == ("2026-12-18", "09:15:42")
 
 
-def test_batch_sync_keeps_offline_sale_time(checkout_client, session_factory, monkeypatch):
-    _freeze_now(monkeypatch, datetime(2026, 12, 20, 8, 0, tzinfo=WIB))
-    product_id = _add_product(session_factory, sku="WIB-3", base_price=5_000.0, stock=10)
-
-    response = checkout_client.post(
-        "/transactions/batch",
-        json={
-            "transactions": [
-                _transaction([_item(product_id, 1)], client_txn_id="offline-time", date="2026-12-16", time="10:00:00")
-            ]
-        },
-    )
-
-    assert response.status_code == 207, response.text
-    assert response.json()["synced"] == 1
-    with session_factory() as db:
-        transaction = db.query(Transaction).one()
-        assert (transaction.date.isoformat(), transaction.time.isoformat()) == ("2026-12-16", "10:00:00")
-
-
-def test_batch_sync_without_time_uses_server_time(checkout_client, session_factory, monkeypatch):
-    _freeze_now(monkeypatch, datetime(2026, 12, 20, 8, 5, 6, tzinfo=WIB))
-    product_id = _add_product(session_factory, sku="WIB-4", base_price=5_000.0, stock=10)
-
-    response = checkout_client.post(
-        "/transactions/batch",
-        json={
-            "transactions": [
-                _without_date_and_time(_transaction([_item(product_id, 1)], client_txn_id="offline-no-time"))
-            ]
-        },
-    )
-
-    assert response.status_code == 207, response.text
-    assert response.json()["synced"] == 1
-    with session_factory() as db:
-        transaction = db.query(Transaction).one()
-        assert (transaction.date.isoformat(), transaction.time.isoformat()) == ("2026-12-20", "08:05:06")
-
-
 def test_checkout_response_lists_recorded_items_with_database_prices(checkout_client, session_factory):
     first_id = _add_product(session_factory, sku="ITM-1", base_price=5_000.0, stock=10)
     second_id = _add_product(session_factory, sku="ITM-2", base_price=7_500.0, stock=10)
@@ -675,15 +547,14 @@ def test_checkout_retry_returns_same_items_and_time(checkout_client, session_fac
     assert _transaction_count(session_factory) == 1
 
 
-def test_transaction_lists_do_not_include_items(checkout_client, admin_checkout_client, session_factory):
+def test_the_transaction_list_does_not_include_items(checkout_client, admin_checkout_client, session_factory):
     product_id = _add_product(session_factory, sku="ITM-4", base_price=5_000.0, stock=10)
     checkout_client.post("/transactions/", json=_transaction([_item(product_id, 1)]))
 
-    for client, path in ((checkout_client, "/transactions/mine"), (admin_checkout_client, "/transactions/")):
-        response = client.get(path)
-        assert response.status_code == 200, response.text
-        assert response.json()
-        assert all("items" not in row for row in response.json())
+    response = admin_checkout_client.get("/transactions/")
+    assert response.status_code == 200, response.text
+    assert response.json()
+    assert all("items" not in row for row in response.json())
 
 
 # ---------------------------------------------------------------------------
@@ -782,32 +653,6 @@ def test_checkout_reused_client_txn_id_from_another_store_does_not_reveal_that_s
     assert "transaction_id" not in detail
     assert "total_amount" not in detail
     assert _transaction_count(session_factory) == 1
-
-
-def test_batch_sync_fails_a_reused_client_txn_id_with_another_sale(checkout_client, session_factory):
-    product_id = _add_product(session_factory, sku="IDEM-7", base_price=5_000.0, stock=10)
-    first = checkout_client.post(
-        "/transactions/", json=_transaction([_item(product_id, 2)], client_txn_id="idem-batch")
-    )
-    assert first.status_code == 201, first.text
-
-    response = checkout_client.post(
-        "/transactions/batch",
-        json={
-            "transactions": [
-                _transaction([_item(product_id, 2, version=2)], client_txn_id="idem-batch"),
-                _transaction([_item(product_id, 5, version=2)], client_txn_id="idem-batch"),
-            ]
-        },
-    )
-
-    assert response.status_code == 207, response.text
-    data = response.json()
-    assert (data["duplicate"], data["failed"], data["synced"]) == (1, 1, 0)
-    failed = [row for row in data["details"] if row["status"] == "failed"]
-    assert failed[0]["error_code"] == REUSED_CODE
-    assert _transaction_count(session_factory) == 1
-    assert _stock(session_factory, product_id) == (8, 2)
 
 
 # --- Setiap penjualan tercatat di stock_movements (SPEC 4.6) ---

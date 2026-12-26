@@ -664,30 +664,15 @@ def test_same_client_txn_id_with_another_discount_is_another_sale(checkout_clien
     assert _error_code(response) == "TRANSAKSI_SUDAH_TERCATAT"
 
 
-def test_offline_sale_cannot_carry_a_discount(admin_checkout_client, session_factory):  # noqa: F811
-    product_id = _add_product(session_factory, sku="OFF-1", base_price=5_000.0)
-
-    response = admin_checkout_client.post(
-        "/transactions/batch",
-        json={"transactions": [_transaction([_discounted(product_id, 1, 10.0)], client_txn_id="offline-1")]},
-    )
-
-    assert response.status_code == 207, response.text
-    assert response.json()["failed"] == 1
-    assert response.json()["details"][0]["error_code"] == "DISKON_BUTUH_KONEKSI"
-    assert _transaction_count(session_factory) == 0
-    assert _stock(session_factory, product_id) == (10, 1)
-
-
-def test_transaction_list_shows_the_discount_and_the_approver(checkout_client, session_factory):  # noqa: F811
+def test_the_sale_shows_the_discount_and_the_approver(checkout_client, session_factory):  # noqa: F811
     product_id = _add_product(session_factory, sku="LST-1", base_price=5_000.0)
     items = [_discounted(product_id, 1, 10.0)]
     approval = _approve(checkout_client, items)
-    checkout_client.post(
+    sale = checkout_client.post(
         "/transactions/", json=_transaction(items, discount_approval_code=approval["approval_code"])
-    )
+    ).json()
 
-    row = checkout_client.get("/transactions/mine").json()[0]
+    row = checkout_client.get(f"/transactions/{sale['id']}").json()
 
     assert (row["subtotal_amount"], row["discount_amount"], row["total_amount"]) == (5_000, 500, 4_500)
     assert row["discount_approved_by_name"] == "Ibu Lisna"

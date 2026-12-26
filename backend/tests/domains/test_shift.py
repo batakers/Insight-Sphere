@@ -151,23 +151,6 @@ def test_a_resend_after_the_shift_closed_still_answers_the_recorded_sale(login_a
     assert _sell(client, db_session, product, client_txn_id="baru").status_code == 409
 
 
-def test_offline_sales_also_need_a_shift(login_as, db_session, product):
-    client = login_as("cashier", store_nbr=1)
-    sale = {
-        "store_nbr": 1, "payment_method": "CASH", "client_txn_id": "offline-1",
-        "items": [{"product_id": str(product.id), "quantity": 1, "unit_price_at_time": PRICE,
-                   "version_at_transaction": 1}],
-    }
-
-    refused = client.post("/transactions/batch", json={"transactions": [sale]}).json()
-    session_id = _opened(client)
-    saved = client.post("/transactions/batch", json={"transactions": [sale]}).json()
-
-    assert refused["details"][0]["error_code"] == "SHIFT_BELUM_DIBUKA"
-    assert saved["synced"] == 1
-    assert str(db_session.query(Transaction).one().cash_session_id) == session_id
-
-
 # --- Buka shift ---
 
 
@@ -405,14 +388,14 @@ def test_a_cashier_only_reaches_their_own_shift(login_as, db_session):
         assert response.status_code == 403, response.text
 
 
-def test_a_stock_manager_reaches_the_shifts_of_their_branch(login_as, db_session):
+def test_a_stock_manager_reads_the_shifts_of_their_branch(login_as, db_session):
     own_branch, other_branch = _seed(db_session, 1), _seed(db_session, 2)
     client = login_as("inventory_manager", store_nbr=1)
 
     assert [row["id"] for row in client.get("/finance/cash-sessions").json()["items"]] == [own_branch]
     assert client.get("/finance/cash-sessions", params={"store_nbr": 2}).status_code == 403
-    assert _count(client, own_branch, 100_000).status_code == 200
-    assert _count(client, other_branch, 100_000).status_code == 403
+    assert client.get(f"/finance/cash-sessions/{own_branch}").status_code == 200
+    assert client.get(f"/finance/cash-sessions/{other_branch}").status_code == 403
 
 
 def test_the_owner_marks_a_closed_shift_as_checked(login_as, db_session):

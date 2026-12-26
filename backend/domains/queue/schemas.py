@@ -94,8 +94,9 @@ class QueueOrderResponse(QueueTicket):
     store_nbr: int
     branch_name: str
     jobs: list[QueueJobResponse]
-    total_amount: float
-    payment_method: str
+    transaction_id: Optional[UUID] = Field(None, description="Tiga ini kosong untuk pesanan yang dilayani orang lain.")
+    total_amount: Optional[float] = None
+    payment_method: Optional[str] = None
     manual_message: Optional[ManualMessage] = Field(description="Teks untuk tombol Kabari; kosong tanpa nomor HP.")
 
 

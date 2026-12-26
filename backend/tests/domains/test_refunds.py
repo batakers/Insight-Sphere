@@ -102,6 +102,11 @@ class Shop:
         assert response.status_code == 201, response.text
         return response.json()
 
+    def count_drawers(self):
+        """Uang di riwayat baru tampil setelah lacinya dihitung (SPEC 4.3)."""
+        self.db.query(CashSession).update({"counted_at": clock.now_wib()})
+        self.db.commit()
+
     def sell(self, quantities=None, method="CASH", store_nbr=1):
         """Jual `{sku: jumlah}` atas nama yang login, lalu kembalikan jawaban servernya."""
         items = [
@@ -498,6 +503,7 @@ def test_refund_tab_lists_what_was_refunded_that_day(cashier):
     cashier.db.get(Transaction, uuid.UUID(old["id"])).date = yesterday
     cashier.db.commit()
     assert cashier.refund(old).status_code == 201
+    cashier.count_drawers()
 
     history = cashier.client.get("/transactions/history").json()
     refunds = cashier.client.get("/transactions/history", params={"tab": "refund"}).json()
@@ -524,6 +530,7 @@ def test_cashier_sees_the_refunds_they_processed(shop):
     assert [refund["total_amount"] for refund in detail.json()["refunds"]] == [10_000]
 
     # Kasir yang menjualnya melihat tandanya di penjualannya sendiri, bukan di tab Refund miliknya.
+    shop.count_drawers()
     own = shop.login("kasir_a").client.get("/transactions/history").json()
     assert (own["counts"]["refund"], own["items"][0]["refunded_amount"]) == (0, 10_000)
 

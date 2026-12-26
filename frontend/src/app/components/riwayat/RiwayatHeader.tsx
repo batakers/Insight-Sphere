@@ -43,13 +43,14 @@ export function RiwayatHeader({ day, summary, pending, mine, shift, showDemoChip
       });
       facts.push(`${t(one ? "riwayat.facts.count_one" : "riwayat.facts.count", count)} ${branches}`);
     }
-    facts.push(t("riwayat.facts.revenue", { amount: formatRupiahJuta(summary.revenue) }));
-    if (summary.discount > 0) {
+    if (summary.revenue === null) facts.push(t("riwayat.facts.hidden"));
+    else facts.push(t("riwayat.facts.revenue", { amount: formatRupiahJuta(summary.revenue) }));
+    if (summary.discount) {
       facts.push(t("riwayat.facts.discount", { amount: formatRupiah(summary.discount) }));
     }
   }
   // Also on a day without sales: the goods may have been bought earlier.
-  if (summary && summary.refund > 0) {
+  if (summary?.refund) {
     facts.push(t("riwayat.facts.refund", { amount: formatRupiah(summary.refund) }));
   }
 

@@ -6,7 +6,7 @@ import { Timeline, TimelineStep } from "../Timeline";
 import { useQueueText } from "./useQueueText";
 
 /** Every step with who did it and when, and the promise while the work is not done. */
-export function QueueTimeline({ ticket, now }: { ticket: QueueTicket; now: number }) {
+export function QueueTimeline({ ticket, now }: { ticket: Omit<QueueTicket, "transaction_id">; now: number }) {
   const { t } = useTranslation();
   const text = useQueueText(now);
   /** The message that belongs to a step: one when the order came in, one when it was ready. */

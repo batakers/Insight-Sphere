@@ -22,11 +22,9 @@ from domains.identity.models import User
 from domains.sales.exceptions import (
     BranchInactiveError,
     CashReceivedTooHighError,
-    CheckoutError,
     ClientTxnIdReusedError,
     DiscountApprovalInvalidError,
     DiscountEmptyError,
-    DiscountOfflineError,
     InsufficientStockError,
     PaymentMethodUnknownError,
     ProductUnavailableError,
@@ -43,7 +41,6 @@ from domains.sales.schemas import (
     DiscountApprovalRequest,
     DiscountedItem,
     TransactionCreate,
-    TransactionBatchCreate,
     TransactionItemCreate,
     TransactionSummaryResponse,
 )
@@ -413,59 +410,6 @@ def request_discount_approval(
     }
 
 
-def sync_offline_transactions(db: Session, batch: TransactionBatchCreate, actor: CheckoutActor) -> dict:
-    """
-    Proses batch transaksi dari kasir yang sempat offline, atas nama `actor`.
-    Mengembalikan laporan sukses/gagal/duplicate per transaksi; transaksi untuk
-    toko yang tidak boleh diakses `actor` gagal sendiri tanpa menghentikan batch.
-    Idempotent via client_txn_id — retry aman tanpa duplikat.
-    """
-    results = {"synced": 0, "failed": 0, "duplicate": 0, "details": []}
-    
-    for tx in batch.transactions:
-        try:
-            # Otorisasi dulu supaya cek duplikat tidak membuka id transaksi toko lain.
-            tx = settle_payment(authorize_checkout(tx, actor))
-            # Penjualan offline memakai jam perangkat; server mengisi hanya kalau kosong.
-            if tx.date is None or tx.time is None:
-                tx = stamp_time(tx, now_wib())
-            # Cek idempotency dulu sebelum create.
-            require_open_branch(db, tx.store_nbr)
-            existing = find_recorded_sale(db, tx)
-            if existing:
-                results["duplicate"] += 1
-                results["details"].append({
-                    "status": "duplicate",
-                    "client_txn_id": tx.client_txn_id,
-                    "id": str(existing.id),
-                })
-                continue
-            
-            if discounts.has_discount(tx):
-                raise DiscountOfflineError("Offline sales cannot carry a discount.")
-            saved = _create_authorized_transaction(db, tx, actor)
-            results["synced"] += 1
-            results["details"].append({
-                "status": "success",
-                "client_txn_id": tx.client_txn_id,
-                "id": str(saved.id),
-            })
-        except Exception as e:
-            # Error DB di luar blok try create_single_transaction (cek idempotency,
-            # lookup toko) membuat transaksi Postgres "aborted"; rollback supaya
-            # transaksi offline berikutnya di batch tetap bisa diproses.
-            db.rollback()
-            results["failed"] += 1
-            results["details"].append({
-                "status": "failed",
-                "client_txn_id": getattr(tx, "client_txn_id", None),
-                "error": str(e),
-                "error_code": e.code if isinstance(e, CheckoutError) else None,
-            })
-            
-    return results
-
-
 def get_today_summary(
     db: Session,
     branch_id: Optional[UUID] = None,
@@ -507,8 +451,9 @@ def get_transaction_summary(
     date_to: date,
     group_by: str = "day",
     store_nbr: Optional[int] = None,
+    hide_split: bool = False,
 ) -> TransactionSummaryResponse:
-    """Ringkasan transaksi untuk reporting dashboard dan tab penjualan."""
+    """Ringkasan transaksi untuk reporting dashboard dan tab penjualan. `hide_split`: lihat `split_is_hidden`."""
     if date_from > date_to:
         raise ValueError("date_from must be before or equal to date_to")
 
@@ -520,4 +465,6 @@ def get_transaction_summary(
         group_by=normalized_group,
         store_nbr=store_nbr,
     )
-    return TransactionSummaryResponse(**data)
+    if hide_split:
+        data["payment_methods"] = []
+    return TransactionSummaryResponse(**data, payment_methods_hidden=hide_split)

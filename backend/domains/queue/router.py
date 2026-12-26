@@ -20,10 +20,11 @@ router = APIRouter(prefix="/queue", tags=["Queue"])
 def get_board(
     store_nbr: Optional[int] = None,
     db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
     payload: dict = Depends(get_current_user_payload),
 ):
     """Papan antrian. Admin dan pemilik boleh melihat semua cabang; peran lain hanya cabangnya."""
-    return service.get_board(db, resolve_store_scope(store_nbr, payload))
+    return service.get_board(db, resolve_store_scope(store_nbr, payload), user)
 
 
 @router.get("/whatsapp", response_model=WhatsappState, dependencies=[Depends(require_owner_or_admin)])
@@ -43,7 +44,7 @@ def mark_manual(
     """Catat bahwa staf mengirim pesannya sendiri lewat WhatsApp."""
     try:
         messages.mark_manual(db, order_id, kind, user_id=user.id, store_nbr=resolve_store_scope(None, payload))
-        return service.get_order(db, order_id)
+        return service.get_order(db, order_id, user)
     except CheckoutError as error:
         raise HTTPException(status_code=error.status_code, detail=error.to_detail())
 
@@ -58,6 +59,6 @@ def move(
 ):
     """Maju atau mundur satu langkah. Semua pegawai di cabang itu boleh; orang dan jamnya dicatat."""
     try:
-        return service.move(db, order_id, request, user_id=user.id, store_nbr=resolve_store_scope(None, payload))
+        return service.move(db, order_id, request, user=user, store_nbr=resolve_store_scope(None, payload))
     except CheckoutError as error:
         raise HTTPException(status_code=error.status_code, detail=error.to_detail())

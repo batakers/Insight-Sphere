@@ -38,10 +38,15 @@ export function itemDiscountText(t: Translate, discount: { pct: number; amount: 
   return `${label} · ${formatRupiah(-discount.amount)}`;
 }
 
+/** "—" while the drawer is not counted yet; the header says why. */
+export function totalText(t: Translate, row: Pick<RiwayatRow, "total">): string {
+  return row.total === null ? t("riwayat.total.hidden") : formatRupiah(row.total);
+}
+
 export function rowLabel(t: Translate, lang: Lang, row: RiwayatRow): string {
   return t("riwayat.row.open", {
     code: row.code,
     time: formatClock(row.minutes, lang),
-    total: formatRupiah(row.total),
+    total: totalText(t, row),
   });
 }

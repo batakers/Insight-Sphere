@@ -35,14 +35,16 @@ export interface QueueTicket {
   messages: QueueMessage[];
 }
 
-export interface QueueOrder extends QueueTicket {
+export interface QueueOrder extends Omit<QueueTicket, "transaction_id"> {
+  /** This and the two amounts below are null for an order that someone else sold. */
+  transaction_id: string | null;
   /** "2026-12-23", the WIB day the number belongs to. */
   day: string;
   store_nbr: number;
   branch_name: string;
   jobs: { name: string; quantity: number; unit: string }[];
-  total_amount: number;
-  payment_method: string;
+  total_amount: number | null;
+  payment_method: string | null;
   /** Text for the Kabari button, for the present step; null without a phone number. */
   manual_message: { kind: QueueMessageKind; text: string } | null;
 }

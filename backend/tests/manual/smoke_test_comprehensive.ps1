@@ -328,12 +328,6 @@ $transResponse = Invoke-ApiTest -Method "POST" -Path "/transactions/" -Expected 
     }
 }
 
-# 22. Batch Sync Transactions
-$batchBody = @{
-    transactions = @()
-} | ConvertTo-Json
-Invoke-ApiTest -Method "POST" -Path "/transactions/batch" -Expected "207 400" -Body $batchBody
-
 # 23. List Transactions
 Invoke-ApiTest -Method "GET" -Path "/transactions/?limit=5" -Expected "200"
 

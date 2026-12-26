@@ -129,18 +129,6 @@ def test_payment_method_is_stored_in_one_spelling(cashier_client, db_session, pr
     assert body["payment_method"] == "QRIS"
 
 
-def test_unknown_method_fails_alone_in_a_batch(cashier_client, db_session, product):
-    batch = {"transactions": [
-        _sale(db_session, product, payment_method="SPLIT", client_txn_id="bad"),
-        _sale(db_session, product, client_txn_id="good"),
-    ]}
-
-    body = cashier_client.post("/transactions/batch", json=batch).json()
-
-    assert (body["synced"], body["failed"]) == (1, 1)
-    assert body["details"][0]["error_code"] == "METODE_BAYAR_TIDAK_DIKENAL"
-
-
 # --- Riwayat (T2-18) ---
 
 

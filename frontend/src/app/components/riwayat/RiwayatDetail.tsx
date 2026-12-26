@@ -11,7 +11,7 @@ import { useTranslation } from "@/app/i18n";
 import { formatClock, formatFactsDate } from "@/app/lib/beranda-view";
 import { formatNumber, formatRupiah } from "@/app/lib/format";
 import { RIWAYAT } from "@/app/lib/riwayat-ui";
-import { cashLine, detailLines, discountTag, type RiwayatRow } from "@/app/lib/riwayat-view";
+import { buildTransactionRows, cashLine, detailLines, discountTag, type RiwayatRow } from "@/app/lib/riwayat-view";
 import { canShareReceipt } from "@/app/lib/receipt-share";
 import { cn } from "@/app/lib/utils";
 import { branchLabel, cashierLabel, shortDate } from "../shift-kas/shift-text";
@@ -19,7 +19,7 @@ import type { TransactionDetail } from "@/app/types/pos";
 import { QueueTimeline } from "../antrian/QueueTimeline";
 import { ErrorNote } from "../Notes";
 import { PanelHead, PanelMeta, type PanelFrame } from "../PanelHead";
-import { itemDiscountText, methodLabel, percentText } from "./riwayat-text";
+import { itemDiscountText, methodLabel, percentText, totalText } from "./riwayat-text";
 
 export interface RiwayatDetailData {
   row: RiwayatRow;
@@ -39,7 +39,7 @@ export interface RiwayatDetailData {
 
 /** One sale: when and where, what was sold, how the total adds up, and who was involved. */
 export function RiwayatDetail({
-  row,
+  row: listed,
   detail,
   detailFailed,
   retrying,
@@ -54,7 +54,9 @@ export function RiwayatDetail({
   const { t, lang } = useTranslation();
   const [printBlocked, setPrintBlocked] = useState(false);
   const now = useNow();
-  const cash = cashLine(row);
+  // The list leaves the money out while the drawer is not counted yet; one opened receipt has it.
+  const row = listed.total === null && detail ? buildTransactionRows([detail])[0] : listed;
+  const cash = row.total === null ? null : cashLine(row);
   const branch = branchLabel(t, { storeNbr: row.storeNbr, name: row.branch });
   const mark = discountTag(row);
   // The panel's own answer is newer than the row it was opened from.
@@ -129,7 +131,7 @@ export function RiwayatDetail({
         ) : null}
         <div className={cn(RIWAYAT.sumRow, (mark || row.promo > 0) && RIWAYAT.sumTotal)}>
           <dt className="font-medium">{t("riwayat.panel.total")}</dt>
-          <dd className={RIWAYAT.total}>{formatRupiah(row.total)}</dd>
+          <dd className={RIWAYAT.total}>{totalText(t, row)}</dd>
         </div>
         {cash ? (
           <div className={RIWAYAT.sumRow}>

@@ -96,6 +96,8 @@ export interface SalesOverviewResponse {
   series: SalesSeriesPoint[];
   /** Revenue per payment method in the current period, largest first. */
   payment_methods: SalesPaymentMethod[];
+  /** A stock manager waits until every drawer of the branch is counted (SPEC 4.3). */
+  payment_methods_hidden?: boolean;
 }
 
 /**

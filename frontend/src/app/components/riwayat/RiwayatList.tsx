@@ -4,10 +4,9 @@ import { RevealRow } from "@/app/components/motion/Reveal";
 import { Item, ItemContent, ItemDescription, ItemTitle } from "@/app/components/ui/item";
 import { useTranslation } from "@/app/i18n";
 import { formatClock } from "@/app/lib/beranda-view";
-import { formatRupiah } from "@/app/lib/format";
 import { RIWAYAT } from "@/app/lib/riwayat-ui";
 import { branchLabel, cashierLabel, shortDate } from "../shift-kas/shift-text";
-import { methodLabel } from "./riwayat-text";
+import { methodLabel, totalText } from "./riwayat-text";
 import type { RiwayatRowsProps } from "./RiwayatTable";
 import { RiwayatTags } from "./RiwayatTags";
 
@@ -34,7 +33,7 @@ export function RiwayatList({ rows, day, mine, selectedId, onSelect }: RiwayatRo
                   <ItemDescription>{meta.join(" · ")}</ItemDescription>
                   <RiwayatTags row={row} selected={selected} className="mt-1.5" />
                 </ItemContent>
-                <span className={RIWAYAT.listTotal}>{formatRupiah(row.total)}</span>
+                <span className={RIWAYAT.listTotal}>{totalText(t, row)}</span>
               </button>
             </Item>
           </RevealRow>
