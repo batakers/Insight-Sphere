@@ -27,6 +27,8 @@ from domains.identity.constants import (
     ADMIN_OWNER_ROLES,
     APPROVAL_FAILURE_REASONS,
     CONFIRM_FAILURE_REASONS,
+    FAILED_LOGIN_RETENTION,
+    FORGOTTEN_LOGIN_REASONS,
     LOGIN_LOCK_TIERS,
     LOGIN_UNLOCK_REASON,
     PIN_CHANGED_REASON,
@@ -331,6 +333,13 @@ def bootstrap_first_admin(db: Session, user: UserCreate) -> User:
             detail="Admin pertama sudah ada. Akun baru dibuat lewat undangan.",
         )
     return create_user(db, user)
+
+
+def forget_old_failed_logins(db: Session) -> int:
+    """Hapus percobaan masuk yang gagal dan lebih dari 90 hari (SPEC 4.12); berapa yang dihapus."""
+    deleted = identity_repo.delete_failures_before(db, FORGOTTEN_LOGIN_REASONS, _utcnow() - FAILED_LOGIN_RETENTION)
+    db.commit()
+    return deleted
 
 
 def get_user_login_history(

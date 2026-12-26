@@ -292,6 +292,7 @@ Pindah ke [`DESIGN.md`](DESIGN.md).
 - **Batas per username:** akun terkunci dari IP mana pun setelah 10 percobaan gagal dalam 15 menit, 20 dalam 6 jam, atau 30 dalam 24 jam. Yang dihitung: PIN salah di mana pun PIN diminta, kode 2FA salah saat masuk atau saat mematikan 2FA, username yang tidak ada, dan akun nonaktif. Kode yang salah saat aktivasi 2FA tidak dihitung.
 - Halaman Masuk, konfirmasi di sesi yang terbuka, dan PIN atasan di layar kasir dihitung terpisah. Perangkat yang pernah masuk dengan benar juga punya hitungannya sendiri (cookie 180 hari, sampai PIN atau hak akunnya berubah).
 - Hitungan hanya kosong saat kuncinya dibuka atau PIN-nya baru, bukan saat berhasil masuk. Percobaan saat terkunci dicatat tetapi tidak memperpanjang kunci. Admin atau pemilik bisa membuka kunci, dan itu tercatat di audit (`LOGIN_UNLOCK`).
+- Percobaan masuk yang gagal dihapus otomatis setelah 90 hari. Masuk yang berhasil, dan PIN salah saat menyetujui di kasir atau mengubah akun, tetap disimpan.
 - Jawaban gagal tidak membocorkan apa pun: isi dan lamanya sama untuk akun yang ada dan tidak ada, dan pesan tidak menyebut faktor mana yang salah.
 - Kasir dan manajer stok wajib punya cabang aktif. Admin dan pemilik tidak terikat cabang. Admin tidak bisa mengubah peran atau menonaktifkan akunnya sendiri.
 - Peran admin hanya diberikan, diubah, dan dicabut oleh admin. Pemilik ditolak saat mengundang admin, mengubah atau menonaktifkan akun admin, dan tidak melihat undangan admin.

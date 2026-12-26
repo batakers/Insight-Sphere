@@ -76,7 +76,8 @@ class LoginActivity(Base):
     Catatan setiap percobaan login (sukses / gagal) untuk audit keamanan.
 
     Catatan:
-      - Bersifat append-only — tidak boleh di-UPDATE / DELETE oleh aplikasi.
+      - Bersifat append-only — tidak boleh di-UPDATE / DELETE oleh aplikasi, kecuali
+        percobaan masuk yang gagal, yang dihapus setelah 90 hari (SPEC 4.12).
       - `user_id` nullable: jika username tidak ditemukan saat login gagal,
         kita tetap mencatat attempt-nya untuk deteksi brute-force.
       - `username_attempted` selalu di-isi (sumber kebenaran ketika user_id null).
