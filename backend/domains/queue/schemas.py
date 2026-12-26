@@ -28,10 +28,16 @@ def normalize_phone(value: Optional[str]) -> Optional[str]:
     return digits
 
 
+def _one_line(value: str) -> str:
+    return " ".join(re.sub(r"[\x00-\x1f\x7f]", " ", value).split())
+
+
 class QueueRequest(BaseModel):
     """Untuk pesanan yang ditunggu. Tanpa `due_at`, janji selesainya dihitung dari lama kerja layanannya."""
 
-    customer_name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+    customer_name: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100), AfterValidator(_one_line)
+    ]
     customer_phone: Annotated[Optional[str], AfterValidator(normalize_phone)] = Field(default=None, max_length=30)
     due_at: Optional[AwareDatetime] = None
 
@@ -47,7 +53,7 @@ class QueueEventResponse(BaseModel):
 class QueueMessageResponse(BaseModel):
     kind: Literal["created", "ready"]
     status: Literal["pending", "sent", "failed", "noted", "manual"] = Field(
-        description="`noted`: token Fonnte belum diisi, jadi belum dikirim."
+        description="`noted`: token Fonnte belum diisi atau batas hariannya tercapai, jadi belum dikirim."
     )
     at: UtcDatetime
 

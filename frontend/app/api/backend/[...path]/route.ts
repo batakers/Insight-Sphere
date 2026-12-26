@@ -93,6 +93,11 @@ async function handle(request: NextRequest, method: string) {
     );
   }
 
+  // Halaman backend tidak boleh berjalan di alamat aplikasi, tempat cookie sesinya berlaku.
+  if (backendResponse.headers.get("content-type")?.startsWith("text/html")) {
+    return NextResponse.json({ detail: "Not Found" }, { status: 404 });
+  }
+
   // Stream response body apa adanya (support download, JSON, text).
   const responseHeaders = new Headers();
   for (const [name, value] of backendResponse.headers.entries()) {

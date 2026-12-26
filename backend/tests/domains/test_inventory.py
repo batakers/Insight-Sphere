@@ -1,5 +1,6 @@
 from uuid import UUID
 
+from core.config import settings
 from core.security import get_current_user_payload
 from main import app
 from domains.dataset.models import Store
@@ -105,7 +106,8 @@ def test_record_stock_movement_and_summary(admin_client):
     assert summary_res.status_code == 200
     assert "total_products" in summary_res.json()
 
-def test_stock_list_includes_pos_product_fields(admin_client, db_session):
+def test_stock_list_includes_pos_product_fields(admin_client, db_session, monkeypatch):
+    monkeypatch.setattr(settings, "IMAGE_HOSTS", "example.test")
     store = Store(store_nbr=1, city="Test City", state="Test State", type="D", cluster=1)
     db_session.add(store)
     add_branch(db_session, store.store_nbr)

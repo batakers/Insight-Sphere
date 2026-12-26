@@ -9,7 +9,7 @@ from domains.branches.models import Branch
 from domains.queue.models import (
     CANCELLED, FAILED, OPEN, PENDING, READY, SENT, TAKEN, WAITING, QueueEvent, QueueJob, QueueMessage, QueueOrder,
 )
-from domains.sales.models import TransactionItem
+from domains.sales.models import Transaction, TransactionItem
 
 
 def next_number(db: Session, store_nbr: int, day: date) -> int:
@@ -93,6 +93,24 @@ def find_by_transaction_for_update(db: Session, transaction_id: UUID) -> Optiona
 def find_message(db: Session, order_id: UUID, kind: str) -> Optional[QueueMessage]:
     db.flush()
     return db.query(QueueMessage).filter_by(order_id=order_id, kind=kind).first()
+
+
+def count_automatic_messages(
+    db: Session, since: datetime, *, cashier_id: Optional[UUID] = None, phone: Optional[str] = None
+) -> int:
+    """Pesan otomatis sejak `since`, terkirim atau belum, untuk satu kasir atau satu nomor."""
+    query = (
+        db.query(func.count(QueueMessage.id))
+        .join(QueueOrder, QueueOrder.id == QueueMessage.order_id)
+        .filter(QueueMessage.at >= since, QueueMessage.status.in_((PENDING, SENT, FAILED)))
+    )
+    if cashier_id is not None:
+        query = query.join(Transaction, Transaction.id == QueueOrder.transaction_id).filter(
+            Transaction.cashier_id == cashier_id
+        )
+    if phone is not None:
+        query = query.filter(QueueOrder.customer_phone == phone)
+    return query.scalar()
 
 
 def delete_unsent_messages(db: Session, order_id: UUID, kind: Optional[str]) -> None:

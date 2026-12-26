@@ -12,14 +12,20 @@ Catatan arsitektur:
 from __future__ import annotations
 
 import calendar
+import csv
 import io
 import logging
+import threading
 from collections import defaultdict
 from datetime import date, datetime, time, timedelta
 from typing import List, Optional, Tuple
 from uuid import UUID as UUIDType
 
 import pandas as pd
+from fastapi import HTTPException, status
+from openpyxl import Workbook
+from openpyxl.cell import WriteOnlyCell
+from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
 from sqlalchemy import Date, and_, case, func, literal
 from sqlalchemy.orm import Session
 
@@ -73,20 +79,63 @@ def _resolve_period(period: ExportPeriod) -> Tuple[date, date]:
     return today - timedelta(days=days - 1), today
 
 
-def _dataframe_to_buffer(df: pd.DataFrame, fmt: ExportFormat) -> io.BytesIO:
-    """Encode DataFrame ke BytesIO sesuai format yg diminta."""
+# Satu berkas dibuat dalam satu waktu, dan panjangnya dibatasi: server demo hanya punya 512 MB.
+MAX_EXPORT_ROWS = {ExportFormat.CSV: 100_000, ExportFormat.XLSX: 50_000}
+EXPORT_WAIT_SECONDS = 10
+EXPORTING = threading.Lock()
+# Awalan yang dibaca Excel sebagai rumus saat membuka CSV.
+FORMULA_STARTS = ("=", "+", "-", "@", "\t", "\r")
+
+
+def _clean(value):
+    """Teks yang aman ditulis; angka, tanggal, dan jam dibiarkan. Id ditulis sebagai teks."""
+    if isinstance(value, UUIDType):
+        return str(value)
+    if isinstance(value, str):
+        return ILLEGAL_CHARACTERS_RE.sub("", value)
+    return None if value is None or value is pd.NaT or value != value else value
+
+
+def _rows_to_buffer(df: pd.DataFrame, fmt: ExportFormat) -> io.BytesIO:
+    """Tulis tabelnya baris demi baris. Teks dari orang tidak pernah menjadi rumus."""
     buf = io.BytesIO()
+    rows = (tuple(map(_clean, row)) for row in df.itertuples(index=False, name=None))
     if fmt == ExportFormat.CSV:
+        text = io.StringIO()
+        writer = csv.writer(text, lineterminator="\n")
+        writer.writerow(df.columns)
+        for row in rows:
+            writer.writerow([
+                "'" + value if isinstance(value, str) and value.startswith(FORMULA_STARTS) else value for value in row
+            ])
         # Encode ke UTF-8 dengan BOM agar Excel di Windows tampil bener.
-        text = df.to_csv(index=False)
-        buf.write(b"\xef\xbb\xbf" + text.encode("utf-8"))
+        buf.write(b"\xef\xbb\xbf" + text.getvalue().encode("utf-8"))
     elif fmt == ExportFormat.XLSX:
-        with pd.ExcelWriter(buf, engine="openpyxl") as writer:
-            df.to_excel(writer, index=False, sheet_name="Report")
+        book = Workbook(write_only=True)
+        sheet = book.create_sheet("Report")
+        sheet.append(list(df.columns))
+
+        def cell(value):
+            if not (isinstance(value, str) and value.startswith("=")):
+                return value
+            text_cell = WriteOnlyCell(sheet, value=value)
+            text_cell.data_type = "s"
+            return text_cell
+
+        for row in rows:
+            sheet.append([cell(value) for value in row])
+        book.save(buf)
     else:
         raise ValueError(f"Unsupported format: {fmt}")
     buf.seek(0)
     return buf
+
+
+def _too_big() -> HTTPException:
+    return HTTPException(
+        status.HTTP_413_CONTENT_TOO_LARGE,
+        {"code": "LAPORAN_TERLALU_BESAR", "message": "Barisnya terlalu banyak. Pilih periode yang lebih pendek."},
+    )
 
 
 def media_type_for(fmt: ExportFormat) -> str:
@@ -213,17 +262,29 @@ class ReportingService:
             export_type, period, start, end, store_nbr, requested_by,
         )
 
-        if export_type == ExportType.SALES:
-            df = self._build_sales_df(start, end, store_nbr, hide_split)
-        elif export_type == ExportType.PROFIT_LOSS:
-            df = self._build_profit_loss_df(start, end, store_nbr)
-        elif export_type == ExportType.WASTAGE:
-            df = self._build_wastage_df(start, end, store_nbr)
-        else:
-            raise ValueError(f"Unknown export type: {export_type}")
-
-        row_count = len(df)
-        buf = _dataframe_to_buffer(df, export_format)
+        self.db.commit()  # koneksinya tidak ditahan selama menunggu
+        if not EXPORTING.acquire(timeout=EXPORT_WAIT_SECONDS):
+            raise HTTPException(
+                status.HTTP_429_TOO_MANY_REQUESTS,
+                {"code": "LAPORAN_SIBUK", "message": "Laporan lain sedang dibuat. Coba lagi sebentar lagi."},
+            )
+        try:
+            most = MAX_EXPORT_ROWS[export_format]
+            if export_type == ExportType.SALES:
+                df = self._build_sales_df(start, end, store_nbr, hide_split, most)
+            elif export_type == ExportType.PROFIT_LOSS:
+                df = self._build_profit_loss_df(start, end, store_nbr)
+            elif export_type == ExportType.WASTAGE:
+                df = self._build_wastage_df(start, end, store_nbr, most)
+            else:
+                raise ValueError(f"Unknown export type: {export_type}")
+            self.db.commit()  # begitu juga selama berkasnya ditulis
+            row_count = len(df)
+            if row_count > most:
+                raise _too_big()
+            buf = _rows_to_buffer(df, export_format)
+        finally:
+            EXPORTING.release()
 
         ext = file_extension_for(export_format)
         ts = clock.now_wib().strftime("%Y%m%d-%H%M%S")
@@ -253,9 +314,12 @@ class ReportingService:
     # ============================================================
 
     def _build_sales_df(
-        self, start: date, end: date, store_nbr: Optional[int], hide_split: bool = False
+        self, start: date, end: date, store_nbr: Optional[int], hide_split: bool = False,
+        most: int = MAX_EXPORT_ROWS[ExportFormat.CSV],
     ) -> pd.DataFrame:
-        """SALES: transaksi POS per item. Refund menjadi baris minus di hari refundnya."""
+        """SALES: transaksi POS per item. Refund menjadi baris minus di hari refundnya.
+
+        Yang dibaca berhenti di `most` + 1 baris, cukup untuk tahu bahwa laporannya terlalu besar."""
         def method(column):
             return case((and_(*UNCOUNTED), ""), else_=column) if hide_split else column
 
@@ -310,7 +374,7 @@ class ReportingService:
         if store_nbr is not None:
             sold = sold.filter(Transaction.store_nbr == store_nbr)
             returned = returned.filter(Refund.store_nbr == store_nbr)
-        return pd.DataFrame([*sold.all(), *returned.all()], columns=[
+        return pd.DataFrame([*sold.limit(most + 1).all(), *returned.limit(most + 1).all()], columns=[
             "type", "transaction_id", "date", "time", "store_nbr", "payment_method",
             "product_sku", "product_name", "quantity", "unit_price", "promo", "discount", "subtotal",
         ])
@@ -364,7 +428,7 @@ class ReportingService:
         return merged[["date", "revenue", "expenses", "net_profit"]]
 
     def _build_wastage_df(
-        self, start: date, end: date, store_nbr: Optional[int]
+        self, start: date, end: date, store_nbr: Optional[int], most: int
     ) -> pd.DataFrame:
         """WASTAGE: stock movements bertipe WASTE."""
         q = (
@@ -387,7 +451,7 @@ class ReportingService:
         )
         if store_nbr is not None:
             q = q.filter(Inventory.store_nbr == store_nbr)
-        rows = q.all()
+        rows = q.limit(most + 1).all()
         return pd.DataFrame(rows, columns=[
             "date", "store_nbr", "product_sku", "product_name",
             "quantity", "reason", "performed_by",

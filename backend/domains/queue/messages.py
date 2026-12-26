@@ -5,7 +5,8 @@ Pesannya dicatat bersama penjualan atau perubahan statusnya, lalu dikirim pekerj
 berkala, jadi kasir tidak menunggu Fonnte. Setiap pesan dicoba satu kali: kalau gagal,
 staf mengirimnya lewat tombol. Teks dan nomornya tidak disimpan di catatan pesan.
 """
-from datetime import datetime, timedelta, timezone
+import re
+from datetime import datetime, time, timedelta, timezone
 from typing import Optional
 from uuid import UUID
 
@@ -23,6 +24,10 @@ from domains.settings import service as settings_service
 SEND_DELAY_SECONDS = 15  # waktu untuk membatalkan salah tekan
 MAX_AGE_MINUTES = 60  # pesan yang tertahan lebih lama, misalnya karena server tertidur, tidak dikirim lagi
 STATE_DAYS = 7
+# Pesan otomatis per hari. Satu nomor WhatsApp dipakai semua cabang, dan bisa diblokir kalau terlalu banyak.
+MAX_PER_CASHIER = 200
+MAX_PER_PHONE = 6
+MAX_NAME_LENGTH = 40
 
 _MONTHS = (
     "Januari", "Februari", "Maret", "April", "Mei", "Juni",
@@ -46,6 +51,12 @@ def _due_text(due_at: datetime, entered_on) -> str:
     return f"{day}pukul {due:%H.%M}"
 
 
+def message_name(name: str) -> str:
+    """Nama pelanggan di dalam pesan, tanpa apa pun yang dibaca WhatsApp sebagai tautan."""
+    name = re.sub(r"[/\\:@]", " ", name[:MAX_NAME_LENGTH])
+    return " ".join(re.sub(r"\.(?=\S)", ". ", name).split())
+
+
 def _compose(kind: str, *, name: str, code: str, place: str, due: str) -> str:
     """Teks tetap untuk pelanggan, atas nama toko."""
     if kind == CREATED:
@@ -59,7 +70,7 @@ def _compose(kind: str, *, name: str, code: str, place: str, due: str) -> str:
 def text_for(order: QueueOrder, kind: str, store_name: str) -> str:
     return _compose(
         kind,
-        name=order.customer_name,
+        name=message_name(order.customer_name),
         code=order.code,
         place=f"{store_name} {order.branch_name}".strip(),
         due=_due_text(order.due_at, order.day),
@@ -71,8 +82,21 @@ def note(db: Session, order: QueueOrder, kind: str) -> None:
     if order.customer_phone is None or repository.find_message(db, order.id, kind) is not None:
         return
     # Pesanan dari pengunjung demo tidak pernah dikirim dari nomor pemilik (SPEC 4.14).
-    sends = fonnte.is_enabled() and not is_demo_account(db, order.transaction.cashier.username)
+    sends = (
+        fonnte.is_enabled()
+        and not is_demo_account(db, order.transaction.cashier.username)
+        and not _too_many_today(db, order)
+    )
     db.add(QueueMessage(order_id=order.id, kind=kind, status=PENDING if sends else NOTED, at=_now()))
+
+
+def _too_many_today(db: Session, order: QueueOrder) -> bool:
+    start_of_day = datetime.combine(clock.today_wib(), time.min, clock.WIB).astimezone(timezone.utc)
+    count = repository.count_automatic_messages
+    return (
+        count(db, start_of_day, cashier_id=order.transaction.cashier_id) >= MAX_PER_CASHIER
+        or count(db, start_of_day, phone=order.customer_phone) >= MAX_PER_PHONE
+    )
 
 
 def forget_pending(db: Session, order: QueueOrder, kind: Optional[str] = None) -> None:

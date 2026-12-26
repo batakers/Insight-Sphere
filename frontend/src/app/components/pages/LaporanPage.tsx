@@ -32,6 +32,7 @@
  *   - With three KPI cards, Omzet spans the first row on phones.
  */
 
+import { ApiError } from "@/app/lib/api";
 import { useState } from "react";
 import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -124,6 +125,9 @@ function compareShort(overview: SalesOverviewResponse, lang: Lang, t: Translate)
   if (overview.period === "quarter") return t("lap.compare.quarter", { q: quarterOf(from) });
   return from.slice(0, 4);
 }
+
+/** Too many rows for one file, and another report still being written. */
+const EXPORT_REFUSALS: Record<number, string> = { 413: "lap.dl.too_big", 429: "lap.dl.waiting" };
 
 export function LaporanPage() {
   const { t, lang } = useTranslation();
@@ -295,8 +299,9 @@ export function LaporanPage() {
       saveBlobAsFile(result.blob, result.filename);
       setExportStatus({ kind: "done", text: plural("lap.dl.done", result.rowCount) });
       void queryClient.invalidateQueries({ queryKey: ["reporting", "history"] });
-    } catch {
-      setExportStatus({ kind: "error", text: t("lap.dl.failed") });
+    } catch (error) {
+      const known = error instanceof ApiError ? EXPORT_REFUSALS[error.status] : undefined;
+      setExportStatus({ kind: "error", text: t(known ?? "lap.dl.failed") });
     } finally {
       setExportBusy(false);
     }

@@ -48,7 +48,7 @@ class BranchCreate(BaseModel):
     )
     branch_code: str = Field(..., min_length=1, max_length=50)
     name: str = Field(..., min_length=1, max_length=150)
-    address: str = Field(..., min_length=1)
+    address: str = Field(..., min_length=1, max_length=300)
     phone: Optional[str] = Field(default=None, max_length=50)
     email: Optional[EmailStr] = None
     opening_time: Optional[time] = None
@@ -82,7 +82,7 @@ class BranchUpdate(BaseModel):
     ml_store_nbr: Optional[int] = Field(default=None, gt=0, description="null = tanpa referensi ML")
     branch_code: Optional[str] = Field(default=None, min_length=1, max_length=50)
     name: Optional[str] = Field(default=None, min_length=1, max_length=150)
-    address: Optional[str] = Field(default=None, min_length=1)
+    address: Optional[str] = Field(default=None, min_length=1, max_length=300)
     phone: Optional[str] = Field(default=None, max_length=50)
     email: Optional[EmailStr] = None
     opening_time: Optional[time] = None

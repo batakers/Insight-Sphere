@@ -15,6 +15,7 @@ from typing import Any, Optional
 from uuid import UUID, uuid4
 
 from openpyxl import Workbook, load_workbook
+from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
 from pydantic import ValidationError
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -409,8 +410,8 @@ def report(sheet: ImportSheet, job_id: Optional[UUID]) -> dict:
 # ========================
 
 def write_text(cell, value: Optional[str]) -> None:
-    """Teks apa adanya: isi yang diawali = tidak menjadi rumus."""
-    cell.value = value
+    """Teks apa adanya: isi yang diawali = tidak menjadi rumus, dan karakter yang ditolak Excel dibuang."""
+    cell.value = ILLEGAL_CHARACTERS_RE.sub("", value) if value else value
     if value is not None:
         cell.data_type = "s"
 
