@@ -7,7 +7,7 @@ import { NextRequest, NextResponse } from "next/server";
  *   1. Cookie session sudah `httpOnly + SameSite=Lax`, jadi browser tidak akan
  *      mengirim cookie pada cross-site POST yang dipicu lewat form/JS lintas
  *      origin. Itu memitigasi kasus klasik CSRF.
- *   2. Lapisan kedua di sini: middleware menolak request `POST/PUT/PATCH/DELETE`
+ *   2. Lapisan kedua di sini: proxy menolak request `POST/PUT/PATCH/DELETE`
  *      ke `/api/*` kalau header `Origin` (atau `Referer` saat Origin null) tidak
  *      sama dengan origin app. Ini menutup celah `<form action="https://app/api/...">`
  *      yang masih bisa kirim cookie SameSite=Lax untuk top-level navigation
@@ -34,7 +34,7 @@ function buildAllowedOrigins(host: string | null): Set<string> {
   return allowed;
 }
 
-export function middleware(request: NextRequest) {
+export function proxy(request: NextRequest) {
   if (!request.nextUrl.pathname.startsWith("/api/")) {
     return NextResponse.next();
   }

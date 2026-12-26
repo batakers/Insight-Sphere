@@ -17,9 +17,9 @@
 """
 from datetime import datetime, timedelta, timezone
 
+import jwt
 import pyotp
 import pytest
-from jose import jwt
 from pydantic import ValidationError
 from sqlalchemy.exc import IntegrityError
 
@@ -405,7 +405,7 @@ def test_setup_token_is_not_a_session(client, db_session):
 
 def test_access_tokens_carry_the_token_version(client, db_session):
     user = _make_user(db_session, "versi_token")
-    claims = jwt.get_unverified_claims(_session(client, user.username))
+    claims = jwt.decode(_session(client, user.username), options={"verify_signature": False})
     assert claims["ver"] == 0
 
 
@@ -420,7 +420,7 @@ def test_changing_the_pin_signs_out_other_sessions(client, db_session):
 
     assert response.status_code == 200, response.text
     renewed = response.json()["access_token"]
-    assert jwt.get_unverified_claims(renewed)["ver"] == 1
+    assert jwt.decode(renewed, options={"verify_signature": False})["ver"] == 1
     for stale in (old, other_device):
         assert client.get("/auth/me", headers=_bearer(stale)).status_code == 401
         assert client.post("/auth/refresh", headers=_bearer(stale)).status_code == 401

@@ -32,9 +32,9 @@ import re
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
+import jwt
 import pyotp
 from fastapi import HTTPException, status
-from jose import JWTError, jwt
 from sqlalchemy.orm import Session
 
 from core.config import settings
@@ -168,7 +168,7 @@ def read_2fa_setup_token(token: str, user: User) -> str:
     """Kunci dari setup token milik `user`. 400 kalau rusak, kedaluwarsa, atau milik orang lain."""
     try:
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-    except JWTError:
+    except jwt.PyJWTError:
         payload = None
     secret = payload.get("secret") if payload else None
     valid = (
