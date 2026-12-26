@@ -687,10 +687,10 @@ test("R9 success appears only after the server answers", () => {
 /* Hidden until their API exists (SPEC 4.10)                           */
 /* ------------------------------------------------------------------ */
 
-test("R9 approvals, photo change, and PIN date stay hidden", () => {
+test("R9 today's approvals, photo change, and PIN date stay hidden", () => {
   for (const path of PROFIL_FILES) {
     const source = read(path);
-    assert.doesNotMatch(source, /approval|persetujuan/i, `${path}: no approvals until their API exists`);
+    assert.doesNotMatch(source, /approvals|persetujuan hari ini/i, `${path}: no approvals list until its API exists`);
     assert.doesNotMatch(source, /type="file"|Ganti foto|change_photo/i, `${path}: no photo upload endpoint`);
     assert.doesNotMatch(source, /isDemoDataEnabled|@\/app\/demo/, `${path}: no sample data`);
   }
@@ -774,7 +774,7 @@ test("R9 every Profil string exists in i18n for ID and EN", () => {
   for (const error of ["fullName.required", "fullName.too_long", "email.invalid", "phone.invalid"]) {
     keys.add(`profil.data.error.${error}`);
   }
-  for (const notice of ["pin_changed", "twofa_on", "twofa_off"]) keys.add(`profil.security.notice.${notice}`);
+  for (const notice of ["pin_changed", "approval_pin_set", "twofa_on", "twofa_off"]) keys.add(`profil.security.notice.${notice}`);
   assert.ok(keys.size > 60, `expected many keys, found ${keys.size}`);
   for (const key of keys) {
     const pattern = new RegExp(`"${key.replaceAll(".", "\\.")}":`);

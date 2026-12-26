@@ -125,7 +125,7 @@ def _seed(session: Session) -> tuple[uuid.UUID, uuid.UUID, str]:
     add_branch(session, STORE_NBR)
     pin_hash = bcrypt.hashpw(PIN.encode(), bcrypt.gensalt(rounds=4)).decode()
     cashier = User(username=f"pg-kasir-{suffix}", role="cashier", store_nbr=STORE_NBR, pin_hash="hashed_pin")
-    owner = User(username=f"pg-pemilik-{suffix}", role="owner", pin_hash=pin_hash)
+    owner = User(username=f"pg-pemilik-{suffix}", role="owner", pin_hash=pin_hash, approval_pin_hash=pin_hash)
     product = Product(
         sku=f"PG-DSC-{suffix}", name="Buku", family="ATK", category="ATK", unit="pcs",
         base_price=10_000.0, cost_price=1.0,

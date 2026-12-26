@@ -80,6 +80,8 @@ def test_changing_capitals_does_not_get_around_the_lock(db_session):
 
 def test_a_supervisor_can_type_their_username_with_capitals(db_session):
     user = _make_user(db_session, "dewi")
+    user.approval_pin_hash = service.get_pin_hash(PIN)
+    db_session.commit()
 
     approved = supervisor.verify_supervisor_pin(
         db_session, username="Dewi", pin=PIN, ip_address=None, user_agent=None,

@@ -84,7 +84,9 @@ def reset_demo(db: Session) -> dict[str, int]:
     rows = DemoHistory(clock.today_wib()).build()
     open_pin, closed_pin = get_pin_hash(DEMO_PIN), get_pin_hash(secrets.token_hex(16))
     for user in rows["users"]:
-        user["pin_hash"] = open_pin if user["username"] in DEMO_ACCOUNTS.values() else closed_pin
+        is_open = user["username"] in DEMO_ACCOUNTS.values()
+        user["pin_hash"] = open_pin if is_open else closed_pin
+        user["approval_pin_hash"] = open_pin if is_open else None
     # Perkiraan AI demo memakai toko Favorita bernomor sama, kalau datanya sudah dimuat.
     favorita = {store_nbr for (store_nbr,) in db.query(Store.store_nbr)}
     for branch in rows["branches"]:

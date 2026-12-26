@@ -106,8 +106,10 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 
 - Harga diambil server dari tabel produk. Harga kiriman browser diabaikan.
 - Kasir tidak boleh memberi diskon. Admin, pemilik, dan manajer stok boleh. Server yang menegakkan aturan ini, dan nama pemberi diskon tercatat di transaksi.
-- Kalau yang melayani adalah kasir, atasan memasukkan username dan PIN-nya di layar kasir untuk menyetujui diskon. Penjualan tetap masuk shift kasir. Kalau yang login di kasir adalah admin atau pemilik, PIN tidak diminta.
+- Kalau yang melayani adalah kasir, atasan memasukkan username dan PIN persetujuannya di layar kasir untuk menyetujui diskon. Penjualan tetap masuk shift kasir. Kalau yang login di kasir adalah admin atau pemilik, PIN tidak diminta.
 - Yang boleh menyetujui hanya pengguna aktif dengan peran admin, pemilik, atau manajer stok. Manajer stok hanya untuk cabangnya sendiri.
+- **PIN persetujuan** terpisah dari PIN masuk, karena diketik di perangkat kasir. PIN masuk tidak berlaku di layar kasir, dan PIN persetujuan tidak bisa dipakai masuk. Atasan membuatnya di Profil dengan mengonfirmasi PIN masuk: 6 angka, tidak mudah ditebak, dan beda dari PIN masuk.
+- Setiap kali PIN persetujuan dipakai, atasannya mendapat notifikasi berisi jumlah, cabang, kasir, dan jamnya.
 - PIN dicek satu kali saat atasan menyetujui. Server lalu memberi kode persetujuan yang berlaku 5 menit, sekali pakai, dan hanya untuk kasir, cabang, dan isi keranjang itu. PIN tidak disimpan di browser.
 - Percobaan dibatasi 5 kali per menit per akun kasir, dan PIN salah dibatasi per username atasan (4.12). Setiap percobaan, berhasil atau gagal, tercatat.
 - Diskon butuh koneksi ke server. Saat offline, tombol diskon dinonaktifkan.
@@ -153,7 +155,7 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 
 ### 4.4 Refund
 
-- Kasir memulai refund, lalu atasan menyetujui dengan PIN, sama seperti diskon. Admin dan pemilik bisa langsung memproses refund.
+- Kasir memulai refund, lalu atasan menyetujui dengan PIN persetujuan, sama seperti diskon. Admin dan pemilik bisa langsung memproses refund.
 - Kasir memulai refund dengan mengetik nomor transaksi di struk, juga untuk penjualan kasir lain, tetapi hanya di cabangnya. Tanpa nomor itu kasir tidak bisa me-refund. Admin dan pemilik memulainya dari Riwayat Transaksi.
 - Yang boleh menyetujui sama dengan diskon: admin, pemilik, dan manajer stok di cabangnya.
 - Refund merujuk ke transaksi asal, bisa sebagian atau semua barang, dan boleh beberapa kali sampai jumlah yang dibeli habis. Alasannya wajib: rusak, salah barang, tidak jadi, atau lainnya dengan catatan.

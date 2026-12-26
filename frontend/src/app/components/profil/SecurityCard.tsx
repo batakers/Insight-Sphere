@@ -8,14 +8,17 @@ import { PROFIL } from "@/app/lib/profil-ui";
 import { SavedNote } from "../Notes";
 
 /** A change the server confirmed, shown once under the rows. */
-export type SecurityNotice = "pin_changed" | "twofa_on" | "twofa_off";
+export type SecurityNotice = "pin_changed" | "approval_pin_set" | "twofa_on" | "twofa_off";
 
 interface SecurityCardProps {
   twoFactorEnabled: boolean;
   /** Akun demo: PIN dan 2FA tidak bisa diubah (SPEC 4.14). */
   locked?: boolean;
   notice: SecurityNotice | null;
+  /** The PIN a supervisor types at the till; null for a role that cannot approve. */
+  approvalPin: "set" | "missing" | null;
   onChangePin: () => void;
+  onSetApprovalPin: () => void;
   onEnableTwoFactor: () => void;
   onDisableTwoFactor: () => void;
 }
@@ -29,7 +32,9 @@ export function SecurityCard({
   twoFactorEnabled,
   locked = false,
   notice,
+  approvalPin,
   onChangePin,
+  onSetApprovalPin,
   onEnableTwoFactor,
   onDisableTwoFactor,
 }: SecurityCardProps) {
@@ -49,6 +54,21 @@ export function SecurityCard({
               {t("profil.security.change_pin")}
             </Button>
           </div>
+
+          {approvalPin ? (
+            <div className={PROFIL.row}>
+              <span className={PROFIL.rowText}>
+                {t("profil.security.approval")}
+                <span className={PROFIL.rowSub}>{t("profil.security.approval_help")}</span>
+              </span>
+              <span className={PROFIL.rowEnd}>
+                {approvalPin === "missing" ? <Badge variant="muted">{t("profil.security.approval_missing")}</Badge> : null}
+                <Button variant="outline" onClick={onSetApprovalPin} disabled={locked}>
+                  {t(approvalPin === "missing" ? "profil.security.approval_make" : "profil.security.approval_change")}
+                </Button>
+              </span>
+            </div>
+          ) : null}
 
           <div className={PROFIL.row}>
             <span className={PROFIL.rowText}>

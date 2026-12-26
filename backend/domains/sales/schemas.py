@@ -328,7 +328,7 @@ class DiscountApprovalRequest(BaseModel):
     """Atasan menyetujui diskon di layar kasir. PIN dicek sekali dan tidak disimpan."""
 
     username: str = Field(..., min_length=1, max_length=150, description="Username atasan.")
-    pin: str = Field(..., min_length=1, max_length=64, description="PIN atasan.")
+    pin: str = Field(..., min_length=1, max_length=64, description="PIN persetujuan atasan, bukan PIN masuknya.")
     store_nbr: Optional[int] = Field(None, description="Cabang penjualan. Kosong = cabang pengguna yang login.")
     discount_pct: DiscountPct = Field(0, description="Persen diskon transaksi.")
     items: List[DiscountedItem] = Field(

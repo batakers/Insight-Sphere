@@ -38,7 +38,7 @@ from domains.identity.constants import (
     STORE_SCOPED_ROLES,
 )
 from domains.identity import account_security
-from domains.identity.pin_policy import require_good_pin
+from domains.identity.pin_policy import PIN_REUSED, pin_error, require_good_pin
 from domains.identity import repository as identity_repo
 from domains.observability.models import AuditEvent
 from domains.branches import repository as branch_repo
@@ -61,6 +61,7 @@ PIN_HASH_ROUNDS = 12
 EVENT_LOGIN_UNLOCK = "LOGIN_UNLOCK"
 EVENT_PIN_RESET_LINK = "PIN_RESET_LINK"
 EVENT_USER_CHANGED = "USER_CHANGED"
+EVENT_APPROVAL_PIN_SET = "APPROVAL_PIN_SET"
 
 
 def get_pin_hash(pin: str) -> str:
@@ -356,11 +357,30 @@ def get_user_by_email(db: Session, email: str) -> Optional[User]:
 def set_new_pin(db: Session, user: User, new_pin: str) -> None:
     """PIN baru: semua sesi dan tautan reset lama berakhir, dan kuncinya terbuka. Pemanggil yang commit."""
     require_good_pin(user.role, new_pin)
+    if user.approval_pin_hash and verify_pin(new_pin, user.approval_pin_hash):
+        raise pin_error(PIN_REUSED)
     user.pin_hash = get_pin_hash(new_pin)
     user.must_change_pin = False
     cancel_reset_links(db, user)
     account_security.bump_token_version(user)
     _clear_login_failures(db, user, PIN_CHANGED_REASON)
+
+
+def set_approval_pin(db: Session, user: User, new_pin: str) -> None:
+    """PIN persetujuan di layar kasir. PIN masuknya sudah dikonfirmasi pemanggil."""
+    require_good_pin(ROLE_OWNER, new_pin)  # yang disetujui uang, jadi aturannya seperti PIN pemilik
+    if verify_pin(new_pin, user.pin_hash):
+        raise pin_error(PIN_REUSED)
+    user.approval_pin_hash = get_pin_hash(new_pin)
+    _clear_login_failures(db, user, PIN_CHANGED_REASON)
+    db.add(
+        AuditEvent(
+            store_nbr=user.store_nbr,
+            event_type=EVENT_APPROVAL_PIN_SET,
+            event_data={"user_id": str(user.id), "username": user.username},
+        )
+    )
+    db.commit()
 
 
 def update_user_pin(db: Session, user: User, new_pin: str) -> User:

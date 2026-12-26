@@ -170,6 +170,9 @@ class MeResponse(UserResponse):
     secure_steps: list[Literal["pin", "2fa"]] = Field(
         [], description="Yang harus dibereskan dulu; selama ada isinya, endpoint lain menjawab 403 AKUN_BELUM_AMAN"
     )
+    approval_pin: Optional[Literal["set", "missing"]] = Field(
+        None, description="PIN persetujuan; kosong untuk peran yang tidak bisa menyetujui"
+    )
 
 
 class DemoLogin(BaseModel):
@@ -314,6 +317,13 @@ class ChangePasswordRequest(BaseModel):
     """
     current_pin: str = Field(..., min_length=4, max_length=6)
     new_pin: str = Field(..., min_length=4, max_length=6, pattern=NEW_PIN_PATTERN)
+
+
+class ApprovalPinRequest(BaseModel):
+    """Body POST /auth/approval-pin: PIN persetujuan baru, dikonfirmasi dengan PIN masuk (dan kode 2FA)."""
+    new_pin: str = Field(..., pattern=r"^[0-9]{6}$")
+    current_pin: str = Field(..., min_length=4, max_length=6)
+    code: Optional[str] = Field(None, min_length=6, max_length=8, description="TOTP 6 angka atau kode cadangan")
 
 
 class GenericMessage(BaseModel):

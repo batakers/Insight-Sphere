@@ -50,6 +50,8 @@ class User(AbstractBase):
     last_totp_step = Column(BigInteger, nullable=True)
     # Masuk dengan PIN yang tidak lagi memenuhi aturan; hilang saat PIN-nya diganti (SPEC 4.12).
     must_change_pin = Column(Boolean, nullable=False, default=False, server_default=false())
+    # PIN persetujuan di layar kasir (SPEC 4.1). Tidak bisa dipakai masuk, dan PIN masuk tidak berlaku di sana.
+    approval_pin_hash = Column(String, nullable=True)
 
     __table_args__ = (
         # Email unik tanpa beda huruf besar; disimpan huruf kecil oleh service.

@@ -64,7 +64,7 @@ def shop(client, db_session):
         add_branch(db_session, store_nbr)
     for username, (role, store_nbr) in PEOPLE.items():
         db_session.add(User(username=username, role=role, store_nbr=store_nbr, full_name=username.title(),
-                            pin_hash=pin_hash))
+                            pin_hash=pin_hash, approval_pin_hash=pin_hash))
     for sku, cost in (("PEN-1", COST), ("KERTAS-1", 0.0)):
         product = Product(sku=sku, name=sku.title(), category="ATK", family="ATK", base_price=PRICE, cost_price=cost)
         db_session.add(product)

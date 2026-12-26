@@ -1,5 +1,8 @@
 """
-PIN atasan di layar kasir (SPEC 4.1): dipakai untuk menyetujui diskon.
+PIN persetujuan atasan di layar kasir (SPEC 4.1): untuk menyetujui diskon dan refund.
+
+PIN ini diketik di perangkat kasir, jadi bukan PIN masuk: yang mencurinya tidak bisa membuka
+akun atasannya, dan PIN masuk tidak berlaku di sini.
 
 Batas percobaan gagalnya sama dengan halaman Masuk (`LOGIN_LOCK_TIERS`) tetapi dihitung
 terpisah, jadi orang luar yang salah PIN di halaman Masuk tidak menghentikan persetujuan,
@@ -25,7 +28,7 @@ from domains.identity.models import LoginStatus, User
 
 
 class SupervisorPinRejected(Exception):
-    """Username tidak ada, PIN salah, atau akun nonaktif (sengaja tidak dibedakan)."""
+    """Username tidak ada, belum punya PIN persetujuan, PIN salah, atau akun nonaktif (sengaja tidak dibedakan)."""
 
 
 class SupervisorPinLocked(Exception):
@@ -57,7 +60,7 @@ def verify_supervisor_pin(
     user_agent: Optional[str],
 ) -> User:
     """
-    User aktif dengan `username` dan `pin` ini. Percobaan gagal dicatat (dan di-commit) di
+    User aktif dengan `username` dan PIN persetujuan ini. Percobaan gagal dicatat (dan di-commit) di
     riwayat masuk; perubahan lain yang sudah ada di sesi `db` ikut di-commit.
 
     Percobaan untuk username yang sama antre lewat kunci advisory Postgres sampai
@@ -78,9 +81,10 @@ def verify_supervisor_pin(
     if wait and not (user and is_demo_account(db, user.username)):
         record_failure(LOGIN_LOCKED_REASON)
         raise SupervisorPinLocked(wait)
-    if user is None:
-        service.check_pin_against_dummy(pin)  # waktu jawab sama dengan akun yang ada
-    if user is None or not service.verify_pin(pin, user.pin_hash) or not service.is_user_active(user):
+    approval_hash = user.approval_pin_hash if user else None
+    if approval_hash is None:
+        service.check_pin_against_dummy(pin)  # waktu jawab sama dengan akun yang punya PIN persetujuan
+    if approval_hash is None or not service.verify_pin(pin, approval_hash) or not service.is_user_active(user):
         record_failure(SUPERVISOR_APPROVAL_FAILED_REASON)
         raise SupervisorPinRejected()
     return user

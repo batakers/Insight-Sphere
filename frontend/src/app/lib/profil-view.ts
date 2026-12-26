@@ -551,6 +551,7 @@ export const PROFIL_ERROR_CODES = [
   "invalid_pin",
   "pin_six",
   "pin_easy",
+  "pin_reused",
   "wrong_pin",
   "wrong_code",
   "reauth_failed",
@@ -612,16 +613,27 @@ function commonError(failure: ServerFailure): ProfilErrorCode | null {
   return null;
 }
 
+const NEW_PIN_REFUSALS: Record<string, ProfilErrorCode> = {
+  PIN_WAJIB_6_ANGKA: "pin_six",
+  PIN_MUDAH_DITEBAK: "pin_easy",
+  PIN_SAMA_DENGAN_PIN_LAIN: "pin_reused",
+};
+
+/** `POST /auth/approval-pin`: a refused new PIN, or a wrong sign-in PIN or code. */
+export function classifyApprovalPinError(failure: ServerFailure): ProfilErrorCode {
+  const common = commonError(failure);
+  if (common) return common;
+  if (failure.status === 401) return isSessionError(failure.detail) ? "session" : "reauth_failed";
+  if (failure.status === 400) return NEW_PIN_REFUSALS[String(detailCode(failure.detail))] ?? "invalid_input";
+  return failure.status === 422 ? "invalid_pin" : "server";
+}
+
 /** `POST /auth/change-password`: 401 is a wrong current PIN unless the session itself is gone. */
 export function classifyChangePinError(failure: ServerFailure): ProfilErrorCode {
   const common = commonError(failure);
   if (common) return common;
   if (failure.status === 401) return isSessionError(failure.detail) ? "session" : "wrong_current_pin";
-  if (failure.status === 400) {
-    const code = detailCode(failure.detail);
-    if (code === "PIN_WAJIB_6_ANGKA") return "pin_six";
-    return code === "PIN_MUDAH_DITEBAK" ? "pin_easy" : "same_pin";
-  }
+  if (failure.status === 400) return NEW_PIN_REFUSALS[String(detailCode(failure.detail))] ?? "same_pin";
   if (failure.status === 422) return "invalid_pin";
   return "server";
 }

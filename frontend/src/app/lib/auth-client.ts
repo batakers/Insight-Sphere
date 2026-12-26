@@ -35,6 +35,8 @@ export interface BackendUser {
   is_demo?: boolean;
   /** Only in `GET /auth/me`: what must be fixed first; until then every other endpoint answers 403. */
   secure_steps?: SecureStep[];
+  /** Only in `GET /auth/me`: the PIN for approvals at the till; null for a role that cannot approve. */
+  approval_pin?: "set" | "missing" | null;
 }
 
 /** A PIN that no longer follows the rules, or an admin without 2FA (SPEC 4.12). */
@@ -277,6 +279,15 @@ export function twoFaDisable(payload: {
 }
 
 // ---- PIN / Password ----
+
+/** The PIN a supervisor types at the till (SPEC 4.1), confirmed with the sign-in PIN. */
+export function setApprovalPin(payload: {
+  new_pin: string;
+  current_pin: string;
+  code?: string;
+}): Promise<{ message: string }> {
+  return postJson<{ message: string }>("/api/auth/approval-pin", payload);
+}
 
 export function changePin(payload: {
   current_pin: string;

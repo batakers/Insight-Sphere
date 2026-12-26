@@ -31,7 +31,8 @@ def _fill(db, *, is_demo):
     add_branch(db, 1)
     pin_hash = get_pin_hash(DEMO_PIN)
     for role, username in DEMO_ACCOUNTS.items():
-        db.add(User(username=username, full_name=username, role=role, pin_hash=pin_hash, is_active=True,
+        db.add(User(username=username, full_name=username, role=role, pin_hash=pin_hash, approval_pin_hash=pin_hash,
+                    is_active=True,
                     store_nbr=None if role == "owner" else 1))
     (settings_repo.find(db) or settings_repo.add(db)).is_demo = is_demo
     db.commit()
