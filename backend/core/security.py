@@ -1,5 +1,6 @@
 from typing import List, Optional
-from jose import jwt, JWTError
+
+import jwt
 from fastapi import HTTPException, Security, status, Depends
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
@@ -43,7 +44,7 @@ def get_current_user_payload(
 
     try:
         payload = jwt.decode(credentials.credentials, SECRET_KEY, algorithms=[ALGORITHM])
-    except JWTError:
+    except jwt.PyJWTError:
         raise _credentials_error()
     if not is_access_token_payload(payload):
         raise _credentials_error()

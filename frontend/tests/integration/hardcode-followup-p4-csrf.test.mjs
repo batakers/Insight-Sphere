@@ -5,21 +5,21 @@ import { fileURLToPath } from "node:url";
 import test from "node:test";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
-const middleware = readFileSync(join(root, "middleware.ts"), "utf8");
+const proxy = readFileSync(join(root, "proxy.ts"), "utf8");
 
-test("CSRF middleware enforces write methods on /api/*", () => {
-  assert.match(middleware, /matcher:\s*\["\/api\/:path\*"\]/);
-  assert.match(middleware, /WRITE_METHODS/);
-  assert.match(middleware, /CSRF_ORIGIN_BLOCKED/);
+test("CSRF proxy enforces write methods on /api/*", () => {
+  assert.match(proxy, /matcher:\s*\["\/api\/:path\*"\]/);
+  assert.match(proxy, /WRITE_METHODS/);
+  assert.match(proxy, /CSRF_ORIGIN_BLOCKED/);
 });
 
-test("CSRF middleware allows requests without Origin/Referer (server-to-server)", () => {
+test("CSRF proxy allows requests without Origin/Referer (server-to-server)", () => {
   assert.match(
-    middleware,
+    proxy,
     /if \(!origin && !referer\) \{[\s\S]*?return NextResponse\.next\(\);/
   );
 });
 
-test("CSRF middleware accepts NEXT_PUBLIC_ALLOWED_ORIGINS configuration", () => {
-  assert.match(middleware, /NEXT_PUBLIC_ALLOWED_ORIGINS/);
+test("CSRF proxy accepts NEXT_PUBLIC_ALLOWED_ORIGINS configuration", () => {
+  assert.match(proxy, /NEXT_PUBLIC_ALLOWED_ORIGINS/);
 });

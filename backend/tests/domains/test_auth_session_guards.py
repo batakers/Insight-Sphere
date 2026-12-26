@@ -10,9 +10,9 @@
 """
 from datetime import datetime, timedelta, timezone
 
+import jwt
 import pyotp
 import pytest
-from jose import jwt
 
 from domains.identity import service
 from domains.identity.models import LoginActivity
@@ -113,12 +113,12 @@ def test_new_access_tokens_carry_the_access_type(client, db_session):
     response = _login(client, "admin_typed_token")
 
     assert response.status_code == 200, response.text
-    payload = jwt.get_unverified_claims(response.json()["access_token"])
+    payload = jwt.decode(response.json()["access_token"], options={"verify_signature": False})
     assert payload["type"] == "access"
     assert "purpose" not in payload
     refreshed = client.post("/auth/refresh", headers=_bearer(response.json()["access_token"]))
     assert refreshed.status_code == 200, refreshed.text
-    assert jwt.get_unverified_claims(refreshed.json()["access_token"])["type"] == "access"
+    assert jwt.decode(refreshed.json()["access_token"], options={"verify_signature": False})["type"] == "access"
 
 
 def test_access_token_with_and_without_type_claim_still_work(client, db_session):
@@ -147,7 +147,7 @@ def test_verify_2fa_still_accepts_the_challenge_token(client, db_session):
 
     assert response.status_code == 200, response.text
     access = response.json()["access_token"]
-    assert jwt.get_unverified_claims(access)["type"] == "access"
+    assert jwt.decode(access, options={"verify_signature": False})["type"] == "access"
     assert client.get("/auth/me", headers=_bearer(access)).status_code == 200
 
 

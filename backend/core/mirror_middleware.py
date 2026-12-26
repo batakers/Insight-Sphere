@@ -18,8 +18,8 @@ from __future__ import annotations
 
 from typing import Iterable
 
+import jwt
 from fastapi import Request
-from jose import JWTError, jwt
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import JSONResponse, Response
 
@@ -76,7 +76,7 @@ class MirrorReadOnlyMiddleware(BaseHTTPMiddleware):
         token = auth_header.split(" ", 1)[1].strip()
         try:
             payload = jwt.decode(token, settings.SECRET_KEY, algorithms=["HS256"])
-        except JWTError:
+        except jwt.PyJWTError:
             return await call_next(request)
 
         if payload.get("role") != ROLE_ADMIN:

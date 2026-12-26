@@ -11,7 +11,7 @@ Apa yang sedang dan akan dikerjakan. Aturan bisnis ada di [`SPEC.md`](SPEC.md), 
 
 ## Sekarang
 
-Tahap 4 selesai pada 23 Desember 2026, dan langkah 9 sudah dicoba di laptop dengan selisih kas Rp 0. Kode Tahap 5 selesai; sisanya menunggu pemilik memasang hosting. Kode Tahap 6 selesai kecuali T6-02. Tahap 8 dan 9 selesai pada 24 Desember 2026, dan Tahap 10 pada 25 Desember 2026. Yang berjalan sekarang adalah Tahap 11. Tahap 7 menunggu persetujuan rencananya, karena pemilik mendahulukan tampilan.
+Tahap 4 selesai pada 23 Desember 2026, dan langkah 9 sudah dicoba di laptop dengan selisih kas Rp 0. Kode Tahap 5 selesai; sisanya menunggu pemilik memasang hosting. Kode Tahap 6 selesai kecuali T6-02. Tahap 8 dan 9 selesai pada 24 Desember 2026, dan Tahap 10 pada 25 Desember 2026. Tahap 11 selesai pada 25 Desember 2026 kecuali T11-07, yang ditunda pemilik. Yang berjalan sekarang adalah Tahap 12. Tahap 7 menunggu persetujuan rencananya.
 
 ## Tahap 2 — Halaman operasional tersambung
 
@@ -186,6 +186,23 @@ Urutannya dari riset design system 25 Desember 2026. Pemilik menyetujui satu lan
 - [x] **T11-05** Keadaan layar yang sama: tombol menunggu dengan putaran, daftar kosong dengan satu tombol, dan pesan gagal yang menyebut langkah berikutnya.
 - [x] **T11-06** Halaman `/katalog` berisi semua bentuk baku, hanya saat pengembangan.
 - [ ] **T11-07** Uji ke lima orang: daftar tugas disiapkan, pemilik yang menjalankannya.
+
+## Tahap 12 — Keamanan
+
+Dari audit keamanan seluruh repo, 26 Desember 2026. Pemilik menyetujui rencananya beserta enam keputusannya di hari yang sama. Rincian tiap celah tidak ditulis di sini, karena repo ini publik.
+
+- [x] **T12-01** Paket diperbarui ke versi yang aman, dan CI memeriksa kerentanan paket di setiap PR. ([PR 98](https://github.com/batakers/Insight-Sphere/pull/98))
+- [ ] **T12-02** Batas ukuran kiriman dan impor Excel.
+- [ ] **T12-03** **(izin)** Perubahan peran, cabang, dan status akun langsung berlaku, dan keluar mengakhiri sesi di server.
+- [ ] **T12-04** **(izin)** Aturan undangan, email akun, dan tautan atur ulang PIN. Email dan peran pemilik hanya bisa diubah admin.
+- [ ] **T12-05** **(izin)** PIN admin dan pemilik 6 angka, 2FA wajib untuk admin, dan kunci akun yang makin lama.
+- [ ] **T12-06** Akun demo hanya melihat akun demo.
+- [ ] **T12-07** **(izin)** PIN persetujuan terpisah, siapa yang boleh menghitung laci, dan total shift yang disembunyikan sampai laci dihitung.
+- [ ] **T12-08** Batas isian, unduhan Excel dan CSV, gambar, tautan, dan pesan WhatsApp.
+- [ ] **T12-09** Log, pesan galat, dan konfigurasi server.
+- [ ] **T12-10** Pemindaian ulang setelah semuanya selesai.
+
+**Selesai kalau:** pemindaian ulang tidak menemukan celah tinggi atau sedang yang tersisa tanpa keputusan pemilik.
 
 ## Kecil, belum dijadwalkan
 

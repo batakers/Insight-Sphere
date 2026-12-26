@@ -8,9 +8,9 @@ import json
 import logging
 import secrets
 
+import jwt
 import pyotp
 import qrcode
-from jose import JWTError, jwt
 import bcrypt
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -1031,7 +1031,7 @@ def create_2fa_challenge_token(user: User) -> str:
 def decode_2fa_challenge_token(token: str) -> dict:
     try:
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-    except JWTError:
+    except jwt.PyJWTError:
         raise HTTPException(status_code=401, detail="Invalid or expired challenge token")
     if payload.get("purpose") != "2fa_challenge":
         raise HTTPException(status_code=401, detail="Wrong token purpose")

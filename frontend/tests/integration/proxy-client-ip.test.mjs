@@ -227,7 +227,7 @@ const sourceFiles = [
   ...walk(join(root, "app")),
   ...walk(join(root, "src")),
   ...walk(join(root, "components")),
-  join(root, "middleware.ts"),
+  join(root, "proxy.ts"),
   join(root, "next.config.mjs"),
 ].filter((path) => /\.(ts|tsx|js|jsx|mjs)$/.test(path));
 

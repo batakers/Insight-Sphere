@@ -17,8 +17,8 @@ from __future__ import annotations
 
 import logging
 
+import jwt
 from fastapi import APIRouter, Depends, Query, WebSocket, WebSocketDisconnect, status
-from jose import JWTError, jwt
 from sqlalchemy.orm import Session
 
 from core.config import settings
@@ -43,7 +43,7 @@ async def notifications_ws(
         username = payload.get("sub")
         if not username:
             raise ValueError("missing sub")
-    except (JWTError, ValueError) as exc:
+    except (jwt.PyJWTError, ValueError) as exc:
         logger.warning("WS auth failed: %s", exc)
         await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
         return

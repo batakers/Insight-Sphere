@@ -74,3 +74,25 @@ jobs:
           BACKEND_INTERNAL_URL: https://insightsphere-api-staging.onrender.com
           NEXT_PUBLIC_API_URL: https://insightsphere-api-staging.onrender.com
         run: npm run build
+
+  # Kerentanan yang sudah diumumkan di paket yang ikut ke server. Bukan cek wajib untuk merge,
+  # karena pengumuman baru bisa muncul kapan saja dan tidak berasal dari PR-nya.
+  dependencies:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      # Dikecualikan: ImageMath di pillow, belum ada versi perbaikannya dan tidak dipakai aplikasi.
+      - name: Python
+        run: |
+          pip install pip-audit==2.10.1
+          pip-audit -r backend/constraints.txt --no-deps --disable-pip --ignore-vuln GHSA-rr9w-vmjp-9cg9
+      - name: npm
+        if: always()
+        working-directory: frontend
+        run: npm audit --omit=dev --audit-level=high
