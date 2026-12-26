@@ -411,6 +411,8 @@ def read_login_history(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    if is_demo_account(db, current_user.username):
+        return []  # akunnya dipakai bersama: isinya IP dan perangkat pengunjung lain
     return service.get_user_login_history(db, user_id=current_user.id, limit=limit)
 
 
@@ -480,6 +482,8 @@ def list_invitations(
     db: Session = Depends(get_db),
     actor: User = Depends(_require_admin_or_owner_user),
 ):
+    if is_demo_account(db, actor.username):
+        return []  # tautannya bisa dipakai siapa saja untuk membuat akun sungguhan
     invites = service.list_pending_invites(db, limit=limit, viewer_role=actor.role)
     return [service.invite_details(invite) for invite in invites]
 
@@ -695,7 +699,7 @@ def list_users_endpoint(
     skip: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=500),
     db: Session = Depends(get_db),
-    _actor: User = Depends(_require_admin_or_owner_user),
+    actor: User = Depends(_require_admin_or_owner_user),
 ):
     """
     List users dengan filter opsional + pagination.
@@ -703,6 +707,7 @@ def list_users_endpoint(
 
     Default `is_active=None` → return semua users termasuk yang sudah soft-deleted.
     UI sebaiknya default pass `is_active=true` kecuali ada toggle "tampilkan nonaktif".
+    Akun demo hanya melihat sesama akun demo (SPEC 4.14).
     """
     role_str = role.value if role else None
     users = service.list_users(
@@ -713,6 +718,7 @@ def list_users_endpoint(
         search=search,
         skip=skip,
         limit=limit,
+        usernames=DEMO_ACCOUNTS.values() if is_demo_account(db, actor.username) else None,
     )
     return service.with_login_state(db, users)
 

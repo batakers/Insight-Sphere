@@ -20,6 +20,7 @@ from domains.identity.constants import (
     ROLE_INVENTORY_MANAGER,
     SUPERVISOR_APPROVAL_FAILED_REASON,
 )
+from domains.identity.demo import is_demo_account
 from domains.identity.models import LoginStatus, User
 
 
@@ -73,7 +74,8 @@ def verify_supervisor_pin(
         )
 
     wait = service.login_lock_wait(db, username, APPROVAL_FAILURE_REASONS)
-    if wait:
+    # PIN akun demo memang terbuka, jadi kuncinya hanya mengganggu pengunjung lain.
+    if wait and not (user and is_demo_account(db, user.username)):
         record_failure(LOGIN_LOCKED_REASON)
         raise SupervisorPinLocked(wait)
     if user is None:
