@@ -35,6 +35,7 @@ export type ImportFailureCode =
   | "too_large"
   | "missing_columns"
   | "changed"
+  | "busy"
   | "session"
   | "forbidden"
   | "network"
@@ -57,6 +58,7 @@ const CODES: Record<string, ImportFailureCode> = {
   BERKAS_TERLALU_BESAR: "too_large",
   KOLOM_TIDAK_ADA: "missing_columns",
   BARANG_BERUBAH: "changed",
+  IMPOR_SEDANG_BERJALAN: "busy",
 };
 
 /** `status` 0 means no answer. Sending again is safe: saved items come back as "exists". */
@@ -73,6 +75,8 @@ export function classifyImportError(status: number, body: unknown): ImportFailur
           ? "forbidden"
           : status === 413
             ? "too_large"
-            : "server";
+            : status === 429
+              ? "busy"
+              : "server";
   return { code, columns: [] };
 }

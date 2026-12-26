@@ -1472,6 +1472,7 @@ const translations: Record<string, Record<string, string>> = {
     "impor.error.changed": "Belum ada yang tersimpan, karena data barang baru saja berubah. Pilih lagi berkasnya.",
     "impor.error.session": "Sesi berakhir. Masuk lagi untuk mengimpor.",
     "impor.error.forbidden": "Akun ini tidak boleh menambah barang. Minta admin atau pemilik melakukannya.",
+    "impor.error.busy": "Server sedang memeriksa berkas lain. Tunggu sebentar, lalu coba lagi.",
     "impor.error.network": "Server tidak menjawab. Coba lagi; barang yang sama tidak tersimpan dua kali.",
     "impor.error.server": "Belum bisa diproses karena ada masalah di server. Coba lagi.",
 
@@ -4015,6 +4016,7 @@ const translations: Record<string, Record<string, string>> = {
     "impor.error.changed": "Nothing was saved, because items just changed. Choose the file again.",
     "impor.error.session": "Your session ended. Sign in again to import.",
     "impor.error.forbidden": "This account may not add items. Ask an admin or the owner.",
+    "impor.error.busy": "The server is checking another file. Wait a moment, then try again.",
     "impor.error.network": "The server did not answer. Try again; the same item is never saved twice.",
     "impor.error.server": "Could not be processed because of a server problem. Try again.",
 

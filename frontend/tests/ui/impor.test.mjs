@@ -44,6 +44,8 @@ test("Impor: alasan ditolak dari kode server", () => {
     assert.deepEqual(view.classifyImportError(status, detail(code)), { code: expected, columns: [] });
   }
   assert.equal(view.classifyImportError(413, undefined).code, "too_large");
+  assert.equal(view.classifyImportError(429, { detail: { code: "IMPOR_SEDANG_BERJALAN" } }).code, "busy");
+  assert.equal(view.classifyImportError(429, { error: "Rate limit exceeded" }).code, "busy");
   assert.equal(view.classifyImportError(0, undefined).code, "network");
   assert.equal(view.classifyImportError(401, undefined).code, "session");
   assert.equal(view.classifyImportError(403, undefined).code, "forbidden");
@@ -78,7 +80,7 @@ test("Impor: token Ritma dan semua teks ada dalam dua bahasa", () => {
   }
   for (const code of ["required", "invalid", "below_min", "repeated", "taken"]) used.add(`impor.problem.${code}`);
   for (const code of [
-    "not_xlsx", "unreadable", "empty", "too_large", "missing_columns", "changed", "session", "forbidden", "network", "server",
+    "not_xlsx", "unreadable", "empty", "too_large", "missing_columns", "changed", "session", "forbidden", "busy", "network", "server",
   ]) used.add(`impor.error.${code}`);
   for (const tab of ["new", "exists", "error"]) used.add(`impor.tab.${tab}`);
 

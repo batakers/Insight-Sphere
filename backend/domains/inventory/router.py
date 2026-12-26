@@ -2,13 +2,14 @@
 Inventory Router — HTTP Endpoint Layer.
 8 Endpoint: CRUD Products + Stock per Cabang + Movement.
 """
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, UploadFile
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, UploadFile
 from sqlalchemy.orm import Session
 from typing import List, Optional
 from datetime import date, datetime
 from uuid import UUID
 
 from core.database import get_db
+from core.rate_limit import account_rate_limit_key, limiter
 from core.security import (
     get_current_user,
     get_current_user_payload,
@@ -96,7 +97,9 @@ def _workbook(content: bytes, filename: str) -> Response:
 
 
 @router.get("/products/export", response_class=Response)
+@limiter.limit("10/minute", key_func=account_rate_limit_key)
 def export_products(
+    request: Request,
     store_nbr: Optional[int] = Query(None, description="Satu cabang (admin/owner); manajer stok selalu cabangnya"),
     db: Session = Depends(get_db),
     payload: dict = Depends(require_roles(STOCK_ROLES)),
@@ -134,14 +137,21 @@ def create_product(
 
 
 @router.get("/products/import/template", response_class=Response)
-def download_import_template(db: Session = Depends(get_db), payload: dict = Depends(require_roles(STOCK_ROLES))):
+@limiter.limit("10/minute", key_func=account_rate_limit_key)
+def download_import_template(
+    request: Request, db: Session = Depends(get_db), payload: dict = Depends(require_roles(STOCK_ROLES))
+):
     """Template Excel dengan kolom stok untuk cabang akun ini."""
     return _workbook(product_import.template(db, resolve_store_scope(None, payload)), "template-barang.xlsx")
 
 
 @router.get("/products/import/{job_id}/failed", response_class=Response)
+@limiter.limit("10/minute", key_func=account_rate_limit_key)
 def download_failed_import_rows(
-    job_id: UUID, db: Session = Depends(get_db), payload: dict = Depends(require_roles(STOCK_ROLES))
+    request: Request,
+    job_id: UUID,
+    db: Session = Depends(get_db),
+    payload: dict = Depends(require_roles(STOCK_ROLES)),
 ):
     """Baris yang gagal dari satu impor, dengan kolom Masalah."""
     try:
@@ -150,8 +160,14 @@ def download_failed_import_rows(
         raise HTTPException(status_code=e.status_code, detail=e.to_detail())
 
 
-@router.post("/products/import", response_model=ProductImportResponse)
+@router.post(
+    "/products/import",
+    response_model=ProductImportResponse,
+    max_body_size=product_import.MAX_BYTES + 100_000,  # berkasnya ditambah bungkus formulirnya
+)
+@limiter.limit("10/minute", key_func=account_rate_limit_key)
 def import_products(
+    request: Request,
     file: UploadFile,
     save: bool = Query(False, description="false hanya memeriksa; true menyimpan baris yang benar"),
     db: Session = Depends(get_db),
@@ -240,7 +256,9 @@ def get_stock_summary(
 
 
 @router.get("/stock/matrix", response_model=StockMatrixResponse)
+@limiter.limit("60/minute", key_func=account_rate_limit_key)
 def get_stock_matrix(
+    request: Request,
     store_nbr: Optional[int] = Query(None, description="Satu cabang (admin/owner); manajer stok selalu cabangnya"),
     db: Session = Depends(get_db),
     payload: dict = Depends(require_roles(STOCK_ROLES)),
