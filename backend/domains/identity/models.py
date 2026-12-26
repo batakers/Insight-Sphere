@@ -164,6 +164,15 @@ class UserInvite(AbstractBase):
 # PASSWORD RESET (Item #8)
 # ============================================================
 
+class RevokedSession(Base):
+    """Sesi yang diakhiri lewat Keluar, sampai tokennya kedaluwarsa (klaim `sid`)."""
+
+    __tablename__ = "revoked_sessions"
+
+    session_id = Column(String(36), primary_key=True)
+    expires_at = Column(DateTime(timezone=True), nullable=False, index=True)
+
+
 class PasswordReset(Base):
     """
     Token one-shot untuk reset PIN.

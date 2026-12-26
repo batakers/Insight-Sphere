@@ -10,7 +10,7 @@ from sqlalchemy import func, or_, text
 from sqlalchemy.orm import Session, joinedload
 
 from domains.identity.constants import ROLE_ADMIN
-from domains.identity.models import LoginActivity, LoginStatus, User, UserInvite
+from domains.identity.models import LoginActivity, LoginStatus, RevokedSession, User, UserInvite
 
 # Sama dengan panjang kolom `login_activities.username_attempted`; service
 # memotong username sepanjang ini saat mencatat.
@@ -157,3 +157,13 @@ def list_pending_invites(db: Session, now: datetime, limit: int, *, with_admin: 
     if not with_admin:
         query = query.filter(UserInvite.role != ROLE_ADMIN)
     return query.order_by(UserInvite.created_at.desc()).limit(limit).all()
+
+
+def is_session_revoked(db: Session, session_id: str) -> bool:
+    return db.get(RevokedSession, session_id) is not None
+
+
+def revoke_session(db: Session, session_id: str, expires_at: datetime, now: datetime) -> None:
+    """Catat sesi yang diakhiri, dan lupakan yang tokennya sudah kedaluwarsa. Pemanggil yang commit."""
+    db.query(RevokedSession).filter(RevokedSession.expires_at < now).delete(synchronize_session=False)
+    db.merge(RevokedSession(session_id=session_id, expires_at=expires_at))

@@ -198,18 +198,10 @@ export function acceptInvite(
 }
 
 /**
- * Logout — clear httpOnly cookie server-side.
+ * Logout — akhiri sesi di server dan hapus cookie httpOnly-nya.
  */
 export function logout(): Promise<{ success: true }> {
   return postJson<{ success: true }>("/api/auth/logout");
-}
-
-/**
- * Refresh — rotate cookie dengan token baru dari backend.
- * Throw 401 kalau cookie invalid (caller harus redirect ke login).
- */
-export function refresh(): Promise<{ success: true }> {
-  return postJson<{ success: true }>("/api/auth/refresh");
 }
 
 /**

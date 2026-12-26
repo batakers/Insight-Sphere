@@ -1,18 +1,28 @@
 /**
- * POST /api/auth/logout — Clear auth cookie.
+ * POST /api/auth/logout — akhiri sesi di server, lalu hapus cookie-nya.
  *
- * Backend tidak punya endpoint logout (JWT stateless), jadi cukup
- * invalidate cookie di sisi FE. Token masih valid sampai natural expire,
- * tapi browser tidak bisa kirim lagi.
- *
- * Future enhancement (post-MVP): backend bisa maintain token blacklist,
- * lalu Next ini forward POST ke /auth/logout untuk real invalidation.
+ * Cookie tetap dihapus kalau backend tidak menjawab: perangkat ini harus keluar.
  */
 
 import { NextResponse } from "next/server";
-import { clearAuthCookie } from "@/app/lib/auth-cookie";
+import { backendFetch, clearAuthCookie, getAuthCookie, getBackendUrl } from "@/app/lib/auth-cookie";
 
 export async function POST() {
+  const token = await getAuthCookie();
+  if (token) {
+    try {
+      const response = await backendFetch(`${getBackendUrl()}/auth/logout`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      // 401: sesinya memang sudah berakhir.
+      if (!response.ok && response.status !== 401) {
+        console.error("[/api/auth/logout] Session not ended on the backend, status", response.status);
+      }
+    } catch (err) {
+      console.error("[/api/auth/logout] Backend unreachable:", err);
+    }
+  }
   const resp = NextResponse.json({ success: true }, { status: 200 });
   clearAuthCookie(resp);
   return resp;

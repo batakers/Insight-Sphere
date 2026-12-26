@@ -37,10 +37,12 @@ def get_current_user_payload(
     credentials: HTTPAuthorizationCredentials = Security(oauth2_scheme),
     db: Session = Depends(get_db),
 ):
-    """Payload JWT sesi yang sah. Raise 401 kalau token tidak valid, bukan access
+    """Payload sesi yang sah. Raise 401 kalau token tidak valid, bukan access
     token (mis. challenge atau setup 2FA), user-nya sudah tidak ada, nonaktif, atau
-    dihapus, atau versinya lebih lama dari `users.token_version`."""
-    from domains.identity import account_security, service
+    dihapus, versinya lebih lama dari `users.token_version`, atau sudah keluar.
+
+    Peran dan cabangnya selalu dari tabel users, bukan dari token (SPEC 4.12)."""
+    from domains.identity import account_security, repository, service
 
     try:
         payload = jwt.decode(credentials.credentials, SECRET_KEY, algorithms=[ALGORITHM])
@@ -56,7 +58,10 @@ def get_current_user_payload(
     # `ver` dihitung versi 0.
     if not account_security.session_version_matches(payload, user):
         raise _credentials_error()
-    return payload
+    session_id = payload.get("sid")
+    if session_id and repository.is_session_revoked(db, session_id):
+        raise _credentials_error()
+    return {**payload, "role": user.role, "store_nbr": user.store_nbr}
 
 def require_roles(allowed_roles: List[str]):
     def role_checker(payload: dict = Depends(get_current_user_payload)):

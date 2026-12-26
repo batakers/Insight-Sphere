@@ -30,6 +30,7 @@ import type { BackendUser, BackendRole } from "@/app/lib/auth-client";
 import { ApiError, API_EVENTS } from "@/app/lib/api";
 import { useTranslation } from "@/app/i18n";
 import { ME_QUERY_KEY, endSession } from "@/app/lib/end-session";
+import { announceSession, listenToSession, sessionNewsAction } from "@/app/lib/session-channel";
 import { LOGIN_PATH, shouldHandleUnauthorizedRedirect, shouldHydrateAuth } from "@/app/lib/route-policy";
 import { profileCacheAction } from "@/app/lib/sign-in";
 import {
@@ -194,6 +195,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [queryClient, router, t]);
 
+  // Tab lain di browser ini keluar, atau orang lain masuk di sana.
+  useEffect(
+    () =>
+      listenToSession((news) => {
+        const action = sessionNewsAction(queryClient.getQueryData<BackendUser | null>(ME_QUERY_KEY), news);
+        if (action === "ignore") return;
+        endSession(queryClient);
+        if (action === "reload") window.location.reload();
+        else if (shouldHandleUnauthorizedRedirect(window.location.pathname)) router.push(LOGIN_PATH);
+      }),
+    [queryClient, router],
+  );
+
   // ============================================================
   // Actions
   // ============================================================
@@ -208,6 +222,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } else {
         queryClient.removeQueries({ queryKey: ME_QUERY_KEY });
       }
+      announceSession({ kind: "in", username: signedInUser?.username ?? "" });
     },
     [queryClient]
   );
@@ -272,11 +287,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       await authClient.logout();
     } catch {
-      // Cookie tetap di-clear oleh Next route handler meskipun backend error.
+      // Cookie-nya hanya bisa dihapus server, dan permintaannya tidak sampai: akun ini masih masuk.
+      toast.error(t("auth.logout.failed"), { description: t("auth.logout.failed_desc") });
+      return;
     }
     endSession(queryClient);
+    announceSession({ kind: "out" });
     router.push(LOGIN_PATH);
-  }, [queryClient, router]);
+  }, [queryClient, router, t]);
 
   const switchView = useCallback(
     (newRole: UserRole) => {

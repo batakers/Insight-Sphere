@@ -144,6 +144,15 @@ def create_user(db: Session, user: UserCreate):
     db.refresh(db_user)
     return db_user
 
+def end_session(db: Session, payload: dict) -> None:
+    """Keluar: token ini ditolak mulai sekarang, sesi di perangkat lain tetap jalan."""
+    session_id = payload.get("sid")
+    if session_id:  # token dari sebelum klaim ini ada tidak punya id
+        expires_at = datetime.fromtimestamp(payload["exp"], timezone.utc)
+        identity_repo.revoke_session(db, session_id, expires_at, _utcnow())
+        db.commit()
+
+
 def create_access_token(data: dict, expires_delta: Optional[timedelta] = None):
     to_encode = data.copy()
     if expires_delta:
@@ -471,11 +480,16 @@ def update_user(
                 detail="Email already registered to another user.",
             )
 
+    # Peran, cabang, atau status berubah: semua sesi lama berakhir (SPEC 4.12).
+    rights_before = (user.role, user.store_nbr, user.is_active)
     # Apply updates — handle role enum to string conversion
     for field, value in updates.items():
         if field == "role" and hasattr(value, "value"):
             value = value.value
         setattr(user, field, value)
+
+    if (user.role, user.store_nbr, user.is_active) != rights_before:
+        account_security.bump_token_version(user)
 
     db.commit()
     db.refresh(user)
@@ -513,6 +527,7 @@ def soft_delete_user(
         return user
 
     user.is_active = False
+    account_security.bump_token_version(user)  # sesi lama tidak hidup lagi kalau akunnya diaktifkan
     db.commit()
     db.refresh(user)
     logger.info("User soft-deleted id=%s by=%s", user.id, actor.id)
@@ -720,13 +735,17 @@ def accept_invite(
 # Password Reset (Item #8)
 # ============================================================
 
-def create_password_reset(db: Session, user: User) -> PasswordReset:
-    """Generate reset token. Invalidate token-token sebelumnya milik user ini."""
-    # Invalidate previous unused tokens (defensive)
+def cancel_reset_links(db: Session, user: User) -> None:
+    """Matikan tautan reset PIN yang belum dipakai. Pemanggil yang commit."""
     db.query(PasswordReset).filter(
         PasswordReset.user_id == user.id,
         PasswordReset.used.is_(False),
     ).update({"used": True, "used_at": _utcnow()}, synchronize_session=False)
+
+
+def create_password_reset(db: Session, user: User) -> PasswordReset:
+    """Generate reset token. Invalidate token-token sebelumnya milik user ini."""
+    cancel_reset_links(db, user)
 
     expires_at = _utcnow() + timedelta(hours=settings.RESET_TOKEN_EXPIRE_HOURS)
     pr = PasswordReset(
@@ -1023,6 +1042,8 @@ def create_2fa_challenge_token(user: User) -> str:
         "sub": user.username,
         "user_id": str(user.id),
         "purpose": "2fa_challenge",
+        # PIN diganti di antara dua langkah: langkah kedua ditolak.
+        "ver": account_security.token_version(user),
         "exp": expire,
     }
     return jwt.encode(payload, SECRET_KEY, algorithm=ALGORITHM)

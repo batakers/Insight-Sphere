@@ -1,8 +1,8 @@
 """Sesi hanya dari access token, dan akun nonaktif tidak bisa masuk (review R3).
 
 - Challenge token 2FA (5 menit, `purpose="2fa_challenge"`) membuktikan PIN benar,
-  bukan sesi. Ia tidak boleh membuka endpoint terlindungi atau ditukar lewat
-  `/auth/refresh`; satu-satunya tempatnya `/auth/login/verify-2fa`.
+  bukan sesi. Ia tidak boleh membuka endpoint terlindungi; satu-satunya
+  tempatnya `/auth/login/verify-2fa`.
 - Token yang sudah terbit tanpa klaim `type` tetap diterima (kompatibel ke
   belakang); token baru membawa `type="access"`.
 - User nonaktif (`is_active=False`) atau terhapus (`deleted_at`) ditolak saat
@@ -69,7 +69,7 @@ def _login(client, username, pin=PIN):
 
 PROTECTED = [
     ("get", "/auth/me"),
-    ("post", "/auth/refresh"),
+    ("post", "/auth/logout"),
     ("get", "/auth/users"),       # daftar, lewat get_current_user
     ("get", "/branches"),         # daftar, hanya payload JWT
     ("get", "/auth/login-history"),
@@ -86,13 +86,12 @@ def test_challenge_token_is_not_a_session(client, db_session, method, path):
     assert response.status_code == 401, response.text
 
 
-def test_challenge_from_login_cannot_be_refreshed_into_a_session(client, db_session):
+def test_challenge_from_login_is_not_a_session(client, db_session):
     _make_user(db_session, "admin_2fa_refresh", two_factor_secret=pyotp.random_base32())
     login = _login(client, "admin_2fa_refresh")
     assert login.status_code == 200, login.text
     challenge = login.json()["challenge_token"]
 
-    assert client.post("/auth/refresh", headers=_bearer(challenge)).status_code == 401
     assert client.get("/auth/me", headers=_bearer(challenge)).status_code == 401
 
 
@@ -116,9 +115,6 @@ def test_new_access_tokens_carry_the_access_type(client, db_session):
     payload = jwt.decode(response.json()["access_token"], options={"verify_signature": False})
     assert payload["type"] == "access"
     assert "purpose" not in payload
-    refreshed = client.post("/auth/refresh", headers=_bearer(response.json()["access_token"]))
-    assert refreshed.status_code == 200, refreshed.text
-    assert jwt.decode(refreshed.json()["access_token"], options={"verify_signature": False})["type"] == "access"
 
 
 def test_access_token_with_and_without_type_claim_still_work(client, db_session):
@@ -132,7 +128,6 @@ def test_access_token_with_and_without_type_claim_still_work(client, db_session)
     for token in (typed, legacy):
         assert client.get("/auth/me", headers=_bearer(token)).status_code == 200
         assert client.get("/branches", headers=_bearer(token)).status_code == 200
-        assert client.post("/auth/refresh", headers=_bearer(token)).status_code == 200
 
 
 def test_verify_2fa_still_accepts_the_challenge_token(client, db_session):

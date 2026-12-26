@@ -193,7 +193,7 @@ Dari audit keamanan seluruh repo, 26 Desember 2026. Pemilik menyetujui rencanany
 
 - [x] **T12-01** Paket diperbarui ke versi yang aman, dan CI memeriksa kerentanan paket di setiap PR. ([PR 98](https://github.com/batakers/Insight-Sphere/pull/98))
 - [x] **T12-02** Batas ukuran kiriman dan impor Excel. ([PR 99](https://github.com/batakers/Insight-Sphere/pull/99))
-- [ ] **T12-03** **(izin)** Perubahan peran, cabang, dan status akun langsung berlaku, dan keluar mengakhiri sesi di server.
+- [x] **T12-03** **(izin)** Perubahan peran, cabang, dan status akun langsung berlaku, dan keluar mengakhiri sesi di server. ([PR 100](https://github.com/batakers/Insight-Sphere/pull/100))
 - [ ] **T12-04** **(izin)** Aturan undangan, email akun, dan tautan atur ulang PIN. Email dan peran pemilik hanya bisa diubah admin.
 - [ ] **T12-05** **(izin)** PIN admin dan pemilik 6 angka, 2FA wajib untuk admin, dan kunci akun yang makin lama.
 - [ ] **T12-06** Akun demo hanya melihat akun demo.

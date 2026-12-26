@@ -13,6 +13,7 @@ from core.database import Base, get_db
 from tests.factories import add_branch
 from core.rate_limit import limiter
 from core.security import get_current_user_payload
+from domains.identity import service as identity_service
 from main import app
 
 # --- SQLITE COMPATIBILITY OVERRIDE UNTUK POSTGRES JSONB ---
@@ -29,6 +30,9 @@ def compile_uuid_sqlite(type_, compiler, **kw):
     # Kolom bertipe "UUID" dianggap angka oleh SQLite: id yang isinya mirip bilangan berubah jadi float.
     return "CHAR(32)"
 # ----------------------------------------------------------
+
+# Hash PIN yang sebenarnya sengaja lambat; di test cukup yang termurah.
+identity_service.PIN_HASH_ROUNDS = 4
 
 # In-memory SQLite for testing
 SQLALCHEMY_DATABASE_URL = "sqlite:///:memory:"

@@ -14,14 +14,6 @@ def test_get_me(admin_client):
     assert data["role"] == "admin"
 
 
-def test_refresh_token(admin_client):
-    response = admin_client.post("/auth/refresh")
-    assert response.status_code == 200
-    data = response.json()
-    assert "access_token" in data
-    assert data["token_type"] == "bearer"
-
-
 def test_login_history(admin_client):
     response = admin_client.get("/auth/login-history")
     assert response.status_code == 200

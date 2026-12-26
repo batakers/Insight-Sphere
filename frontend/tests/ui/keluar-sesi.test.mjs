@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
 
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
@@ -53,8 +53,48 @@ test("pemantau sesi yang masih terpasang tidak mengambil ulang setelah keluar", 
 
 test("keluar dan sesi habis memakai cara yang sama, tanpa clear()", () => {
   const context = read("src/app/context/AuthContext.tsx");
-  assert.equal(context.match(/endSession\(queryClient\)/g)?.length, 2);
+  assert.equal(context.match(/endSession\(queryClient\)/g)?.length, 3, "keluar, sesi habis, dan kabar dari tab lain");
   assert.doesNotMatch(context, /queryClient\.clear\(\)/);
+});
+
+test("keluar yang tidak sampai ke server tidak berpura-pura berhasil", () => {
+  // Cookie-nya hanya bisa dihapus server. Kalau layar tetap pindah ke halaman masuk,
+  // orang berikutnya di perangkat yang sama membuka akun yang ditinggalkan.
+  const context = read("src/app/context/AuthContext.tsx");
+  const logout = context.slice(context.indexOf("const logout = useCallback("), context.indexOf("const switchView"));
+  assert.match(logout, /catch \{[\s\S]*?toast\.error\(t\("auth\.logout\.failed"\)[\s\S]*?return;\s*\}/);
+  const i18n = read("src/app/i18n.tsx");
+  for (const key of ["auth.logout.failed", "auth.logout.failed_desc"]) assert.equal(i18n.split(`"${key}":`).length, 3, key);
+});
+
+test("keluar mengakhiri sesi di server, bukan hanya menghapus cookie", () => {
+  const route = read("app/api/auth/logout/route.ts");
+  assert.match(route, /\/auth\/logout`/);
+  assert.match(route, /clearAuthCookie\(resp\)/);
+  assert.equal(existsSync(new URL("../../app/api/auth/refresh/route.ts", import.meta.url)), false);
+});
+
+test("tab lain ikut keluar, dan memuat ulang kalau orang lain masuk", async () => {
+  const { sessionNewsAction, announceSession, listenToSession } = await import("../../src/app/lib/session-channel.ts");
+  const kasir = { username: "kasir" };
+  assert.equal(sessionNewsAction(kasir, { kind: "out" }), "leave");
+  assert.equal(sessionNewsAction(null, { kind: "out" }), "ignore", "tab ini sudah keluar");
+  assert.equal(sessionNewsAction(kasir, { kind: "in", username: "kasir" }), "ignore");
+  assert.equal(sessionNewsAction(kasir, { kind: "in", username: "pemilik" }), "reload");
+
+  const heard = await new Promise((resolve) => {
+    const stop = listenToSession((news) => {
+      stop();
+      resolve(news);
+    });
+    announceSession({ kind: "out" });
+  });
+  assert.deepEqual(heard, { kind: "out" });
+
+  const context = read("src/app/context/AuthContext.tsx");
+  assert.match(context, /listenToSession\(/);
+  assert.match(context, /announceSession\(\{ kind: "out" \}\)/);
+  assert.match(context, /announceSession\(\{ kind: "in"/);
 });
 
 test("halaman berdata tidak digambar kalau tidak ada yang masuk, atau di luar akses perannya", () => {

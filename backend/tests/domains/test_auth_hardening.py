@@ -9,6 +9,8 @@
 - Masuk berhasil milik user lain tidak mengosongkan hitungan; langkah 2FA yang
   berhasil mengosongkannya.
 """
+from pathlib import Path
+
 import bcrypt
 import pyotp
 import pytest
@@ -172,7 +174,12 @@ def test_unknown_username_runs_the_same_pin_check(client, db_session, monkeypatc
 
 def test_dummy_hash_costs_the_same_as_a_real_pin_hash(monkeypatch):
     monkeypatch.undo()  # hash asli, bukan versi murah test
-    assert service._dummy_pin_hash()[:7] == service.get_pin_hash("1234")[:7] == "$2b$12$"
+    monkeypatch.setattr(service, "PIN_HASH_ROUNDS", 5)
+    service._dummy_pin_hash.cache_clear()
+    assert service._dummy_pin_hash()[:7] == service.get_pin_hash("1234")[:7] == "$2b$05$"
+    service._dummy_pin_hash.cache_clear()
+    # conftest menurunkan biayanya untuk test; nilai di kodenya tetap 12.
+    assert "\nPIN_HASH_ROUNDS = 12\n" in Path(service.__file__).read_text(encoding="utf-8")
 
 
 # ------------------------------------------------------------------
