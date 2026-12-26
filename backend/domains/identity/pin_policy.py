@@ -10,9 +10,11 @@ from domains.identity.constants import ADMIN_OWNER_ROLES
 FULL_ACCESS_PIN_LENGTH = 6
 PIN_TOO_SHORT = "PIN_WAJIB_6_ANGKA"
 PIN_TOO_EASY = "PIN_MUDAH_DITEBAK"
+PIN_REUSED = "PIN_SAMA_DENGAN_PIN_LAIN"
 _MESSAGES = {
     PIN_TOO_SHORT: "PIN admin dan pemilik harus 6 angka.",
     PIN_TOO_EASY: "PIN ini mudah ditebak. Pilih angka yang tidak berurutan dan tidak berulang.",
+    PIN_REUSED: "PIN masuk dan PIN persetujuan harus berbeda.",
 }
 # Yang paling sering dipakai orang dan tidak tertangkap pola di bawah.
 _COMMON_PINS = frozenset(
@@ -37,7 +39,11 @@ def pin_problem(role: str, pin: str) -> Optional[str]:
     return PIN_TOO_EASY if _is_easy(pin) else None
 
 
+def pin_error(problem: str) -> HTTPException:
+    return HTTPException(status.HTTP_400_BAD_REQUEST, {"code": problem, "message": _MESSAGES[problem]})
+
+
 def require_good_pin(role: str, pin: str) -> None:
     problem = pin_problem(role, pin)
     if problem:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, {"code": problem, "message": _MESSAGES[problem]})
+        raise pin_error(problem)

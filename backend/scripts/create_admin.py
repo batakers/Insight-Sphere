@@ -88,6 +88,7 @@ def create_or_promote(
                 "untuk menjadikannya admin dan mengganti PIN-nya."
             )
         existing.role = ROLE_ADMIN
+        existing.approval_pin_hash = None  # dibuat lagi di Profil
         service.set_new_pin(db, existing, pin)  # sesi lama tidak ikut menjadi admin
         service.clear_2fa(existing)
         db.commit()

@@ -293,6 +293,7 @@ export type ResetPinErrorCode =
   | "link_expired"
   | "invalid_pin"
   | PinRefusal
+  | "pin_reused"
   | "network"
   | "server";
 
@@ -301,6 +302,9 @@ export function classifyResetPinError(status: number, detail: unknown): ResetPin
   if (status === 404) return "link_invalid";
   const refusal = pinRefusal(detail);
   if (refusal) return refusal;
+  if (detail && typeof detail === "object" && (detail as { code?: unknown }).code === "PIN_SAMA_DENGAN_PIN_LAIN") {
+    return "pin_reused";
+  }
   if (status === 400) {
     if (/used/i.test(text)) return "link_used";
     if (/expired/i.test(text)) return "link_expired";

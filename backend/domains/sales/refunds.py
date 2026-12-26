@@ -226,6 +226,11 @@ def create_refund(
             ],
             "ip_address": ip_address,
         })
+        if approved_by != actor.user_id:
+            discounts.tell_approver(
+                db, approver_id=approved_by, kind="refund", amount=request.total_amount, store_nbr=sale.store_nbr,
+                cashier_id=actor.user_id,
+            )
         db.commit()
     except IntegrityError as error:
         db.rollback()

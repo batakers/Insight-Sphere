@@ -75,7 +75,8 @@ def staff(session_factory):  # noqa: F811
     ]
     with session_factory() as db:
         for username, role, store_nbr, full_name in people:
-            db.add(User(username=username, role=role, store_nbr=store_nbr, full_name=full_name, pin_hash=pin_hash))
+            db.add(User(username=username, role=role, store_nbr=store_nbr, full_name=full_name, pin_hash=pin_hash,
+                        approval_pin_hash=pin_hash))
         db.commit()
 
 

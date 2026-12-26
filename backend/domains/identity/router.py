@@ -13,6 +13,8 @@ from core.rate_limit import limiter
 from domains.identity import account_security, mirror_service, service, schemas
 from domains.identity.constants import (
     ADMIN_OWNER_ROLES,
+    APPROVAL_PIN_REAUTH_FAILED_REASON,
+    APPROVER_ROLES,
     CONFIRM_FAILURE_REASONS,
     EMAIL_TAKEN_REASON,
     GRANT_REAUTH_FAILED_REASON,
@@ -313,6 +315,10 @@ def read_users_me(current_user: User = Depends(get_current_user), db: Session = 
         update={
             "is_demo": is_demo_account(db, current_user.username),
             "secure_steps": account_security.secure_steps(current_user),
+            "approval_pin": (
+                None if current_user.role not in APPROVER_ROLES
+                else "set" if current_user.approval_pin_hash else "missing"
+            ),
         }
     )
 
@@ -598,6 +604,38 @@ def change_password(
     service.update_user_pin(db, current_user, payload.new_pin)
     # Sesi lain keluar; sesi yang mengganti PIN mendapat token versi baru.
     return {"message": "PIN berhasil diubah.", **_signed_in(current_user, request)}
+
+
+@router.post(
+    "/approval-pin",
+    dependencies=[Depends(forbid_demo_account)],
+    response_model=schemas.GenericMessage,
+    summary="Buat atau ganti PIN persetujuan sendiri (admin, pemilik, manajer stok)",
+)
+@limiter.limit("5/minute")
+def set_approval_pin(
+    payload: schemas.ApprovalPinRequest,
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+    lang: str = Depends(get_language),
+):
+    """PIN ini hanya berlaku di layar kasir (SPEC 4.1). PIN masuk yang salah dihitung seperti di Profil lainnya."""
+    if current_user.role not in APPROVER_ROLES:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "This role cannot approve anything.")
+    ip_address, user_agent = _extract_client_meta(request)
+    _begin_confirmation(db, current_user, ip_address, user_agent, lang)
+    try:
+        account_security.require_reauth(db, current_user, payload.current_pin, payload.code)
+    except account_security.ReauthFailed:
+        service.record_login_activity(
+            db, username_attempted=current_user.username, status=LoginStatus.FAILED,
+            user_id=current_user.id, ip_address=ip_address, user_agent=user_agent,
+            failure_reason=APPROVAL_PIN_REAUTH_FAILED_REASON,
+        )
+        raise
+    service.set_approval_pin(db, current_user, payload.new_pin)
+    return {"message": "PIN persetujuan disimpan."}
 
 
 # ============================================================

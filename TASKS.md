@@ -197,7 +197,7 @@ Dari audit keamanan seluruh repo, 26 Desember 2026. Pemilik menyetujui rencanany
 - [x] **T12-04** **(izin)** Aturan undangan, email akun, dan tautan atur ulang PIN. Email dan peran pemilik hanya bisa diubah admin. ([PR 101](https://github.com/batakers/Insight-Sphere/pull/101))
 - [x] **T12-05** **(izin)** PIN admin dan pemilik 6 angka, 2FA wajib untuk admin, dan kunci akun yang makin lama. ([PR 102](https://github.com/batakers/Insight-Sphere/pull/102))
 - [x] **T12-06** Akun demo hanya melihat akun demo. ([PR 103](https://github.com/batakers/Insight-Sphere/pull/103))
-- [ ] **T12-07** **(izin)** PIN persetujuan terpisah, siapa yang boleh menghitung laci, dan total shift yang disembunyikan sampai laci dihitung.
+- [x] **T12-07** **(izin)** PIN persetujuan terpisah, siapa yang boleh menghitung laci, dan total shift yang disembunyikan sampai laci dihitung. ([PR 104](https://github.com/batakers/Insight-Sphere/pull/104), [PR 105](https://github.com/batakers/Insight-Sphere/pull/105))
 - [ ] **T12-08** Batas isian, unduhan Excel dan CSV, gambar, tautan, dan pesan WhatsApp.
 - [ ] **T12-09** Log, pesan galat, dan konfigurasi server.
 - [ ] **T12-10** Pemindaian ulang setelah semuanya selesai.

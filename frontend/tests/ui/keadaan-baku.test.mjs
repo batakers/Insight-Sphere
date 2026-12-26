@@ -55,8 +55,8 @@ test("formulir barang, jendela Yakin?, dan Coba lagi memakai tombol itu", () => 
 });
 
 test("setiap tombol yang mengirim formulir ke server menampilkan putaran yang sama", () => {
-  // Lembar opname hanya membuka langkah berikutnya; belum ada yang dikirim.
-  const local = ["components/opname/OpnameSheet.tsx"];
+  // Lembar opname dan PIN persetujuan hanya membuka langkah berikutnya; belum ada yang dikirim.
+  const local = ["components/opname/OpnameSheet.tsx", "components/profil/ApprovalPinSheet.tsx"];
   let checked = 0;
   for (const { path, code } of sources) {
     if (local.includes(path)) continue;

@@ -36,6 +36,11 @@ export interface ProfilActions {
   /** Changes, plus `current_pin` (and `code`) when the email changes. */
   saveProfile: (changes: ProfileSaveRequest) => Promise<ActionResult<BackendUser>>;
   changePin: (payload: { current_pin: string; new_pin: string }) => Promise<ActionResult<{ message: string }>>;
+  setApprovalPin: (payload: {
+    new_pin: string;
+    current_pin: string;
+    code?: string;
+  }) => Promise<ActionResult<{ message: string }>>;
   /** The key and QR go straight back to the setup sheet; nothing is cached. */
   startTwoFactorSetup: () => Promise<ActionResult<TwoFactorSetupInitResponse>>;
   /** The backup codes go straight back to the setup sheet; nothing is cached. */
@@ -79,6 +84,11 @@ export function useProfilActions(): ProfilActions {
       changePin: async (payload) => {
         const result = await run(() => authClient.changePin(payload));
         if (result.ok) await reloadProfile(); // the account may have waited for this (`secure_steps`)
+        return result;
+      },
+      setApprovalPin: async (payload) => {
+        const result = await run(() => authClient.setApprovalPin(payload));
+        if (result.ok) await reloadProfile();
         return result;
       },
       startTwoFactorSetup: () => run(() => authClient.twoFaSetupInit()),

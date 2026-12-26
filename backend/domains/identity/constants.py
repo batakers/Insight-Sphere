@@ -21,6 +21,8 @@ STORE_SCOPED_ROLES = (ROLE_CASHIER, ROLE_INVENTORY_MANAGER)
 # Boleh membuka Inventaris, mengubah barang, mencatat stok, dan melihat harga modal serta nilai stok
 # (SPEC 4.6; frontend ROLE_SETS.inventoryAccess).
 STOCK_ROLES = (*ADMIN_OWNER_ROLES, ROLE_INVENTORY_MANAGER)
+# Boleh menyetujui diskon dan refund di layar kasir (SPEC 4.1), jadi punya PIN persetujuan.
+APPROVER_ROLES = STOCK_ROLES
 
 # ---- Batas percobaan gagal per username ----
 # (jumlah gagal, dalam waktu): terkunci selama salah satunya terpenuhi, dari IP mana pun.
@@ -37,6 +39,7 @@ SUPERVISOR_APPROVAL_FAILED_REASON = "supervisor_approval_failed"
 
 GRANT_REAUTH_FAILED_REASON = "grant_reauth_failed"
 EMAIL_TAKEN_REASON = "email_taken"
+APPROVAL_PIN_REAUTH_FAILED_REASON = "approval_pin_reauth_failed"
 
 # `failure_reason` di riwayat masuk yang dihitung sebagai percobaan gagal. Tiap kelompok
 # dihitung sendiri, jadi orang yang menebak di halaman Masuk tidak bisa menghalangi
@@ -59,6 +62,7 @@ CONFIRM_FAILURE_REASONS = (
     # T12-04: PIN sebelum memberi hak pemilik atau admin, dan mencoba email akun lain di Profil.
     GRANT_REAUTH_FAILED_REASON,
     EMAIL_TAKEN_REASON,
+    APPROVAL_PIN_REAUTH_FAILED_REASON,
 )
 APPROVAL_FAILURE_REASONS = (SUPERVISOR_APPROVAL_FAILED_REASON,)
 LOGIN_LOCKED_REASON = "too_many_attempts"

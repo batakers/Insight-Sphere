@@ -106,6 +106,7 @@ export default function ResetPinPage() {
             error === "invalid_pin" ||
             error === "pin_six" ||
             error === "pin_easy" ||
+            error === "pin_reused" ||
             (error === "not_ready" && !(checks.length && checks.strong))
           }
           describedBy={error ? ERROR_ID : undefined}

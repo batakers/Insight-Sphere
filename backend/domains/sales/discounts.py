@@ -18,9 +18,12 @@ from uuid import UUID
 
 from sqlalchemy.orm import Session
 
+from core import clock
 from core.base_model import get_utc_now
+from domains.branches import repository as branch_repo
 from domains.identity import supervisor
 from domains.identity.models import User
+from domains.notification.models import Notification, NotificationCategory, NotificationPriority
 from domains.sales import repository as sales_repo
 from domains.sales.exceptions import (
     ApproverLockedError,
@@ -108,6 +111,28 @@ def verify_approver(
     raise error
 
 
+def tell_approver(
+    db: Session, *, approver_id: UUID, kind: str, amount: float, store_nbr: int, cashier_id: UUID
+) -> None:
+    """Kabari atasan bahwa PIN persetujuannya dipakai, supaya pemakaian orang lain cepat ketahuan. Pemanggil commit."""
+    branch = branch_repo.get_branch_by_store_nbr(db, store_nbr)
+    cashier = db.get(User, cashier_id)
+    label = {"discount": "Diskon", "refund": "Refund"}[kind]
+    money = f"Rp {amount:,.0f}".replace(",", ".")
+    db.add(Notification(
+        recipient_id=approver_id,
+        category=NotificationCategory.SYSTEM,
+        priority=NotificationPriority.HIGH,
+        title="PIN persetujuan kamu dipakai",
+        message=(
+            f"{label} {money} di {branch.name}, kasir {cashier.full_name or cashier.username}, "
+            f"pukul {clock.now_wib():%H.%M}. Kalau bukan kamu, ganti PIN persetujuanmu di Profil."
+        ),
+        action_link="/profil",
+        meta_data={"kind": kind, "amount": amount, "store_nbr": store_nbr, "cashier_id": str(cashier_id)},
+    ))
+
+
 def grant_approval(
     db: Session,
     *,
@@ -142,6 +167,10 @@ def grant_approval(
         "total_amount": sale.total_amount,
         "ip_address": ip_address,
     })
+    tell_approver(
+        db, approver_id=approver.id, kind="discount", amount=sale.discount_amount, store_nbr=store_nbr,
+        cashier_id=cashier_id,
+    )
     db.commit()
     return code, approval
 

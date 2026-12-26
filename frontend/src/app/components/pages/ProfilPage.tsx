@@ -15,6 +15,7 @@ import { PROFIL } from "@/app/lib/profil-ui";
 import { LOGIN_HISTORY_LIMIT, buildLoginHistoryRows } from "@/app/lib/profil-view";
 import { ROLE_CODES } from "@/app/domain/constants";
 import { givesFullAccess } from "@/app/lib/pengguna-view";
+import { ApprovalPinSheet } from "../profil/ApprovalPinSheet";
 import { ChangePinSheet } from "../profil/ChangePinSheet";
 import { DataDiriCard } from "../profil/DataDiriCard";
 import { LoginHistoryCard } from "../profil/LoginHistoryCard";
@@ -24,7 +25,7 @@ import { SecurityCard, type SecurityNotice } from "../profil/SecurityCard";
 import { TwoFactorDisableSheet } from "../profil/TwoFactorDisableSheet";
 import { TwoFactorSetupSheet } from "../profil/TwoFactorSetupSheet";
 
-type OpenSheet = "pin" | "twofa_on" | "twofa_off" | null;
+type OpenSheet = "pin" | "approval" | "twofa_on" | "twofa_off" | null;
 
 /** A session that is gone is not worth retrying; anything else is, once. */
 function retryOnce(failureCount: number, error: unknown): boolean {
@@ -126,7 +127,9 @@ export function ProfilPage() {
             twoFactorEnabled={me.two_factor_enabled}
             locked={me.is_demo}
             notice={notice}
+            approvalPin={me.approval_pin ?? null}
             onChangePin={() => openSheet("pin")}
+            onSetApprovalPin={() => openSheet("approval")}
             onEnableTwoFactor={() => openSheet("twofa_on")}
             onDisableTwoFactor={() => openSheet("twofa_off")}
           />
@@ -144,6 +147,17 @@ export function ProfilPage() {
           onChanged={() => {
             setSheet(null);
             setNotice("pin_changed");
+          }}
+        />
+      ) : null}
+      {me && sheet === "approval" ? (
+        <ApprovalPinSheet
+          twoFactorEnabled={me.two_factor_enabled}
+          onClose={closeSheet}
+          onSubmit={actions.setApprovalPin}
+          onSaved={() => {
+            setSheet(null);
+            setNotice("approval_pin_set");
           }}
         />
       ) : null}
