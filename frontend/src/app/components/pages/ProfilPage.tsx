@@ -13,6 +13,8 @@ import * as authClient from "@/app/lib/auth-client";
 import { branchLabel } from "@/app/lib/nav-menu";
 import { PROFIL } from "@/app/lib/profil-ui";
 import { LOGIN_HISTORY_LIMIT, buildLoginHistoryRows } from "@/app/lib/profil-view";
+import { ROLE_CODES } from "@/app/domain/constants";
+import { givesFullAccess } from "@/app/lib/pengguna-view";
 import { ChangePinSheet } from "../profil/ChangePinSheet";
 import { DataDiriCard } from "../profil/DataDiriCard";
 import { LoginHistoryCard } from "../profil/LoginHistoryCard";
@@ -136,6 +138,7 @@ export function ProfilPage() {
 
       {me && sheet === "pin" ? (
         <ChangePinSheet
+          fullAccess={givesFullAccess(me.role)}
           onClose={closeSheet}
           onSubmit={actions.changePin}
           onChanged={() => {
@@ -155,6 +158,7 @@ export function ProfilPage() {
       ) : null}
       {me && sheet === "twofa_off" ? (
         <TwoFactorDisableSheet
+          required={me.role === ROLE_CODES.admin}
           onClose={closeSheet}
           onSubmit={actions.disableTwoFactor}
           onDisabled={() => {

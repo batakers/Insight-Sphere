@@ -11,11 +11,11 @@ from pydantic import ValidationError
 
 from core.base_model import get_utc_now
 from domains.identity import service, supervisor
-from domains.identity.constants import LOGIN_FAILURE_LIMIT
 from domains.identity.models import LoginStatus, User, UserInvite
 from domains.identity.schemas import RoleEnum, UserCreate
+from tests.conftest_values import LOGIN_FAILURE_LIMIT
 
-PIN = "4826"
+PIN = "482615"
 
 
 @pytest.fixture(autouse=True)
@@ -75,7 +75,7 @@ def test_changing_capitals_does_not_get_around_the_lock(db_session):
         )
 
     for typed in ["dewi", "Dewi", "deWI"]:
-        assert service.is_login_locked(db_session, typed), typed
+        assert service.login_lock_wait(db_session, typed), typed
 
 
 def test_a_supervisor_can_type_their_username_with_capitals(db_session):

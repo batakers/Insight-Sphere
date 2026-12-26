@@ -57,6 +57,7 @@ export async function POST(request: NextRequest) {
 
   const data = (await backendResponse.json().catch(() => ({}))) as {
     access_token?: string;
+    device_token?: string | null;
     detail?: unknown;
   };
 
@@ -69,5 +70,8 @@ export async function POST(request: NextRequest) {
     return errorResp;
   }
 
-  return completeSignIn(data.access_token, "/api/auth/login/verify-2fa");
+  return completeSignIn(
+    { access_token: data.access_token, device_token: data.device_token },
+    "/api/auth/login/verify-2fa",
+  );
 }

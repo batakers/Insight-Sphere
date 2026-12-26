@@ -24,7 +24,7 @@ def test_login_history(admin_client):
 def test_login_with_real_user(client, db_session):
     user_payload = UserCreate(
         username="faiz",
-        pin="1234",
+        pin="482615",
         role=RoleEnum.ADMIN,
         full_name="Faiz",
     )
@@ -32,7 +32,7 @@ def test_login_with_real_user(client, db_session):
 
     response = client.post(
         "/auth/login",
-        data={"username": "faiz", "password": "1234"},
+        data={"username": "faiz", "password": "482615"},
     )
     assert response.status_code == 200, response.text
     assert "access_token" in response.json()
@@ -187,7 +187,7 @@ def test_accept_invite_rejects_branch_deactivated_after_invite(admin_client, cli
     branch.is_active = False
     db_session.commit()
 
-    response = client.post(f"/auth/accept-invite/{token}", json={"username": "kasir_baru5", "pin": "1234"})
+    response = client.post(f"/auth/accept-invite/{token}", json={"username": "kasir_baru5", "pin": "4826"})
 
     assert response.status_code == 400, response.text
     assert response.json()["detail"]["code"] == "CABANG_TIDAK_VALID"

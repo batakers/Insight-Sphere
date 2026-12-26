@@ -12,10 +12,19 @@
 
 import type { NextResponse } from "next/server";
 import { cookies, headers } from "next/headers";
-import { AUTH_COOKIE_MAX_AGE_SECONDS } from "@/app/domain/constants";
+import { AUTH_COOKIE_MAX_AGE_SECONDS, DEVICE_COOKIE_MAX_AGE_SECONDS } from "@/app/domain/constants";
 import { clientIdentityHeaders, fetchBackend } from "@/app/lib/backend-proxy";
+import type { IssuedTokens } from "@/app/lib/session-renewal";
 
 export const AUTH_COOKIE_NAME = "ss_access_token";
+
+/**
+ * Perangkat ini pernah masuk dengan benar, jadi percobaan gagal orang lain tidak
+ * menguncinya (SPEC 4.12). Bukan sesi: Keluar tidak menghapusnya.
+ */
+const DEVICE_COOKIE_NAME = "ss_device";
+const DEVICE_TOKEN_HEADER = "X-Ritma-Device-Token";
+
 
 /**
  * Dev fallback URL backend FastAPI lokal.
@@ -47,6 +56,21 @@ export function setAuthCookie(response: NextResponse, accessToken: string): void
     sameSite: "lax",
     path: "/",
     maxAge: AUTH_COOKIE_MAX_AGE_SECONDS,
+  });
+}
+
+/** Cookie sesi, ditambah cookie perangkat kalau ada (akun demo tidak punya). */
+export function setSignInCookies(response: NextResponse, { accessToken, deviceToken }: IssuedTokens): void {
+  setAuthCookie(response, accessToken);
+  if (!deviceToken) return;
+  response.cookies.set({
+    name: DEVICE_COOKIE_NAME,
+    value: deviceToken,
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/api/auth",
+    maxAge: DEVICE_COOKIE_MAX_AGE_SECONDS,
   });
 }
 
@@ -113,11 +137,17 @@ export function getBackendUrl(): string {
 
 /**
  * Header untuk panggilan server Next → backend: `base` ditambah identitas klien
- * dari permintaan yang sedang dilayani (IP browser, rahasia proxy, User-Agent).
+ * dari permintaan yang sedang dilayani (IP browser, rahasia proxy, User-Agent) dan
+ * token perangkatnya.
  * Lihat `clientIdentityHeaders` di `src/app/lib/backend-proxy.ts`.
  */
 export async function backendHeaders(base: Record<string, string> = {}): Promise<Record<string, string>> {
-  return { ...base, ...clientIdentityHeaders(await headers()) };
+  const device = (await cookies()).get(DEVICE_COOKIE_NAME)?.value;
+  return {
+    ...base,
+    ...clientIdentityHeaders(await headers()),
+    ...(device ? { [DEVICE_TOKEN_HEADER]: device } : {}),
+  };
 }
 
 export interface BackendFetchInit {

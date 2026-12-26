@@ -19,10 +19,15 @@ Dipisah dari `service.py` supaya aturan sesi dan 2FA ada di satu tempat:
   2FA atau kode cadangan kalau 2FA aktif. Alamat lama dikabari lewat jalur
   email yang sama dengan Lupa PIN.
 
-PIN yang salah di sini (ganti email, aktivasi 2FA) ikut dihitung di batas
-percobaan gagal per username dari PR keamanan #23: router mengunci percobaan
-username itu, menolak saat terkunci, dan mencatat kegagalannya
-(`email_reauth_failed`, `2fa_setup_failed`).
+- **Akun yang belum aman.** PIN yang tidak lagi memenuhi aturan dan admin tanpa
+  2FA ditahan di `core.security` sampai dibereskan (`secure_steps`).
+- **Perangkat yang dikenal.** Setelah masuk dengan benar, browser menyimpan token
+  perangkat (JWT, `purpose` "device"). Percobaan gagalnya dihitung sendiri, jadi
+  orang lain yang salah PIN berkali-kali tidak ikut menguncinya.
+
+PIN yang salah di sini (ganti email, aktivasi 2FA) dihitung di batas percobaan
+gagal per username (`CONFIRM_FAILURE_REASONS`): router mengunci percobaan
+username itu, menolak saat terkunci, dan mencatat kegagalannya.
 """
 from __future__ import annotations
 
@@ -31,6 +36,7 @@ import logging
 import re
 from datetime import datetime, timedelta, timezone
 from typing import Optional
+from uuid import uuid4
 
 import jwt
 import pyotp
@@ -39,6 +45,7 @@ from sqlalchemy.orm import Session
 
 from core.config import settings
 from core.email import EmailService
+from domains.identity.constants import ROLE_ADMIN
 from domains.identity.models import User
 
 logger = logging.getLogger(__name__)
@@ -56,7 +63,7 @@ SETUP_INVALID_DETAIL = "2FA setup expired or invalid. Start the setup again."
 SETUP_PIN_INCORRECT_DETAIL = "PIN incorrect"
 
 # `failure_reason` di riwayat masuk; dihitung di batas percobaan gagal
-# (domains.identity.constants.LOGIN_COUNTED_FAILURE_REASONS).
+# (domains.identity.constants.CONFIRM_FAILURE_REASONS).
 EMAIL_REAUTH_FAILED_REASON = "email_reauth_failed"
 SETUP_PIN_FAILED_REASON = "2fa_setup_failed"
 
@@ -108,6 +115,56 @@ def session_version_matches(payload: dict, user: User) -> bool:
 def bump_token_version(user: User) -> None:
     """Keluarkan semua sesi user ini. Pemanggil yang commit."""
     user.token_version = token_version(user) + 1
+
+
+# ============================================================
+# Akun yang belum aman
+# ============================================================
+
+def secure_steps(user: User) -> list[str]:
+    """Yang harus dibereskan sebelum akun ini bisa dipakai: "pin" dan "2fa"."""
+    steps = ["pin"] if user.must_change_pin else []
+    if user.role == ROLE_ADMIN and not user.two_factor_enabled:
+        steps.append("2fa")
+    return steps
+
+
+# ============================================================
+# Perangkat yang dikenal
+# ============================================================
+
+DEVICE_TOKEN_PURPOSE = "device"
+DEVICE_TOKEN_DAYS = 180
+DEVICE_TOKEN_MAX_USERS = 10  # satu perangkat kasir dipakai bergantian
+
+
+def _read_device_token(token: Optional[str]) -> Optional[dict]:
+    try:
+        payload = jwt.decode(token or "", SECRET_KEY, algorithms=[ALGORITHM])
+    except jwt.PyJWTError:
+        return None
+    return payload if payload.get("purpose") == DEVICE_TOKEN_PURPOSE else None
+
+
+def known_device_id(token: Optional[str], user: Optional[User]) -> Optional[str]:
+    """Id perangkat yang pernah masuk dengan benar ke akun ini, sejak PIN atau haknya terakhir berubah."""
+    device = _read_device_token(token)
+    if device is None or user is None or device["users"].get(str(user.id)) != token_version(user):
+        return None
+    return device["device_id"]
+
+
+def create_device_token(user: User, previous_token: Optional[str]) -> str:
+    """Token perangkat ini ditambah `user`. Orang lain yang pernah masuk di sini tetap dikenal."""
+    device = _read_device_token(previous_token) or {"device_id": str(uuid4()), "users": {}}
+    others = [(user_id, version) for user_id, version in device["users"].items() if user_id != str(user.id)]
+    payload = {
+        "purpose": DEVICE_TOKEN_PURPOSE,
+        "device_id": device["device_id"],
+        "users": dict([*others[1 - DEVICE_TOKEN_MAX_USERS:], (str(user.id), token_version(user))]),
+        "exp": _utcnow() + timedelta(days=DEVICE_TOKEN_DAYS),
+    }
+    return jwt.encode(payload, SECRET_KEY, algorithm=ALGORITHM)
 
 
 # ============================================================

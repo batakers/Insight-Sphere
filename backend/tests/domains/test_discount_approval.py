@@ -17,12 +17,14 @@ import pytest
 from core.base_model import get_utc_now
 from core.security import get_current_user_payload
 from domains.identity import service as identity_service
-from domains.identity.constants import LOGIN_FAILURE_LIMIT
 from domains.identity.models import LoginActivity, LoginStatus, User
 from domains.inventory.models import Product
 from domains.observability.models import AuditEvent
 from domains.sales.models import DiscountApproval, Transaction, TransactionItem
 from main import app
+from domains.identity.constants import APPROVAL_FAILURE_REASONS
+from tests.conftest_values import LOGIN_FAILURE_LIMIT
+from tests.factories import counted_failures
 from tests.domains.test_checkout_integrity import (  # noqa: F401  (fixture)
     ADMIN_USERNAME,
     CASHIER_USERNAME,
@@ -42,7 +44,7 @@ from tests.domains.test_checkout_integrity import (  # noqa: F401  (fixture)
 )
 
 APPROVALS = "/transactions/discount-approvals"
-PIN = "4826"
+PIN = "482615"
 WRONG_PIN = "0000"
 OWNER = "pemilik"
 MANAGER = "manajer_toko_1"
@@ -538,7 +540,7 @@ def test_approval_attempts_are_limited_to_five_per_minute(checkout_client, sessi
     assert answers == [403] * 5 + [429]
 
 
-def test_wrong_pins_at_the_register_lock_the_supervisor_like_login(checkout_client, session_factory):  # noqa: F811
+def test_wrong_pins_at_the_register_lock_approvals_but_not_the_sign_in(checkout_client, session_factory):  # noqa: F811
     from core.rate_limit import limiter
 
     product_id = _add_product(session_factory, sku="PIN-4", base_price=5_000.0)
@@ -548,14 +550,25 @@ def test_wrong_pins_at_the_register_lock_the_supervisor_like_login(checkout_clie
         assert checkout_client.post(APPROVALS, json=_approval_request(items, pin=WRONG_PIN)).status_code == 403
     limiter.reset()
 
-    # PIN yang benar pun ditolak, di layar kasir dan di halaman Masuk.
+    # PIN yang benar pun ditolak di layar kasir, tetapi atasan tidak terkunci dari akunnya.
     approval = checkout_client.post(APPROVALS, json=_approval_request(items))
     login = checkout_client.post("/auth/login", data={"username": OWNER, "password": PIN})
 
     assert approval.status_code == 429, approval.text
     assert _error_code(approval) == "PENYETUJU_TERKUNCI"
-    assert approval.headers["Retry-After"] == "900"
-    assert login.status_code == 429, login.text
+    assert 0 < int(approval.headers["Retry-After"]) <= 900
+    assert login.status_code == 200, login.text
+
+
+def test_a_stranger_at_the_sign_in_page_does_not_stop_approvals(checkout_client, session_factory):  # noqa: F811
+    product_id = _add_product(session_factory, sku="PIN-6", base_price=5_000.0)
+    with session_factory() as db:
+        for _ in range(LOGIN_FAILURE_LIMIT * 3):
+            identity_service.record_login_activity(
+                db, username_attempted=OWNER, status=LoginStatus.FAILED, failure_reason="invalid_pin"
+            )
+
+    _approve(checkout_client, [_discounted(product_id, 1, 10.0)])
 
 
 def test_approval_does_not_count_as_a_sign_in(checkout_client, session_factory):  # noqa: F811
@@ -568,7 +581,7 @@ def test_approval_does_not_count_as_a_sign_in(checkout_client, session_factory):
 
     with session_factory() as db:
         assert db.query(LoginActivity).filter(LoginActivity.status == LoginStatus.SUCCESS).count() == 0
-        assert identity_service.count_recent_login_failures(db, OWNER) == 1
+        assert counted_failures(db, OWNER, APPROVAL_FAILURE_REASONS) == 1
 
 
 # ---------------------------------------------------------------------------

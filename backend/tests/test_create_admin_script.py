@@ -54,9 +54,9 @@ def test_pin_is_asked_twice_and_returned():
     assert len(prompt.asked) == 2
 
 
-@pytest.mark.parametrize("pin", ["123", "1234567", "12a4", "", " 1234"])
-def test_pin_must_be_4_to_6_digits(pin):
-    with pytest.raises(create_admin.AdminScriptError, match="4"):
+@pytest.mark.parametrize("pin", ["4826", "4826157", "4826a5", "", " 482615"])
+def test_pin_must_be_six_digits(pin):
+    with pytest.raises(create_admin.AdminScriptError, match="6 angka"):
         create_admin.read_pin(_prompt(pin, pin))
 
 

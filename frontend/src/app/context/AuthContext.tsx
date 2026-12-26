@@ -26,7 +26,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import type { DemoRole } from "@/app/lib/demo-account";
 import * as authClient from "@/app/lib/auth-client";
-import type { BackendUser, BackendRole } from "@/app/lib/auth-client";
+import type { BackendUser, BackendRole, SecureStep } from "@/app/lib/auth-client";
 import { ApiError, API_EVENTS } from "@/app/lib/api";
 import { useTranslation } from "@/app/i18n";
 import { ME_QUERY_KEY, endSession } from "@/app/lib/end-session";
@@ -58,6 +58,7 @@ export interface User {
   avatar?: string;
   twoFactorEnabled: boolean;
   isDemo: boolean;
+  secureSteps: SecureStep[];
 }
 
 /**
@@ -112,6 +113,7 @@ function mapBackendUserToFE(u: BackendUser): User {
     avatar: u.avatar_url || undefined,
     twoFactorEnabled: u.two_factor_enabled,
     isDemo: u.is_demo ?? false,
+    secureSteps: u.secure_steps ?? [],
   };
 }
 
@@ -160,7 +162,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const { data: mirrorSession } = useQuery<authClient.MirrorSession | null, ApiError>({
     queryKey: ["auth", "mirror"],
     queryFn: async () => authClient.fetchMirrorSession(),
-    enabled: Boolean(user && user.role === ROLE_CODES.admin && shouldHydrateSession),
+    // Selama akunnya masih ditahan (`secureSteps`), server menolaknya.
+    enabled: Boolean(user?.role === ROLE_CODES.admin && user.secureSteps.length === 0 && shouldHydrateSession),
     retry: false,
     staleTime: 30_000,
     refetchOnWindowFocus: true,

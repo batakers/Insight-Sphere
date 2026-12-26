@@ -2,8 +2,8 @@
 
 - Setelah `LOGIN_FAILURE_LIMIT` percobaan gagal untuk username yang sama dalam
   `LOGIN_FAILURE_WINDOW_MINUTES`, `/auth/login` menjawab 429, dari IP mana pun.
-  Ini menahan tebak PIN yang disebar ke banyak IP.
-- Login yang berhasil mengosongkan hitungan.
+  Ini menahan tebak PIN yang disebar ke banyak IP. Kunci yang makin lama dan
+  perangkat yang dikenal ada di `test_login_lock_growth.py`.
 - Jawabannya sama persis, ada atau tidak ada user-nya (tidak bisa menebak akun).
 - Riwayat masuk menyimpan IP yang dipercaya (lihat `core.client_ip`).
 """
@@ -17,18 +17,15 @@ from core.base_model import get_utc_now
 from core.client_ip import CLIENT_IP_HEADER, PROXY_SECRET_HEADER
 from core.config import settings
 from domains.identity import service
-from domains.identity.constants import (
-    LOGIN_FAILURE_LIMIT,
-    LOGIN_FAILURE_WINDOW_MINUTES,
-    LOGIN_LOCKED_REASON,
-)
+from domains.identity.constants import LOGIN_LOCKED_REASON, SIGN_IN_FAILURE_REASONS
 from domains.identity.models import LoginActivity, LoginStatus
 from domains.identity.schemas import RoleEnum, UserCreate
+from tests.conftest_values import LOGIN_FAILURE_LIMIT, LOGIN_FAILURE_WINDOW_MINUTES
 
-PIN = "4826"
+PIN = "482615"
 WRONG_PIN = "0000"
 SECRET = "test-proxy-secret-0123456789abcdef"
-LOCKED_DETAIL = "Terlalu banyak percobaan masuk yang gagal. Tunggu 15 menit, lalu coba lagi."
+LOCKED_DETAIL = "Terlalu banyak percobaan yang gagal. Coba lagi nanti, atau minta admin atau pemilik membuka kuncinya."
 
 
 @pytest.fixture(autouse=True)
@@ -93,7 +90,7 @@ def test_username_is_locked_after_failures_from_different_ips(client, db_session
 
     assert response.status_code == 429, response.text
     assert response.json() == {"detail": LOCKED_DETAIL}
-    assert response.headers["Retry-After"] == str(LOGIN_FAILURE_WINDOW_MINUTES * 60)
+    assert 0 < int(response.headers["Retry-After"]) <= LOGIN_FAILURE_WINDOW_MINUTES * 60
 
 
 def test_lock_message_follows_accept_language(client, db_session):
@@ -106,7 +103,9 @@ def test_lock_message_follows_accept_language(client, db_session):
     )
 
     assert response.status_code == 429
-    assert response.json()["detail"] == "Too many failed sign-in attempts. Wait 15 minutes, then try again."
+    assert response.json()["detail"] == (
+        "Too many failed attempts. Try again later, or ask an admin or the owner to unlock it."
+    )
 
 
 def test_one_failure_short_of_the_limit_still_signs_in(client, db_session):
@@ -114,16 +113,6 @@ def test_one_failure_short_of_the_limit_still_signs_in(client, db_session):
     _fail(client, "kasir_almost", LOGIN_FAILURE_LIMIT - 1)
 
     assert _login(client, "kasir_almost", PIN).status_code == 200
-
-
-def test_successful_login_resets_the_count(client, db_session):
-    _make_user(db_session, "kasir_reset")
-    _fail(client, "kasir_reset", LOGIN_FAILURE_LIMIT - 1)
-    assert _login(client, "kasir_reset", PIN).status_code == 200
-
-    # Tanpa reset, percobaan kedua di sini sudah 429.
-    _fail(client, "kasir_reset", LOGIN_FAILURE_LIMIT)
-    assert _login(client, "kasir_reset", PIN).status_code == 429
 
 
 def test_failures_older_than_the_window_do_not_count(client, db_session):
@@ -166,7 +155,8 @@ def test_unknown_username_gets_the_same_answers(client, db_session):
 
     assert known_429.status_code == unknown_429.status_code == 429
     assert known_429.json() == unknown_429.json()
-    assert known_429.headers.get("Retry-After") == unknown_429.headers.get("Retry-After")
+    waits = [int(answer.headers["Retry-After"]) for answer in (known_429, unknown_429)]
+    assert abs(waits[0] - waits[1]) <= 5  # hanya beda waktu percobaan pertamanya
     assert known_429.headers.get("WWW-Authenticate") == unknown_429.headers.get("WWW-Authenticate")
 
 
@@ -186,7 +176,10 @@ def test_blocked_attempts_are_recorded_but_do_not_extend_the_lock(client, db_ses
     )
     assert len(blocked) == 3
     assert all(row.user_id == user.id and row.status == LoginStatus.FAILED for row in blocked)
-    assert service.count_recent_login_failures(db_session, "kasir_blocked_rows") == LOGIN_FAILURE_LIMIT
+    counted = service.identity_repo.login_failures_of(
+        db_session, ["kasir_blocked_rows"], SIGN_IN_FAILURE_REASONS, get_utc_now() - timedelta(days=1)
+    )
+    assert len(counted) == LOGIN_FAILURE_LIMIT
 
 
 def test_correct_pin_awaiting_2fa_is_not_a_failure(client, db_session):

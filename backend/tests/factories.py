@@ -1,13 +1,16 @@
 """Pembuat data test bersama."""
 from contextlib import contextmanager
+from datetime import timedelta
 
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from core.base_model import get_utc_now
 from core.database import Base
 from domains.branches.models import Branch
 from domains.dataset.models import Store
+from domains.identity import repository as identity_repository
 
 
 def add_branch(db_session, store_nbr: int, **overrides) -> Branch:
@@ -97,3 +100,9 @@ def committing_session():
             yield session
     finally:
         engine.dispose()
+
+
+def counted_failures(db_session, username: str, reasons) -> int:
+    """Percobaan gagal yang dihitung untuk satu kelompok (`SIGN_IN_FAILURE_REASONS` dan lainnya)."""
+    since = get_utc_now() - timedelta(days=1)
+    return len(identity_repository.login_failures_of(db_session, [username], reasons, since))

@@ -109,7 +109,7 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 - Kalau yang melayani adalah kasir, atasan memasukkan username dan PIN-nya di layar kasir untuk menyetujui diskon. Penjualan tetap masuk shift kasir. Kalau yang login di kasir adalah admin atau pemilik, PIN tidak diminta.
 - Yang boleh menyetujui hanya pengguna aktif dengan peran admin, pemilik, atau manajer stok. Manajer stok hanya untuk cabangnya sendiri.
 - PIN dicek satu kali saat atasan menyetujui. Server lalu memberi kode persetujuan yang berlaku 5 menit, sekali pakai, dan hanya untuk kasir, cabang, dan isi keranjang itu. PIN tidak disimpan di browser.
-- Salah PIN dibatasi 5 kali per menit, sama seperti login. Setiap percobaan, berhasil atau gagal, tercatat.
+- Percobaan dibatasi 5 kali per menit per akun kasir, dan PIN salah dibatasi per username atasan (4.12). Setiap percobaan, berhasil atau gagal, tercatat.
 - Diskon butuh koneksi ke server. Saat offline, tombol diskon dinonaktifkan.
 - Mengubah diskon, barang, atau jumlahnya setelah disetujui berarti meminta persetujuan baru. Tanpa aturan ini, persetujuan 50% untuk belanja Rp 50.000 bisa dipakai untuk belanja Rp 2 juta. Jadi atasan dipanggil setelah isi keranjang selesai. Hal yang sama berlaku kalau harga produknya berubah dalam 5 menit itu, karena totalnya tidak lagi sama dengan yang dilihat atasan.
 - Tidak ada batas besar diskon untuk peran yang boleh memberi diskon. Diskon boleh sampai 100%.
@@ -277,11 +277,14 @@ Pindah ke [`DESIGN.md`](DESIGN.md).
 
 ### 4.12 Akun dan keamanan
 
-- Masuk memakai username dan PIN 4–6 angka, di satu halaman untuk semua peran. 2FA opsional, dengan 10 kode cadangan sekali pakai.
-- **Batas per IP, per menit:** masuk 5, kode 2FA 10, lupa PIN 3, ganti PIN 5, matikan 2FA 5, ganti email 5, langkah 2 aktivasi 2FA 5, persetujuan diskon 5, refund 5, cari nomor struk 30. IPv6 dihitung per blok /64.
+- Masuk memakai username dan PIN, di satu halaman untuk semua peran. PIN admin dan pemilik 6 angka, PIN kasir dan manajer stok 4–6 angka. PIN yang berurutan, berulang, atau sangat umum ditolak di mana pun PIN dibuat.
+- 2FA wajib untuk admin dan opsional untuk peran lain, dengan 10 kode cadangan sekali pakai.
+- Akun yang masuk dengan PIN yang tidak memenuhi aturan itu, dan admin yang belum memasang 2FA, hanya bisa mengganti PIN, memasang 2FA, atau keluar sampai itu beres. Akun demo dikecualikan.
+- **Batas per IP, per menit:** masuk 5, kode 2FA 10, lupa PIN 3, ganti PIN 5, matikan 2FA 5, ganti email 5, langkah 2 aktivasi 2FA 5. Per akun: persetujuan diskon 5, refund 5, cari nomor struk 30. Batas dihitung per fitur, bukan per alamat halaman. IPv6 dihitung per blok /64.
 - **Batas kiriman:** isi permintaan paling besar 1 MB dan berkas impor 4 MB, diperiksa sebelum login. Impor dan unduhan barang paling banyak 10 kali per menit per akun, dan hanya satu berkas impor dibaca dalam satu waktu.
-- **Batas per username:** setelah 10 percobaan gagal dalam 15 menit, akun itu terkunci 15 menit dari IP mana pun. Yang dihitung: PIN salah di mana pun PIN diminta (termasuk PIN atasan di layar kasir), kode 2FA salah saat masuk atau saat mematikan 2FA, username yang tidak ada, dan akun nonaktif. Kode yang salah saat aktivasi 2FA tidak dihitung.
-- Masuk yang berhasil mengosongkan hitungan username itu. Percobaan saat terkunci dicatat tetapi tidak memperpanjang kunci. Admin atau pemilik bisa membuka kunci, dan itu tercatat di audit (`LOGIN_UNLOCK`).
+- **Batas per username:** akun terkunci dari IP mana pun setelah 10 percobaan gagal dalam 15 menit, 20 dalam 6 jam, atau 30 dalam 24 jam. Yang dihitung: PIN salah di mana pun PIN diminta, kode 2FA salah saat masuk atau saat mematikan 2FA, username yang tidak ada, dan akun nonaktif. Kode yang salah saat aktivasi 2FA tidak dihitung.
+- Halaman Masuk, konfirmasi di sesi yang terbuka, dan PIN atasan di layar kasir dihitung terpisah. Perangkat yang pernah masuk dengan benar juga punya hitungannya sendiri (cookie 180 hari, sampai PIN atau hak akunnya berubah).
+- Hitungan hanya kosong saat kuncinya dibuka atau PIN-nya baru, bukan saat berhasil masuk. Percobaan saat terkunci dicatat tetapi tidak memperpanjang kunci. Admin atau pemilik bisa membuka kunci, dan itu tercatat di audit (`LOGIN_UNLOCK`).
 - Jawaban gagal tidak membocorkan apa pun: isi dan lamanya sama untuk akun yang ada dan tidak ada, dan pesan tidak menyebut faktor mana yang salah.
 - Kasir dan manajer stok wajib punya cabang aktif. Admin dan pemilik tidak terikat cabang. Admin tidak bisa mengubah peran atau menonaktifkan akunnya sendiri.
 - Peran admin hanya diberikan, diubah, dan dicabut oleh admin. Pemilik ditolak saat mengundang admin, mengubah atau menonaktifkan akun admin, dan tidak melihat undangan admin.
@@ -290,19 +293,20 @@ Pindah ke [`DESIGN.md`](DESIGN.md).
 - Email dan peran pemilik hanya bisa diubah admin, dan kunci akun admin hanya bisa dibuka admin. Email sendiri hanya diganti di Profil.
 - Mengubah peran, cabang, status, atau email akun lain tercatat di audit (`USER_CHANGED`, dengan email disamarkan). Email yang diganti dikabarkan ke alamat lama.
 - Admin dan pemilik bisa membuat tautan atur ulang PIN untuk kasir dan manajer stok aktif yang tidak punya email. Tautan berlaku 1 jam, sekali pakai, menggantikan tautan sebelumnya, dan tercatat di audit (`PIN_RESET_LINK`) tanpa isi tautannya. Akun admin dan pemilik, serta pegawai yang punya email, tetap lewat Lupa PIN. Semua tautan atur ulang PIN mati saat PIN, email, peran, cabang, atau status akunnya berubah.
+- Lupa PIN paling cepat 2 menit sekali per akun, dan satu jam sekali setelah 5 kali dalam sehari. Permintaan baru tidak mematikan tautan sebelumnya. Akunnya dicari setelah jawaban terkirim.
 - Email disimpan huruf kecil, dan satu email hanya untuk satu akun. Mencoba email milik akun lain di Profil dihitung sebagai percobaan gagal.
 - Struk digital menampilkan nama lengkap kasir, tidak pernah username-nya.
 - Username tidak membedakan huruf besar dan kecil di mana pun diketik, termasuk di batas percobaan, dan disimpan huruf kecil. Username baru tidak boleh berisi spasi.
 - Akun yang dinonaktifkan atau dihapus langsung ditolak di semua endpoint, termasuk sesi yang sedang berjalan.
-- Peran dan cabang selalu dibaca dari data akun sekarang. Mengubah peran, cabang, atau status akun mengakhiri semua sesinya, juga lewat `scripts/create_admin.py --promote`.
+- Peran dan cabang selalu dibaca dari data akun sekarang. Mengubah peran, cabang, atau status akun mengakhiri semua sesinya, juga lewat `scripts/create_admin.py --promote`, yang sekaligus meminta 2FA dipasang ulang.
 - Sesi berlaku 7 hari dan tidak bisa diperpanjang. Keluar mengakhiri sesi itu di server dan di semua tab browsernya. Kalau server tidak menjawab, layar mengatakan akunnya masih terbuka.
 - Ganti PIN, atur ulang PIN, serta menyalakan dan mematikan 2FA mengeluarkan semua perangkat lain. Mengganti email meminta PIN (dan kode kalau 2FA aktif), dan alamat lama mendapat pemberitahuan.
 - Kunci 2FA, kode cadangan, dan PIN tidak pernah ditulis ke log atau disimpan di browser. Kode TOTP hanya bisa dipakai sekali.
 - `register-admin` hanya ada saat pengembangan dan selama tabel pengguna kosong. Di server, admin dibuat lewat `scripts/create_admin.py`. Batch ML hanya bisa dipicu admin.
 - **IP browser:** backend hanya memercayai IP yang dikirim server Next bersama `PROXY_SHARED_SECRET` (minimal 32 karakter, sama di Render dan Vercel). Tanpa itu backend tetap menyala, tetapi batas per IP dibagi semua pengguna dan log mencatat CRITICAL. `X-Forwarded-For` dari pihak lain diabaikan.
 - **Risiko yang diterima:**
-  - Orang yang tahu sebuah username bisa menguncinya 15 menit dengan 10 PIN salah.
-  - PIN 4 angka masih bisa ditebak pelan-pelan, sekitar 960 tebakan per akun per hari, dan setiap kali pemilik akun berhasil masuk, penyerang mendapat 10 tebakan baru.
+  - Orang yang tahu sebuah username bisa menguncinya sampai 24 jam di perangkat yang belum pernah dipakai masuk. Perangkat yang dikenal, sesi yang terbuka, dan persetujuan di kasir tetap jalan.
+  - PIN 4 angka kasir dan manajer stok masih bisa ditebak pelan-pelan, paling banyak 30 tebakan per hari dari luar.
   - Kalau frontend dijalankan tanpa platform atau reverse proxy yang menimpa `x-forwarded-for` dan `x-real-ip`, IP browser bisa dipalsukan. Program lain di mesin backend yang sama juga bisa memalsukannya. Jangan set `FORWARDED_ALLOW_IPS=*`.
 
 ### 4.13 Angka Beranda dan Laporan

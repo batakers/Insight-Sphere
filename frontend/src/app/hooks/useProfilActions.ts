@@ -76,7 +76,11 @@ export function useProfilActions(): ProfilActions {
         }
         return result;
       },
-      changePin: (payload) => run(() => authClient.changePin(payload)),
+      changePin: async (payload) => {
+        const result = await run(() => authClient.changePin(payload));
+        if (result.ok) await reloadProfile(); // the account may have waited for this (`secure_steps`)
+        return result;
+      },
       startTwoFactorSetup: () => run(() => authClient.twoFaSetupInit()),
       verifyTwoFactorSetup: async (payload) => {
         const result = await run(() => authClient.twoFaSetupVerify(payload));

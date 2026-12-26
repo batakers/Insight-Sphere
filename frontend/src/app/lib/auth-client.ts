@@ -33,7 +33,12 @@ export interface BackendUser {
   two_factor_enabled: boolean;
   /** Only in `GET /auth/me`: a demo account, which can't change its own details (SPEC 4.14). */
   is_demo?: boolean;
+  /** Only in `GET /auth/me`: what must be fixed first; until then every other endpoint answers 403. */
+  secure_steps?: SecureStep[];
 }
+
+/** A PIN that no longer follows the rules, or an admin without 2FA (SPEC 4.12). */
+export type SecureStep = "pin" | "2fa";
 
 export interface LoginRequest {
   username: string;

@@ -32,8 +32,9 @@ class UserBase(BaseModel):
 
 
 # PIN baru di mana pun dibuat: 4-6 angka ASCII, karena layar masuk hanya punya
-# keyboard angka (R9). PIN yang sedang dipakai (current_pin, pin) tidak diberi
-# pola supaya PIN lama tetap bisa dipakai untuk menggantinya.
+# keyboard angka (R9). Aturan per peran dan PIN yang mudah ditebak ada di `pin_policy`.
+# PIN yang sedang dipakai (current_pin, pin) tidak diberi pola supaya PIN lama tetap
+# bisa dipakai untuk menggantinya.
 NEW_PIN_PATTERN = r"^[0-9]{4,6}$"
 
 
@@ -166,6 +167,9 @@ class UserResponse(UserBase):
 
 class MeResponse(UserResponse):
     is_demo: bool = Field(False, description="Akun demo untuk pengunjung: tidak bisa mengubah akun (SPEC 4.14)")
+    secure_steps: list[Literal["pin", "2fa"]] = Field(
+        [], description="Yang harus dibereskan dulu; selama ada isinya, endpoint lain menjawab 403 AKUN_BELUM_AMAN"
+    )
 
 
 class DemoLogin(BaseModel):
@@ -181,6 +185,7 @@ class UserListItem(UserResponse):
 class Token(BaseModel):
     access_token: str
     token_type: str
+    device_token: Optional[str] = Field(None, description="Disimpan browser, dikirim lagi saat masuk")
 
 
 class TokenData(BaseModel):
@@ -323,6 +328,7 @@ class SessionRenewed(GenericMessage):
     """
     access_token: str
     token_type: str = "bearer"
+    device_token: str
 
 
 # ============================================================

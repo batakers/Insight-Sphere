@@ -549,6 +549,8 @@ export const PROFIL_ERROR_CODES = [
   "wrong_current_pin",
   "same_pin",
   "invalid_pin",
+  "pin_six",
+  "pin_easy",
   "wrong_pin",
   "wrong_code",
   "reauth_failed",
@@ -580,6 +582,10 @@ function detailText(detail: unknown): string {
   return typeof detail === "string" ? detail : "";
 }
 
+function detailCode(detail: unknown): unknown {
+  return detail && typeof detail === "object" ? (detail as { code?: unknown }).code : undefined;
+}
+
 /** Fields named in a 422 `detail` list (`loc: ["body", "email"]`). */
 function invalidFields(detail: unknown): string[] {
   if (!Array.isArray(detail)) return [];
@@ -600,7 +606,7 @@ function isSessionError(detail: unknown): boolean {
 /** Mode Cermin, too many attempts, offline, and server down: the same for every call. */
 function commonError(failure: ServerFailure): ProfilErrorCode | null {
   if (failure.status === 403 && failure.code === "MIRROR_READ_ONLY") return "read_only";
-  // Per-username lock (10 failures in 15 minutes) or the per-IP limit.
+  // Per-username lock (SPEC 4.12) or the per-IP limit.
   if (failure.status === 429) return "too_many_attempts";
   if (failure.status === 0 || failure.status === 503 || failure.status === 504) return "network";
   return null;
@@ -611,7 +617,11 @@ export function classifyChangePinError(failure: ServerFailure): ProfilErrorCode 
   const common = commonError(failure);
   if (common) return common;
   if (failure.status === 401) return isSessionError(failure.detail) ? "session" : "wrong_current_pin";
-  if (failure.status === 400) return "same_pin";
+  if (failure.status === 400) {
+    const code = detailCode(failure.detail);
+    if (code === "PIN_WAJIB_6_ANGKA") return "pin_six";
+    return code === "PIN_MUDAH_DITEBAK" ? "pin_easy" : "same_pin";
+  }
   if (failure.status === 422) return "invalid_pin";
   return "server";
 }

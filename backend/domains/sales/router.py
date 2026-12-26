@@ -8,9 +8,9 @@ from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Res
 from sqlalchemy.orm import Session
 from typing import List, Optional
 
-from core.client_ip import client_ip
+from core.client_ip import client_ip, client_user_agent
 from core.database import get_db
-from core.rate_limit import limiter
+from core.rate_limit import account_rate_limit_key, limiter
 from core.security import (
     get_current_user,
     get_current_user_payload,
@@ -96,7 +96,7 @@ def create_transaction(
 
 
 @router.post("/discount-approvals", response_model=DiscountApprovalResponse, status_code=201)
-@limiter.limit("5/minute")
+@limiter.limit("5/minute", key_func=account_rate_limit_key)
 def approve_discount(
     request: Request,
     approval: DiscountApprovalRequest,
@@ -109,12 +109,12 @@ def approve_discount(
     cabang, dan isi keranjang ini. Angka di jawaban sama dengan yang akan dicatat.
 
     PIN salah dijawab 403 (`PENYETUJU_DITOLAK`), bukan 401, supaya kasir tidak ikut keluar.
-    Dibatasi 5 kali per menit per IP, dan 10 PIN salah per username dalam 15 menit
-    (`PENYETUJU_TERKUNCI`, hitungan yang sama dengan halaman Masuk).
+    Dibatasi 5 kali per menit per akun kasir, dan PIN salah per username atasan
+    (`PENYETUJU_TERKUNCI`, `LOGIN_LOCK_TIERS`, dihitung terpisah dari halaman Masuk).
     """
     try:
         return sales_service.request_discount_approval(
-            db, approval, actor, ip_address=client_ip(request), user_agent=request.headers.get("user-agent")
+            db, approval, actor, ip_address=client_ip(request), user_agent=client_user_agent(request)
         )
     except CheckoutError as e:
         raise _checkout_http_error(e)
@@ -252,7 +252,7 @@ def transaction_history(
 
 
 @router.get("/by-number/{number}", response_model=TransactionDetailResponse)
-@limiter.limit("30/minute")
+@limiter.limit("30/minute", key_func=account_rate_limit_key)
 def transaction_by_number(
     request: Request,
     number: str = Path(..., pattern=r"^[0-9a-fA-F]{8}$", description="Nomor lengkap di struk."),
@@ -270,7 +270,7 @@ def transaction_by_number(
 
 
 @router.post("/{transaction_id}/refunds", response_model=RefundResponse, status_code=201)
-@limiter.limit("5/minute")
+@limiter.limit("5/minute", key_func=account_rate_limit_key)
 def create_refund(
     request: Request,
     transaction_id: UUID,
@@ -286,7 +286,7 @@ def create_refund(
     try:
         return sales_refunds.create_refund(
             db, transaction_id, refund, actor,
-            ip_address=client_ip(request), user_agent=request.headers.get("user-agent"),
+            ip_address=client_ip(request), user_agent=client_user_agent(request),
         )
     except CheckoutError as e:
         raise _checkout_http_error(e)

@@ -8,13 +8,14 @@ from sqlalchemy import event
 from core.config import settings
 from core.email import EmailService
 from domains.identity import service
-from domains.identity.constants import LOGIN_FAILURE_LIMIT, LOGIN_UNLOCK_REASON
+from domains.identity.constants import LOGIN_UNLOCK_REASON
 from domains.identity.models import LoginActivity, LoginStatus, PasswordReset, User, UserInvite
 from domains.identity.schemas import RoleEnum, UserCreate
 from domains.observability.models import AuditEvent
 from tests.factories import add_branch
+from tests.conftest_values import LOGIN_FAILURE_LIMIT
 
-OLD_PIN = "4826"
+OLD_PIN = "482615"
 NEW_PIN = "193745"
 
 
@@ -217,7 +218,7 @@ def test_locked_mark_matches_the_login_rule(admin_client, db_session):
     _activity(db_session, "sudah_dibuka", LoginStatus.SUCCESS, now - timedelta(minutes=1), None, LOGIN_UNLOCK_REASON)
 
     for username in ("terkunci", "hampir", "sudah_lewat", "sudah_dibuka"):
-        assert _listed(admin_client, username)["login_locked"] is service.is_login_locked(db_session, username)
+        assert _listed(admin_client, username)["login_locked"] is bool(service.login_lock_wait(db_session, username))
     assert _listed(admin_client, "terkunci")["login_locked"] is True
     assert _listed(admin_client, "sudah_dibuka")["login_locked"] is False
 

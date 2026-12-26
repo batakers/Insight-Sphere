@@ -38,7 +38,7 @@ interface TwoFactorSetupSheetProps {
     pin: string;
   }) => Promise<ActionResult<TwoFactorEnableResponse>>;
   /** Called only after the server turned 2FA on. */
-  onEnabled: () => void;
+  onEnabled?: () => void;
 }
 
 const FORM_ID = "profil-twofa-verify";
@@ -136,7 +136,7 @@ export function TwoFactorSetupSheet({ username, onClose, startSetup, verifySetup
     if (result.ok) {
       dispatch({ type: "enabled", backupCodes: result.data.backup_codes });
       setCopied(null);
-      onEnabled();
+      onEnabled?.();
       return;
     }
     dispatch({ type: "rejected", error: classifySetupError(result.failure) });

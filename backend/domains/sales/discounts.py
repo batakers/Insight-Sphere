@@ -94,8 +94,8 @@ def verify_approver(
         if supervisor.can_approve_at(approver, store_nbr):
             return approver
         error = ApproverNotAllowedError("This account cannot approve at this branch.")
-    except supervisor.SupervisorPinLocked:
-        error = ApproverLockedError("Too many failed attempts for this approver. Try again later.")
+    except supervisor.SupervisorPinLocked as locked:
+        error = ApproverLockedError("Too many failed attempts for this approver. Try again later.", locked.wait)
     except supervisor.SupervisorPinRejected:
         error = ApproverRejectedError("Approver username or PIN is incorrect.")
     sales_repo.add_audit_event(db, store_nbr, rejected_event, {

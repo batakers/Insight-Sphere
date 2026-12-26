@@ -16,10 +16,11 @@ from sqlalchemy.orm import Session
 from domains.branches import service as branch_service
 from domains.branches.service import BranchConflictError
 from domains.branches.models import Branch
-from domains.identity import repository, service
-from domains.identity.constants import LOGIN_COUNTED_FAILURE_REASONS, LOGIN_FAILURE_LIMIT
+from domains.identity import service
+from domains.identity.constants import LOGIN_UNLOCK_REASON
 from domains.identity.models import LoginActivity, LoginStatus, User
 from tests.factories import add_branch
+from tests.conftest_values import LOGIN_FAILURE_LIMIT
 from tests.integration.test_alembic_upgrade import (  # noqa: F401  (fixture)
     _alembic,
     _assert_ok,
@@ -69,15 +70,18 @@ def test_locked_users_follow_the_login_rule(integration_engine: Engine) -> None:
                     username_attempted=names[key], status=LoginStatus.FAILED, failure_reason="invalid_pin",
                     timestamp=now - timedelta(minutes=5, seconds=second),
                 ))
-        db.add(LoginActivity(username_attempted=names["dibuka"], status=LoginStatus.SUCCESS, timestamp=now))
+        db.add(LoginActivity(
+            username_attempted=names["dibuka"], status=LoginStatus.SUCCESS, failure_reason=LOGIN_UNLOCK_REASON,
+            timestamp=now,
+        ))
+        users = [User(username=name, pin_hash="x", role="owner") for name in names.values()]
+        db.add_all(users)
         db.flush()
 
-        locked = repository.usernames_with_login_failures(
-            db, names.values(), now - timedelta(minutes=15), LOGIN_COUNTED_FAILURE_REASONS, LOGIN_FAILURE_LIMIT,
-        )
+        locked = {row["username"] for row in service.with_login_state(db, users) if row["login_locked"]}
 
         assert locked == {names["terkunci"]}
-        assert {name for name in names.values() if service.is_login_locked(db, name)} == locked
+        assert {name for name in names.values() if service.login_lock_wait(db, name)} == locked
         db.rollback()
 
 

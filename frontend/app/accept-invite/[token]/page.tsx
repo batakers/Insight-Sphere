@@ -14,13 +14,14 @@ import { TextField } from "@/app/components/auth/TextField";
 import { useTranslation } from "@/app/i18n";
 import { acceptInvite, describeAuthError, fetchInvitePreview, type InvitePreview } from "@/app/lib/auth-client";
 import { AUTH } from "@/app/lib/auth-screen";
+import { givesFullAccess } from "@/app/lib/pengguna-view";
 import { LOGIN_PATH } from "@/app/lib/route-policy";
 import {
   USERNAME_MAX_LENGTH,
   classifyInviteError,
   formatInviteDeadline,
-  isValidPin,
   isValidUsername,
+  newPinChecks,
   normalizeUsername,
   type InviteErrorCode,
 } from "@/app/lib/sign-in";
@@ -80,6 +81,8 @@ export default function AcceptInvitePage() {
     void requestPreview(token).then(setPreview);
   };
 
+  const fullAccess = preview.status === "ready" && givesFullAccess(preview.invite.role);
+
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     if (submitting) return;
@@ -89,8 +92,9 @@ export default function AcceptInvitePage() {
       usernameRef.current?.focus();
       return;
     }
-    if (!isValidPin(pin)) {
-      setError("pin_length");
+    const checks = newPinChecks(pin, confirm, fullAccess);
+    if (!checks.length || !checks.strong) {
+      setError(checks.length ? "pin_easy" : fullAccess ? "pin_six" : "pin_length");
       pinRef.current?.focus();
       return;
     }
@@ -235,14 +239,14 @@ export default function AcceptInvitePage() {
         <PinField
           id="join-pin"
           label={t("auth.join.pin")}
-          hint={t("auth.join.pin_hint")}
+          hint={t(fullAccess ? "auth.join.pin_hint_six" : "auth.join.pin_hint")}
           value={pin}
           onChange={(value) => {
             setPin(value);
             setError(null);
           }}
           autoComplete="new-password"
-          invalid={error === "pin_length"}
+          invalid={error === "pin_length" || error === "pin_six" || error === "pin_easy"}
           describedBy={describedBy}
           inputRef={pinRef}
         />

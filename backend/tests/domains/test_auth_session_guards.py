@@ -19,7 +19,7 @@ from domains.identity.models import LoginActivity
 from domains.identity.schemas import RoleEnum, UserCreate
 from tests.factories import add_branch
 
-PIN = "4826"
+PIN = "482615"
 WRONG_PIN_DETAIL = "Username atau PIN salah"
 
 
@@ -33,7 +33,7 @@ def _reset_login_rate_limit():
     identity_router.limiter.reset()
 
 
-def _make_user(db_session, username, *, role=RoleEnum.ADMIN, store_nbr=None, two_factor_secret=None):
+def _make_user(db_session, username, *, role=RoleEnum.OWNER, store_nbr=None, two_factor_secret=None):
     if store_nbr is not None:
         add_branch(db_session, store_nbr)
     user = service.create_user(

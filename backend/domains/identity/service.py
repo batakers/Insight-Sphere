@@ -1,7 +1,8 @@
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 from html import escape
-from typing import Optional, List
+from math import ceil
+from typing import Iterable, Optional, List
 from uuid import UUID as UUIDType
 import base64
 import io
@@ -23,15 +24,21 @@ from domains.identity.models import (
 from domains.identity.schemas import InviteEmailStatus, SelfProfileUpdate, UserCreate, UserResponse, UserUpdate
 from domains.identity.constants import (
     ADMIN_OWNER_ROLES,
-    LOGIN_COUNTED_FAILURE_REASONS,
-    LOGIN_FAILURE_LIMIT,
-    LOGIN_FAILURE_WINDOW_MINUTES,
+    APPROVAL_FAILURE_REASONS,
+    CONFIRM_FAILURE_REASONS,
+    LOGIN_LOCK_TIERS,
     LOGIN_UNLOCK_REASON,
+    PIN_CHANGED_REASON,
+    PIN_RESET_INTERVAL,
+    PIN_RESET_SLOW_INTERVAL,
+    PIN_RESETS_PER_DAY,
     ROLE_ADMIN,
     ROLE_OWNER,
+    SIGN_IN_FAILURE_REASONS,
     STORE_SCOPED_ROLES,
 )
 from domains.identity import account_security
+from domains.identity.pin_policy import require_good_pin
 from domains.identity import repository as identity_repo
 from domains.observability.models import AuditEvent
 from domains.branches import repository as branch_repo
@@ -131,6 +138,7 @@ def normalize_email(email: Optional[str]) -> Optional[str]:
 
 
 def create_user(db: Session, user: UserCreate):
+    require_good_pin(user.role.value, user.pin)
     require_assignable_branch(db, user.store_nbr)
     db_user = User(
         username=normalize_username(user.username),
@@ -181,6 +189,7 @@ def record_login_activity(
     ip_address: Optional[str] = None,
     user_agent: Optional[str] = None,
     failure_reason: Optional[str] = None,
+    device_id: Optional[str] = None,
 ) -> LoginActivity:
     """
     Persist 1 baris audit login.
@@ -195,6 +204,7 @@ def record_login_activity(
         user_agent=user_agent,
         status=status,
         failure_reason=failure_reason,
+        device_id=device_id,
     )
     try:
         db.add(activity)
@@ -208,30 +218,60 @@ def record_login_activity(
     return activity
 
 
-def count_recent_login_failures(db: Session, username: str) -> int:
-    """Percobaan gagal untuk `username` dalam jendela batas, sejak masuk terakhir yang berhasil."""
-    since = datetime.now(timezone.utc) - timedelta(minutes=LOGIN_FAILURE_WINDOW_MINUTES)
-    return identity_repo.count_login_failures_since(
-        db, normalize_username(username), since, LOGIN_COUNTED_FAILURE_REASONS
-    )
+LONGEST_LOCK = max(window for _, window in LOGIN_LOCK_TIERS)
+MOST_COUNTED_FAILURES = max(limit for limit, _ in LOGIN_LOCK_TIERS)
+
+
+def _lock_ends_at(failures: List[datetime]) -> Optional[datetime]:
+    """Kapan kuncinya terbuka sendiri. `failures` terbaru dulu; None kalau batasnya belum tercapai."""
+    ends = [_as_utc(failures[limit - 1]) + window for limit, window in LOGIN_LOCK_TIERS if len(failures) >= limit]
+    return max(ends, default=None)
 
 
 def lock_login_attempts(db: Session, username: str) -> None:
     """Urutkan percobaan untuk satu username (Postgres advisory lock, sampai commit).
 
-    Panggil sebelum `is_login_locked`, lalu periksa PIN/kode dan catat hasilnya;
+    Panggil sebelum `login_lock_wait`, lalu periksa PIN/kode dan catat hasilnya;
     `record_login_activity` meng-commit dan melepas kunci.
     """
     identity_repo.lock_login_attempts(db, normalize_username(username))
 
 
-def is_login_locked(db: Session, username: str) -> bool:
-    """Username ini sudah mencapai batas percobaan gagal (dari IP mana pun).
+def login_lock_wait(
+    db: Session,
+    username: str,
+    reasons: Iterable[str] = SIGN_IN_FAILURE_REASONS,
+    device_id: Optional[str] = None,
+) -> int:
+    """Berapa detik lagi username ini terkunci (dari IP mana pun); 0 kalau tidak.
 
-    Dicek sebelum user dicari dan PIN diperiksa, dan dihitung sama untuk
-    username yang tidak ada, jadi jawabannya tidak membocorkan akun mana yang ada.
+    Dicek sebelum PIN diperiksa, dan dihitung sama untuk username yang tidak ada,
+    jadi jawabannya tidak membocorkan akun mana yang ada. Perangkat yang dikenal
+    (`device_id`) punya hitungannya sendiri.
     """
-    return count_recent_login_failures(db, username) >= LOGIN_FAILURE_LIMIT
+    now = _utcnow()
+    failures = identity_repo.login_failure_times(
+        db, normalize_username(username), reasons, device_id, now - LONGEST_LOCK, MOST_COUNTED_FAILURES
+    )
+    ends_at = _lock_ends_at(failures)
+    return max(0, ceil((ends_at - now).total_seconds())) if ends_at else 0
+
+
+def _clear_login_failures(
+    db: Session, user: User, reason: str, ip_address: Optional[str] = None, user_agent: Optional[str] = None
+) -> None:
+    """Baris SUCCESS tanpa user_id: mengosongkan semua hitungan akun ini, dan tidak tampil sebagai "masuk".
+    Pemanggil yang commit."""
+    db.add(
+        LoginActivity(
+            user_id=None,
+            username_attempted=normalize_username(user.username)[:identity_repo.USERNAME_ATTEMPTED_MAX_LENGTH],
+            ip_address=ip_address,
+            user_agent=user_agent,
+            status=LoginStatus.SUCCESS,
+            failure_reason=reason,
+        )
+    )
 
 
 def unlock_login(
@@ -244,21 +284,16 @@ def unlock_login(
 ) -> int:
     """Buka kunci percobaan masuk `target` (admin/pemilik). Return jumlah gagal yang dikosongkan.
 
-    Mencatat baris SUCCESS `admin_unlock` tanpa user_id (mengosongkan hitungan,
-    tidak tampil sebagai "masuk" di riwayat pengguna) dan audit LOGIN_UNLOCK.
+    Semua hitungannya dikosongkan, dan audit LOGIN_UNLOCK dicatat.
     """
     lock_login_attempts(db, target.username)
-    failed = count_recent_login_failures(db, target.username)
-    db.add(
-        LoginActivity(
-            user_id=None,
-            username_attempted=target.username[:identity_repo.USERNAME_ATTEMPTED_MAX_LENGTH],
-            ip_address=ip_address,
-            user_agent=user_agent,
-            status=LoginStatus.SUCCESS,
-            failure_reason=LOGIN_UNLOCK_REASON,
+    every_reason = (*SIGN_IN_FAILURE_REASONS, *CONFIRM_FAILURE_REASONS, *APPROVAL_FAILURE_REASONS)
+    failed = len(
+        identity_repo.login_failures_of(
+            db, [normalize_username(target.username)], every_reason, _utcnow() - LONGEST_LOCK
         )
     )
+    _clear_login_failures(db, target, LOGIN_UNLOCK_REASON, ip_address, user_agent)
     db.add(
         AuditEvent(
             store_nbr=target.store_nbr,
@@ -318,11 +353,18 @@ def get_user_by_email(db: Session, email: str) -> Optional[User]:
         return None
     return db.query(User).filter(func.lower(User.email) == email).first()
 
-def update_user_pin(db: Session, user: User, new_pin: str) -> User:
+def set_new_pin(db: Session, user: User, new_pin: str) -> None:
+    """PIN baru: semua sesi dan tautan reset lama berakhir, dan kuncinya terbuka. Pemanggil yang commit."""
+    require_good_pin(user.role, new_pin)
     user.pin_hash = get_pin_hash(new_pin)
+    user.must_change_pin = False
     cancel_reset_links(db, user)
-    # PIN baru: semua sesi lama keluar (review keamanan R9).
     account_security.bump_token_version(user)
+    _clear_login_failures(db, user, PIN_CHANGED_REASON)
+
+
+def update_user_pin(db: Session, user: User, new_pin: str) -> User:
+    set_new_pin(db, user, new_pin)
     db.commit()
     db.refresh(user)
     return user
@@ -416,10 +458,13 @@ def list_users(
 def with_login_state(db: Session, users: List[User]) -> List[dict]:
     """Baris daftar Pengguna: data akun ditambah masuk terakhir dan tanda terkunci (dua query)."""
     last_logins = identity_repo.last_login_times(db, [user.id for user in users])
-    since = datetime.now(timezone.utc) - timedelta(minutes=LOGIN_FAILURE_WINDOW_MINUTES)
-    locked = identity_repo.usernames_with_login_failures(
-        db, [user.username for user in users], since, LOGIN_COUNTED_FAILURE_REASONS, LOGIN_FAILURE_LIMIT,
-    )
+    now = _utcnow()
+    failures: dict[tuple, List[datetime]] = {}
+    for username, device_id, at in identity_repo.login_failures_of(
+        db, [user.username for user in users], SIGN_IN_FAILURE_REASONS, now - LONGEST_LOCK
+    ):
+        failures.setdefault((username, device_id), []).append(at)
+    locked = {username for (username, _), times in failures.items() if (_lock_ends_at(times) or now) > now}
     return [
         {
             **UserResponse.model_validate(user).model_dump(),
@@ -767,6 +812,7 @@ def accept_invite(
         raise HTTPException(status_code=400, detail="Invitation already accepted")
     if _as_utc(invite.expires_at) < _utcnow() or not _inviter_may_give(invite):
         raise HTTPException(status_code=400, detail="Invitation has expired")
+    require_good_pin(invite.role, pin)
     # Cabang bisa dinonaktifkan setelah undangan dibuat.
     require_assignable_branch(db, invite.store_nbr)
 
@@ -807,10 +853,34 @@ def cancel_reset_links(db: Session, user: User) -> None:
     ).update({"used": True, "used_at": _utcnow()}, synchronize_session=False)
 
 
+def request_pin_reset(db: Session, email: str) -> None:
+    """Lupa PIN. Dijalankan setelah jawabannya terkirim, supaya lamanya sama untuk email yang tidak terdaftar.
+
+    Siapa pun bisa memintanya untuk orang lain, jadi jaraknya dibatasi per akun dan
+    tautan sebelumnya tidak dimatikan sampai salah satunya dipakai.
+    """
+    user = get_user_by_email(db, email)
+    if user is None or not is_user_active(user):
+        return
+    identity_repo.lock_user(db, user.id)
+    now = _utcnow()
+    earlier = identity_repo.reset_link_times(db, user.id, now - timedelta(days=1))
+    interval = PIN_RESET_INTERVAL if len(earlier) < PIN_RESETS_PER_DAY else PIN_RESET_SLOW_INTERVAL
+    if earlier and now - _as_utc(earlier[0]) < interval:
+        logger.info("PIN reset for user=%s skipped, asked again too soon", user.id)
+        db.commit()  # melepas kuncinya
+        return
+    reset = _new_password_reset(db, user)
+    send_password_reset_email(user.email, reset.token)
+
+
 def create_password_reset(db: Session, user: User) -> PasswordReset:
     """Generate reset token. Invalidate token-token sebelumnya milik user ini."""
     cancel_reset_links(db, user)
+    return _new_password_reset(db, user)
 
+
+def _new_password_reset(db: Session, user: User) -> PasswordReset:
     expires_at = _utcnow() + timedelta(hours=settings.RESET_TOKEN_EXPIRE_HOURS)
     pr = PasswordReset(
         user_id=user.id,
@@ -873,7 +943,7 @@ def create_pin_reset_link(
 
 def consume_password_reset(db: Session, token: str, new_pin: str) -> User:
     """Validate token, set new PIN, mark used."""
-    pr = db.query(PasswordReset).filter(PasswordReset.token == token).first()
+    pr = db.query(PasswordReset).filter(PasswordReset.token == token).with_for_update().first()
     if not pr:
         raise HTTPException(status_code=404, detail="Invalid reset token")
     if pr.used:
@@ -885,10 +955,7 @@ def consume_password_reset(db: Session, token: str, new_pin: str) -> User:
     if not user:
         raise HTTPException(status_code=404, detail="User no longer exists")
 
-    user.pin_hash = get_pin_hash(new_pin)
-    account_security.bump_token_version(user)
-    pr.used = True
-    pr.used_at = _utcnow()
+    set_new_pin(db, user, new_pin)  # sekaligus mematikan tautan ini dan yang lain
     db.commit()
     db.refresh(user)
     logger.info("PasswordReset consumed user=%s", user.id)
@@ -1058,6 +1125,13 @@ def _backup_code_matches(user: User, code: str) -> bool:
     return matched
 
 
+def clear_2fa(user: User) -> None:
+    user.two_factor_enabled = False
+    user.two_factor_secret = None
+    user.backup_codes = None
+    user.last_totp_step = None
+
+
 def disable_2fa(db: Session, user: User, pin: str, code: str) -> bool:
     """Disable 2FA — wajib PIN benar + kode 2FA/backup yang sah.
 
@@ -1075,10 +1149,7 @@ def disable_2fa(db: Session, user: User, pin: str, code: str) -> bool:
     if not (pin_ok and code_ok):
         return False
 
-    user.two_factor_enabled = False
-    user.two_factor_secret = None
-    user.backup_codes = None
-    user.last_totp_step = None
+    clear_2fa(user)
     account_security.bump_token_version(user)
     db.commit()
     db.refresh(user)

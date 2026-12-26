@@ -6,11 +6,10 @@ import pytest
 from core.config import settings
 from core.email import EmailService
 from domains.identity import service
-from domains.identity.constants import LOGIN_FAILURE_LIMIT
 from domains.identity.models import LoginActivity, PasswordReset, User, UserInvite
 from domains.identity.schemas import RoleEnum, UserCreate, UserUpdate
 from domains.observability.models import AuditEvent
-from tests.conftest_values import TEST_PIN
+from tests.conftest_values import LOGIN_FAILURE_LIMIT, TEST_PIN
 from tests.factories import add_branch
 
 NEW_PIN = "193745"

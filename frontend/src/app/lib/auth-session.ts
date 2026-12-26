@@ -11,7 +11,7 @@
  */
 
 import { NextResponse } from "next/server";
-import { backendFetch, getBackendUrl, setAuthCookie } from "@/app/lib/auth-cookie";
+import { backendFetch, getBackendUrl, setSignInCookies } from "@/app/lib/auth-cookie";
 import { signedInBody } from "@/app/lib/sign-in";
 
 /** Profile for a fresh access token, or null when it could not be loaded. */
@@ -35,9 +35,12 @@ async function fetchProfile(accessToken: string, logLabel: string): Promise<unkn
   }
 }
 
-export async function completeSignIn(accessToken: string, logLabel: string): Promise<NextResponse> {
-  const profile = await fetchProfile(accessToken, logLabel);
+export async function completeSignIn(
+  tokens: { access_token: string; device_token?: string | null },
+  logLabel: string,
+): Promise<NextResponse> {
+  const profile = await fetchProfile(tokens.access_token, logLabel);
   const response = NextResponse.json(signedInBody(profile), { status: 200 });
-  setAuthCookie(response, accessToken);
+  setSignInCookies(response, { accessToken: tokens.access_token, deviceToken: tokens.device_token ?? undefined });
   return response;
 }

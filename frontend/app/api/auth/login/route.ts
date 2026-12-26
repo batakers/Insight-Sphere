@@ -25,6 +25,7 @@ interface LoginRequestBody {
 interface BackendLoginSuccess {
   access_token: string;
   token_type: string;
+  device_token?: string | null;
 }
 
 interface Backend2FAChallenge {
@@ -105,5 +106,5 @@ export async function POST(request: NextRequest) {
 
   // Case 4a: success — fetch user profile dengan fresh token, then set cookie.
   // Sama dengan akhir langkah 2FA (verify-2fa/route.ts).
-  return completeSignIn((data as BackendLoginSuccess).access_token, "/api/auth/login");
+  return completeSignIn(data as BackendLoginSuccess, "/api/auth/login");
 }
