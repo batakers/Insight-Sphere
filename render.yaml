@@ -26,3 +26,6 @@ services:
       # Token Fonnte untuk WhatsApp antrian. Boleh kosong: pesan lalu dikirim pegawai lewat tombol.
       - key: FONNTE_TOKEN
         sync: false
+      # Host foto barang dan foto profil; isi nilai yang sama di Vercel. Kosong: foto dari luar ditolak.
+      - key: IMAGE_HOSTS
+        value: ""

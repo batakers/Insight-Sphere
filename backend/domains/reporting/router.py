@@ -14,11 +14,12 @@ from __future__ import annotations
 
 from typing import Annotated, List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
 from core.database import get_db
+from core.rate_limit import account_rate_limit_key, limiter
 from core.security import get_current_user, get_current_user_payload, require_roles, resolve_store_scope
 from domains.branches import repository as branch_repo
 from domains.finance.service import split_is_hidden
@@ -112,7 +113,9 @@ def sales_overview(
     summary="Generate dan download report (CSV/XLSX)",
     response_class=StreamingResponse,
 )
+@limiter.limit("10/minute", key_func=account_rate_limit_key)
 def generate_export(
+    request: Request,
     payload: ExportRequest,
     current_user: User = Depends(get_current_user),
     user_payload: dict = Depends(get_current_user_payload),

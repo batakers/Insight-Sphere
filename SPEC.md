@@ -192,6 +192,7 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 - Impor Excel hanya menambah barang baru. SKU yang sudah ada dan baris yang salah dilaporkan tanpa mengubah apa pun, sedangkan baris yang benar tetap disimpan.
 - Berkas impor diperiksa dulu, lalu disimpan setelah pengguna melihat hasilnya. Aturan tiap baris sama dengan form Barang baru, paling banyak 5.000 baris. Baris yang gagal masuk `dead_letter_queue` dan bisa diunduh untuk diperbaiki.
 - Ekspor berisi semua barang aktif dan stoknya sekarang, dengan kolom yang sama seperti template impor.
+- Harga paling besar Rp 1.000.000.000. Foto barang dan foto profil hanya boleh dari host yang terdaftar di `IMAGE_HOSTS`, dan browser menolak memuat gambar dari host lain.
 - Barang boleh punya satu barcode kemasan. Barcode tidak boleh kembar, dan scan mencocokkan barcode lebih dulu, lalu SKU. Barang yang dihapus melepas barcode-nya.
 - Di HP dan tablet, Kasir bisa scan lewat kamera. Hasilnya harus sama persis dengan barcode atau SKU, dan barang yang masih di depan kamera dihitung sekali. Kamera hanya jalan lewat https.
 - Kasir memuat semua barang aktif di cabangnya, berapa pun jumlahnya. Barang yang dihapus tidak pernah tampil di daftar stok.
@@ -254,6 +255,7 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 - Semua pegawai di cabang itu boleh mengubah status antrian, dan setiap perubahan mencatat orang dan jamnya. Nomor transaksi, total, dan metode bayarnya hanya terlihat oleh yang menjualnya, admin, dan pemilik. Pembatalan dilakukan lewat refund: antrian batal kalau semua pekerjaannya di-refund.
 - Antrian mencatat nama pelanggan (wajib) dan nomor HP (opsional). Nomor HP dihapus setelah 30 hari.
 - Kalau ada nomor HP, WhatsApp otomatis dikirim lewat Fonnte dua kali: saat pesanan dibuat (nomor antrian dan perkiraan selesai) dan saat selesai. Kalau Fonnte gagal, staf bisa mengirim manual lewat tombol. Fonnte memakai nomor WhatsApp biasa, jadi pesan dibatasi pada dua kejadian itu untuk mengurangi risiko nomor diblokir. Satu nomor dipakai untuk semua cabang, dan selama token Fonnte belum diisi, pesan hanya dicatat dan dikirim lewat tombol manual. Token disimpan di pengaturan server dan tidak pernah tampil di aplikasi. Teks pesannya tetap.
+- Paling banyak 200 pesan otomatis per kasir dan 6 per nomor dalam sehari; selebihnya hanya dicatat dan bisa dikirim lewat tombol Kabari. Nama pelanggan di dalam pesan paling panjang 40 huruf dan tidak pernah menjadi tautan.
 - Pesan otomatis dikirim di belakang layar, paling cepat 15 detik setelah dicatat, supaya salah tekan masih bisa dibatalkan. Setiap pesan dicoba satu kali, dan yang tertahan lebih dari 60 menit tidak dikirim. Catatan pesan tidak menyimpan nomor HP dan isinya.
 - Kalau promo mulai atau berakhir di antara keranjang dan pembayaran, penjualan ditahan dan kasir diminta mengecek total baru.
 - Promo yang sudah selesai tidak bisa diubah. Promo yang berjalan bisa dihentikan, dan yang belum mulai bisa dibatalkan.
@@ -325,6 +327,7 @@ Pindah ke [`DESIGN.md`](DESIGN.md).
 - **Selisih kas** di Beranda adalah jumlah selisih mutlak shift yang ditutup hari ini, jadi kurang dan lebih tidak saling menghapus.
 - **Omzet rendah:** hari ini di bawah 85% dari biasa, dan biasanya minimal Rp 50.000. **Sepi transaksi:** cabang sedang buka dan tidak ada transaksi selama 60 menit atau lebih (usulan).
 - "N hari" di unduhan berarti N tanggal termasuk hari ini, bukan periode kalender.
+- Satu unduhan laporan paling banyak 50.000 baris Excel atau 100.000 baris CSV, dan hanya satu berkas dibuat dalam satu waktu. Teks yang diketik orang tidak pernah menjadi rumus di Excel, baik di laporan maupun di unduhan lain.
 - Laba kotor tidak ditampilkan sampai laporannya dibuat (K-02), dan hanya dihitung dari baris penjualan yang menyimpan harga modalnya sendiri.
 
 ### 4.14 Demo

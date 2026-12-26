@@ -33,7 +33,8 @@ class NotificationCreate(BaseModel):
     action_link: Optional[str] = Field(
         default=None,
         max_length=512,
-        description="Deep-link relatif ke frontend, contoh: /inventory/item/123",
+        pattern=r"^/([^/\\\s][^\\\s]*)?$",
+        description="Halaman di aplikasi ini, contoh: /profil. Alamat luar ditolak.",
     )
     meta_data: Optional[Dict[str, Any]] = Field(
         default=None,

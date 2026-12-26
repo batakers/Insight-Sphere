@@ -26,6 +26,7 @@ import { TOPBAR } from "@/app/lib/nav";
 import Link from "next/link";
 import { useTranslation } from "@/app/i18n";
 import { isDemoDataEnabled } from "@/app/lib/demo-mode";
+import { insideAppLink } from "@/app/lib/notification-link";
 import {
   fetchNotifications,
   markNotificationRead,
@@ -88,7 +89,7 @@ const mapApiNotification = (n: ApiNotification): Notification => ({
   time: relativeTime(n.created_at),
   urgency: mapPriority(n.priority),
   isRead: n.is_read,
-  link: n.action_link ?? undefined,
+  link: insideAppLink(n.action_link),
   linkText: undefined,
 });
 

@@ -23,6 +23,7 @@ import pytest
 from pydantic import ValidationError
 from sqlalchemy.exc import IntegrityError
 
+from core.config import settings
 from core.email import EmailService
 from core.security import ALGORITHM, SECRET_KEY
 from domains.identity import account_security, service
@@ -581,13 +582,16 @@ def test_position_has_a_length_limit(client, db_session):
         ("data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=", False),
         ("data:text/html;base64,PGgxPg==", False),
         ("data:image/png;base64," + "A" * 300_000, False),
-        ("https://" + "a" * 2100 + ".example.com", False),
+        ("https://cdn.example.com/" + "a" * 500, False),
+        ("https://lain.example.com/foto.png", False),
     ],
     ids=[
         "https", "png", "jpeg", "empty", "http", "javascript", "svg", "html", "png-too-big", "https-too-long",
+        "other-host",
     ],
 )
-def test_avatar_url_accepts_only_https_or_a_small_image(client, db_session, avatar_url, ok):
+def test_avatar_url_accepts_only_an_allowed_host_or_a_small_image(client, db_session, monkeypatch, avatar_url, ok):
+    monkeypatch.setattr(settings, "IMAGE_HOSTS", "cdn.example.com")
     user = _make_user(db_session, "foto_profil")
     response = client.patch(
         "/auth/me", headers=_bearer(_session(client, user.username)), json={"avatar_url": avatar_url}

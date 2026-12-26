@@ -71,7 +71,9 @@ def _checkout_http_error(error: CheckoutError) -> HTTPException:
 
 
 @router.post("/", response_model=CheckoutResponse, status_code=201)
+@limiter.limit("60/minute", key_func=account_rate_limit_key)
 def create_transaction(
+    request: Request,
     transaction: TransactionCreate,
     db: Session = Depends(get_db),
     actor: sales_service.CheckoutActor = Depends(get_checkout_actor),

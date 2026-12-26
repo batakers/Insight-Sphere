@@ -181,13 +181,14 @@ menanyakan dua nilai:
 `SECRET_KEY` dan `PROXY_SHARED_SECRET` dibuat Render. Migrasi berikutnya jalan sendiri setiap server
 dinyalakan (`scripts/start_server.sh`), dan versi baru di-deploy setelah CI di `main` lulus.
 
-**3. Frontend (Vercel).** Root directory `frontend`, install `npm ci`, build `npm run build`. Isi dua
-variabel, lalu deploy ulang:
+**3. Frontend (Vercel).** Root directory `frontend`, install `npm ci`, build `npm run build`. Isi
+variabel ini, lalu deploy ulang:
 
 | Variabel | Nilai |
 | --- | --- |
 | `BACKEND_INTERNAL_URL` | Alamat service di Render |
 | `PROXY_SHARED_SECRET` | Disalin dari Render, tanpa awalan `NEXT_PUBLIC_`. Kalau kosong atau beda, batas 5 login per menit dibagi semua pengguna, dan log mencatatnya |
+| `IMAGE_HOSTS` | Boleh kosong. Host foto barang dan foto profil, dipisah koma, misalnya `gambar.toko.id`. Isi nilai yang sama di Render |
 
 **4. Data demo tiap malam (GitHub).** Isi secret `DEMO_DATABASE_URL` (Settings, Secrets and variables,
 Actions) dengan connection string yang sama. Workflow "Data demo" mengembalikan data ke awal setiap

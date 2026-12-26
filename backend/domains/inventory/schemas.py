@@ -6,13 +6,23 @@ from typing import Annotated, Literal, Optional
 from datetime import date, datetime
 from uuid import UUID
 
+from core.images import allowed_image_url
+
 
 # ========================
 # PRODUCT SCHEMAS
 # ========================
 
+# Karakter kendali tidak terlihat di layar, tetapi membuat unduhan Excel gagal.
+_PRINTABLE = r"^[^\x00-\x1f\x7f]*$"
+
+
 def _text(max_length: int):
-    return StringConstraints(strip_whitespace=True, min_length=1, max_length=max_length)
+    return StringConstraints(strip_whitespace=True, min_length=1, max_length=max_length, pattern=_PRINTABLE)
+
+
+MAX_MONEY = 1_000_000_000
+Image = Annotated[Optional[str], AfterValidator(allowed_image_url)]
 
 
 class StockStart(BaseModel):
@@ -55,12 +65,16 @@ class ProductCreate(BaseModel):
     )
     category: Annotated[str, _text(100)] = Field(description="Label UI. Contoh: Sembako, Minuman")
     unit: Annotated[str, _text(20)] = "pcs"
-    base_price: float = Field(..., gt=0)
-    default_price: Optional[float] = Field(default=None, gt=0, description="Harga default untuk POS")
-    cost_price: float = Field(default=0.0, ge=0, description="Harga modal; 0 berarti belum diisi")
+    base_price: float = Field(..., gt=0, le=MAX_MONEY, allow_inf_nan=False)
+    default_price: Optional[float] = Field(
+        default=None, gt=0, le=MAX_MONEY, allow_inf_nan=False, description="Harga default untuk POS"
+    )
+    cost_price: float = Field(
+        default=0.0, ge=0, le=MAX_MONEY, allow_inf_nan=False, description="Harga modal; 0 berarti belum diisi"
+    )
     supplier: Optional[Annotated[str, _text(200)]] = None
     pack_size: Optional[PackSize] = Field(default=None, description="Isi per dus saat membeli; kosong = satuan")
-    image_url: Optional[str] = None
+    image_url: Image = Field(default=None, description="Alamat https di host `IMAGE_HOSTS`")
     initial_stocks: StockStarts = Field(default_factory=list, description="Cabang yang tidak disebut tidak punya stok")
 
     model_config = ConfigDict(
@@ -87,12 +101,12 @@ class ProductUpdate(BaseModel):
     family: Optional[Annotated[str, _text(100)]] = None
     category: Optional[Annotated[str, _text(100)]] = None
     unit: Optional[Annotated[str, _text(20)]] = None
-    base_price: Optional[float] = Field(default=None, gt=0)
-    cost_price: Optional[float] = Field(default=None, ge=0)
+    base_price: Optional[float] = Field(default=None, gt=0, le=MAX_MONEY, allow_inf_nan=False)
+    cost_price: Optional[float] = Field(default=None, ge=0, le=MAX_MONEY, allow_inf_nan=False)
     supplier: Optional[Annotated[str, _text(200)]] = Field(default=None, description="null mengosongkan supplier")
     pack_size: Optional[PackSize] = Field(default=None, description="null mengosongkan isi per dus")
     is_active: Optional[bool] = Field(default=None, description="Hanya admin dan pemilik")
-    image_url: Optional[str] = None
+    image_url: Image = Field(default=None, description="Alamat https di host `IMAGE_HOSTS`")
     min_stock: Optional[int] = Field(default=None, ge=0, le=1_000_000, description="Untuk semua cabang dalam cakupan")
     reorder_point: Optional[int] = Field(default=None, ge=0, le=1_000_000)
     initial_stocks: StockStarts = Field(default_factory=list, description="Cabang yang belum punya stok barang ini")
@@ -264,7 +278,7 @@ class StockMovementCreate(BaseModel):
         le=1_000_000,
         description="Selalu positif. ADJUSTMENT: jumlah hasil hitung (boleh 0); jenis lain: banyaknya barang.",
     )
-    reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+    reason: Annotated[str, _text(200)]
     client_id: Optional[UUID] = Field(
         None, description="Dibuat client per catatan; kiriman ulang dengan id yang sama hanya dihitung sekali"
     )
@@ -295,7 +309,7 @@ class StockTransferCreate(BaseModel):
     from_store: int
     to_store: int
     quantity: int = Field(ge=1, le=1_000_000)
-    reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+    reason: Annotated[str, _text(200)]
     client_id: Optional[UUID] = Field(
         None, description="Dibuat client per kiriman; kiriman ulang dengan id yang sama hanya dihitung sekali"
     )
@@ -326,7 +340,7 @@ class StockCountCreate(BaseModel):
 
     client_id: UUID = Field(description="Dibuat client per kiriman; kiriman ulang yang sama hanya dihitung sekali")
     store_nbr: int
-    note: Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)] = ""
+    note: Annotated[str, StringConstraints(strip_whitespace=True, max_length=200, pattern=_PRINTABLE)] = ""
     items: list[StockCountItem] = Field(min_length=1, max_length=5000)
 
     @model_validator(mode="after")

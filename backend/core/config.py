@@ -68,6 +68,11 @@ class Settings(BaseSettings):
     # Kosong: pesan hanya dicatat, dan staf mengirimnya lewat tombol di Antrian (SPEC 4.8).
     FONNTE_TOKEN: str = ""
 
+    # ---- Gambar ----
+    # Host https yang boleh dipakai foto barang dan foto profil, dipisah koma (core.images).
+    # Nilai yang sama dipasang di Vercel, karena browser juga menolak host lain (CSP).
+    IMAGE_HOSTS: str = ""
+
     # ---- Token expiry ----
     INVITE_TOKEN_EXPIRE_HOURS: int = DEFAULT_INVITE_TOKEN_EXPIRE_HOURS
     RESET_TOKEN_EXPIRE_HOURS: int = DEFAULT_RESET_TOKEN_EXPIRE_HOURS
@@ -84,6 +89,11 @@ class Settings(BaseSettings):
     def is_live(self) -> bool:
         """Server staging atau produksi, yang bisa dijangkau orang lain."""
         return self.APP_ENV.strip().lower() in PRODUCTION_ENV_VALUES
+
+    @property
+    def api_docs(self) -> dict:
+        """Halaman /docs hanya untuk pengembangan: ia menjalankan skrip dari luar, dan menulis semua endpoint."""
+        return {"docs_url": None, "redoc_url": None, "openapi_url": None} if self.is_live else {}
 
     @model_validator(mode="after")
     def apply_environment_guardrails(self):

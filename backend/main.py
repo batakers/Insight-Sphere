@@ -9,6 +9,7 @@ from apscheduler.schedulers.asyncio import AsyncIOScheduler
 
 from core import fonnte
 from core.client_ip import report_proxy_secret_status
+from core.config import settings
 from core.database import get_db
 from core.runtime_constants import MAX_BODY_BYTES
 
@@ -115,6 +116,7 @@ app = FastAPI(
     version="2.0.0",
     lifespan=lifespan,
     max_body_size=MAX_BODY_BYTES,
+    **settings.api_docs,
 )
 
 @app.get("/health", tags=["Observability"])

@@ -6,6 +6,7 @@ from datetime import datetime
 from enum import Enum
 from uuid import UUID
 
+from core.images import allowed_image_url
 from domains.identity.constants import (
     ROLE_ADMIN,
     ROLE_CASHIER,
@@ -80,7 +81,6 @@ class UserUpdate(BaseModel):
 SELF_NAME_MAX_LENGTH = 100
 SELF_PHONE_MAX_LENGTH = 20
 SELF_POSITION_MAX_LENGTH = 100
-AVATAR_URL_MAX_LENGTH = 2048
 # Foto kecil sebagai data URL (sekitar 150 KB gambar). SVG tidak diterima.
 AVATAR_DATA_URL_MAX_LENGTH = 200_000
 _PHONE_CHARS = re.compile(r"^[0-9+\-\s]+$")
@@ -135,9 +135,7 @@ class SelfProfileUpdate(BaseModel):
             if len(value) > AVATAR_DATA_URL_MAX_LENGTH or not _AVATAR_DATA_URL.fullmatch(value):
                 raise ValueError("Foto harus gambar PNG, JPEG, WebP, atau GIF kecil")
             return value
-        if len(value) > AVATAR_URL_MAX_LENGTH or not value.lower().startswith("https://") or len(value) <= len("https://"):
-            raise ValueError("Foto harus berupa alamat https")
-        return value
+        return allowed_image_url(value)
 
     @field_validator("email", "phone", mode="before")
     @classmethod

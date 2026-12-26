@@ -11,9 +11,10 @@ from __future__ import annotations
 from typing import Optional
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
+from core.config import settings
 from core.database import get_db
 from core.security import get_current_user, require_roles
 from domains.identity.constants import ROLE_ADMIN
@@ -104,6 +105,9 @@ def test_trigger_notification(
     Hanya role `admin` yang bisa mengakses.
 
     Catatan: `recipient_id` di payload harus UUID user yg valid.
+    Di server jawabannya 404: notifikasi hanya boleh datang dari kejadian sungguhan.
     """
+    if settings.is_live:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not Found")
     notification = service.create_notification(payload)
     return NotificationRead.model_validate(notification)
