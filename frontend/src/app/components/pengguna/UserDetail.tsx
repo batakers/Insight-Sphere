@@ -15,6 +15,7 @@ import {
   editChanges,
   editFormErrors,
   editFormFrom,
+  givesFullAccess,
   NAME_MAX_LENGTH,
   openablePages,
   PHONE_MAX_LENGTH,
@@ -29,6 +30,7 @@ import { routes } from "@/app/routes";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { ErrorNote, SavedNote } from "../Notes";
 import { PanelHead, PanelMeta, type PanelFrame } from "../PanelHead";
+import { ReauthSheet, type ReauthCredentials } from "../profil/ReauthSheet";
 import { BranchField, RoleField } from "./AccessFields";
 import { InfoBox, InfoValue } from "./InfoBox";
 import { ShareLink } from "./ShareLink";
@@ -38,6 +40,8 @@ export interface UserDetailProps {
   row: UserRow;
   /** The signed-in admin; null until loaded (role change and deactivation stay closed). */
   selfId: string | null;
+  /** That admin uses 2FA, so making someone owner or admin asks for a code too. */
+  selfTwoFactor: boolean;
   /** null until the branch list loaded. */
   branches: PenggunaBranch[] | null;
   server: PenggunaActions;
@@ -73,6 +77,7 @@ function fieldErrorKey(field: keyof EditForm, error: EditFieldError): string {
 export function UserDetail({
   row,
   selfId,
+  selfTwoFactor,
   branches,
   server,
   demo,
@@ -88,6 +93,7 @@ export function UserDetail({
   const [busy, setBusy] = useState<Busy>(null);
   const [message, setMessage] = useState<Message>(null);
   const [resetLink, setResetLink] = useState<PinResetLink | null>(null);
+  const [confirming, setConfirming] = useState(false);
 
   const firstName = row.name.split(/\s+/)[0] || row.name;
   const pages = openablePages(buildNavMenu(routes, row.role), NAV_PROFILE);
@@ -124,16 +130,28 @@ export function UserDetail({
     if (message?.kind === "error") setMessage(null);
   };
 
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+  const save = async (credentials?: ReauthCredentials) => {
+    const saved = await perform(
+      "save",
+      () => server.update(row.id, { ...changes, ...credentials }),
+      t("pengguna.done.saved"),
+    );
+    if (saved) {
+      setConfirming(false);
+      setEditing(false);
+      setShowErrors(false);
+    }
+  };
+
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (busy || !hasChanges) return;
     setShowErrors(true);
     if (Object.keys(editFormErrors(form)).length > 0) return;
-    const saved = await perform("save", () => server.update(row.id, changes), t("pengguna.done.saved"));
-    if (saved) {
-      setEditing(false);
-      setShowErrors(false);
-    }
+    if (givesFullAccess(changes.role)) {
+      setMessage(null);
+      setConfirming(true);
+    } else void save();
   };
 
   const deactivate = () =>
@@ -177,7 +195,7 @@ export function UserDetail({
       </div>
 
       {message?.kind === "done" ? <SavedNote>{message.text}</SavedNote> : null}
-      {message?.kind === "error" ? <ErrorNote>{t(`pengguna.error.${message.code}`)}</ErrorNote> : null}
+      {message?.kind === "error" && !confirming ? <ErrorNote>{t(`pengguna.error.${message.code}`)}</ErrorNote> : null}
 
       {editing ? (
         <form noValidate onSubmit={handleSubmit} className={PENGGUNA.form} aria-label={t("pengguna.edit.title")}>
@@ -204,19 +222,25 @@ export function UserDetail({
             value={form.storeNbr}
             onChange={(storeNbr) => edit({ storeNbr })}
           />
-          <TextField
-            id={fieldId("email")}
-            label={t("pengguna.edit.email")}
-            error={emailError}
-            help={t("pengguna.edit.email_help")}
-            type="email"
-            inputMode="email"
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
-            value={form.email}
-            onChange={(email) => edit({ email })}
-          />
+          {actions.isSelf ? (
+            <ReadonlyField label={t("pengguna.edit.email")} help={t("pengguna.edit.email_self")} locked>
+              {row.email ?? t("pengguna.panel.not_filled")}
+            </ReadonlyField>
+          ) : (
+            <TextField
+              id={fieldId("email")}
+              label={t("pengguna.edit.email")}
+              error={emailError}
+              help={t("pengguna.edit.email_help")}
+              type="email"
+              inputMode="email"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              value={form.email}
+              onChange={(email) => edit({ email })}
+            />
+          )}
           <TextField
             id={fieldId("phone")}
             label={t("pengguna.edit.phone")}
@@ -378,6 +402,21 @@ export function UserDetail({
           )}
         </>
       )}
+
+      {confirming ? (
+        <ReauthSheet
+          title={t("pengguna.grant.title")}
+          submitLabel={t("pengguna.edit.save")}
+          twoFactorEnabled={selfTwoFactor}
+          submitting={busy === "save"}
+          error={message?.kind === "error" ? t(`pengguna.error.${message.code}`) : null}
+          refused={message?.kind === "error" && message.code === "wrong_pin"}
+          onClose={() => setConfirming(false)}
+          onConfirm={(credentials) => void save(credentials)}
+        >
+          {t("pengguna.grant.note", { name: row.name, role: roleLabel(t, form.role) })}
+        </ReauthSheet>
+      ) : null}
     </>
   );
 }

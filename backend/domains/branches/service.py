@@ -28,6 +28,8 @@ EVENT_DEACTIVATED = "BRANCH_DEACTIVATED"
 EVENT_REACTIVATED = "BRANCH_REACTIVATED"
 BRANCH_EVENTS = (EVENT_CREATED, EVENT_UPDATED, EVENT_DEACTIVATED, EVENT_REACTIVATED)
 HISTORY_LIMIT = 50
+# Sudah terbaca dari jenis kejadiannya, jadi tidak diulang sebagai perubahan.
+STATUS_FIELDS = ("is_active", "deleted_at")
 
 
 class BranchNotFoundError(ValueError):
@@ -239,8 +241,9 @@ def branch_history(db: Session, *, branch_id: UUID, payload: dict[str, Any]) -> 
             changes=[
                 BranchChange(field=field, old=change.get("old"), new=change.get("new"))
                 for field, change in (event.event_data.get("changed_fields") or {}).items()
+                if field not in STATUS_FIELDS
             ]
-            if event.event_type == EVENT_UPDATED
+            if event.event_type in (EVENT_UPDATED, EVENT_REACTIVATED)
             else [],
         )
         for event in events
@@ -326,12 +329,13 @@ def update_branch(
     if values.get("is_active") is True and not branch.is_active:
         values["deleted_at"] = None
 
+    reactivated = values.get("is_active") is True and not branch.is_active
     changed_fields = _changed_fields_for_update(branch, values)
     for key, value in values.items():
         setattr(branch, key, value)
 
     if changed_fields:
-        event_type = EVENT_REACTIVATED if values.get("is_active") is True else EVENT_UPDATED
+        event_type = EVENT_REACTIVATED if reactivated else EVENT_UPDATED
         _record_audit(
             db,
             branch=branch,
@@ -347,7 +351,7 @@ def update_branch(
 
 def deactivate_branch(db: Session, *, branch_id: UUID, actor: User) -> Branch:
     _require_mutation_role(actor)
-    branch = branch_repo.get_branch_by_id(db, branch_id)
+    branch = branch_repo.lock_branch(db, branch_id)
     if not branch:
         raise BranchNotFoundError("Branch not found")
 

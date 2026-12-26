@@ -1,16 +1,25 @@
 """Undangan tanpa email, dan tanda terkunci di daftar pengguna, di PostgreSQL sungguhan."""
 from __future__ import annotations
 
+import threading
+import time
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 
+import pytest
+from fastapi import HTTPException
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
+from domains.branches import service as branch_service
+from domains.branches.service import BranchConflictError
+from domains.branches.models import Branch
 from domains.identity import repository, service
 from domains.identity.constants import LOGIN_COUNTED_FAILURE_REASONS, LOGIN_FAILURE_LIMIT
-from domains.identity.models import LoginActivity, LoginStatus
+from domains.identity.models import LoginActivity, LoginStatus, User
+from tests.factories import add_branch
 from tests.integration.test_alembic_upgrade import (  # noqa: F401  (fixture)
     _alembic,
     _assert_ok,
@@ -70,3 +79,57 @@ def test_locked_users_follow_the_login_rule(integration_engine: Engine) -> None:
         assert locked == {names["terkunci"]}
         assert {name for name in names.values() if service.is_login_locked(db, name)} == locked
         db.rollback()
+
+
+def _shop(engine: Engine, code: int) -> tuple[uuid.UUID, uuid.UUID, str]:
+    """(id admin, id cabang, token undangan kasir), semuanya tersimpan."""
+    with Session(engine) as db:
+        admin = User(username=f"admin_{uuid.uuid4().hex[:8]}", pin_hash="x", role="admin", is_active=True)
+        db.add(admin)
+        add_branch(db, code)
+        db.commit()
+        branch = db.query(Branch).filter(Branch.store_nbr == code).one()
+        invite = service.create_invite(
+            db, email=None, role="cashier", store_nbr=code, invited_by=admin.id, full_name="Dewi"
+        )
+        return admin.id, branch.id, invite.token
+
+
+def _join(engine: Engine, token: str, username: str) -> bool:
+    with Session(engine) as db:
+        try:
+            service.accept_invite(db, token=token, username=username, pin="193745")
+            return True
+        except HTTPException:
+            return False
+
+
+def test_one_invite_makes_one_account(integration_engine: Engine) -> None:
+    code = 910_000 + uuid.uuid4().int % 9_000
+    _, _, token = _shop(integration_engine, code)
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        joined = list(pool.map(lambda n: _join(integration_engine, token, f"dewi_{code}_{n}"), range(4)))
+
+    assert sorted(joined) == [False, False, False, True]
+    with Session(integration_engine) as db:
+        assert db.query(User).filter(User.store_nbr == code).count() == 1
+
+
+def test_a_branch_does_not_close_while_someone_joins_it(integration_engine: Engine, monkeypatch) -> None:
+    code = 920_000 + uuid.uuid4().int % 9_000
+    admin_id, branch_id, token = _shop(integration_engine, code)
+    hashing = threading.Event()
+
+    def slow_hash(pin: str) -> str:
+        hashing.set()
+        time.sleep(0.5)
+        return "x"
+
+    monkeypatch.setattr(service, "get_pin_hash", slow_hash)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        joining = pool.submit(_join, integration_engine, token, f"dewi_{code}")
+        assert hashing.wait(5)
+        with Session(integration_engine) as db, pytest.raises(BranchConflictError):
+            branch_service.deactivate_branch(db, branch_id=branch_id, actor=db.get(User, admin_id))
+        assert joining.result() is True

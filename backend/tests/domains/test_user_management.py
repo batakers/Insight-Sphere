@@ -89,7 +89,9 @@ def test_invite_without_email_returns_a_link_and_sends_nothing(admin_client, db_
 
 
 def test_blank_email_is_treated_as_no_email(admin_client, db_session, outbox):
-    response = admin_client.post("/auth/invite-user", json={"email": "  ", "role": "owner", "full_name": "Raka"})
+    response = admin_client.post(
+        "/auth/invite-user", json={"email": "  ", "role": "owner", "full_name": "Raka", "current_pin": OLD_PIN}
+    )
 
     assert response.status_code == 201, response.text
     assert db_session.query(UserInvite).one().email is None
@@ -97,7 +99,8 @@ def test_blank_email_is_treated_as_no_email(admin_client, db_session, outbox):
 
 def test_invite_with_email_is_also_sent_by_email(admin_client, outbox):
     response = admin_client.post(
-        "/auth/invite-user", json={"email": "Dewi@Example.com", "role": "owner", "full_name": "Dewi"}
+        "/auth/invite-user",
+        json={"email": "Dewi@Example.com", "role": "owner", "full_name": "Dewi", "current_pin": OLD_PIN},
     )
 
     assert response.status_code == 201, response.text
@@ -111,13 +114,15 @@ def test_invite_with_email_is_also_sent_by_email(admin_client, outbox):
 def test_invite_says_when_email_cannot_be_sent_yet(admin_client, monkeypatch):
     monkeypatch.setattr(EmailService, "is_smtp_configured", staticmethod(lambda: False))
 
-    response = admin_client.post("/auth/invite-user", json={"email": "dewi@example.com", "role": "owner"})
+    response = admin_client.post(
+        "/auth/invite-user", json={"email": "dewi@example.com", "role": "owner", "current_pin": OLD_PIN}
+    )
 
     assert response.json()["email_status"] == "not_configured"
 
 
 def test_invite_needs_a_name_when_there_is_no_email(admin_client):
-    response = admin_client.post("/auth/invite-user", json={"role": "owner", "full_name": "  "})
+    response = admin_client.post("/auth/invite-user", json={"role": "owner", "full_name": "  ", "current_pin": OLD_PIN})
 
     assert response.status_code == 422
 
@@ -132,7 +137,9 @@ def test_store_staff_are_invited_to_a_branch(admin_client, db_session, role):
 
 
 def test_pending_invites_show_link_inviter_and_creation_time(admin_client):
-    created = admin_client.post("/auth/invite-user", json={"role": "owner", "full_name": "Dewi"}).json()
+    created = admin_client.post(
+        "/auth/invite-user", json={"role": "owner", "full_name": "Dewi", "current_pin": OLD_PIN}
+    ).json()
 
     [row] = admin_client.get("/auth/invitations").json()
 
@@ -143,7 +150,9 @@ def test_pending_invites_show_link_inviter_and_creation_time(admin_client):
 
 def test_pending_invites_do_not_query_per_row(admin_client, db_session):
     for index in range(4):
-        admin_client.post("/auth/invite-user", json={"role": "owner", "full_name": f"Orang {index}"})
+        admin_client.post(
+            "/auth/invite-user", json={"role": "owner", "full_name": f"Orang {index}", "current_pin": OLD_PIN}
+        )
     statements = []
     engine = db_session.get_bind()
     listener = lambda *args: statements.append(args[2])  # noqa: E731
@@ -158,7 +167,9 @@ def test_pending_invites_do_not_query_per_row(admin_client, db_session):
 
 def test_two_people_can_join_without_email(admin_client, db_session):
     for name in ("dewi", "sari"):
-        link = admin_client.post("/auth/invite-user", json={"role": "owner", "full_name": name}).json()["link"]
+        link = admin_client.post(
+            "/auth/invite-user", json={"role": "owner", "full_name": name, "current_pin": OLD_PIN}
+        ).json()["link"]
         token = link.rsplit("/", 1)[1]
         assert admin_client.get(f"/auth/invite-preview/{token}").json()["email"] is None
         accepted = admin_client.post(f"/auth/accept-invite/{token}", json={"username": name, "pin": NEW_PIN})
@@ -320,7 +331,9 @@ def test_an_owner_cannot_invite_an_admin(login_as, db_session, outbox):
 
 
 def test_an_admin_can_invite_an_admin(login_as):
-    response = login_as("admin").post("/auth/invite-user", json={"role": "admin", "full_name": "Raka"})
+    response = login_as("admin").post(
+        "/auth/invite-user", json={"role": "admin", "full_name": "Raka", "current_pin": OLD_PIN}
+    )
 
     assert response.status_code == 201, response.text
 
@@ -381,7 +394,8 @@ def test_an_owner_does_not_see_or_revoke_admin_invites(login_as, db_session):
     """Tautan undangan admin yang belum dipakai sama dengan peran admin itu sendiri."""
     admin = login_as("admin")
     for role, name in (("admin", "Raka"), ("owner", "Dewi")):
-        assert admin.post("/auth/invite-user", json={"role": role, "full_name": name}).status_code == 201
+        body = {"role": role, "full_name": name, "current_pin": OLD_PIN}
+        assert admin.post("/auth/invite-user", json=body).status_code == 201
     assert {row["role"] for row in admin.get("/auth/invitations").json()} == {"admin", "owner"}
     admin_invite = db_session.query(UserInvite).filter_by(role="admin").one()
 

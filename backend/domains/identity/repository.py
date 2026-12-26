@@ -159,6 +159,13 @@ def list_pending_invites(db: Session, now: datetime, limit: int, *, with_admin: 
     return query.order_by(UserInvite.created_at.desc()).limit(limit).all()
 
 
+def delete_pending_invites_of(db: Session, user_id: UUID) -> None:
+    """Undangan yang belum diterima dari pengundang ini. Pemanggil yang commit."""
+    db.query(UserInvite).filter(UserInvite.invited_by == user_id, UserInvite.accepted.is_(False)).delete(
+        synchronize_session=False
+    )
+
+
 def is_session_revoked(db: Session, session_id: str) -> bool:
     return db.get(RevokedSession, session_id) is not None
 

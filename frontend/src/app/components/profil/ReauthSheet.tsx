@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { Button } from "@/app/components/ui/button";
 import { TextField } from "@/app/components/ui/field";
 import { useTranslation } from "@/app/i18n";
@@ -13,42 +13,49 @@ import {
   sanitizeCode,
   sanitizePin,
   type CodeMode,
-  type ProfilErrorCode,
 } from "@/app/lib/profil-view";
 import { ErrorNote } from "../Notes";
 import { ProfilSheet } from "./ProfilSheet";
 
-interface EmailReauthSheetProps {
-  /** The new address, or null when the email is being removed. */
-  newEmail: string | null;
-  /** The account already has an address, which gets a notice after the change. */
-  hasOldEmail: boolean;
-  twoFactorEnabled: boolean;
-  submitting: boolean;
-  /** The last failed save (PIN or code wrong, email taken, offline, ...). */
-  error: ProfilErrorCode | null;
-  onClose: () => void;
-  /** Saves the data diri with the PIN (and code); the card shows "tersimpan" after the server answers. */
-  onConfirm: (credentials: { current_pin: string; code?: string }) => void;
+export interface ReauthCredentials {
+  current_pin: string;
+  code?: string;
 }
 
-const FORM_ID = "profil-email-reauth";
+export interface ReauthSheetProps {
+  title: string;
+  /** What happens after the PIN is accepted. */
+  children: ReactNode;
+  submitLabel: string;
+  twoFactorEnabled: boolean;
+  submitting: boolean;
+  /** The last failed try, in words. */
+  error: string | null;
+  /** The PIN or the code was wrong, so their fields are marked. */
+  refused: boolean;
+  onClose: () => void;
+  onConfirm: (credentials: ReauthCredentials) => void;
+}
+
+const FORM_ID = "reauth";
 
 /**
- * Konfirmasi ganti email (review keamanan R9): PIN sekarang, ditambah kode
- * dari aplikasi atau kode cadangan kalau 2FA aktif, sebelum `PATCH /auth/me`.
- * Tanpa ini, pencuri sesi bisa mengganti email lalu memakai Lupa PIN. PIN dan
- * kode hanya ada di state lembar ini dan hilang saat lembar ditutup.
+ * PIN sekarang, ditambah kode dari aplikasi atau kode cadangan kalau 2FA aktif,
+ * sebelum sesuatu yang bisa dipakai mengambil alih akun: ganti email, dan
+ * memberi hak pemilik atau admin. Layar yang ditinggal terbuka saja tidak
+ * cukup. PIN dan kode hanya ada di state lembar ini dan hilang saat ditutup.
  */
-export function EmailReauthSheet({
-  newEmail,
-  hasOldEmail,
+export function ReauthSheet({
+  title,
+  children,
+  submitLabel,
   twoFactorEnabled,
   submitting,
   error,
+  refused,
   onClose,
   onConfirm,
-}: EmailReauthSheetProps) {
+}: ReauthSheetProps) {
   const { t } = useTranslation();
   const [pin, setPin] = useState("");
   const [code, setCode] = useState("");
@@ -64,11 +71,11 @@ export function EmailReauthSheet({
 
   return (
     <ProfilSheet
-      title={t("profil.reauth.title")}
+      title={title}
       meta={twoFactorEnabled ? t("profil.reauth.subtitle_2fa") : t("profil.reauth.subtitle")}
       onClose={onClose}
       dismissible={!submitting}
-      initialFocusId="profil-reauth-pin"
+      initialFocusId="reauth-pin"
       footer={
         <>
           <Button variant="outline" size="lg" onClick={onClose} disabled={submitting}>
@@ -82,24 +89,23 @@ export function EmailReauthSheet({
             busy={submitting}
             busyLabel={t("profil.saving")}
           >
-            {t("profil.reauth.submit")}
+            {submitLabel}
           </Button>
         </>
       }
     >
       <form id={FORM_ID} noValidate onSubmit={handleSubmit} className="flex flex-col gap-4">
         <div className={PROFIL.box}>
-          {newEmail ? t("profil.reauth.new_email", { email: newEmail }) : t("profil.reauth.removed")}
-          {hasOldEmail ? ` ${t("profil.reauth.note")}` : null}
+          {children}
         </div>
 
         <PinField
-          id="profil-reauth-pin"
+          id="reauth-pin"
           label={t("profil.reauth.pin")}
           value={pin}
           onChange={(value) => setPin(sanitizePin(value))}
           autoComplete="current-password"
-          invalid={error === "reauth_failed"}
+          invalid={refused}
           describedBy={errorId}
           disabled={submitting}
         />
@@ -108,7 +114,7 @@ export function EmailReauthSheet({
           <>
             {mode === "totp" ? (
               <PinField
-                id="profil-reauth-code"
+                id="reauth-code"
                 label={t("profil.twofa_off.code")}
                 value={code}
                 onChange={setCode}
@@ -116,13 +122,13 @@ export function EmailReauthSheet({
                 masked={false}
                 boxes={TOTP_CODE_LENGTH}
                 sanitize={(raw) => sanitizeCode(raw, "totp")}
-                invalid={error === "reauth_failed"}
+                invalid={refused}
                 describedBy={errorId}
                 disabled={submitting}
               />
             ) : (
               <TextField
-                id="profil-reauth-backup"
+                id="reauth-backup"
                 label={t("profil.twofa_off.backup")}
                 autoComplete="one-time-code"
                 autoCapitalize="characters"
@@ -131,7 +137,7 @@ export function EmailReauthSheet({
                 maxLength={BACKUP_CODE_LENGTH}
                 value={code}
                 onChange={(value) => setCode(sanitizeCode(value, "backup"))}
-                aria-invalid={error === "reauth_failed" ? true : undefined}
+                aria-invalid={refused || undefined}
                 aria-describedby={errorId}
                 disabled={submitting}
                 className="font-mono tracking-widest uppercase"
@@ -151,7 +157,7 @@ export function EmailReauthSheet({
           </>
         ) : null}
 
-        {error ? <ErrorNote id={errorId}>{t(`profil.error.${error}`)}</ErrorNote> : null}
+        {error ? <ErrorNote id={errorId}>{error}</ErrorNote> : null}
       </form>
     </ProfilSheet>
   );

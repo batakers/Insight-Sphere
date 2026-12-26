@@ -17,8 +17,20 @@ def get_branch_by_id(db: Session, branch_id: UUID) -> Optional[Branch]:
     return db.query(Branch).filter(Branch.id == branch_id).first()
 
 
+def lock_branch(db: Session, branch_id: UUID) -> Optional[Branch]:
+    """Cabang yang akan ditutup; menunggu akun yang sedang ditugaskan ke sana (`lock_open_branch`)."""
+    return db.query(Branch).filter(Branch.id == branch_id).populate_existing().with_for_update().first()
+
+
 def get_branch_by_store_nbr(db: Session, store_nbr: int) -> Optional[Branch]:
     return db.query(Branch).filter(Branch.store_nbr == store_nbr).first()
+
+
+def lock_assigned_branch(db: Session, store_nbr: int) -> Optional[Branch]:
+    """Cabang untuk akun baru atau pindahan; tidak bisa ditutup sampai akunnya tersimpan."""
+    return (
+        db.query(Branch).filter(Branch.store_nbr == store_nbr).populate_existing().with_for_update(read=True).first()
+    )
 
 
 def get_branch_by_code(db: Session, branch_code: str) -> Optional[Branch]:

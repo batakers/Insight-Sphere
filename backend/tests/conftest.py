@@ -10,6 +10,7 @@ from pathlib import Path
 sys.path.append(str(Path(__file__).parent.parent))
 
 from core.database import Base, get_db
+from tests.conftest_values import TEST_PIN
 from tests.factories import add_branch
 from core.rate_limit import limiter
 from core.security import get_current_user_payload
@@ -33,6 +34,7 @@ def compile_uuid_sqlite(type_, compiler, **kw):
 
 # Hash PIN yang sebenarnya sengaja lambat; di test cukup yang termurah.
 identity_service.PIN_HASH_ROUNDS = 4
+TEST_PIN_HASH = identity_service.get_pin_hash(TEST_PIN)
 
 # In-memory SQLite for testing
 SQLALCHEMY_DATABASE_URL = "sqlite:///:memory:"
@@ -93,7 +95,7 @@ def admin_client(client, db_session):
         email="admin@test.com",
         full_name="Admin Test",
         role="admin",
-        pin_hash="hashed_pass"
+        pin_hash=TEST_PIN_HASH
     )
     db_session.add(admin_user)
     db_session.commit()
@@ -122,7 +124,7 @@ def regular_client(client, db_session):
         full_name="User Test",
         role="cashier",
         store_nbr=1,
-        pin_hash="hashed_pass"
+        pin_hash=TEST_PIN_HASH
     )
     db_session.add(regular_user)
     db_session.commit()
@@ -160,7 +162,7 @@ def login_as(client, db_session):
                 full_name=f"{role} reader",
                 role=role,
                 store_nbr=store_nbr,
-                pin_hash="hashed_pass",
+                pin_hash=TEST_PIN_HASH,
             )
         )
         db_session.commit()
