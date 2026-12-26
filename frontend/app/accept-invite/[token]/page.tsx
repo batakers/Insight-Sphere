@@ -27,7 +27,7 @@ import {
 import { cn } from "@/app/lib/utils";
 
 const ERROR_ID = "join-error";
-type JoinError = InviteErrorCode | "username_short" | "pin_length" | "pin_mismatch";
+type JoinError = InviteErrorCode | "username_short" | "username_space" | "pin_length" | "pin_mismatch";
 type Preview =
   | { status: "loading" }
   | { status: "ready"; invite: InvitePreview }
@@ -85,7 +85,7 @@ export default function AcceptInvitePage() {
     if (submitting) return;
     const cleanUsername = normalizeUsername(username);
     if (!isValidUsername(cleanUsername)) {
-      setError("username_short");
+      setError(/\s/.test(cleanUsername) ? "username_space" : "username_short");
       usernameRef.current?.focus();
       return;
     }
@@ -227,7 +227,7 @@ export default function AcceptInvitePage() {
             setUsername(event.target.value);
             setError(null);
           }}
-          invalid={error === "username_short" || error === "username_taken"}
+          invalid={error === "username_short" || error === "username_space" || error === "username_taken"}
           describedBy={describedBy}
           inputRef={usernameRef}
           autoFocus

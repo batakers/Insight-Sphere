@@ -74,6 +74,14 @@ def test_creates_a_new_admin(db_session):
     assert service.verify_pin(PIN, user.pin_hash)
 
 
+def test_new_admin_username_is_lower_case_and_has_no_spaces(db_session):
+    create_admin.create_or_promote(db_session, username="Admin_Baru", pin=PIN, promote=False)
+    assert db_session.query(User.username).all() == [("admin_baru",)]
+
+    with pytest.raises(create_admin.AdminScriptError, match="spasi"):
+        create_admin.create_or_promote(db_session, username="admin toko", pin=PIN, promote=False)
+
+
 def test_existing_user_is_not_promoted_without_the_flag(db_session):
     db_session.add(User(username="kasir_lama", pin_hash=service.get_pin_hash("1111"), role="cashier", full_name="x"))
     db_session.commit()

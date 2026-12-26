@@ -71,8 +71,13 @@ def check_pin_against_dummy(pin: str) -> None:
     """
     verify_pin(pin, _dummy_pin_hash())
 
+def normalize_username(username: str) -> str:
+    """Username disimpan, dicari, dan dihitung percobaannya dengan huruf kecil, tanpa spasi di ujung."""
+    return username.strip().lower()
+
+
 def get_user_by_username(db: Session, username: str):
-    return db.query(User).filter(User.username == username).first()
+    return db.query(User).filter(func.lower(User.username) == normalize_username(username)).first()
 
 
 def is_user_active(user: User) -> bool:
@@ -124,7 +129,7 @@ def normalize_email(email: Optional[str]) -> Optional[str]:
 def create_user(db: Session, user: UserCreate):
     require_assignable_branch(db, user.store_nbr)
     db_user = User(
-        username=user.username,
+        username=normalize_username(user.username),
         pin_hash=get_pin_hash(user.pin),
         role=user.role.value,
         store_nbr=user.store_nbr,
@@ -172,7 +177,7 @@ def record_login_activity(
     """
     activity = LoginActivity(
         user_id=user_id,
-        username_attempted=username_attempted[:150],  # truncate defensif
+        username_attempted=normalize_username(username_attempted)[:150],  # truncate defensif
         ip_address=ip_address,
         user_agent=user_agent,
         status=status,
@@ -194,7 +199,7 @@ def count_recent_login_failures(db: Session, username: str) -> int:
     """Percobaan gagal untuk `username` dalam jendela batas, sejak masuk terakhir yang berhasil."""
     since = datetime.now(timezone.utc) - timedelta(minutes=LOGIN_FAILURE_WINDOW_MINUTES)
     return identity_repo.count_login_failures_since(
-        db, username, since, LOGIN_COUNTED_FAILURE_REASONS
+        db, normalize_username(username), since, LOGIN_COUNTED_FAILURE_REASONS
     )
 
 
@@ -204,7 +209,7 @@ def lock_login_attempts(db: Session, username: str) -> None:
     Panggil sebelum `is_login_locked`, lalu periksa PIN/kode dan catat hasilnya;
     `record_login_activity` meng-commit dan melepas kunci.
     """
-    identity_repo.lock_login_attempts(db, username)
+    identity_repo.lock_login_attempts(db, normalize_username(username))
 
 
 def is_login_locked(db: Session, username: str) -> bool:
@@ -691,7 +696,7 @@ def accept_invite(
 
     # Buat user
     user = User(
-        username=username,
+        username=normalize_username(username),
         pin_hash=get_pin_hash(pin),
         role=invite.role,
         store_nbr=invite.store_nbr,

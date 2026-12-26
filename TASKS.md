@@ -206,9 +206,9 @@ Diambil kalau halamannya sedang dikerjakan.
 - [ ] **K-14** Cabang yang shift kasnya masih buka tidak bisa dinonaktifkan.
 - [x] **K-15** Sidebar kasir dan manajer stok menampilkan nama cabang, bukan "Cabang 1".
 - [ ] **K-16** Dua pesan galat backend masih memakai "Anda" (`finance/service.py`, `sales/service.py`).
-- [ ] **K-17** Username tidak membedakan huruf besar dan kecil, dan tidak boleh berisi spasi. Menunggu keputusan pemilik.
-- [ ] **K-18** Barang baru bertanya dulu sebelum isiannya dibuang karena baris lain ditekan, seperti Opname.
-- [ ] **K-19** Judul tab browser ikut bahasa Inggris. Sekarang selalu bahasa Indonesia.
+- [x] **K-17** Username tidak membedakan huruf besar dan kecil, dan tidak boleh berisi spasi. ([PR 97](https://github.com/batakers/Insight-Sphere/pull/97))
+- [x] **K-18** Barang baru bertanya dulu sebelum isiannya dibuang karena baris lain ditekan, seperti Opname. ([PR 97](https://github.com/batakers/Insight-Sphere/pull/97))
+- [x] **K-19** Judul tab browser ikut bahasa Inggris. ([PR 97](https://github.com/batakers/Insight-Sphere/pull/97))
 
 ## Selesai
 

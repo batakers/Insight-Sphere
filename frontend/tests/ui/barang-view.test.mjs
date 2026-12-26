@@ -223,3 +223,19 @@ test("Inventaris: barcode lengkap menemukan barangnya, potongannya tidak", () =>
   assert.equal(inventaris.matchesQuery(view.rows[0], " 899abc "), true);
   assert.equal(inventaris.matchesQuery(view.rows[0], "899"), false);
 });
+
+test("Isian dianggap berubah hanya kalau ada yang bisa hilang (K-18)", () => {
+  const start = barang.newDraft("pcs");
+  const typed = (values) => barang.barangFormChanged(start, { ...start.initial, ...values });
+  assert.equal(typed({}), false, "baru dibuka");
+  assert.equal(typed({ name: "  " }), false, "spasi saja");
+  assert.equal(typed({ stock: { 1: "" } }), false, "stok yang diisi lalu dihapus lagi");
+  assert.equal(typed({ name: "Pensil" }), true);
+  assert.equal(typed({ unit: "rim" }), true);
+  assert.equal(typed({ stock: { 1: "5" } }), true);
+
+  const edit = barang.editDraft(rowOf());
+  assert.equal(barang.barangFormChanged(edit, edit.initial), false);
+  assert.equal(barang.barangFormChanged(edit, { ...edit.initial, price: "50.000" }), true);
+  assert.equal(barang.barangFormChanged(edit, { ...edit.initial, supplier: "" }), true, "dikosongkan juga perubahan");
+});

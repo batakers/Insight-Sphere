@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, Geist, Geist_Mono } from "next/font/google";
 import { App } from "@/app/App";
 import { Layout } from "@/app/components/Layout";
+import { TabTitle } from "@/app/components/TabTitle";
 import { COLOR_TOKENS } from "@/app/lib/colors";
 import "./globals.css";
 
@@ -33,8 +34,9 @@ const geistMono = Geist_Mono({
 // Ikon dan manifest Ritma (docs/brand/web/) dipasang lewat konvensi file
 // App Router: app/favicon.ico, app/icon.svg, app/apple-icon.png, dan
 // app/manifest.webmanifest (ikon PWA di public/).
+// Judul tab ditulis TabTitle, karena harus ikut bahasa yang dipilih. Halaman
+// tidak memberi `title` di metadata: dua judul membuat browser salah pilih.
 export const metadata: Metadata = {
-  title: "Ritma",
   description: "Kasir, stok, dan laporan untuk toko dengan banyak cabang.",
   applicationName: "Ritma",
 };
@@ -69,6 +71,7 @@ export default function RootLayout({
     >
       <body className="font-sans antialiased">
         <App>
+          <TabTitle />
           <Layout>
             {children}
           </Layout>

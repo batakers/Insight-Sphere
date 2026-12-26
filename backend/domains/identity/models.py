@@ -52,6 +52,8 @@ class User(AbstractBase):
     __table_args__ = (
         # Email unik tanpa beda huruf besar; disimpan huruf kecil oleh service.
         Index("ux_users_email_lower", func.lower(email), unique=True),
+        # Username juga (K-17, revisi Alembic e0f1a2b3c4d5).
+        Index("ux_users_username_lower", func.lower(username), unique=True),
     )
 
 

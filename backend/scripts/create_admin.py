@@ -88,9 +88,11 @@ def create_or_promote(
         db.commit()
         return "promoted"
 
+    if re.search(r"\s", username):
+        raise AdminScriptError("Username tidak boleh berisi spasi.")
     db.add(
         models.User(
-            username=username,
+            username=service.normalize_username(username),
             pin_hash=service.get_pin_hash(pin),
             role=ROLE_ADMIN,
             full_name=full_name or username,

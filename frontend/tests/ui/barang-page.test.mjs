@@ -15,6 +15,7 @@ const header = read("src/app/components/inventaris/InventarisHeader.tsx");
 const detail = read("src/app/components/inventaris/ProductDetail.tsx");
 const form = read("src/app/components/inventaris/BarangForm.tsx");
 const panel = read("src/app/components/inventaris/BarangPanel.tsx");
+const discard = read("src/app/components/inventaris/BarangDiscardDialog.tsx");
 const hook = read("src/app/hooks/useBarangSave.ts");
 const client = read("src/app/lib/inventory-client.ts");
 const i18n = read("src/app/i18n.tsx");
@@ -50,6 +51,22 @@ test("Barang: isian tidak hilang saat tablet diputar, dan SKU barang lama tidak 
   assert.match(form, /inputMode="numeric"/);
 });
 
+test("Barang: isian yang belum disimpan tidak dibuang tanpa bertanya (K-18)", () => {
+  // Semua jalan keluar dari isian: baris lain, tombol tutup, dan membuka isian lain.
+  for (const name of ["openEditor", "closeEditor", "selectProduct"]) {
+    const body = page.slice(page.indexOf(`const ${name} = `)).split("\n  };")[0];
+    assert.match(body, /leaveForm\(\(\) => \{/, name);
+  }
+  assert.match(page, /if \(editing && draftChanged\) setLeaving\(\(\) => go\);/);
+  assert.match(panel, /barangFormChanged\(draft\.start, draft\.form\)/);
+  // Kotaknya sama dengan konfirmasi lain: tombol garis untuk kembali, merah untuk membuang.
+  assert.match(discard, /AlertDialogCancel/);
+  assert.match(discard, /variant="danger"/);
+  // Halaman sudah melupakan tujuannya saat kotak tertutup, jadi disimpan sejak tombol ditekan.
+  assert.match(discard, /discard\.current = onDiscard;/);
+  assert.match(discard, /pressed\.current\.focus\(\)/, "fokus keyboard kembali ke yang ditekan");
+});
+
 test("Barang: kontrak lama hilang dari client", () => {
   assert.match(client, /initial_stocks/);
   assert.doesNotMatch(client, /createInventoryStock|InventoryCreateRequest/, "endpoint itu tidak ada");
@@ -57,7 +74,7 @@ test("Barang: kontrak lama hilang dari client", () => {
 
 test("Barang: semua teks ada dalam dua bahasa", () => {
   const enStart = i18n.indexOf("\n  EN: {");
-  const keys = [...(form + panel).matchAll(/["`](inventaris\.[a-z_.]+)["`]/g)].map((match) => match[1]);
+  const keys = [...(form + panel + discard).matchAll(/["`](inventaris\.[a-z_.]+)["`]/g)].map((match) => match[1]);
   for (const code of ["sku_taken", "stock_exists", "branch_missing", "not_found", "forbidden", "session", "invalid_input", "network", "server"]) {
     keys.push(`inventaris.save_error.${code}`);
   }

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, readdirSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 
@@ -170,20 +170,6 @@ test("panel yang ditutup mengembalikan fokus ke tombol yang membukanya", () => {
   const panel = read("src/app/components/DockedPanel.tsx");
   assert.match(panel, /onCloseAutoFocus/);
   assert.match(panel, /document\.activeElement === document\.body\) opener\.current\?\.focus\(\)/);
-});
-
-test("setiap halaman punya judul tab sendiri", () => {
-  const title = (path) => (existsSync(join(root, path)) ? read(path).match(/title: "([^"]+)"/)?.[1] : undefined);
-  const titles = readdirSync(join(root, "app"), { recursive: true })
-    .map((path) => path.replaceAll("\\", "/"))
-    .filter((path) => path.endsWith("page.tsx") && !read(`app/${path}`).includes("redirect("))
-    .map((path) => {
-      let found = title(`app/${path}`);
-      for (let folder = dirname(path); !found && folder !== "."; folder = dirname(folder)) found = title(`app/${folder}/layout.tsx`);
-      assert.ok(found, path);
-      return found;
-    });
-  assert.equal(new Set(titles).size, titles.length);
 });
 
 test("grafik yang gagal dimuat tidak mengganti seluruh halaman", () => {
