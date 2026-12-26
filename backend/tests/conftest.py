@@ -11,6 +11,7 @@ sys.path.append(str(Path(__file__).parent.parent))
 
 from core.database import Base, get_db
 from tests.factories import add_branch
+from core.rate_limit import limiter
 from core.security import get_current_user_payload
 from main import app
 
@@ -72,6 +73,7 @@ def client(db_session):
             pass
 
     app.dependency_overrides[get_db] = override_get_db
+    limiter.reset()  # hitungannya disimpan di proses, jadi terbawa dari test lain
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()

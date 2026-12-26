@@ -10,6 +10,7 @@ from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from core import fonnte
 from core.client_ip import report_proxy_secret_status
 from core.database import get_db
+from core.runtime_constants import MAX_BODY_BYTES
 
 # Import SEMUA domain models agar SQLAlchemy mendaftarkan tabel-tabelnya
 from domains.dataset import models as _dataset  # noqa: F401
@@ -112,7 +113,8 @@ app = FastAPI(
     title="InsightSphere API",
     description="ERP Backend berbasis Domain-Driven Design dengan XAI & MLOps Pipeline",
     version="2.0.0",
-    lifespan=lifespan
+    lifespan=lifespan,
+    max_body_size=MAX_BODY_BYTES,
 )
 
 @app.get("/health", tags=["Observability"])

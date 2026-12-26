@@ -66,6 +66,13 @@ class ImportFileError(InventoryError):
         self.code = code
 
 
+class ImportBusyError(InventoryError):
+    """Berkas lain masih dibaca; berkas ini belum diperiksa sama sekali."""
+
+    status_code = 429
+    code = "IMPOR_SEDANG_BERJALAN"
+
+
 class ImportChangedError(InventoryError):
     """Data barang berubah di antara pemeriksaan dan penyimpanan; tidak ada yang tersimpan."""
 

@@ -279,6 +279,7 @@ Pindah ke [`DESIGN.md`](DESIGN.md).
 
 - Masuk memakai username dan PIN 4–6 angka, di satu halaman untuk semua peran. 2FA opsional, dengan 10 kode cadangan sekali pakai.
 - **Batas per IP, per menit:** masuk 5, kode 2FA 10, lupa PIN 3, ganti PIN 5, matikan 2FA 5, ganti email 5, langkah 2 aktivasi 2FA 5, persetujuan diskon 5, refund 5, cari nomor struk 30. IPv6 dihitung per blok /64.
+- **Batas kiriman:** isi permintaan paling besar 1 MB dan berkas impor 4 MB, diperiksa sebelum login. Impor dan unduhan barang paling banyak 10 kali per menit per akun, dan hanya satu berkas impor dibaca dalam satu waktu.
 - **Batas per username:** setelah 10 percobaan gagal dalam 15 menit, akun itu terkunci 15 menit dari IP mana pun. Yang dihitung: PIN salah di mana pun PIN diminta (termasuk PIN atasan di layar kasir), kode 2FA salah saat masuk atau saat mematikan 2FA, username yang tidak ada, dan akun nonaktif. Kode yang salah saat aktivasi 2FA tidak dihitung.
 - Masuk yang berhasil mengosongkan hitungan username itu. Percobaan saat terkunci dicatat tetapi tidak memperpanjang kunci. Admin atau pemilik bisa membuka kunci, dan itu tercatat di audit (`LOGIN_UNLOCK`).
 - Jawaban gagal tidak membocorkan apa pun: isi dan lamanya sama untuk akun yang ada dan tidak ada, dan pesan tidak menyebut faktor mana yang salah.

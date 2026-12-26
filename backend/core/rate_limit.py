@@ -23,9 +23,12 @@ from __future__ import annotations
 
 import os
 
+import jwt
+from fastapi import Request
 from slowapi import Limiter
 
 from core.client_ip import rate_limit_key
+from core.config import settings
 
 DEFAULT_RATE = "5/minute"
 
@@ -42,4 +45,22 @@ limiter = Limiter(
     enabled=_enabled(),
 )
 
-__all__ = ["DEFAULT_RATE", "limiter"]
+
+
+def account_rate_limit_key(request: Request) -> str:
+    """IP dan akun, untuk pekerjaan berat setelah login.
+
+    Satu toko berbagi satu alamat internet, jadi pegawainya tidak saling menghabiskan jatah.
+    Token yang tidak sah dihitung ke IP-nya saja; endpoint-nya sendiri yang menolaknya.
+    """
+    address = rate_limit_key(request)
+    scheme, _, token = request.headers.get("authorization", "").partition(" ")
+    if scheme.lower() != "bearer":
+        return address
+    try:
+        return f"{address}|{jwt.decode(token, settings.SECRET_KEY, algorithms=['HS256']).get('sub')}"
+    except jwt.PyJWTError:
+        return address
+
+
+__all__ = ["DEFAULT_RATE", "account_rate_limit_key", "limiter"]
