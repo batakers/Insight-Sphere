@@ -145,7 +145,9 @@ def test_the_number_of_products_is_limited(login_as, db_session, monkeypatch, is
         })
 
     assert create("B-1").status_code == 201, "barang yang sudah dihapus tidak dihitung"
-    service = {"sku": "L-1", "name": "Jilid", "category": "Jilid", "unit": "buku", "price": 5_000, "needs_waiting": False}
+    service = {
+        "sku": "L-1", "name": "Jilid", "category": "Jilid", "unit": "buku", "price": 5_000, "needs_waiting": False,
+    }
     for refused in (create("B-2"), owner.post("/services", json=service)):
         assert (refused.status_code, refused.json()["detail"]["code"]) == (409, "BARANG_TERLALU_BANYAK")
 
