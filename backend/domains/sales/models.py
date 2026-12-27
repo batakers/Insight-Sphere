@@ -12,14 +12,12 @@ from core import clock
 from core.base_model import AbstractBase
 from domains.branches.models import Branch
 from domains.identity.models import User
+from domains.identity.names import shown_name
 from domains.inventory.models import Product
 from domains.promos.models import Promo
 
 REFUND_DAYS = 7  # SPEC 4.4
 
-
-def _name(user: Optional[User]) -> Optional[str]:
-    return None if user is None else user.full_name or user.username
 
 
 class Transaction(AbstractBase):
@@ -74,11 +72,11 @@ class Transaction(AbstractBase):
 
     @property
     def discount_approved_by_name(self) -> Optional[str]:
-        return _name(self.discount_approver)
+        return shown_name(self.discount_approver)
 
     @property
     def cashier_name(self) -> Optional[str]:
-        return _name(self.cashier)
+        return shown_name(self.cashier)
 
     @property
     def branch_name(self) -> Optional[str]:
@@ -188,11 +186,11 @@ class Refund(AbstractBase):
 
     @property
     def processed_by_name(self) -> Optional[str]:
-        return _name(self.processor)
+        return shown_name(self.processor)
 
     @property
     def approved_by_name(self) -> Optional[str]:
-        return _name(self.approver)
+        return shown_name(self.approver)
 
 
 class RefundItem(AbstractBase):

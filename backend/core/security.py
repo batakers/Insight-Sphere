@@ -59,6 +59,10 @@ def read_session(db: Session, token: str) -> Optional[tuple]:
     user = service.get_user_by_username(db, username=username) if username else None
     if user is None or not service.is_user_active(user):
         return None
+    # Username bisa dipakai lagi setelah akunnya dihapus (data demo setiap malam), jadi sesi terikat
+    # ke id akunnya. Token dari sebelum klaim ini ada tetap diterima sampai kedaluwarsa.
+    if payload.get("uid", str(user.id)) != str(user.id):
+        return None
     # Sesi dari sebelum PIN atau 2FA diganti (review keamanan R9). Token tanpa
     # `ver` dihitung versi 0.
     if not account_security.session_version_matches(payload, user):
@@ -89,6 +93,7 @@ def get_current_user_payload(
             status_code=status.HTTP_403_FORBIDDEN,
             detail={"code": "AKUN_BELUM_AMAN", "message": "Ganti PIN atau nyalakan 2FA dulu."},
         )
+    db.info["viewer"] = user.username  # dibaca `domains.identity.names`
     return {**payload, "role": user.role, "store_nbr": user.store_nbr}
 
 def require_roles(allowed_roles: List[str]):

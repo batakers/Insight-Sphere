@@ -23,6 +23,7 @@ from core.base_model import get_utc_now
 from domains.branches import repository as branch_repo
 from domains.identity import supervisor
 from domains.identity.models import User
+from domains.identity.names import name_for
 from domains.notification.models import Notification, NotificationCategory, NotificationPriority
 from domains.sales import repository as sales_repo
 from domains.sales.exceptions import (
@@ -119,7 +120,7 @@ def tell_approver(
 ) -> None:
     """Kabari atasan bahwa PIN persetujuannya dipakai, supaya pemakaian orang lain cepat ketahuan. Pemanggil commit."""
     branch = branch_repo.get_branch_by_store_nbr(db, store_nbr)
-    cashier = db.get(User, cashier_id)
+    cashier = name_for(db, db.get(User, approver_id), db.get(User, cashier_id))
     label = {"discount": "Diskon", "refund": "Refund"}[kind]
     money = f"Rp {amount:,.0f}".replace(",", ".")
     db.add(Notification(
@@ -128,7 +129,7 @@ def tell_approver(
         priority=NotificationPriority.HIGH,
         title="PIN persetujuan kamu dipakai",
         message=(
-            f"{label} {money} di {branch.name}, kasir {cashier.full_name or cashier.username}, "
+            f"{label} {money} di {branch.name}, kasir {cashier or 'lain'}, "
             f"pukul {clock.now_wib():%H.%M}. Kalau bukan kamu, ganti PIN persetujuanmu di Profil."
         ),
         action_link="/profil",
@@ -145,7 +146,7 @@ def _tell_guessing(db: Session, *, approver: User, store_nbr: int, cashier: User
         priority=NotificationPriority.HIGH,
         title="PIN persetujuanmu salah diketik berkali-kali",
         message=(
-            f"Dari akun {cashier.full_name or cashier.username} di {branch.name}, pukul {clock.now_wib():%H.%M}. "
+            f"Dari akun {name_for(db, approver, cashier) or 'lain'} di {branch.name}, pukul {clock.now_wib():%H.%M}. "
             "Akun itu dikunci sementara dari persetujuan."
         ),
         action_link="/profil",

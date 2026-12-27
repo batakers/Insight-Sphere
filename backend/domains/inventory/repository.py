@@ -11,6 +11,7 @@ from datetime import datetime
 from core.base_model import get_utc_now
 from domains.branches.models import Branch
 from domains.identity.models import User
+from domains.identity.names import shown_name_column
 from domains.inventory.models import Product, Inventory, StockMovement
 from domains.observability.models import DeadLetterQueue, ETLJobLog
 
@@ -486,6 +487,7 @@ _LISTED_TYPE = case((_IS_TRANSFER, literal_column("'TRANSFER'")), else_=StockMov
 
 def _movement_rows(db: Session):
     """Catatan beserta barang, cabang, dan pencatatnya. Barang dan cabang yang sudah nonaktif tetap ikut."""
+    name = shown_name_column(db)
     return (
         db.query(
             StockMovement.id,
@@ -496,14 +498,14 @@ def _movement_rows(db: Session):
             StockMovement.reason,
             StockMovement.reference_id,
             StockMovement.created_at,
-            StockMovement.performed_by,
+            case((name.is_not(None), StockMovement.performed_by)).label("performed_by"),
             Product.id.label("product_id"),
             Product.name.label("product_name"),
             Product.sku.label("product_sku"),
             Product.unit.label("product_unit"),
             Inventory.store_nbr,
             Branch.name.label("branch_name"),
-            func.coalesce(User.full_name, User.username).label("performed_by_name"),
+            name.label("performed_by_name"),
         )
         .select_from(StockMovement)
         .join(Inventory, StockMovement.inventory_id == Inventory.id)

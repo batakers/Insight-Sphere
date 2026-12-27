@@ -1,10 +1,8 @@
 from typing import Optional
 from uuid import UUID
 
-from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from domains.identity.models import User
 from domains.observability.models import AuditEvent
 from domains.settings.models import SETTINGS_ID, StoreSettings
 
@@ -26,10 +24,6 @@ def add(db: Session) -> StoreSettings:
     db.add(row)
     db.flush()  # mengisi nilai bawaan
     return row
-
-
-def user_name(db: Session, user_id: Optional[UUID]) -> Optional[str]:
-    return db.query(func.coalesce(User.full_name, User.username)).filter(User.id == user_id).scalar()
 
 
 def record_change(db: Session, event_type: str, actor_id: UUID, changed_fields: dict) -> None:

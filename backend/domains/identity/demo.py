@@ -14,6 +14,10 @@ DEMO_ACCOUNTS = {
     ROLE_CASHIER: "demo_kasir",
     ROLE_INVENTORY_MANAGER: "demo_stok",
 }
+# Semua orang di data contoh (`scripts/demo/catalog.py`). Pengunjung demo hanya melihat nama mereka.
+SAMPLE_PEOPLE = frozenset({
+    *DEMO_ACCOUNTS.values(), "kasir_melati", "kasir_kenanga", "stok_kenanga", "kasir_dahlia", "stok_dahlia",
+})
 # Bukan rahasia: akun ini memang terbuka untuk pengunjung. Dipakai untuk mencoba persetujuan atasan.
 DEMO_PIN = "2468"
 

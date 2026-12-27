@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from core import clock
 from domains.identity.constants import ADMIN_OWNER_ROLES
 from domains.identity.models import User
+from domains.identity.names import viewer_is_demo
 from domains.queue import messages, repository
 from domains.queue.exceptions import QueueChangedError, QueueInvalidError, QueueNotFoundError, QueueStepError
 from domains.queue.models import CANCELLED, CREATED, READY, STEPS, TAKEN, QueueOrder
@@ -63,7 +64,8 @@ def open_order(db: Session, sale: Transaction, items: Iterable[TransactionItem],
         day=sale.date,
         number=repository.next_number(db, sale.store_nbr, sale.date),
         customer_name=queue.request.customer_name,
-        customer_phone=queue.request.customer_phone,
+        # Akun demo dipakai bersama, jadi nomor yang diketik pengunjung tidak disimpan (SPEC 4.14).
+        customer_phone=None if viewer_is_demo(db) else queue.request.customer_phone,
         due_at=queue.due_at,
     )
     messages.note(db, order, CREATED)
@@ -75,7 +77,7 @@ def _response(order: QueueOrder, store_name: str, viewer: User) -> QueueOrderRes
     sees_sale = viewer.role in ADMIN_OWNER_ROLES or order.transaction.cashier_id == viewer.id
     return QueueOrderResponse(
         **{name: getattr(order, name) for name in (
-            "id", "code", "status", "customer_name", "customer_phone", "due_at", "events",
+            "id", "code", "status", "customer_name", "shown_phone", "due_at", "events",
             "messages", "store_nbr", "branch_name", *(sale if sees_sale else ()),
         )},
         day=order.day.isoformat(),

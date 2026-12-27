@@ -22,10 +22,11 @@ from scripts.demo.catalog import RECEIPT_THANKS, STORE_NAME
 from scripts.demo.history import DemoHistory
 
 BATCH = 1_000
-# Data latih dan angka model AI. Tabel lain dikosongkan, termasuk tabel yang baru ditambahkan nanti.
+# Data latih dan angka model AI, ditambah sesi yang sudah keluar: akun admin tetap ada, jadi sesi
+# lamanya tidak boleh hidup lagi. Tabel lain dikosongkan, termasuk tabel yang baru ditambahkan nanti.
 KEPT_TABLES = {
     "stores", "holiday_events", "oil_prices", "sales_transactions", "ml_feature_store", "ai_model_metrics",
-    "ai_batch_runs", "feature_flags",
+    "ai_batch_runs", "feature_flags", "revoked_sessions",
 }
 
 # Semua tabel harus dikenal, supaya tidak ada yang terlewat saat dikosongkan.

@@ -3,6 +3,8 @@ from uuid import UUID
 
 from sqlalchemy.orm import Session
 
+from domains.identity.models import User
+from domains.identity.names import shown_name
 from domains.settings import repository
 from domains.settings.schemas import StoreSettingsResponse, StoreSettingsUpdate
 
@@ -24,7 +26,7 @@ def get_settings(db: Session) -> StoreSettingsResponse:
     return StoreSettingsResponse(
         **_values(row),
         updated_at=row.updated_at if saved else None,
-        updated_by_name=repository.user_name(db, row.updated_by) if saved else None,
+        updated_by_name=shown_name(db.get(User, row.updated_by)) if saved else None,
     )
 
 

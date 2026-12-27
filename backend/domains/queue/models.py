@@ -1,11 +1,12 @@
 """Antrian pekerjaan yang ditunggu (SPEC 4.8): satu penjualan satu nomor, dengan jejak setiap perubahannya."""
 from sqlalchemy import Column, Date, DateTime, ForeignKey, Integer, String, UniqueConstraint
 from sqlalchemy.dialects.postgresql import UUID
-from sqlalchemy.orm import backref, relationship
+from sqlalchemy.orm import backref, object_session, relationship
 
 from core.base_model import AbstractBase
 from domains.branches.models import Branch
 from domains.identity.models import User
+from domains.identity.names import shown_name, viewer_is_demo
 from domains.sales.models import Transaction, TransactionItem
 
 WAITING, WORKING, READY, TAKEN, CANCELLED = "waiting", "working", "ready", "taken", "cancelled"
@@ -43,6 +44,11 @@ class QueueOrder(AbstractBase):
     @property
     def branch_name(self) -> str:
         return self.branch.name
+
+    @property
+    def shown_phone(self) -> str | None:
+        """Nomor yang diketik admin di database demo tidak dikirim ke pengunjung (SPEC 4.14)."""
+        return None if viewer_is_demo(object_session(self)) else self.customer_phone
 
     @property
     def total_amount(self) -> float:
@@ -90,7 +96,7 @@ class QueueEvent(AbstractBase):
 
     @property
     def by(self) -> str | None:
-        return None if self.user is None else self.user.full_name or self.user.username
+        return shown_name(self.user)
 
 
 class QueueMessage(AbstractBase):

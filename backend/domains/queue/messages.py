@@ -11,10 +11,11 @@ from datetime import datetime, time, timedelta, timezone
 from typing import Optional
 from uuid import UUID
 
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, object_session
 
 from core import clock, fonnte
 from domains.identity.demo import is_demo_account
+from domains.identity.names import viewer_is_demo
 from domains.queue import repository
 from domains.queue.exceptions import QueueNotFoundError
 from domains.queue.models import (
@@ -145,9 +146,9 @@ def send_pending(db: Session) -> int:
 
 
 def manual_message(order: QueueOrder, store_name: str) -> Optional[dict]:
-    """Teks untuk tombol kirim manual, sesuai status pesanannya sekarang."""
+    """Teks untuk tombol kirim manual, sesuai status pesanannya sekarang. Untuk akun demo juga tanpa nomor."""
     kind = _KIND_BY_STATUS.get(order.status)
-    if kind is None or order.customer_phone is None:
+    if kind is None or (order.customer_phone is None and not viewer_is_demo(object_session(order))):
         return None
     return {"kind": kind, "text": text_for(order, kind, store_name)}
 

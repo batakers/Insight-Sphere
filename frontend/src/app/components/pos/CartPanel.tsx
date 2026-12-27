@@ -98,6 +98,7 @@ interface CartPanelProps {
     minutes: number;
     errors: QueueErrors;
     focusSignal: number;
+    demo: boolean;
   } | null;
   /** "aside": kolom kanan desktop; "sheet": lembar bawah di HP dan tablet. */
   variant: "aside" | "sheet";

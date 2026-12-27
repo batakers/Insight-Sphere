@@ -118,6 +118,7 @@ def _issue_access_token(user: User) -> dict:
     access_token_expires = timedelta(minutes=service.ACCESS_TOKEN_EXPIRE_MINUTES)
     token_data = {
         "sub": user.username,
+        "uid": str(user.id),
         "role": user.role,
         "store_nbr": user.store_nbr,
         # Bedakan dari challenge 2FA; dicek di core.security.get_current_user_payload.

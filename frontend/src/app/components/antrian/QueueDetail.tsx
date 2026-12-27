@@ -105,7 +105,7 @@ export function QueueDetail({ order, now, move, onManualMessage, onClose, inDial
       {failure ? (
         <ErrorNote>{t(`antrian.error.${failure}`)}</ErrorNote>
       ) : null}
-      {manual && order.customer_phone ? (
+      {manual ? (
         <Button asChild variant="outline">
           <a
             href={whatsappUrl(order.customer_phone, manual.text)}
