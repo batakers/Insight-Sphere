@@ -19,6 +19,7 @@ from domains.settings import service as settings_service
 DEFAULT_WORK_MINUTES = 30  # layanan yang biasanya tidak ditunggu
 MAX_DAYS_AHEAD = 60
 PHONE_DAYS = 30
+MAX_MOVES = 50  # setelah ini statusnya hanya bisa maju, jadi riwayat satu pesanan tidak tumbuh terus
 
 
 @dataclass(frozen=True)
@@ -89,8 +90,10 @@ def get_board(db: Session, store_nbr: Optional[int], viewer: User) -> QueueBoard
     times = repository.list_day_times(db, store_nbr, today)
     finished = [(_utc(end) - _utc(start)).total_seconds() / 60 for start, end in times if end is not None]
     store_name = settings_service.get_store_name(db)
+    orders, hidden = repository.list_board(db, store_nbr, start_of_day)
     return QueueBoardResponse(
-        items=[_response(order, store_name, viewer) for order in repository.list_board(db, store_nbr, start_of_day)],
+        items=[_response(order, store_name, viewer) for order in orders],
+        hidden_count=hidden,
         today_count=len(times),
         average_minutes=round(sum(finished) / len(finished)) if finished else None,
     )
@@ -110,6 +113,9 @@ def move(
             raise QueueStepError("The status moves one step at a time.")
         if order.status != request.current:
             raise QueueChangedError("Someone else already changed this order.", status=order.status)
+        goes_back = STEPS.index(request.status) < STEPS.index(request.current)
+        if goes_back and repository.count_events(db, order_id) >= MAX_MOVES:
+            raise QueueStepError("This order changed too many times; it can only move forward now.")
         order.status = request.status
         repository.add_event(db, order, at=_utc(clock.now_wib()), user_id=user.id)
         if request.status == READY and request.current != TAKEN:

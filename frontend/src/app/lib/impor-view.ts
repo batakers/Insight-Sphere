@@ -35,6 +35,7 @@ export type ImportFailureCode =
   | "too_large"
   | "missing_columns"
   | "changed"
+  | "too_many"
   | "busy"
   | "session"
   | "forbidden"
@@ -58,6 +59,7 @@ const CODES: Record<string, ImportFailureCode> = {
   BERKAS_TERLALU_BESAR: "too_large",
   KOLOM_TIDAK_ADA: "missing_columns",
   BARANG_BERUBAH: "changed",
+  BARANG_TERLALU_BANYAK: "too_many",
   IMPOR_SEDANG_BERJALAN: "busy",
 };
 

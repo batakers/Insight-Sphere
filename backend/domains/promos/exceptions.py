@@ -13,6 +13,13 @@ class PromoFinishedError(InventoryError):
     code = "PROMO_SUDAH_SELESAI"
 
 
+class PromoLimitError(InventoryError):
+    """Promo yang berjalan dan terjadwal sudah terlalu banyak; hentikan salah satunya dulu."""
+
+    status_code = 409
+    code = "PROMO_TERLALU_BANYAK"
+
+
 class PromoTargetError(InventoryError):
     """Barang, layanan, atau kategorinya tidak ada."""
 

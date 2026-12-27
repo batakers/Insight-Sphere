@@ -43,7 +43,8 @@ class RestockItem(BaseModel):
 class RestockResponse(BaseModel):
     date_from: date
     date_to: date
-    items: list[RestockItem] = Field(description="Yang paling cepat habis lebih dulu")
+    items: list[RestockItem] = Field(description="Yang paling cepat habis lebih dulu, paling banyak 1.000")
+    total_items: int = Field(description="Semua yang perlu dibeli, termasuk yang tidak ikut di `items`")
 
 
 class ShoppingLine(BaseModel):

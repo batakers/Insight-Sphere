@@ -21,9 +21,14 @@ def _promos(db: Session):
     return db.query(Promo).filter(Promo.deleted_at.is_(None))
 
 
-def list_promos(db: Session) -> list[Promo]:
+def list_promos(db: Session, limit: int) -> list[Promo]:
     """Yang paling baru mulai lebih dulu."""
-    return _promos(db).order_by(Promo.starts_at.desc(), Promo.id).all()
+    return _promos(db).order_by(Promo.starts_at.desc(), Promo.id).limit(limit).all()
+
+
+def count_open(db: Session, now: datetime) -> int:
+    """Promo yang berjalan atau terjadwal pada `now` (UTC)."""
+    return _promos(db).filter(Promo.ends_at > now).count()
 
 
 def list_running(db: Session, store_nbr: int, now: datetime) -> list[Promo]:
@@ -45,9 +50,20 @@ def find_for_update(db: Session, promo_id: UUID) -> Optional[Promo]:
     return _promos(db).filter(Promo.id == promo_id).with_for_update().first()
 
 
-def list_targets(db: Session, promo_ids: Iterable[UUID]) -> dict[UUID, list[PromoTarget]]:
-    found: dict[UUID, list[PromoTarget]] = {}
-    rows = db.query(PromoTarget).filter(PromoTarget.promo_id.in_(list(promo_ids)))
+def list_targets(
+    db: Session, promo_ids: Iterable[UUID], sold: Optional[Iterable[Product]] = None
+) -> dict[UUID, list]:
+    """Barang dan kategori tiap promo. `sold`: hanya yang mengenai barang ini, untuk menghitung satu penjualan."""
+    found: dict[UUID, list] = {}
+    rows = db.query(PromoTarget.promo_id, PromoTarget.product_id, PromoTarget.category).filter(
+        PromoTarget.promo_id.in_(list(promo_ids))
+    )
+    if sold is not None:
+        products = list(sold)
+        rows = rows.filter(or_(
+            PromoTarget.product_id.in_([product.id for product in products]),
+            PromoTarget.category.in_({product.category for product in products}),
+        ))
     for row in rows.order_by(PromoTarget.created_at, PromoTarget.id):
         found.setdefault(row.promo_id, []).append(row)
     return found

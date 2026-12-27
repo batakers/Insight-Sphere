@@ -220,6 +220,7 @@ export function updatePayload(draft: BarangDraft, form: BarangForm): ProductUpda
 
 export type BarangFailure =
   | "sku_taken"
+  | "too_many"
   | "barcode_taken"
   | "stock_exists"
   | "branch_missing"
@@ -232,6 +233,7 @@ export type BarangFailure =
 
 const CODES: Record<string, BarangFailure> = {
   SKU_SUDAH_DIPAKAI: "sku_taken",
+  BARANG_TERLALU_BANYAK: "too_many",
   BARCODE_SUDAH_DIPAKAI: "barcode_taken",
   STOK_SUDAH_ADA: "stock_exists",
   CABANG_TIDAK_DITEMUKAN: "branch_missing",

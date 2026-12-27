@@ -1,10 +1,11 @@
 from typing import Optional
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
 from core.database import DB_SESSION
+from core.rate_limit import account_rate_limit_key, limiter
 from core.security import (
     get_current_user, get_current_user_payload, require_owner_or_admin, require_store_access, resolve_store_scope,
 )
@@ -21,7 +22,9 @@ def _fail(error: InventoryError) -> HTTPException:
 
 
 @router.get("/active", response_model=list[ActivePromoResponse])
+@limiter.limit("60/minute", key_func=account_rate_limit_key)
 def list_active(
+    request: Request,
     store_nbr: Optional[int] = None,
     db: Session = DB_SESSION,
     payload: dict = Depends(get_current_user_payload),
@@ -36,13 +39,17 @@ def list_active(
 
 
 @router.get("", response_model=PromoListResponse, dependencies=[Depends(require_owner_or_admin)])
-def list_promos(db: Session = DB_SESSION):
+@limiter.limit("60/minute", key_func=account_rate_limit_key)
+def list_promos(request: Request, db: Session = DB_SESSION):
     """Semua promo dengan pemakaiannya. Hanya admin dan pemilik."""
     return service.list_promos(db)
 
 
 @router.post("", response_model=PromoResponse, status_code=201, dependencies=[Depends(require_owner_or_admin)])
-def create_promo(data: PromoUpsert, db: Session = DB_SESSION, user: User = Depends(get_current_user)):
+@limiter.limit("30/minute", key_func=account_rate_limit_key)
+def create_promo(
+    request: Request, data: PromoUpsert, db: Session = DB_SESSION, user: User = Depends(get_current_user)
+):
     """Promo baru. Jalan sendiri sesuai jadwalnya."""
     try:
         return service.save_promo(db, data, user.id)
@@ -51,8 +58,13 @@ def create_promo(data: PromoUpsert, db: Session = DB_SESSION, user: User = Depen
 
 
 @router.put("/{promo_id}", response_model=PromoResponse, dependencies=[Depends(require_owner_or_admin)])
+@limiter.limit("30/minute", key_func=account_rate_limit_key)
 def update_promo(
-    promo_id: UUID, data: PromoUpsert, db: Session = DB_SESSION, user: User = Depends(get_current_user)
+    request: Request,
+    promo_id: UUID,
+    data: PromoUpsert,
+    db: Session = DB_SESSION,
+    user: User = Depends(get_current_user),
 ):
     """Ganti semua isian promo yang belum selesai."""
     try:

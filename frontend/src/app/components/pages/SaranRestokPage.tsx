@@ -196,7 +196,17 @@ export function SaranRestokPage() {
               onClear={() => mark([...chosen], false)}
             />
           ) : null}
-          {items.length > 0 ? <p className={RESTOK.help}>{t("restok.help")}</p> : null}
+          {items.length > 0 ? (
+            <p className={RESTOK.help}>
+              {advice && advice.total_items > advice.items.length
+                ? `${t("restok.help_most_urgent", {
+                    shown: formatNumber(advice.items.length),
+                    total: formatNumber(advice.total_items),
+                  })} `
+                : null}
+              {t("restok.help")}
+            </p>
+          ) : null}
         </div>
 
         <DockedPanel open={selected != null} docked={docked} onClose={() => setSelectedKey(null)}>

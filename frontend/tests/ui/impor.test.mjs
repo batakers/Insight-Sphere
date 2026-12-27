@@ -80,7 +80,7 @@ test("Impor: token Ritma dan semua teks ada dalam dua bahasa", () => {
   }
   for (const code of ["required", "invalid", "below_min", "repeated", "taken"]) used.add(`impor.problem.${code}`);
   for (const code of [
-    "not_xlsx", "unreadable", "empty", "too_large", "missing_columns", "changed", "session", "forbidden", "busy", "network", "server",
+    "not_xlsx", "unreadable", "empty", "too_large", "missing_columns", "changed", "session", "forbidden", "too_many", "busy", "network", "server",
   ]) used.add(`impor.error.${code}`);
   for (const tab of ["new", "exists", "error"]) used.add(`impor.tab.${tab}`);
 

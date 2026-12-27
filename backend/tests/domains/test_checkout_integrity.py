@@ -581,7 +581,8 @@ def test_checkout_replay_of_the_same_sale_returns_the_stored_transaction(checkou
     assert _stock(session_factory, product_id) == (8, 2)
 
 
-def test_checkout_replay_with_items_split_across_lines_is_the_same_sale(checkout_client, session_factory):
+def test_checkout_refuses_a_product_that_is_split_across_lines(checkout_client, session_factory):
+    """Kasir selalu menggabungkannya (T13-05), juga saat mengirim ulang."""
     product_id = _add_product(session_factory, sku="IDEM-2", base_price=5_000.0, stock=10)
     first = checkout_client.post(
         "/transactions/", json=_transaction([_item(product_id, 3)], client_txn_id="idem-lines")
@@ -594,8 +595,8 @@ def test_checkout_replay_with_items_split_across_lines_is_the_same_sale(checkout
     )
 
     assert first.status_code == 201, first.text
-    assert replay.status_code == 201, replay.text
-    assert replay.json()["id"] == first.json()["id"]
+    assert replay.status_code == 422, replay.text
+    assert _transaction_count(session_factory) == 1
 
 
 @pytest.mark.parametrize(

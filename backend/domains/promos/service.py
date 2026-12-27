@@ -1,17 +1,24 @@
 """Promo otomatis (SPEC 4.1 dan 4.8). Waktunya disimpan UTC dan dibandingkan dengan jam server."""
 from datetime import datetime, timezone
+from typing import Iterable, Optional
 from uuid import UUID
 
 from sqlalchemy.orm import Session
 
 from core import clock
 from domains.promos import repository
-from domains.promos.exceptions import PromoBranchError, PromoFinishedError, PromoNotFoundError, PromoTargetError
+from domains.inventory.models import Product
+from domains.promos.exceptions import (
+    PromoBranchError, PromoFinishedError, PromoLimitError, PromoNotFoundError, PromoTargetError,
+)
 from domains.promos.models import Promo
 from domains.promos.schemas import (
     ActivePromoResponse, PromoListResponse, PromoProduct, PromoResponse, PromoUpsert,
 )
 from domains.sales.pricing import PromoRule
+
+MAX_OPEN_PROMOS = 200  # berjalan atau terjadwal
+MAX_LISTED_PROMOS = 500
 
 
 def _utc(value: datetime) -> datetime:
@@ -29,22 +36,24 @@ def _status(promo: Promo, now: datetime) -> str:
     return "running" if now >= _utc(promo.starts_at) else "scheduled"
 
 
-def running_rules(db: Session, store_nbr: int, at: datetime) -> list[PromoRule]:
-    """Promo yang berlaku di cabang ini pada `at`, untuk menghitung harga."""
+def running_rules(db: Session, store_nbr: int, at: datetime, sold: Iterable[Product]) -> list[PromoRule]:
+    """Promo yang berlaku untuk barang `sold` di cabang ini pada `at`, untuk menghitung harga."""
     return [
         PromoRule(
             id=promo.id, kind=promo.kind, value=promo.value,
             product_ids=frozenset(promo.product_ids), categories=frozenset(promo.categories),
         )
-        for promo in list_active(db, store_nbr, at)
+        for promo in list_active(db, store_nbr, at, sold)
     ]
 
 
-def list_active(db: Session, store_nbr: int, at: datetime | None = None) -> list[ActivePromoResponse]:
+def list_active(
+    db: Session, store_nbr: int, at: datetime | None = None, sold: Optional[Iterable[Product]] = None
+) -> list[ActivePromoResponse]:
     promos = repository.list_running(db, store_nbr, _utc(at) if at else _now())
     if not promos:
         return []
-    targets = repository.list_targets(db, [promo.id for promo in promos])
+    targets = repository.list_targets(db, [promo.id for promo in promos], sold)
     return [
         ActivePromoResponse(
             id=promo.id, name=promo.name, kind=promo.kind, value=promo.value,
@@ -82,7 +91,8 @@ def _responses(db: Session, promos: list[Promo]) -> list[PromoResponse]:
 def list_promos(db: Session) -> PromoListResponse:
     first_day = clock.today_wib().replace(day=1)
     return PromoListResponse(
-        items=_responses(db, repository.list_promos(db)), month_amount=repository.amount_since(db, first_day)
+        items=_responses(db, repository.list_promos(db, MAX_LISTED_PROMOS)),
+        month_amount=repository.amount_since(db, first_day),
     )
 
 
@@ -109,6 +119,8 @@ def _open_promo(db: Session, promo_id: UUID) -> Promo:
 def save_promo(db: Session, data: PromoUpsert, actor_id: UUID, promo_id: UUID | None = None) -> PromoResponse:
     """Promo baru, atau ganti semua isian promo yang belum selesai. Penjualan lama tidak berubah."""
     try:
+        if promo_id is None and repository.count_open(db, _now()) >= MAX_OPEN_PROMOS:
+            raise PromoLimitError("Too many running and scheduled promos.", most=MAX_OPEN_PROMOS)
         promo = Promo(created_by=actor_id) if promo_id is None else _open_promo(db, promo_id)
         _check(db, data)
         promo.name, promo.kind, promo.value, promo.target = data.name, data.kind, data.value, data.target

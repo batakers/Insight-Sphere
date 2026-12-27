@@ -144,7 +144,7 @@ def price_items(
     service_ids = [product_id for product_id, product in products.items() if product.is_service]
     tiers = services_repo.list_tiers(db, service_ids) if service_ids else {}
     off_branches = services_repo.list_off_branches(db, service_ids) if service_ids else {}
-    promos = promos_service.running_rules(db, store_nbr, at or now_wib())
+    promos = promos_service.running_rules(db, store_nbr, at or now_wib(), products.values())
     priced = []
     for item in items:
         product = products.get(item.product_id)

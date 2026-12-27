@@ -213,7 +213,7 @@ Dari pemindaian ulang, 27 Desember 2026. Pemilik menyetujui rencananya beserta s
 - [x] **T13-02** **(izin)** Aturan membuka kunci akun, PIN saat naik peran, dan PIN yang ditolak. ([PR 110](https://github.com/batakers/Insight-Sphere/pull/110))
 - [x] **T13-03** **(izin)** Konfirmasi PIN untuk akun pemilik dan admin, tautan undangan, dan nama pegawai. ([PR 111](https://github.com/batakers/Insight-Sphere/pull/111))
 - [x] **T13-04** Koneksi database dan permintaan yang datang bersamaan. ([PR 112](https://github.com/batakers/Insight-Sphere/pull/112))
-- [ ] **T13-05** **(izin)** Batas jumlah untuk daftar yang besar.
+- [x] **T13-05** **(izin)** Batas jumlah untuk daftar yang besar. ([PR 113](https://github.com/batakers/Insight-Sphere/pull/113))
 - [ ] **T13-06** Unduhan Excel dan CSV lewat satu jalur.
 - [ ] **T13-07** **(izin)** Hitung laci, refund, dan angka yang disembunyikan sampai laci dihitung.
 - [ ] **T13-08** Aturan pesan WhatsApp otomatis.

@@ -13,6 +13,10 @@ from domains.identity.models import User
 from domains.observability.models import AuditEvent
 
 
+def count_branches(db: Session) -> int:
+    return db.query(Branch.id).filter(Branch.deleted_at.is_(None)).count()
+
+
 def get_branch_by_id(db: Session, branch_id: UUID) -> Optional[Branch]:
     return db.query(Branch).filter(Branch.id == branch_id).first()
 

@@ -19,7 +19,7 @@ from domains.queue.models import QueueEvent, QueueOrder
 from domains.dataset.models import Store
 
 
-def get_transactions_with_items(
+def list_transactions(
     db: Session,
     skip: int = 0,
     limit: int = 100,
@@ -28,17 +28,14 @@ def get_transactions_with_items(
     date_to: Optional[date] = None,
 ):
     """
-    Mengambil data transaksi beserta item-nya (Eager Loading).
-    Mencegah masalah query N+1.
+    Penjualan tanpa barangnya, karena jawabannya tidak memuatnya.
 
     Filter opsional:
     - cashier_id : scope ke satu kasir (untuk /mine atau admin filter)
     - date_from  : tanggal awal (inklusif)
     - date_to    : tanggal akhir (inklusif)
     """
-    q = db.query(Transaction).options(
-        selectinload(Transaction.items), selectinload(Transaction.discount_approver)
-    )
+    q = db.query(Transaction).options(selectinload(Transaction.discount_approver))
     if cashier_id is not None:
         q = q.filter(Transaction.cashier_id == cashier_id)
     if date_from is not None:

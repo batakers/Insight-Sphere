@@ -12,6 +12,8 @@ from domains.queue.models import (
 from domains.sales.models import Transaction, TransactionItem
 
 
+MAX_PER_STATUS = 200  # pesanan per kolom di papan antrian
+
 def next_number(db: Session, store_nbr: int, day: date) -> int:
     """
     Nomor berikutnya di cabang ini hari ini. Baris cabangnya dikunci sampai penjualannya
@@ -50,15 +52,28 @@ def _with_details(query):
     )
 
 
-def list_board(db: Session, store_nbr: Optional[int], start_of_day: datetime) -> list[QueueOrder]:
-    """Yang masih terbuka dari hari apa pun, ditambah yang diambil sejak `start_of_day`; urut janji selesai."""
+def list_board(db: Session, store_nbr: Optional[int], start_of_day: datetime) -> tuple[list[QueueOrder], int]:
+    """Yang masih terbuka dari hari apa pun, ditambah yang diambil sejak `start_of_day`; urut janji selesai.
+
+    Tiap status paling banyak `MAX_PER_STATUS`, dengan janji terdekat; angka kedua berapa yang tidak ikut.
+    """
     taken_today = db.query(QueueEvent.order_id).filter(QueueEvent.status == TAKEN, QueueEvent.at >= start_of_day)
-    query = db.query(QueueOrder).filter(or_(
+    by_promise = (QueueOrder.due_at, QueueOrder.number, QueueOrder.id)
+    place = func.row_number().over(partition_by=QueueOrder.status, order_by=by_promise).label("place")
+    query = db.query(QueueOrder.id, place).filter(or_(
         QueueOrder.status.in_(OPEN), and_(QueueOrder.status == TAKEN, QueueOrder.id.in_(taken_today))
     ))
     if store_nbr is not None:
         query = query.filter(QueueOrder.store_nbr == store_nbr)
-    return _with_details(query).order_by(QueueOrder.due_at, QueueOrder.number, QueueOrder.id).all()
+    places = query.subquery()
+    shown = places.c.place <= MAX_PER_STATUS
+    orders = _with_details(db.query(QueueOrder).join(places, places.c.id == QueueOrder.id).filter(shown))
+    hidden = db.query(func.count()).select_from(places).filter(~shown).scalar()
+    return orders.order_by(*by_promise).all(), hidden
+
+
+def count_events(db: Session, order_id: UUID) -> int:
+    return db.query(func.count(QueueEvent.id)).filter(QueueEvent.order_id == order_id).scalar()
 
 
 def list_day_times(db: Session, store_nbr: Optional[int], day: date) -> list[tuple[datetime, Optional[datetime]]]:

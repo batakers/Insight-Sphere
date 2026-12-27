@@ -125,7 +125,9 @@ def approve_discount(
 
 
 @router.get("/", response_model=List[TransactionResponse])
+@limiter.limit("60/minute", key_func=account_rate_limit_key)
 def read_transactions(
+    request: Request,
     skip: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=500),
     cashier_id: Optional[UUID] = Query(None, description="Filter by kasir (UUID)"),
@@ -137,10 +139,10 @@ def read_transactions(
 ):
     """
     Endpoint Dashboard Admin/Owner:
-    Mengambil list transaksi semua toko dengan filter opsional (cashier, tanggal) dan Eager Loading.
+    Mengambil list transaksi semua toko dengan filter opsional (cashier, tanggal), tanpa barangnya.
     Role lain mendapat 403; kasir memakai `GET /transactions/history`.
     """
-    return sales_repo.get_transactions_with_items(
+    return sales_repo.list_transactions(
         db,
         skip=skip,
         limit=limit,
