@@ -9,7 +9,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
-from core.database import get_db
+from core.database import DB_SESSION
 from core.security import get_current_user, get_current_user_payload, require_owner_or_admin
 from domains.finance import service as finance_service
 from domains.finance.exceptions import ShiftError
@@ -32,7 +32,7 @@ def _http_error(error: ShiftError) -> HTTPException:
 @router.post("/cash-sessions/open", response_model=CashSessionResponse, status_code=201)
 def open_cash_session(
     session_data: CashSessionCreate,
-    db: Session = Depends(get_db),
+    db: Session = DB_SESSION,
     payload: dict = Depends(get_current_user_payload),
     current_user: User = Depends(get_current_user),
 ):
@@ -54,7 +54,7 @@ def list_cash_sessions(
     day: Optional[date] = Query(None, description="Hari WIB: semua shift yang berjalan di hari itu."),
     status: Optional[Literal["open", "closed"]] = Query(None),
     store_nbr: Optional[int] = Query(None),
-    db: Session = Depends(get_db),
+    db: Session = DB_SESSION,
     payload: dict = Depends(get_current_user_payload),
     current_user: User = Depends(get_current_user),
 ):
@@ -70,7 +70,7 @@ def list_cash_sessions(
 # Harus di atas "/cash-sessions/{session_id}", supaya kata ini tidak dibaca sebagai id.
 @router.get("/cash-sessions/current", response_model=Optional[CashSessionResponse])
 def get_current_cash_session(
-    db: Session = Depends(get_db),
+    db: Session = DB_SESSION,
     payload: dict = Depends(get_current_user_payload),
     current_user: User = Depends(get_current_user),
 ):
@@ -85,7 +85,7 @@ def list_petty_cash(
     day: Optional[date] = Query(None, description="Hari WIB saat dicatat."),
     store_nbr: Optional[int] = Query(None),
     cash_session_id: Optional[UUID] = Query(None),
-    db: Session = Depends(get_db),
+    db: Session = DB_SESSION,
     payload: dict = Depends(get_current_user_payload),
     current_user: User = Depends(get_current_user),
 ):
@@ -99,7 +99,7 @@ def list_petty_cash(
 @router.post("/cash-sessions/petty-cash", response_model=PettyCashResponse, status_code=201)
 def record_petty_cash(
     data: PettyCashCreate,
-    db: Session = Depends(get_db),
+    db: Session = DB_SESSION,
     payload: dict = Depends(get_current_user_payload),
     current_user: User = Depends(get_current_user),
 ):
@@ -113,7 +113,7 @@ def record_petty_cash(
 @router.get("/cash-sessions/{session_id}", response_model=CashSessionResponse)
 def get_cash_session(
     session_id: UUID,
-    db: Session = Depends(get_db),
+    db: Session = DB_SESSION,
     payload: dict = Depends(get_current_user_payload),
     current_user: User = Depends(get_current_user),
 ):
@@ -128,7 +128,7 @@ def get_cash_session(
 def count_cash_session(
     session_id: UUID,
     data: CashSessionCount,
-    db: Session = Depends(get_db),
+    db: Session = DB_SESSION,
     payload: dict = Depends(get_current_user_payload),
     current_user: User = Depends(get_current_user),
 ):
@@ -146,7 +146,7 @@ def count_cash_session(
 def close_cash_session(
     session_id: UUID,
     data: CashSessionClose,
-    db: Session = Depends(get_db),
+    db: Session = DB_SESSION,
     payload: dict = Depends(get_current_user_payload),
     current_user: User = Depends(get_current_user),
 ):
@@ -163,7 +163,7 @@ def close_cash_session(
 @router.put("/cash-sessions/{session_id}/check", response_model=CashSessionResponse)
 def check_cash_session(
     session_id: UUID,
-    db: Session = Depends(get_db),
+    db: Session = DB_SESSION,
     payload: dict = Depends(require_owner_or_admin),
     current_user: User = Depends(get_current_user),
 ):

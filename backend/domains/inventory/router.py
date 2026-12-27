@@ -8,7 +8,7 @@ from typing import List, Optional
 from datetime import date, datetime
 from uuid import UUID
 
-from core.database import get_db
+from core.database import DB_SESSION
 from core.rate_limit import account_rate_limit_key, limiter
 from core.security import (
     get_current_user,
@@ -70,7 +70,7 @@ def list_products(
     ),
     skip: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=500),
-    db: Session = Depends(get_db),
+    db: Session = DB_SESSION,
     payload: dict = Depends(get_current_user_payload),
 ):
     """List semua produk dengan filter opsional.
@@ -83,7 +83,7 @@ def list_products(
 
 
 @router.get("/products/filters", dependencies=[Depends(get_current_user_payload)])
-def get_filter_options(db: Session = Depends(get_db)):
+def get_filter_options(db: Session = DB_SESSION):
     """Ambil daftar family & category unik untuk dropdown filter."""
     return inv_service.get_filter_options(db)
 
@@ -101,7 +101,7 @@ def _workbook(content: bytes, filename: str) -> Response:
 def export_products(
     request: Request,
     store_nbr: Optional[int] = Query(None, description="Satu cabang (admin/owner); manajer stok selalu cabangnya"),
-    db: Session = Depends(get_db),
+    db: Session = DB_SESSION,
     payload: dict = Depends(require_roles(STOCK_ROLES)),
 ):
     """Daftar barang aktif dan stoknya sebagai Excel."""
@@ -111,7 +111,7 @@ def export_products(
 
 @router.get("/products/{product_id}", response_model=ProductResponse)
 def get_product(
-    product_id: str, db: Session = Depends(get_db), payload: dict = Depends(get_current_user_payload)
+    product_id: str, db: Session = DB_SESSION, payload: dict = Depends(get_current_user_payload)
 ):
     """Detail 1 produk berdasarkan ID."""
     try:
@@ -123,7 +123,7 @@ def get_product(
 @router.post("/products", response_model=ProductResponse, status_code=201)
 def create_product(
     product: ProductCreate,
-    db: Session = Depends(get_db),
+    db: Session = DB_SESSION,
     payload: dict = Depends(require_roles(STOCK_ROLES)),
     user: User = Depends(get_current_user),
 ):
@@ -139,7 +139,7 @@ def create_product(
 @router.get("/products/import/template", response_class=Response)
 @limiter.limit("10/minute", key_func=account_rate_limit_key)
 def download_import_template(
-    request: Request, db: Session = Depends(get_db), payload: dict = Depends(require_roles(STOCK_ROLES))
+    request: Request, db: Session = DB_SESSION, payload: dict = Depends(require_roles(STOCK_ROLES))
 ):
     """Template Excel dengan kolom stok untuk cabang akun ini."""
     return _workbook(product_import.template(db, resolve_store_scope(None, payload)), "template-barang.xlsx")
@@ -150,7 +150,7 @@ def download_import_template(
 def download_failed_import_rows(
     request: Request,
     job_id: UUID,
-    db: Session = Depends(get_db),
+    db: Session = DB_SESSION,
     payload: dict = Depends(require_roles(STOCK_ROLES)),
 ):
     """Baris yang gagal dari satu impor, dengan kolom Masalah."""
@@ -170,7 +170,7 @@ def import_products(
     request: Request,
     file: UploadFile,
     save: bool = Query(False, description="false hanya memeriksa; true menyimpan baris yang benar"),
-    db: Session = Depends(get_db),
+    db: Session = DB_SESSION,
     payload: dict = Depends(require_roles(STOCK_ROLES)),
     user: User = Depends(get_current_user),
 ):
@@ -190,7 +190,7 @@ def import_products(
 def update_product(
     product_id: str,
     update_data: ProductUpdate,
-    db: Session = Depends(get_db),
+    db: Session = DB_SESSION,
     payload: dict = Depends(require_roles(STOCK_ROLES)),
     user: User = Depends(get_current_user),
 ):
@@ -207,7 +207,7 @@ def update_product(
 
 
 @router.delete("/products/{product_id}", dependencies=[Depends(require_owner_or_admin)])
-def delete_product(product_id: str, db: Session = Depends(get_db)):
+def delete_product(product_id: str, db: Session = DB_SESSION):
     """Soft delete produk (nonaktifkan)."""
     try:
         return inv_service.delete_product(db, product_id)
@@ -224,7 +224,7 @@ def list_stock(
     store_nbr: Optional[int] = Query(None, description="Filter cabang"),
     skip: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=500),
-    db: Session = Depends(get_db),
+    db: Session = DB_SESSION,
     payload: dict = Depends(get_current_user_payload)
 ):
     """List stok semua produk beserta status otomatis (SAFE/LOW/CRITICAL/OVERSTOCK)."""
@@ -241,7 +241,7 @@ def list_stock(
 @router.get("/stock/summary", response_model=StockSummaryResponse)
 def get_stock_summary(
     store_nbr: Optional[int] = Query(None, description="Filter cabang"),
-    db: Session = Depends(get_db),
+    db: Session = DB_SESSION,
     payload: dict = Depends(get_current_user_payload)
 ):
     """Ringkasan stok: total produk, aman, menipis, kritis, dan nilai stok (tidak dikirim ke kasir)."""
@@ -261,7 +261,7 @@ def get_stock_summary(
 def get_stock_matrix(
     request: Request,
     store_nbr: Optional[int] = Query(None, description="Satu cabang (admin/owner); manajer stok selalu cabangnya"),
-    db: Session = Depends(get_db),
+    db: Session = DB_SESSION,
     payload: dict = Depends(require_roles(STOCK_ROLES)),
 ):
     """Barang aktif × cabang aktif untuk tabel Inventaris.
@@ -276,7 +276,7 @@ def get_stock_matrix(
 @router.post("/stock/movement", response_model=StockMovementResponse, status_code=201)
 def record_stock_movement(
     movement: StockMovementCreate,
-    db: Session = Depends(get_db),
+    db: Session = DB_SESSION,
     payload: dict = Depends(require_roles(STOCK_ROLES)),
     user: User = Depends(get_current_user),
 ):
@@ -291,7 +291,7 @@ def record_stock_movement(
 @router.post("/stock/transfer", response_model=StockMovementResponse, status_code=201)
 def record_stock_transfer(
     transfer: StockTransferCreate,
-    db: Session = Depends(get_db),
+    db: Session = DB_SESSION,
     payload: dict = Depends(require_roles(STOCK_ROLES)),
     user: User = Depends(get_current_user),
 ):
@@ -307,7 +307,7 @@ def record_stock_transfer(
 def list_transfer_destinations(
     product_id: UUID,
     from_store: int,
-    db: Session = Depends(get_db),
+    db: Session = DB_SESSION,
     payload: dict = Depends(require_roles(STOCK_ROLES)),
 ):
     """Cabang tujuan untuk satu barang, dengan stok barang itu saja."""
@@ -321,7 +321,7 @@ def list_transfer_destinations(
 @router.post("/stock/count", response_model=StockCountResponse, status_code=201)
 def record_stock_count(
     sheet: StockCountCreate,
-    db: Session = Depends(get_db),
+    db: Session = DB_SESSION,
     payload: dict = Depends(require_roles(STOCK_ROLES)),
     user: User = Depends(get_current_user),
 ):
@@ -343,7 +343,7 @@ def list_stock_movements(
     search: Optional[str] = Query(None, max_length=100, description="Bagian dari nama barang atau SKU"),
     skip: int = Query(0, ge=0),
     limit: int = Query(50, ge=1, le=500),
-    db: Session = Depends(get_db),
+    db: Session = DB_SESSION,
     payload: dict = Depends(require_roles(STOCK_ROLES)),
 ):
     """Pergerakan stok, terbaru di atas, dengan jumlah dan nilai modal per jenis."""

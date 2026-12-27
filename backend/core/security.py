@@ -4,7 +4,7 @@ import jwt
 from fastapi import HTTPException, Request, Security, status, Depends
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
-from core.database import get_db
+from core.database import DB_SESSION
 from core.config import settings
 from domains.identity.constants import ADMIN_OWNER_ROLES, STORE_SCOPED_ROLES
 
@@ -72,7 +72,7 @@ def read_session(db: Session, token: str) -> Optional[tuple]:
 def get_current_user_payload(
     request: Request,
     credentials: HTTPAuthorizationCredentials = Security(oauth2_scheme),
-    db: Session = Depends(get_db),
+    db: Session = DB_SESSION,
 ):
     """Payload sesi yang sah. Raise 401 kalau sesinya tidak berlaku (`read_session`).
     Raise 403 `AKUN_BELUM_AMAN` selama PIN wajib diganti atau 2FA admin belum nyala.
@@ -140,7 +140,7 @@ def resolve_store_scope(store_nbr: Optional[int], payload: dict) -> Optional[int
     require_store_access(store_nbr, payload)
     return store_nbr
 
-def get_current_user(payload: dict = Depends(get_current_user_payload), db: Session = Depends(get_db)):
+def get_current_user(payload: dict = Depends(get_current_user_payload), db: Session = DB_SESSION):
     from domains.identity import service
     username = payload.get("username") or payload.get("sub")
     if not username:

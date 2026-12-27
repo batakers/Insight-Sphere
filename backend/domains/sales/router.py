@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from typing import List, Optional
 
 from core.client_ip import client_ip, client_user_agent
-from core.database import get_db
+from core.database import DB_SESSION
 from core.rate_limit import account_rate_limit_key, limiter
 from core.security import (
     get_current_user,
@@ -75,7 +75,7 @@ def _checkout_http_error(error: CheckoutError) -> HTTPException:
 def create_transaction(
     request: Request,
     transaction: TransactionCreate,
-    db: Session = Depends(get_db),
+    db: Session = DB_SESSION,
     actor: sales_service.CheckoutActor = Depends(get_checkout_actor),
 ):
     """
@@ -102,7 +102,7 @@ def create_transaction(
 def approve_discount(
     request: Request,
     approval: DiscountApprovalRequest,
-    db: Session = Depends(get_db),
+    db: Session = DB_SESSION,
     actor: sales_service.CheckoutActor = Depends(get_checkout_actor),
 ):
     """
@@ -131,7 +131,7 @@ def read_transactions(
     cashier_id: Optional[UUID] = Query(None, description="Filter by kasir (UUID)"),
     date_from: Optional[date] = Query(None, description="Filter tanggal awal (inklusif)"),
     date_to: Optional[date] = Query(None, description="Filter tanggal akhir (inklusif)"),
-    db: Session = Depends(get_db),
+    db: Session = DB_SESSION,
     current_user: User = Depends(get_current_user),
     _payload: dict = Depends(require_owner_or_admin),
 ):
@@ -156,7 +156,7 @@ def transaction_summary(
     date_to: date = Query(...),
     store_nbr: Optional[int] = Query(None, description="Filter by store number"),
     group_by: str = Query("day", pattern="^(day|week|month)$"),
-    db: Session = Depends(get_db),
+    db: Session = DB_SESSION,
     payload: dict = Depends(require_roles(STOCK_ROLES)),
 ):
     """
@@ -181,7 +181,7 @@ def transaction_summary(
 def get_today_summary(
     branch_id: Optional[UUID] = Query(None, description="Specific branch UUID (stores.id)"),
     store_nbr: Optional[int] = Query(None, description="Filter by store number"),
-    db: Session = Depends(get_db),
+    db: Session = DB_SESSION,
     payload: dict = Depends(get_current_user_payload),
 ):
     """
@@ -205,7 +205,7 @@ def transaction_history(
     cash_session_id: Optional[UUID] = Query(None, description="Hanya penjualan di shift ini."),
     limit: int = Query(10, ge=1, le=100),
     offset: int = Query(0, ge=0),
-    db: Session = Depends(get_db),
+    db: Session = DB_SESSION,
     actor: sales_service.CheckoutActor = Depends(get_checkout_actor),
 ):
     """Riwayat Transaksi: filter, halaman, dan angkanya dihitung server. Selain admin/owner hanya miliknya."""
@@ -220,7 +220,7 @@ def transaction_history(
 def transaction_by_number(
     request: Request,
     number: str = Path(..., pattern=r"^[0-9a-fA-F]{8}$", description="Nomor lengkap di struk."),
-    db: Session = Depends(get_db),
+    db: Session = DB_SESSION,
     actor: sales_service.CheckoutActor = Depends(get_checkout_actor),
 ):
     """
@@ -239,7 +239,7 @@ def create_refund(
     request: Request,
     transaction_id: UUID,
     refund: RefundCreate,
-    db: Session = Depends(get_db),
+    db: Session = DB_SESSION,
     actor: sales_service.CheckoutActor = Depends(get_checkout_actor),
 ):
     """
@@ -260,7 +260,7 @@ def create_refund(
 @router.get("/{transaction_id}", response_model=TransactionDetailResponse)
 def transaction_detail(
     transaction_id: UUID,
-    db: Session = Depends(get_db),
+    db: Session = DB_SESSION,
     actor: sales_service.CheckoutActor = Depends(get_checkout_actor),
 ):
     """Rincian satu transaksi beserta barangnya; 404 bila tidak ada, 403 bila bukan penjualan sendiri."""
@@ -275,7 +275,7 @@ receipts_router = APIRouter(prefix="/receipts", tags=["Receipts"])
 
 @receipts_router.get("/{code}", response_model=PublicReceipt)
 @limiter.limit("60/minute")
-def get_public_receipt(request: Request, code: str, response: Response, db: Session = Depends(get_db)):
+def get_public_receipt(request: Request, code: str, response: Response, db: Session = DB_SESSION):
     """Struk digital untuk pembeli, tanpa login. Berlaku 30 hari."""
     response.headers["Cache-Control"] = "private, no-store"
     try:

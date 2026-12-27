@@ -7,9 +7,10 @@ from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 
 from core.client_ip import client_ip, client_user_agent
-from core.database import get_db
+from core.database import DB_SESSION
 from core.exceptions import APIException, get_language
 from core.rate_limit import account_rate_limit_key, limiter
+from core.runtime_constants import PUBLIC_BODY_BYTES
 from domains.identity import account_security, mirror_service, service, schemas
 from domains.identity.constants import (
     ADMIN_OWNER_ROLES,
@@ -132,12 +133,12 @@ def _issue_access_token(user: User) -> dict:
     return {"access_token": access_token, "token_type": "bearer"}
 
 
-@router.post("/login")
+@router.post("/login", max_body_size=PUBLIC_BODY_BYTES)
 @limiter.limit("5/minute")
 def login_for_access_token(
     request: Request,
     form_data: OAuth2PasswordRequestForm = Depends(),
-    db: Session = Depends(get_db),
+    db: Session = DB_SESSION,
     lang: str = Depends(get_language),
 ):
     """
@@ -237,12 +238,12 @@ def login_for_access_token(
     return _signed_in(user, request)
 
 
-@router.post("/login/verify-2fa", response_model=schemas.Token)
+@router.post("/login/verify-2fa", response_model=schemas.Token, max_body_size=PUBLIC_BODY_BYTES)
 @limiter.limit("10/minute")
 def login_verify_2fa(
     payload: schemas.TwoFactorLoginRequest,
     request: Request,
-    db: Session = Depends(get_db),
+    db: Session = DB_SESSION,
     lang: str = Depends(get_language),
 ):
     """Login step 2: tukar challenge_token + TOTP code → access_token.
@@ -292,9 +293,9 @@ def login_verify_2fa(
     return _signed_in(user, request)
 
 
-@router.post("/demo-login", response_model=schemas.Token)
+@router.post("/demo-login", response_model=schemas.Token, max_body_size=PUBLIC_BODY_BYTES)
 @limiter.limit("20/minute")
-def demo_login(payload: schemas.DemoLogin, request: Request, db: Session = Depends(get_db)):
+def demo_login(payload: schemas.DemoLogin, request: Request, db: Session = DB_SESSION):
     """Masuk tanpa PIN sebagai salah satu akun demo (SPEC 4.14). Di database toko jawabannya 404."""
     username = DEMO_ACCOUNTS[payload.role]
     user = service.get_user_by_username(db, username=username) if is_demo_account(db, username) else None
@@ -309,7 +310,7 @@ def demo_login(payload: schemas.DemoLogin, request: Request, db: Session = Depen
 
 
 @router.get("/me", response_model=schemas.MeResponse)
-def read_users_me(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def read_users_me(current_user: User = Depends(get_current_user), db: Session = DB_SESSION):
     me = schemas.MeResponse.model_validate(current_user)
     return me.model_copy(
         update={
@@ -330,7 +331,7 @@ def update_users_me(
     request: Request,
     background_tasks: BackgroundTasks,
     current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    db: Session = DB_SESSION,
     lang: str = Depends(get_language),
 ):
     """Data diri sendiri. Ganti email butuh PIN (dan kode 2FA, R9); PIN atau kode
@@ -361,7 +362,7 @@ def update_users_me(
 @router.get("/mirror", response_model=schemas.MirrorSessionResponse | None)
 def get_mirror_session(
     current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    db: Session = DB_SESSION,
 ):
     """Return active mirror session untuk admin saat ini, atau null."""
     if current_user.role != ROLE_ADMIN:
@@ -379,7 +380,7 @@ def start_mirror_session(
     payload: schemas.MirrorStartRequest,
     request: Request,
     current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    db: Session = DB_SESSION,
 ):
     """Aktifkan Mode Cermin untuk admin (server-side). Diaudit."""
     ip, user_agent = _extract_client_meta(request)
@@ -395,7 +396,7 @@ def start_mirror_session(
 @router.delete("/mirror", status_code=status.HTTP_204_NO_CONTENT)
 def stop_mirror_session(
     current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    db: Session = DB_SESSION,
 ):
     """Akhiri sesi mirror aktif (idempotent)."""
     mirror_service.end_active_session(db, user=current_user)
@@ -403,7 +404,7 @@ def stop_mirror_session(
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT, summary="Akhiri sesi ini di server")
-def logout(payload: dict = Depends(get_current_user_payload), db: Session = Depends(get_db)):
+def logout(payload: dict = Depends(get_current_user_payload), db: Session = DB_SESSION):
     service.end_session(db, payload)
 
 
@@ -415,7 +416,7 @@ def logout(payload: dict = Depends(get_current_user_payload), db: Session = Depe
 def read_login_history(
     limit: int = Query(10, ge=1, le=100),
     current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    db: Session = DB_SESSION,
 ):
     if is_demo_account(db, current_user.username):
         return []  # akunnya dipakai bersama: isinya IP dan perangkat pengunjung lain
@@ -424,10 +425,11 @@ def read_login_history(
 
 @router.post(
     "/register-admin",
+    max_body_size=PUBLIC_BODY_BYTES,
     response_model=schemas.UserResponse,
     summary="Buat admin pertama (PUBLIC, hanya selama belum ada user sama sekali)",
 )
-def register_admin(user: schemas.UserCreate, db: Session = Depends(get_db)):
+def register_admin(user: schemas.UserCreate, db: Session = DB_SESSION):
     """Bootstrap instalasi baru. Begitu ada satu user, endpoint ini menjawab 403.
 
     Sebelum perbaikan keamanan 21 Des siapa pun bisa membuat admin lewat sini.
@@ -453,7 +455,7 @@ def invite_user(
     payload: schemas.InviteCreate,
     request: Request,
     background_tasks: BackgroundTasks,
-    db: Session = Depends(get_db),
+    db: Session = DB_SESSION,
     inviter: User = Depends(_require_admin_or_owner_user),
     lang: str = Depends(get_language),
 ):
@@ -486,7 +488,7 @@ def invite_user(
 )
 def list_invitations(
     limit: int = Query(100, ge=1, le=500),
-    db: Session = Depends(get_db),
+    db: Session = DB_SESSION,
     actor: User = Depends(_require_admin_or_owner_user),
 ):
     if is_demo_account(db, actor.username):
@@ -506,7 +508,7 @@ def show_invitation_link(
     payload: schemas.PinConfirmation,
     request: Request,
     invite_id: UUID = Path(...),
-    db: Session = Depends(get_db),
+    db: Session = DB_SESSION,
     actor: User = Depends(_require_admin_or_owner_user),
     lang: str = Depends(get_language),
 ):
@@ -523,7 +525,7 @@ def show_invitation_link(
 )
 def revoke_invitation(
     invite_id: UUID = Path(...),
-    db: Session = Depends(get_db),
+    db: Session = DB_SESSION,
     actor: User = Depends(_require_admin_or_owner_user),
 ):
     service.revoke_invite(db, invite_id, actor_role=actor.role)
@@ -537,7 +539,7 @@ def revoke_invitation(
 )
 def preview_invite(
     token: str = Path(..., min_length=10),
-    db: Session = Depends(get_db),
+    db: Session = DB_SESSION,
 ):
     """Return metadata undangan (peran, cabang, batas waktu, pengundang) tanpa data sensitif."""
     return service.get_invite_preview(db, token)
@@ -545,13 +547,14 @@ def preview_invite(
 
 @router.post(
     "/accept-invite/{token}",
+    max_body_size=PUBLIC_BODY_BYTES,
     response_model=schemas.UserResponse,
     summary="Accept undangan & buat akun (PUBLIC, no auth)",
 )
 def accept_invitation(
     payload: schemas.InviteAccept,
     token: str = Path(..., min_length=10),
-    db: Session = Depends(get_db),
+    db: Session = DB_SESSION,
 ):
     return service.accept_invite(
         db, token=token, username=payload.username, pin=payload.pin,
@@ -562,8 +565,17 @@ def accept_invitation(
 # PASSWORD RESET (Item #8)
 # ============================================================
 
+def _request_pin_reset(db: Session, email: str) -> None:
+    """Jalan setelah jawaban terkirim, jadi koneksinya dikembalikan sendiri di sini."""
+    try:
+        service.request_pin_reset(db, email)
+    finally:
+        db.close()
+
+
 @router.post(
     "/forgot-password",
+    max_body_size=PUBLIC_BODY_BYTES,
     response_model=schemas.GenericMessage,
     summary="Request reset PIN via email (PUBLIC, no auth)",
 )
@@ -572,25 +584,26 @@ def forgot_password(
     payload: schemas.ForgotPasswordRequest,
     request: Request,
     background_tasks: BackgroundTasks,
-    db: Session = Depends(get_db),
+    db: Session = DB_SESSION,
 ):
     """
     Selalu return success message (anti user-enumeration).
     Akunnya baru dicari setelah jawaban terkirim, dan email dikirim hanya jika akunnya ada.
     """
-    background_tasks.add_task(service.request_pin_reset, db, payload.email)
+    background_tasks.add_task(_request_pin_reset, db, payload.email)
     return {"message": "Jika email terdaftar, link reset telah dikirim."}
 
 
 @router.post(
     "/reset-password/{token}",
+    max_body_size=PUBLIC_BODY_BYTES,
     response_model=schemas.GenericMessage,
     summary="Set PIN baru via reset token (PUBLIC, no auth)",
 )
 def reset_password(
     payload: schemas.ResetPasswordRequest,
     token: str = Path(..., min_length=10),
-    db: Session = Depends(get_db),
+    db: Session = DB_SESSION,
 ):
     service.consume_password_reset(db, token=token, new_pin=payload.new_pin)
     return {"message": "PIN berhasil diatur ulang. Silakan login dengan PIN baru."}
@@ -607,7 +620,7 @@ def change_password(
     payload: schemas.ChangePasswordRequest,
     request: Request,
     current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    db: Session = DB_SESSION,
     lang: str = Depends(get_language),
 ):
     """PIN (atau kode, kalau 2FA aktif) yang salah di sini ikut dihitung di batas percobaan gagal per username."""
@@ -640,7 +653,7 @@ def set_approval_pin(
     payload: schemas.ApprovalPinRequest,
     request: Request,
     current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    db: Session = DB_SESSION,
     lang: str = Depends(get_language),
 ):
     """PIN ini hanya berlaku di layar kasir (SPEC 4.1). PIN masuk yang salah dihitung seperti di Profil lainnya."""
@@ -688,7 +701,7 @@ def two_factor_setup_verify(
     payload: schemas.TwoFactorVerifyRequest,
     request: Request,
     current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    db: Session = DB_SESSION,
     lang: str = Depends(get_language),
 ):
     """Kunci hanya dari setup token, ditambah PIN (R9). PIN salah ikut dihitung
@@ -724,7 +737,7 @@ def two_factor_disable(
     payload: schemas.TwoFactorDisableRequest,
     request: Request,
     current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    db: Session = DB_SESSION,
     lang: str = Depends(get_language),
 ):
     """PIN atau kode salah dijawab sama dan ikut dihitung di batas per username."""
@@ -759,7 +772,7 @@ def list_users_endpoint(
     ),
     skip: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=500),
-    db: Session = Depends(get_db),
+    db: Session = DB_SESSION,
     actor: User = Depends(_require_admin_or_owner_user),
 ):
     """
@@ -796,7 +809,7 @@ def update_user_endpoint(
     request: Request,
     background_tasks: BackgroundTasks,
     user_id: UUID = Path(..., description="UUID user yang akan di-update"),
-    db: Session = Depends(get_db),
+    db: Session = DB_SESSION,
     actor: User = Depends(_require_admin_or_owner_user),
     lang: str = Depends(get_language),
 ):
@@ -838,7 +851,7 @@ def update_user_endpoint(
 )
 def soft_delete_user_endpoint(
     user_id: UUID = Path(..., description="UUID user yang akan di-nonaktifkan"),
-    db: Session = Depends(get_db),
+    db: Session = DB_SESSION,
     actor: User = Depends(_require_admin_or_owner_user),
 ):
     """
@@ -865,7 +878,7 @@ def soft_delete_user_endpoint(
 def unlock_login_endpoint(
     request: Request,
     user_id: UUID = Path(..., description="UUID user yang kuncinya dibuka"),
-    db: Session = Depends(get_db),
+    db: Session = DB_SESSION,
     actor: User = Depends(_require_admin_or_owner_user),
 ):
     """Kosongkan hitungan percobaan gagal (mis. akun dikunci orang lain dengan PIN salah).
@@ -889,7 +902,7 @@ def create_pin_reset_link_endpoint(
     request: Request,
     payload: Optional[schemas.PinConfirmation] = None,
     user_id: UUID = Path(..., description="UUID pegawai yang PIN-nya direset"),
-    db: Session = Depends(get_db),
+    db: Session = DB_SESSION,
     actor: User = Depends(_require_admin_or_owner_user),
     lang: str = Depends(get_language),
 ):

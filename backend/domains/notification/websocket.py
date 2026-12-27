@@ -18,11 +18,11 @@ from __future__ import annotations
 import logging
 
 import jwt
-from fastapi import APIRouter, Depends, Query, WebSocket, WebSocketDisconnect, status
+from fastapi import APIRouter, Query, WebSocket, WebSocketDisconnect, status
 from sqlalchemy.orm import Session
 
 from core.config import settings
-from core.database import get_db
+from core.database import DB_SESSION
 from core.websocket import manager
 from domains.identity.service import get_user_by_username
 
@@ -35,7 +35,7 @@ ws_router = APIRouter(tags=["WebSocket"])
 async def notifications_ws(
     websocket: WebSocket,
     token: str = Query(..., description="JWT access token (dari /auth/login)"),
-    db: Session = Depends(get_db),
+    db: Session = DB_SESSION,
 ):
     # ---- Auth: decode JWT ----
     try:

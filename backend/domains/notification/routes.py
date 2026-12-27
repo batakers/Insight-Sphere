@@ -15,7 +15,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from core.config import settings
-from core.database import get_db
+from core.database import DB_SESSION
 from core.security import get_current_user, require_roles
 from domains.identity.constants import ROLE_ADMIN
 from domains.identity.models import User
@@ -34,7 +34,7 @@ router = APIRouter(prefix="/notifications", tags=["Notifications"])
 # DEPENDENCY — service factory (DI) untuk hindari circular import
 # ============================================================
 
-def get_notification_service(db: Session = Depends(get_db)) -> NotificationService:
+def get_notification_service(db: Session = DB_SESSION) -> NotificationService:
     """Factory: membuat NotificationService per-request dgn Session yg sudah dikelola."""
     return NotificationService(db)
 
