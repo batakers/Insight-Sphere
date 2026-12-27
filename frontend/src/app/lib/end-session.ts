@@ -9,13 +9,18 @@ import type { QueryClient } from "@tanstack/react-query";
 
 export const ME_QUERY_KEY = ["auth", "me"] as const;
 
-/** `false` kalau sesinya memang sudah ditutup, jadi pesannya tidak berulang. */
-export function endSession(client: QueryClient): boolean {
-  const wasOpen = client.getQueryData(ME_QUERY_KEY) !== null;
-  client.setQueryData(ME_QUERY_KEY, null);
+/** Buang semua yang dimuat untuk akun ini; siapa yang masuk diurus pemanggil. */
+export function dropAccountData(client: QueryClient): void {
   client.removeQueries({
     predicate: ({ queryKey }) => !(queryKey[0] === ME_QUERY_KEY[0] && queryKey[1] === ME_QUERY_KEY[1]),
   });
   client.getMutationCache().clear();
+}
+
+/** `false` kalau sesinya memang sudah ditutup, jadi pesannya tidak berulang. */
+export function endSession(client: QueryClient): boolean {
+  const wasOpen = client.getQueryData(ME_QUERY_KEY) !== null;
+  client.setQueryData(ME_QUERY_KEY, null);
+  dropAccountData(client);
   return wasOpen;
 }

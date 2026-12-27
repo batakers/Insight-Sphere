@@ -293,8 +293,8 @@ export function KasirPage() {
     branchName ?? (storeNbr !== null ? t("shell.branch.own", { nbr: storeNbr }) : t(scope.canChoose ? "shell.branch.unpicked" : "shell.branch.unset"));
   const { settings } = useStoreSettings(Boolean(user));
   const receiptHead = useMemo(
-    () => receiptStore(settings, { branchName, cashierName: user?.name ?? null }),
-    [settings, branchName, user?.name],
+    () => receiptStore(settings, { branchName, cashierName: completedSale?.printedName ?? null }),
+    [settings, branchName, completedSale?.printedName],
   );
   const catalogTime = dataUpdatedAt
     ? new Date(dataUpdatedAt).toLocaleTimeString(lang === "ID" ? "id-ID" : "en-US", { hour: "2-digit", minute: "2-digit" })

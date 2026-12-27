@@ -118,6 +118,7 @@ export function demoDetail(id: string): TransactionDetail {
   const itemDiscount = SALES[index].itemDiscount ?? 0;
   return {
     ...sale,
+    printed_name: sale.cashier_name,
     items: [
       {
         id: `demo-item-${index}`,

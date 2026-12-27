@@ -71,6 +71,7 @@ CONFIRM_FAILURE_REASONS = (
 )
 APPROVAL_FAILURE_REASONS = (SUPERVISOR_APPROVAL_FAILED_REASON,)
 LOGIN_LOCKED_REASON = "too_many_attempts"
+AWAITING_CODE_REASON = "awaiting_2fa"
 # Baris SUCCESS tanpa user_id yang mengosongkan semua hitungan: kunci dibuka admin/pemilik, atau
 # PIN-nya baru. Masuk yang berhasil tidak mengosongkannya, supaya penebak tidak mendapat jatah baru.
 LOGIN_UNLOCK_REASON = "admin_unlock"

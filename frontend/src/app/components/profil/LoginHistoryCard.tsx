@@ -9,9 +9,11 @@ import { useTranslation } from "@/app/i18n";
 import { PROFIL } from "@/app/lib/profil-ui";
 import type { LoginHistoryRow } from "@/app/lib/profil-view";
 import { HistorySkeletonRows } from "./ProfilStates";
-import { EmptyNote } from "../Notes";
+import { EmptyNote, Note } from "../Notes";
 
 interface LoginHistoryCardProps {
+  /** Sign-ins and failed tries are two cards, so failures never push a sign-in off the list. */
+  kind: "signed_in" | "failed";
   /** Null while loading or when the rows could not be loaded. */
   rows: readonly LoginHistoryRow[] | null;
   loading: boolean;
@@ -22,22 +24,22 @@ interface LoginHistoryCardProps {
   failed: boolean;
 }
 
-const TITLE_ID = "profil-history-title";
 
 function Result({ row }: { row: LoginHistoryRow }) {
   const { t } = useTranslation();
   const label = t(`profil.history.result.${row.result}`);
   if (row.tone === "warning") return <Badge variant="warning">{label}</Badge>;
-  return <span className={row.tone === "muted" ? PROFIL.resultMuted : PROFIL.resultPlain}>{label}</span>;
+  return <span className={PROFIL.resultPlain}>{label}</span>;
 }
 
 /**
- * Kartu "Riwayat masuk" (papan Profil): 5 percobaan masuk terakhir dari
+ * Kartu "Riwayat masuk" (papan Profil): 5 baris terakhir dari
  * `GET /auth/login-history`, dengan waktu WIB, perangkat, IP yang dipotong,
  * dan hasil dalam kata. Tabel mulai 768 px, daftar di HP.
  */
-export function LoginHistoryCard({ rows, loading, failed }: LoginHistoryCardProps) {
+export function LoginHistoryCard({ kind, rows, loading, failed }: LoginHistoryCardProps) {
   const { t } = useTranslation();
+  const titleId = `profil-history-${kind}`;
   const device = (row: LoginHistoryRow) => row.device ?? t("profil.history.device_unknown");
   const ip = (row: LoginHistoryRow) => row.ip ?? "—";
 
@@ -49,7 +51,10 @@ export function LoginHistoryCard({ rows, loading, failed }: LoginHistoryCardProp
   } else {
     body = (
       <div className={failed ? PROFIL.stale : undefined}>
-        <Table aria-labelledby={TITLE_ID} className="mt-2 hidden md:table">
+        {rows.some((row) => row.result === "awaiting_code") ? (
+          <Note tone="warning" className="mt-2">{t("profil.history.not_you")}</Note>
+        ) : null}
+        <Table aria-labelledby={titleId} className="mt-2 hidden md:table">
           <TableHeader>
             <TableRow>
               <TableHead className="w-[30%]">{t("profil.history.time")}</TableHead>
@@ -72,7 +77,7 @@ export function LoginHistoryCard({ rows, loading, failed }: LoginHistoryCardProp
           </TableBody>
         </Table>
 
-        <ul aria-labelledby={TITLE_ID} className={PROFIL.list}>
+        <ul aria-labelledby={titleId} className={PROFIL.list}>
           {rows.map((row) => (
             <Item key={row.id} asChild variant="static" className="flex-col items-stretch gap-0.5 py-2.5">
               <li>
@@ -92,9 +97,11 @@ export function LoginHistoryCard({ rows, loading, failed }: LoginHistoryCardProp
   }
 
   return (
-    <Card aria-labelledby={TITLE_ID}>
+    <Card aria-labelledby={titleId}>
       <CardContent className={PROFIL.cardHead}>
-        <CardTitle id={TITLE_ID}>{t("profil.history.title")}</CardTitle>
+        <CardTitle id={titleId}>
+          {t(kind === "failed" ? "profil.history.failed_title" : "profil.history.title")}
+        </CardTitle>
         {rows && rows.length > 0 ? (
           <span className={PROFIL.cardNote}>{t("profil.history.latest", { count: rows.length })}</span>
         ) : null}

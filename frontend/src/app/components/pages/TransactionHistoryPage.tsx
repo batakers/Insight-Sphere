@@ -161,7 +161,7 @@ function RiwayatView({ shiftId }: { shiftId: string | null }) {
         t,
         lang,
         completedSaleFromDetail(detail),
-        receiptStore(settings, { branchName: detail.branch_name, cashierName: detail.cashier_name }),
+        receiptStore(settings, { branchName: detail.branch_name, cashierName: detail.printed_name }),
         new Date(),
       ),
     );
@@ -282,7 +282,10 @@ function RiwayatView({ shiftId }: { shiftId: string | null }) {
             void queryClient.invalidateQueries();
             return recorded;
           }}
-          onPrint={(sale, recorded) => printReceipt(refundReceiptHtml(t, lang, sale, recorded, new Date()))}
+          onPrint={(sale, recorded) => {
+            const showCashier = settings?.receipt_show_cashier !== false;
+            return printReceipt(refundReceiptHtml(t, lang, sale, recorded, new Date(), showCashier));
+          }}
           onClose={() => setRefund(null)}
         />
       ) : null}

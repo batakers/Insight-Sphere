@@ -29,7 +29,7 @@ import * as authClient from "@/app/lib/auth-client";
 import type { BackendUser, BackendRole, SecureStep } from "@/app/lib/auth-client";
 import { ApiError, API_EVENTS } from "@/app/lib/api";
 import { useTranslation } from "@/app/i18n";
-import { ME_QUERY_KEY, endSession } from "@/app/lib/end-session";
+import { ME_QUERY_KEY, dropAccountData, endSession } from "@/app/lib/end-session";
 import { announceSession, listenToSession, sessionNewsAction } from "@/app/lib/session-channel";
 import { LOGIN_PATH, shouldHandleUnauthorizedRedirect, shouldHydrateAuth } from "@/app/lib/route-policy";
 import { profileCacheAction } from "@/app/lib/sign-in";
@@ -141,7 +141,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return await authClient.fetchMe();
       } catch (err) {
         if (err instanceof ApiError && err.status === 401) {
-          // Not authenticated — itu state normal, bukan error.
+          // Not authenticated — itu state normal, bukan error. Sesi yang diakhiri server
+          // tidak meninggalkan data akunnya di tab ini.
+          dropAccountData(queryClient);
           return null;
         }
         throw err;
@@ -220,6 +222,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // berikutnya, bukan dianggap belum masuk.
   const storeSignedInUser = useCallback(
     (signedInUser: BackendUser | null) => {
+      dropAccountData(queryClient);
       if (profileCacheAction(signedInUser) === "set") {
         queryClient.setQueryData(ME_QUERY_KEY, signedInUser);
       } else {

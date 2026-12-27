@@ -14,7 +14,7 @@ import jwt
 import pyotp
 import qrcode
 import bcrypt
-from sqlalchemy import func
+from sqlalchemy import func, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from fastapi import HTTPException, status
@@ -29,6 +29,7 @@ from domains.identity.constants import (
     ADMIN_OWNER_ROLES,
     APPROVAL_FAILURE_REASONS,
     APPROVAL_GUESS_REASON,
+    AWAITING_CODE_REASON,
     CONFIRM_FAILURE_REASONS,
     FAILED_LOGIN_RETENTION,
     FORGOTTEN_LOGIN_REASONS,
@@ -360,19 +361,40 @@ def forget_old_failed_logins(db: Session) -> int:
     return deleted
 
 
+def _code_followed(waiting: LoginActivity, sign_in: LoginActivity) -> bool:
+    """Langkah kode dari `waiting` selesai menjadi `sign_in`, di perangkat yang sama."""
+    wait = sign_in.timestamp - waiting.timestamp
+    return (
+        (sign_in.ip_address, sign_in.user_agent) == (waiting.ip_address, waiting.user_agent)
+        and timedelta(0) <= wait <= timedelta(minutes=CHALLENGE_TOKEN_EXPIRE_MINUTES)
+    )
+
+
 def get_user_login_history(
     db: Session,
     user_id: UUIDType,
     limit: int = 10,
+    failed: Optional[bool] = None,
 ) -> List[LoginActivity]:
-    """Ambil N login activity terakhir milik 1 user, sorted desc by timestamp."""
-    return (
-        db.query(LoginActivity)
-        .filter(LoginActivity.user_id == user_id)
-        .order_by(LoginActivity.timestamp.desc())
-        .limit(limit)
-        .all()
+    """
+    N baris riwayat masuk terakhir satu akun, terbaru di atas. `failed=False`: yang masuk, dan yang
+    PIN-nya benar tanpa kode 2FA. `failed=True`: sisanya. Dipisah supaya percobaan gagal, yang bisa
+    dibuat siapa pun, tidak menyingkirkan masuk yang berhasil dari daftarnya.
+    """
+    query = db.query(LoginActivity).filter(LoginActivity.user_id == user_id).order_by(LoginActivity.timestamp.desc())
+    if failed is None:
+        return query.limit(limit).all()
+    knew_the_pin = or_(
+        LoginActivity.status == LoginStatus.SUCCESS,
+        func.coalesce(LoginActivity.failure_reason, "") == AWAITING_CODE_REASON,
     )
+    if failed:
+        return query.filter(~knew_the_pin).limit(limit).all()
+    # Masuk dengan 2FA menulis dua baris; yang pertama tidak perlu tampil kalau kodenya menyusul.
+    rows = query.filter(knew_the_pin).limit(limit * 2).all()
+    sign_ins = [row for row in rows if row.status == LoginStatus.SUCCESS]
+    shown = [row for row in rows if row in sign_ins or not any(_code_followed(row, done) for done in sign_ins)]
+    return shown[:limit]
 
 
 def get_user_by_email(db: Session, email: str) -> Optional[User]:
@@ -505,7 +527,7 @@ def list_users(
         query = query.filter(User.store_nbr == store_nbr)
     if search:
         # Case-insensitive partial match di username ATAU full_name
-        from sqlalchemy import or_, func
+
         pattern = f"%{search.lower()}%"
         query = query.filter(
             or_(

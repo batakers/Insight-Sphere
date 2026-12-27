@@ -164,13 +164,11 @@ export function historyResult(status: string, failureReason: string | null | und
 }
 
 /**
- * plain: success (normal text). muted: the PIN was right and the code step
- * followed (not a failure). warning: a failed sign-in (amber tag, board).
+ * plain: success (normal text). warning: a failed sign-in (amber tag, board),
+ * or a right PIN that no code followed: somebody else may know it.
  */
-export function historyResultTone(result: HistoryResult): "plain" | "muted" | "warning" {
-  if (result === "success") return "plain";
-  if (result === "awaiting_code") return "muted";
-  return "warning";
+export function historyResultTone(result: HistoryResult): "plain" | "warning" {
+  return result === "success" ? "plain" : "warning";
 }
 
 /** The backend stores UTC; a time without a zone is read as UTC, not the device zone. */
@@ -215,7 +213,7 @@ export interface LoginHistoryRow {
   /** Null: show "—". */
   ip: string | null;
   result: HistoryResult;
-  tone: "plain" | "muted" | "warning";
+  tone: "plain" | "warning";
 }
 
 /** The 5 newest entries, newest first, ready to show. */

@@ -24,6 +24,8 @@ PAYMENT_QRIS = "QRIS"
 PAYMENT_METHODS = (PAYMENT_CASH, PAYMENT_QRIS)
 MAX_LINES = 200  # baris per penjualan
 
+PRINTED_NAME = "Nama petugas untuk struk pembeli; kosong kalau yang ada hanya username."
+
 # Uang diterima paling banyak total + batas ini (SPEC 4.2).
 MAX_CHANGE = 1_000_000
 
@@ -193,6 +195,7 @@ class CheckoutResponse(TransactionResponse):
     items: List[TransactionItemResponse]
     queue: Optional[QueueTicket] = None
     receipt_code: str | None = Field(None, description="Kode di tautan struk digital.")
+    printed_name: str | None = Field(None, description=PRINTED_NAME)
 
 
 class TransactionHistoryItem(TransactionResponse):
@@ -317,6 +320,7 @@ class RefundResponse(BaseModel):
     reason: str
     note: str | None = None
     processed_by_name: str | None = None
+    printed_name: str | None = Field(None, description=PRINTED_NAME)
     approved_by_name: str | None = None
     items: List[RefundItemResponse]
 
@@ -330,6 +334,7 @@ class TransactionDetailResponse(TransactionHistoryItem):
     refund_until: DateValue
     queue: Optional[QueueTicket] = None
     receipt_code: str | None = Field(None, description="Kode struk digital; kosong untuk penjualan lama.")
+    printed_name: str | None = Field(None, description=PRINTED_NAME)
 
 
 class DiscountApprovalRequest(BaseModel):

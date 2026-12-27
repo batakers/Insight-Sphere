@@ -107,8 +107,8 @@ test("R9 history results are words, not codes", () => {
   assert.equal(view.historyResult("FAILED", "too_many_attempts"), "locked");
 
   assert.equal(view.historyResultTone("success"), "plain");
-  assert.equal(view.historyResultTone("awaiting_code"), "muted");
-  for (const result of ["wrong_pin", "wrong_code", "wrong_pin_or_code", "locked", "inactive", "unknown_user", "failed"]) {
+  // The server only lists it when no sign-in followed: somebody knew the PIN and had no code.
+  for (const result of ["awaiting_code", "wrong_pin", "wrong_code", "wrong_pin_or_code", "locked", "inactive", "unknown_user", "failed"]) {
     assert.equal(view.historyResultTone(result), "warning", result);
   }
   assert.deepEqual(
@@ -632,6 +632,15 @@ test("R9 changing the email opens a PIN sheet before saving", () => {
   assert.match(read("src/app/components/profil/TwoFactorCodeField.tsx"), /autoComplete="one-time-code"/);
   // The old address is only told when there was one.
   assert.match(data, /user\.email \? ` \$\{t\("profil\.reauth\.note"\)\}`/);
+});
+
+test("sign-ins and failed tries are two lists, so failures cannot push a sign-in out of sight", () => {
+  const page = read("src/app/components/pages/ProfilPage.tsx");
+  assert.match(page, /fetchLoginHistory\(LOGIN_HISTORY_LIMIT, false\)/);
+  assert.match(page, /fetchLoginHistory\(LOGIN_HISTORY_LIMIT, true\)/);
+  assert.equal(page.match(/<LoginHistoryCard/g)?.length, 2);
+  assert.match(read("app/api/auth/login-history/route.ts"), /searchParams\.get\("failed"\)/);
+  assert.match(read("src/app/components/profil/LoginHistoryCard.tsx"), /"profil\.history\.not_you"/);
 });
 
 test("R9 the history header says how many rows it shows", () => {

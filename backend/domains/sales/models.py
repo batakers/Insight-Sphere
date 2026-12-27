@@ -12,7 +12,7 @@ from core import clock
 from core.base_model import AbstractBase
 from domains.branches.models import Branch
 from domains.identity.models import User
-from domains.identity.names import shown_name
+from domains.identity.names import printed_name, shown_name
 from domains.inventory.models import Product
 from domains.promos.models import Promo
 
@@ -77,6 +77,10 @@ class Transaction(AbstractBase):
     @property
     def cashier_name(self) -> Optional[str]:
         return shown_name(self.cashier)
+
+    @property
+    def printed_name(self) -> Optional[str]:
+        return printed_name(self.cashier)
 
     @property
     def branch_name(self) -> Optional[str]:
@@ -191,6 +195,10 @@ class Refund(AbstractBase):
     @property
     def approved_by_name(self) -> Optional[str]:
         return shown_name(self.approver)
+
+    @property
+    def printed_name(self) -> Optional[str]:
+        return printed_name(self.processor)
 
 
 class RefundItem(AbstractBase):

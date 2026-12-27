@@ -62,8 +62,15 @@ export function ProfilPage() {
     refetchOnWindowFocus: false,
   });
   const historyQuery = useQuery({
-    queryKey: PROFIL_HISTORY_KEY,
-    queryFn: () => authClient.fetchLoginHistory(LOGIN_HISTORY_LIMIT),
+    queryKey: [...PROFIL_HISTORY_KEY, "signed_in"],
+    queryFn: () => authClient.fetchLoginHistory(LOGIN_HISTORY_LIMIT, false),
+    retry: retryOnce,
+    staleTime: 0,
+    refetchOnWindowFocus: false,
+  });
+  const failuresQuery = useQuery({
+    queryKey: [...PROFIL_HISTORY_KEY, "failed"],
+    queryFn: () => authClient.fetchLoginHistory(LOGIN_HISTORY_LIMIT, true),
     retry: retryOnce,
     staleTime: 0,
     refetchOnWindowFocus: false,
@@ -75,13 +82,18 @@ export function ProfilPage() {
     () => (historyQuery.data ? buildLoginHistoryRows(historyQuery.data, lang) : null),
     [historyQuery.data, lang],
   );
+  const failures = useMemo(
+    () => (failuresQuery.data ? buildLoginHistoryRows(failuresQuery.data, lang) : null),
+    [failuresQuery.data, lang],
+  );
 
-  const failedQuery = meQuery.isError ? meQuery : historyQuery.isError ? historyQuery : null;
-  const retrying = meQuery.isFetching || historyQuery.isFetching;
+  const failedQuery = [meQuery, historyQuery, failuresQuery].find((query) => query.isError) ?? null;
+  const retrying = meQuery.isFetching || historyQuery.isFetching || failuresQuery.isFetching;
   const retry = useCallback(() => {
     if (meQuery.isError) void meQuery.refetch();
     if (historyQuery.isError) void historyQuery.refetch();
-  }, [meQuery, historyQuery]);
+    if (failuresQuery.isError) void failuresQuery.refetch();
+  }, [meQuery, historyQuery, failuresQuery]);
 
   const closeSheet = useCallback(() => setSheet(null), []);
   const openSheet = (next: Exclude<OpenSheet, null>) => {
@@ -107,7 +119,7 @@ export function ProfilPage() {
 
       {failedQuery ? (
         <ProfilErrorNote
-          error={loadError(failedQuery.error, failedQuery === historyQuery)}
+          error={loadError(failedQuery.error, failedQuery !== meQuery)}
           onRetry={retry}
           retrying={retrying}
         />
@@ -133,7 +145,20 @@ export function ProfilPage() {
             onEnableTwoFactor={() => openSheet("twofa_on")}
             onDisableTwoFactor={() => openSheet("twofa_off")}
           />
-          <LoginHistoryCard rows={rows} loading={historyQuery.isPending} failed={historyQuery.isError} />
+          <LoginHistoryCard
+            kind="signed_in"
+            rows={rows}
+            loading={historyQuery.isPending}
+            failed={historyQuery.isError}
+          />
+          {failures?.length === 0 ? null : (
+            <LoginHistoryCard
+              kind="failed"
+              rows={failures}
+              loading={failuresQuery.isPending}
+              failed={failuresQuery.isError}
+            />
+          )}
         </RevealGroup>
       ) : meQuery.isPending ? (
         <ProfilSkeleton />
