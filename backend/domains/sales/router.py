@@ -19,7 +19,7 @@ from core.security import (
     require_store_access,
     resolve_store_scope,
 )
-from domains.finance.service import split_is_hidden
+from domains.finance.service import require_revenue_access, split_is_hidden
 from domains.identity.constants import STOCK_ROLES
 from domains.identity.models import User
 from domains.sales.schemas import (
@@ -185,15 +185,18 @@ def get_today_summary(
     store_nbr: Optional[int] = Query(None, description="Filter by store number"),
     db: Session = DB_SESSION,
     payload: dict = Depends(get_current_user_payload),
+    user: User = Depends(get_current_user),
 ):
     """
     Live Summary Dashboard:
     Menghitung total omzet hari ini menggunakan agregasi langsung tingkat DB.
     Wajib login. Role cabang hanya melihat tokonya sendiri; `branch_id` milik toko lain 403.
+    Kasir dengan laci yang belum dihitung ditolak (403 `LACI_BELUM_DIHITUNG`).
     """
     store_nbr = resolve_store_scope(store_nbr, payload)
     if branch_id is not None:
         require_store_access(sales_repo.get_store_nbr_by_branch_id(db, branch_id), payload)
+    require_revenue_access(db, user, payload)
     return sales_service.get_today_summary(db, branch_id, store_nbr)
 
 

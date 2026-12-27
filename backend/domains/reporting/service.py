@@ -20,13 +20,13 @@ from uuid import UUID as UUIDType
 
 import pandas as pd
 from fastapi import HTTPException, status
-from sqlalchemy import Date, and_, case, func, literal
+from sqlalchemy import Date, case, func, literal
 from sqlalchemy.orm import Session
 
 from core import clock
 from core.spreadsheet import write_csv, write_excel
 from domains.finance.models import PettyCashTransaction, CashSession
-from domains.finance.repository import UNCOUNTED
+from domains.finance.repository import SALE_UNCOUNTED
 from domains.inventory.models import Inventory, Product, StockMovement
 from domains.inventory.service import get_stock_summary
 from domains.reporting import repository as reporting_repo
@@ -203,7 +203,7 @@ class ReportingService:
     ) -> Tuple[IO[bytes], str, int]:
         """
         Dispatch ke generator yg sesuai, hasilkan berkas + filename + row_count.
-        Audit row di-insert sebelum return. `hide_split`: metode bayar kosong untuk
+        Audit row di-insert sebelum return. `hide_split`: nomor dan metode bayar kosong untuk
         penjualan di laci yang belum dihitung (SPEC 4.3).
         """
         start, end = _resolve_period(period)
@@ -260,18 +260,19 @@ class ReportingService:
     ) -> pd.DataFrame:
         """SALES: transaksi POS per item. Refund menjadi baris minus di hari refundnya.
 
-        Yang dibaca berhenti di `most` + 1 baris, cukup untuk tahu bahwa laporannya terlalu besar."""
-        def method(column):
-            return case((and_(*UNCOUNTED), ""), else_=column) if hide_split else column
+        Yang dibaca berhenti di `most` + 1 baris, cukup untuk tahu bahwa laporannya terlalu besar.
+        `hide_split`: nomor dan metode bayar kosong untuk penjualan di laci yang belum dihitung."""
+        def shown(column):
+            return case((~SALE_UNCOUNTED, column)) if hide_split else column
 
         sold = (
             self.db.query(
                 literal("sale").label("type"),
-                Transaction.id.label("transaction_id"),
+                shown(Transaction.id).label("transaction_id"),
                 Transaction.date.label("date"),
                 Transaction.time.label("time"),
                 Transaction.store_nbr.label("store_nbr"),
-                method(Transaction.payment_method).label("payment_method"),
+                shown(Transaction.payment_method).label("payment_method"),
                 Product.sku.label("product_sku"),
                 Product.name.label("product_name"),
                 TransactionItem.quantity.label("quantity"),
@@ -284,7 +285,6 @@ class ReportingService:
             )
             .join(TransactionItem, TransactionItem.transaction_id == Transaction.id)
             .join(Product, Product.id == TransactionItem.product_id)
-            .outerjoin(CashSession, CashSession.id == Transaction.cash_session_id)
             .filter(Transaction.date >= start, Transaction.date <= end)
         )
         # Potongan promo sama untuk setiap satuan, jadi pembagiannya selalu bulat.
@@ -292,11 +292,11 @@ class ReportingService:
         returned = (
             self.db.query(
                 literal("refund"),
-                Refund.transaction_id,
+                shown(Refund.transaction_id),
                 Refund.date,
                 Refund.time,
                 Refund.store_nbr,
-                method(Refund.payment_method),
+                shown(Refund.payment_method),
                 Product.sku,
                 Product.name,
                 -RefundItem.quantity,
@@ -309,7 +309,6 @@ class ReportingService:
             .join(RefundItem, RefundItem.refund_id == Refund.id)
             .join(TransactionItem, TransactionItem.id == RefundItem.transaction_item_id)
             .join(Product, Product.id == TransactionItem.product_id)
-            .outerjoin(CashSession, CashSession.id == Refund.cash_session_id)
             .filter(Refund.date >= start, Refund.date <= end)
         )
         if store_nbr is not None:

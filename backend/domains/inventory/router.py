@@ -21,7 +21,7 @@ from core.security import (
     require_store_access,
     resolve_store_scope,
 )
-from domains.identity.constants import STOCK_ROLES, STORE_SCOPED_ROLES
+from domains.identity.constants import ADMIN_OWNER_ROLES, STOCK_ROLES, STORE_SCOPED_ROLES
 from domains.identity.models import User
 from domains.inventory.models import Product
 from domains.inventory.schemas import (
@@ -353,4 +353,5 @@ def list_stock_movements(
         search=search.strip() if search else None,
         skip=skip,
         limit=limit,
+        hide_uncounted=payload.get("role") not in ADMIN_OWNER_ROLES,
     )

@@ -255,20 +255,21 @@ def get_dashboard_beranda(
     db: Session,
     store_nbr: int | None = None,
     as_of: datetime | None = None,
+    revenue_hidden: bool = False,
 ) -> DashboardBerandaResponse:
     """Ringkasan Beranda per `as_of` (default sekarang, WIB) untuk cabang aktif dalam cakupan.
 
     Empat query, apa pun jumlah cabangnya: cabang, omzet hari tertutup per cabang per tanggal
     (34 hari, untuk 6 hari terakhir dan pembanding), omzet per cabang per jam untuk kemarin
     dan hari ini (satu-satunya sumber angka hari ini), dan barang terlaris. Transaksi hari ini
-    sesudah jam `as_of` tidak dihitung.
+    sesudah jam `as_of` tidak dihitung. `revenue_hidden`: tanpa angka penjualan sama sekali.
     """
     as_of = _as_wib(as_of or clock.now_wib())
     today = as_of.date()
     yesterday = today - timedelta(days=1)
     cutoff = as_of.time()
 
-    branches = dashboard_repo.list_active_branches(db, store_nbr=store_nbr)
+    branches = [] if revenue_hidden else dashboard_repo.list_active_branches(db, store_nbr=store_nbr)
     store_nbrs = [branch.store_nbr for branch in branches]
     if store_nbrs:
         first_day = today - timedelta(days=DAYS_SHOWN - 1, weeks=REFERENCE_WEEKS)
@@ -285,4 +286,5 @@ def get_dashboard_beranda(
         hourly=_hourly(today, as_of.hour, hourly_rows, opening_hours),
         branches_7d=_branches_7d(today, branches, closed_rows, _today_by_branch(today, hourly_rows)),
         top_products_today=_top_products(product_rows),
+        revenue_hidden=revenue_hidden,
     )

@@ -74,7 +74,8 @@ export function ShiftDetail({
         {difference != null && difference !== 0 ? (
           <Badge variant="danger">{difference < 0 ? t("shiftkas.panel.short") : t("shiftkas.panel.over")}</Badge>
         ) : null}
-        {difference === 0 ? <Badge variant="lime">{t("shiftkas.panel.match")}</Badge> : null}
+        {row.before != null ? <Badge variant="danger">{t("shiftkas.panel.match_recounted")}</Badge> : null}
+        {difference === 0 && row.before == null ? <Badge variant="lime">{t("shiftkas.panel.match")}</Badge> : null}
       </div>
 
       <Timeline aria-label={t("shiftkas.panel.steps")}>
@@ -174,10 +175,14 @@ export function ShiftDetail({
       ) : null}
       {row.recount ? (
         <p className={cn(SHIFT_KAS.boxHelp, "px-1")}>
-          {t("shiftkas.panel.recounted", {
-            count: formatNumber(row.recount.attempts),
-            amount: signed(row.recount.first),
-          })}
+          {t(
+            row.recount.last === row.recount.largest ? "shiftkas.panel.recounted" : "shiftkas.panel.recounted_largest",
+            {
+              count: formatNumber(row.recount.attempts),
+              amount: signed(row.recount.last),
+              largest: signed(row.recount.largest),
+            },
+          )}
         </p>
       ) : null}
 

@@ -211,6 +211,7 @@ test("R6 needs attention: cash variance, quiet branch, low revenue, each with on
       storeNbr: 2,
       branch: "Rawamangun",
       difference: -45_000,
+      recounted: false,
       closedAtMinutes: 13 * 60 + 5,
       action: { kind: "link", href: "/manajemen-kas" },
     },
@@ -362,7 +363,7 @@ test("R6 calm empty line only when every source answered and nothing needs atten
     row.last_sale_at = "2026-12-18T14:20:00+07:00";
     row.days[6].ratio = 1;
   }
-  const calmCash = cashSessions().map((session) => (session.difference ? { ...session, difference: 0 } : session));
+  const calmCash = cashSessions().map((session) => ({ ...session, difference: 0, difference_to_explain: 0 }));
 
   assert.deepEqual(build({ beranda: calmPayload, cashSessions: calmCash }).attention, { kind: "clear" });
   // Shift & kas belum terjawab: jangan klaim aman, dan sebutkan data yang tidak tersedia.
@@ -441,12 +442,46 @@ test("R6 client: Beranda data comes from the R5 endpoint through api()", () => {
  * Review fixes (R6). Each expectation is worked out by hand in the comments.
  * -----------------------------------------------------------------------*/
 
+test("a shortage that went away after a recount still asks for attention", () => {
+  const recounted = { ...cashSessions()[0], difference: 0, difference_to_explain: -20_000 };
+  const built = build({ cashSessions: [recounted] });
+  const [row] = built.attention.rows.filter((entry) => entry.kind === "cash");
+  assert.deepEqual([row.difference, row.recounted], [-20_000, true]);
+  assert.equal(built.kpis.cash.total, 0, "the card adds up what the drawers hold");
+});
+
+test("a cashier with an uncounted drawer gets no numbers and no first-day steps", () => {
+  const empty = emptyPayload();
+  const hidden = { ...empty, branches_7d: { ...empty.branches_7d, branches: [] }, revenue_hidden: true };
+  const cashier = { ...OWNER, cash: false, stock: false, transactions: false, reports: false, branches: false };
+  const built = build({ beranda: hidden, everSold: null }, cashier);
+  assert.equal(built.revenueHidden, true);
+  assert.equal(built.attention.kind, "clear");
+  assert.equal(built.openBranches, null);
+  assert.equal(build().revenueHidden, false);
+
+  const [branch] = branchList();
+  const late = {
+    id: "q1", store_nbr: branch.store_nbr, code: "A-003", customer_name: "Lia", status: "waiting",
+    due_at: "2026-12-18T14:00:00+07:00",
+  };
+  const [row] = build({ beranda: hidden, queue: [late] }, cashier).attention.rows;
+  assert.equal(row.branch, branch.name, "the name does not come from the numbers that were left out");
+});
+
 test("R6 cash variance: opposite differences do not cancel out", () => {
   // Jatinegara (7) tutup 14.30 WIB dengan lebih +45.000; Rawamangun kurang -45.000.
   // Jumlah bertanda = 0, tapi dua shift bermasalah: angka utama |−45.000| + |+45.000| = 90.000.
   const sessions = [
     ...cashSessions(),
-    { ...cashSessions()[1], id: "s-16", store_nbr: 7, end_time: "2026-12-18T07:30:00Z", difference: 45_000 },
+    {
+      ...cashSessions()[1],
+      id: "s-16",
+      store_nbr: 7,
+      end_time: "2026-12-18T07:30:00Z",
+      difference: 45_000,
+      difference_to_explain: 45_000,
+    },
   ];
   const built = build({ cashSessions: sessions });
 

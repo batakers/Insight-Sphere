@@ -32,7 +32,8 @@ class CashSession(AbstractBase):
     counted_at = Column(DateTime(timezone=True), nullable=True)
     # Hitung ulang setelah melihat selisih tetap terlihat oleh pemilik.
     count_attempts = Column(Integer, default=0, server_default="0", nullable=False)
-    first_difference = Column(Float, nullable=True)
+    first_difference = Column(Float, nullable=True)  # yang terbesar dari semua hitungan buta
+    last_blind_difference = Column(Float, nullable=True)
     difference_note = Column(String, nullable=True)
 
     status = Column(String, nullable=False, default="open")  # 'open', 'closed'

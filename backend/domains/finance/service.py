@@ -80,6 +80,21 @@ def split_is_hidden(db: Session, payload: dict, store_nbr: Optional[int], until:
     return finance_repo.has_uncounted_session(db, store_nbr, _day_range(until)[1] if until else None)
 
 
+def revenue_is_hidden(db: Session, user: User, payload: dict) -> bool:
+    """Omzet cabang bisa sama dengan isi laci, jadi kasir melihatnya setelah lacinya sendiri dihitung."""
+    return payload.get("role") == ROLE_CASHIER and (
+        finance_repo.get_uncounted_session_by_cashier(db, user.id) is not None
+    )
+
+
+def require_revenue_access(db: Session, user: User, payload: dict) -> None:
+    if revenue_is_hidden(db, user, payload):
+        raise HTTPException(
+            status_code=403,
+            detail={"code": "LACI_BELUM_DIHITUNG", "message": "Omzet tampil setelah laci kamu dihitung."},
+        )
+
+
 def _own_only(user: User, payload: dict) -> Optional[UUID]:
     return user.id if payload.get("role") == ROLE_CASHIER else None
 
@@ -115,6 +130,16 @@ def _expected(session: CashSession, money: dict[str, float]) -> float:
     )
 
 
+def _to_explain(session: CashSession) -> Optional[float]:
+    """
+    Selisih yang harus dijelaskan. Kalau hitungan terakhir cocok, yang dipakai hitungan sebelum
+    saldonya terlihat, karena hitungan sesudahnya bisa sekadar disamakan (SPEC 4.3).
+    """
+    if session.difference is None:
+        return None
+    return session.difference or session.last_blind_difference or session.first_difference or 0.0
+
+
 def describe_sessions(db: Session, sessions: list[CashSession], payload: dict) -> list[CashSessionResponse]:
     """Shift beserta nama dan rincian uangnya. Hitung buta: lihat `CashSessionResponse`."""
     sees_open_money = payload.get("role") in ADMIN_OWNER_ROLES
@@ -146,6 +171,8 @@ def describe_sessions(db: Session, sessions: list[CashSession], payload: dict) -
                 count_attempts=session.count_attempts,
                 # Selisih lama juga membocorkan saldo, jadi ikut aturan hitung buta.
                 first_difference=session.first_difference if parts is not None else None,
+                last_blind_difference=session.last_blind_difference if parts is not None else None,
+                difference_to_explain=_to_explain(session),
                 difference_note=session.difference_note,
                 status=session.status,
                 checked_by_name=_name(session.checker),
@@ -377,10 +404,12 @@ def count_shift(
         difference = round(data.actual_closing_balance - expected, 2)
 
         # Hitungan buta: saldo seharusnya belum pernah ditampilkan sejak uangnya berubah. Yang
-        # selisihnya paling besar disimpan, jadi hitungan lain tidak bisa menutupinya.
-        blind = session.counted_at is None
-        if blind and abs(difference) >= abs(session.first_difference or 0):
-            session.first_difference = difference
+        # terakhir dan yang selisihnya paling besar disimpan: hitungan yang cocok tidak menutupi
+        # selisih, dan hitungan asal yang besar tidak menutupi kekurangan yang sebenarnya.
+        if session.counted_at is None:
+            session.last_blind_difference = difference
+            if abs(difference) >= abs(session.first_difference or 0):
+                session.first_difference = difference
 
         session.expected_closing_balance = expected
         session.actual_closing_balance = data.actual_closing_balance
@@ -405,24 +434,30 @@ def count_shift(
 def close_shift(
     db: Session, session_id: UUID, data: CashSessionClose, user: User, payload: dict
 ) -> CashSessionResponse:
-    """Tutup shift dengan hitungan terakhir. Selisih selalu masuk audit dan wajib bercatatan."""
+    """
+    Tutup shift dengan hitungan terakhir. Selisih selalu masuk audit dan wajib bercatatan,
+    juga yang hilang setelah hitung ulang.
+    """
     note = data.note or None
     try:
         session = _lock_open(db, session_id, user, payload)
         if session.counted_at is None:
             raise ShiftNotCountedError("Count the drawer before closing the shift.")
-        if session.difference and note is None:
-            raise NoteRequiredError("A note is required when the count differs.", difference=session.difference)
+        to_explain = _to_explain(session)
+        if to_explain and note is None:
+            raise NoteRequiredError("A note is required when the count differs.", difference=to_explain)
 
         session.difference_note = note
         session.end_time = datetime.now(timezone.utc)
         session.status = "closed"
-        event_type = detect_fraud_type(session.difference)
+        event_type = detect_fraud_type(to_explain)
         finance_repo.create_audit_event(db, store_nbr=session.store_nbr, event_type=event_type, event_data={
             "session_id": str(session.id),
             "expected": session.expected_closing_balance,
             "actual": session.actual_closing_balance,
             "difference": session.difference,
+            "last_blind_difference": session.last_blind_difference,
+            "first_difference": session.first_difference,
             "note": note,
             "closed_by": str(user.id),
         })

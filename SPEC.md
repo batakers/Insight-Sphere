@@ -145,17 +145,19 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 - Setiap penjualan terhubung ke shift kasirnya (`transactions.cash_session_id`).
 - Saldo seharusnya = saldo awal + penjualan tunai + pemasukan kas kecil − pengeluaran kas kecil − refund tunai.
 - Tutup shift memakai hitung buta: kasir mengisi jumlah uang fisik tanpa melihat saldo seharusnya. Selisih baru ditampilkan setelah disimpan.
-- Selisih = uang fisik − saldo seharusnya. Selisih selalu dicatat di log audit, dan catatan wajib diisi kalau selisihnya tidak nol.
+- Selisih = uang fisik − saldo seharusnya. Selisih selalu dicatat di log audit, dan catatan wajib diisi kalau selisihnya tidak nol atau baru hilang setelah hitung ulang.
 - Tutup shift dua langkah: simpan hitungan, lalu tutup. Hitungan batal kalau setelahnya ada penjualan atau kas kecil, dan laci dihitung lagi.
-- Laci boleh dihitung ulang. Setiap hitungan tercatat di log audit. Selisih terbesar dari hitungan sebelum saldonya terlihat disimpan di shift, jadi hitungan lain tidak menutupinya.
+- Laci boleh dihitung ulang. Setiap hitungan tercatat di log audit. Selisih terakhir dan terbesar dari hitungan sebelum saldonya terlihat disimpan di shift, jadi hitungan lain tidak menutupinya. Shift yang baru cocok setelah hitung ulang tetap masuk "Ada selisih" dan Beranda, dengan angka awalnya.
 - Uang shift yang masih buka (penjualan tunai dan saldo seharusnya) hanya dikirim ke admin dan pemilik. Yang lain melihatnya setelah laci dihitung.
-- Sampai laci itu dihitung, Riwayat Transaksi tidak menulis jumlah uangnya, dan Laporan serta unduhan manajer stok tidak menulis metode bayarnya. Rincian satu penjualan tetap bisa dibuka untuk cetak ulang dan refund. Omzet cabang di Beranda tetap tampil, karena tidak dipecah per metode bayar.
+- Sampai laci itu dihitung, Riwayat Transaksi tidak menulis jumlah uangnya, dan Laporan serta unduhan manajer stok tidak menulis metode bayarnya. Unduhan dan Pergerakan Stok manajer stok juga tidak menulis nomor transaksinya, termasuk penjualan yang di-refund sejak laci itu dibuka. Rincian satu penjualan tetap bisa dibuka dengan nomor struknya, untuk cetak ulang dan refund.
+- Kasir melihat angka penjualan cabang di Beranda setelah lacinya sendiri dihitung.
 - Kasir hanya melihat shiftnya sendiri, dan manajer stok melihat shift cabangnya. Menghitung, menutup, dan mencatat kas kecil hanya boleh orang yang bershift, admin, dan pemilik. Admin dan pemilik boleh semua shift, dan hanya mereka yang bisa menandai shift yang sudah ditutup sebagai sudah dicek.
 - Kas kecil dicatat dalam rupiah bulat, dengan keperluan dan nama pencatat dari akun yang masuk, dan hanya ke shift yang masih buka.
 
 ### 4.4 Refund
 
 - Kasir memulai refund, lalu atasan menyetujui dengan PIN persetujuan, sama seperti diskon. Admin dan pemilik bisa langsung memproses refund.
+- Di dialog diskon dan refund, PIN atasan diketik lagi setelah setiap percobaan yang gagal dan setiap perubahan isinya.
 - Kasir memulai refund dengan mengetik nomor transaksi di struk, juga untuk penjualan kasir lain, tetapi hanya di cabangnya. Tanpa nomor itu kasir tidak bisa me-refund. Admin dan pemilik memulainya dari Riwayat Transaksi.
 - Yang boleh menyetujui sama dengan diskon: admin, pemilik, dan manajer stok di cabangnya.
 - Refund merujuk ke transaksi asal, bisa sebagian atau semua barang, dan boleh beberapa kali sampai jumlah yang dibeli habis. Alasannya wajib: rusak, salah barang, tidak jadi, atau lainnya dengan catatan.

@@ -149,3 +149,9 @@ test("R6 review: muted heatmap cells carry a screen-reader label for their reaso
   }
   assert.doesNotMatch(read("src/app/lib/beranda-ui.ts"), /\bnew:/);
 });
+
+test("a cashier with an uncounted drawer reads why the numbers are missing", () => {
+  const hidden = page.slice(page.indexOf("view.revenueHidden ?"), page.indexOf("<BerandaKpiCards"));
+  assert.match(hidden, /"beranda\.revenue_hidden"/);
+  assert.match(hidden, /<AttentionCard/);
+});

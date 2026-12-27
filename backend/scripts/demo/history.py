@@ -181,7 +181,7 @@ class DemoHistory:
             "created_at": at, "opening_balance": float(OPENING_CASH), "status": "open", "count_attempts": 0,
             **dict.fromkeys((
                 "end_time", "expected_closing_balance", "actual_closing_balance", "difference", "counted_at",
-                "first_difference", "difference_note", "checked_by", "checked_at",
+                "first_difference", "last_blind_difference", "difference_note", "checked_by", "checked_at",
             )),
             "cash_in": 0.0, "cash_out": 0.0, "refunds": 0.0,
         }
@@ -205,7 +205,7 @@ class DemoHistory:
         shift.update(
             status="closed", end_time=at, counted_at=at, count_attempts=1, expected_closing_balance=expected,
             actual_closing_balance=expected + difference, difference=float(difference),
-            first_difference=float(difference),
+            first_difference=float(difference), last_blind_difference=float(difference),
             difference_note=self.random.choice(SHIFT_NOTES) if difference else None,
             checked_by=self.users[DEMO_ACCOUNTS[ROLE_OWNER]] if checked else None,
             checked_at=self._at(day + timedelta(days=1), _clock(9)) if checked else None,

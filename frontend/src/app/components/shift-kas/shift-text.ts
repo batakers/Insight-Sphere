@@ -47,8 +47,10 @@ export function shiftTimes(t: Translate, lang: Lang, row: ShiftRow, day: string)
   return { time, dayNote: notes.length > 0 ? notes.join(", ") : null };
 }
 
-/** "Kurang Rp 45.000" or "Lebih Rp 10.000"; null when the money matches or was not counted yet. */
-export function differenceLabel(t: Translate, difference: number | null): string | null {
+/** "Kurang Rp 45.000", "Lebih Rp 10.000", or "Awalnya −Rp 20.000"; null when there is nothing to explain. */
+export function differenceLabel(t: Translate, row: Pick<ShiftRow, "difference" | "before">): string | null {
+  const { difference, before } = row;
+  if (before != null) return t("shiftkas.difference.before", { amount: formatRupiah(before, { signed: true }) });
   if (difference == null || difference === 0) return null;
   return t(difference < 0 ? "shiftkas.difference.short" : "shiftkas.difference.over", {
     amount: formatRupiah(Math.abs(difference)),

@@ -9,6 +9,7 @@ from datetime import date, datetime, time, timedelta, timezone
 from uuid import UUID, uuid4, uuid5
 
 from core import clock
+from domains.finance import repository as finance_repo
 from domains.inventory import repository as inv_repo
 from domains.inventory.exceptions import (
     BarcodeTakenError, BranchNotFoundError, MovementIdReusedError, NotEnoughStockError, ProductNotFoundError,
@@ -597,12 +598,14 @@ def list_stock_movements(
     day: Optional[date] = None,
     movement_type: Optional[str] = None,
     store_nbr: Optional[int] = None,
+    hide_uncounted: bool = False,
     **filters,
 ):
     """Satu halaman pergerakan stok, terbaru di atas. `day` adalah tanggal WIB; tanpa `day` semua tanggal.
 
     Sisa stok cabang lawan di transfer hanya ikut kalau semua cabang ditampilkan, jadi manajer
-    stok tidak pernah menerimanya.
+    stok tidak pernah menerimanya. `hide_uncounted`: tanpa nomor penjualan dari laci yang belum
+    dihitung (SPEC 4.3).
     """
     start = end = None
     if day is not None:
@@ -612,8 +615,15 @@ def list_stock_movements(
     rows, summary = inv_repo.list_movements(
         db, start=start, end=end, movement_type=movement_type, store_nbr=store_nbr, **filters
     )
+    items = _with_other_branch(db, rows, show_stock=store_nbr is None)
+    if hide_uncounted:
+        hidden = finance_repo.uncounted_sale_ids(db, {row.reference_id for row in rows if row.source == "cashier"})
+        items = [
+            {**row._mapping, "reference_id": None} if row.reference_id in hidden else item
+            for row, item in zip(rows, items)
+        ]
     return {
-        "items": _with_other_branch(db, rows, show_stock=store_nbr is None),
+        "items": items,
         "total": sum(row.count for row in summary if movement_type in (None, row.movement_type)),
         "summary": [
             {

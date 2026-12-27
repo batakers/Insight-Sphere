@@ -48,8 +48,8 @@ interface RefundDialogProps {
   onClose: () => void;
 }
 
-/** Jawaban yang membuat PIN harus diketik ulang. */
-const RETYPE_PIN: ReadonlySet<RefundError> = new Set(["rejected", "not_allowed", "locked"]);
+/** Jawaban tentang persetujuannya: fokus kembali ke username atau PIN. */
+const APPROVAL_ERRORS: ReadonlySet<RefundError> = new Set(["rejected", "not_allowed", "locked"]);
 
 /**
  * Refund (SPEC 4.4): nomor struk, barang dan alasannya, PIN atasan, lalu uang
@@ -206,12 +206,14 @@ function RefundForm({ sale, needsApproval, onSubmit, onClose }: RefundFormProps)
 
   // PIN salah atau ditolak: kembali ke kolom yang harus diisi ulang.
   useEffect(() => {
-    if (!error || !RETYPE_PIN.has(error.kind)) return;
+    if (!error || !APPROVAL_ERRORS.has(error.kind)) return;
     (error.kind === "not_allowed" ? usernameRef : pinRef).current?.focus();
   }, [error]);
 
+  // PIN atasan hanya untuk refund yang baru saja dilihatnya: diubah atau gagal, PIN diketik lagi.
   const change = (patch: Partial<RefundDraft>) => {
     setError(null);
+    setPin("");
     setDraft((previous) => ({ ...previous, ...patch }));
   };
   const setQuantity = (line: RefundLine, quantity: number) =>
@@ -230,9 +232,8 @@ function RefundForm({ sale, needsApproval, onSubmit, onClose }: RefundFormProps)
     try {
       await onSubmit(request);
     } catch (failure) {
-      const kind = classifyRefundError(failure);
-      if (RETYPE_PIN.has(kind)) setPin("");
-      setError({ kind });
+      setPin("");
+      setError({ kind: classifyRefundError(failure) });
       setSubmitting(false);
     }
   };

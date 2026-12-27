@@ -263,7 +263,7 @@ def test_recounting_keeps_the_first_difference_for_the_owner(login_as, db_sessio
     session_id = _opened(client)
     _count(client, session_id, 55_000)
     _count(client, session_id, 100_000)
-    closed = _close(client, session_id).json()
+    closed = _close(client, session_id, "salah hitung").json()
 
     assert closed["difference"] == 0
     assert closed["count_attempts"] == 2

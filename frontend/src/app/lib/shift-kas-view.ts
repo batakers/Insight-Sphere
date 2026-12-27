@@ -77,8 +77,10 @@ export interface ShiftRow {
   difference: number | null;
   /** The drawer was counted, but the shift was not closed yet. */
   countPending: boolean;
-  /** Set when somebody counted more than once: the first difference stays visible. */
-  recount: { attempts: number; first: number } | null;
+  /** The drawer only matched after the balance was shown: the difference before that. */
+  before: number | null;
+  /** Set when somebody counted more than once: last and largest difference before the balance was shown. */
+  recount: { attempts: number; last: number; largest: number } | null;
   /** Why the money did not match, in the cashier's words. */
   note: string | null;
   check: { by: string | null; day: string; minutes: number } | null;
@@ -94,7 +96,8 @@ function toRow(session: CashSessionResponse): ShiftRow {
   const open = session.status === "open";
   const start = wibParts(session.start_time);
   const end = session.end_time ? wibParts(session.end_time) : null;
-  const first = rupiah(session.first_difference);
+  const largest = rupiah(session.first_difference);
+  const difference = open ? null : rupiah(session.difference);
   return {
     id: session.id,
     cashier,
@@ -117,16 +120,25 @@ function toRow(session: CashSessionResponse): ShiftRow {
     qris: rupiah(session.qris_sales),
     expected: rupiah(session.expected_closing_balance),
     counted: open ? null : rupiah(session.actual_closing_balance),
-    difference: open ? null : rupiah(session.difference),
+    difference,
+    before: difference === 0 ? rupiah(session.difference_to_explain) || null : null,
     countPending: open && session.counted_at != null,
-    recount: session.count_attempts > 1 && first != null ? { attempts: session.count_attempts, first } : null,
+    recount:
+      session.count_attempts > 1 && largest != null
+        ? { attempts: session.count_attempts, last: rupiah(session.last_blind_difference) ?? largest, largest }
+        : null,
     note: session.difference_note?.trim() || null,
     check: session.checked_at ? { by: session.checked_by_name, ...wibParts(session.checked_at) } : null,
   };
 }
 
-export function hasDifference(row: Pick<ShiftRow, "difference">): boolean {
-  return row.difference != null && row.difference !== 0;
+/** What has to be explained: the final difference, or the one a recount took away. */
+export function openDifference(row: Pick<ShiftRow, "difference" | "before">): number {
+  return row.before ?? row.difference ?? 0;
+}
+
+export function hasDifference(row: Pick<ShiftRow, "difference" | "before">): boolean {
+  return openDifference(row) !== 0;
 }
 
 /** Differences first (largest on top), then closed (latest first), then open (longest first). */
@@ -135,7 +147,7 @@ function compareRows(a: ShiftRow, b: ShiftRow): number {
   const at = (day: string | null, minutes: number | null) => `${day ?? ""} ${String(minutes ?? 0).padStart(4, "0")}`;
   if (rank(a) !== rank(b)) return rank(a) - rank(b);
   if (rank(a) === 0) {
-    const size = Math.abs(b.difference ?? 0) - Math.abs(a.difference ?? 0);
+    const size = Math.abs(openDifference(b)) - Math.abs(openDifference(a));
     if (size !== 0) return size;
   }
   if (rank(a) === 2) return at(a.startDay, a.startMinutes).localeCompare(at(b.startDay, b.startMinutes));

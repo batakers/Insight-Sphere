@@ -192,7 +192,7 @@ def test_beranda_requires_login(client):
 def test_beranda_returns_expected_shape(admin_client, beranda_data):
     data = _get(admin_client)
 
-    assert set(data) == {"as_of", "date", "hourly", "branches_7d", "top_products_today"}
+    assert set(data) == {"as_of", "date", "hourly", "branches_7d", "top_products_today", "revenue_hidden"}
     assert data["as_of"] == "2026-12-18T14:30:00+07:00"
     assert data["date"] == "2026-12-18"
     assert set(data["hourly"]) == {

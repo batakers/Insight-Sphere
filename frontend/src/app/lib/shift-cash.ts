@@ -93,7 +93,7 @@ export function moneyLines(shift: ShiftMoney): MoneyLine[] {
   return lines;
 }
 
-/** Catatan wajib kalau uangnya kurang atau lebih, dibulatkan ke rupiah. */
+/** Catatan wajib kalau ada yang harus dijelaskan (`difference_to_explain`), dibulatkan ke rupiah. */
 export function needsNote(difference: number | null): boolean {
   return difference != null && Math.round(difference) !== 0;
 }

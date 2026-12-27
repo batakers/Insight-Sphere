@@ -172,7 +172,7 @@ def test_an_early_count_does_not_use_up_the_first_difference(login_as):
     _petty(client, shift, 1_000, "income")
     _count(client, shift, 102_000)  # setelah tahu saldonya
 
-    closed = _close(client, shift).json()
+    closed = _close(client, shift, "salah hitung").json()
     assert (closed["difference"], closed["first_difference"]) == (0, -50_000)
 
 
