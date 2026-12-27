@@ -111,7 +111,7 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 - **PIN persetujuan** terpisah dari PIN masuk, karena diketik di perangkat kasir. PIN masuk tidak berlaku di layar kasir, dan PIN persetujuan tidak bisa dipakai masuk. Atasan membuatnya di Profil dengan mengonfirmasi PIN masuk: 6 angka, tidak mudah ditebak, dan beda dari PIN masuk.
 - Setiap kali PIN persetujuan dipakai, atasannya mendapat notifikasi berisi jumlah, cabang, kasir, dan jamnya.
 - PIN dicek satu kali saat atasan menyetujui. Server lalu memberi kode persetujuan yang berlaku 5 menit, sekali pakai, dan hanya untuk kasir, cabang, dan isi keranjang itu. PIN tidak disimpan di browser.
-- Percobaan dibatasi 5 kali per menit per akun kasir, dan PIN salah dibatasi per username atasan (4.12). Setiap percobaan, berhasil atau gagal, tercatat.
+- Percobaan dibatasi 5 kali per menit per akun kasir, dan akun yang berkali-kali salah dikunci dari persetujuan (4.12). Setiap percobaan, berhasil atau gagal, tercatat.
 - Diskon butuh koneksi ke server. Saat offline, tombol diskon dinonaktifkan.
 - Mengubah diskon, barang, atau jumlahnya setelah disetujui berarti meminta persetujuan baru. Tanpa aturan ini, persetujuan 50% untuk belanja Rp 50.000 bisa dipakai untuk belanja Rp 2 juta. Jadi atasan dipanggil setelah isi keranjang selesai. Hal yang sama berlaku kalau harga produknya berubah dalam 5 menit itu, karena totalnya tidak lagi sama dengan yang dilihat atasan.
 - Tidak ada batas besar diskon untuk peran yang boleh memberi diskon. Diskon boleh sampai 100%.
@@ -284,21 +284,23 @@ Pindah ke [`DESIGN.md`](DESIGN.md).
 
 ### 4.12 Akun dan keamanan
 
-- Masuk memakai username dan PIN, di satu halaman untuk semua peran. PIN admin dan pemilik 6 angka, PIN kasir dan manajer stok 4–6 angka. PIN yang berurutan, berulang, atau sangat umum ditolak di mana pun PIN dibuat.
+- Masuk memakai username dan PIN, di satu halaman untuk semua peran. PIN admin dan pemilik 6 angka, PIN kasir dan manajer stok 4–6 angka. PIN yang berurutan, berulang, sangat umum, atau berupa tahun atau tanggal (1998, 1708, 170898) ditolak di mana pun PIN dibuat.
 - 2FA wajib untuk admin dan opsional untuk peran lain, dengan 10 kode cadangan sekali pakai.
 - Akun yang masuk dengan PIN yang tidak memenuhi aturan itu, dan admin yang belum memasang 2FA, hanya bisa mengganti PIN, memasang 2FA, atau keluar sampai itu beres. Akun demo dikecualikan.
-- **Batas per IP, per menit:** masuk 5, kode 2FA 10, lupa PIN 3, ganti PIN 5, matikan 2FA 5, ganti email 5, langkah 2 aktivasi 2FA 5. Per akun: persetujuan diskon 5, refund 5, cari nomor struk 30. Batas dihitung per fitur, bukan per alamat halaman. IPv6 dihitung per blok /64.
+- **Batas per IP, per menit:** masuk 5, kode 2FA 10, lupa PIN 3, ganti PIN 5, matikan 2FA 5, ganti email 5, langkah 2 aktivasi 2FA 5. Per akun: persetujuan diskon 5, refund 5, cari nomor struk 30, undang pengguna 10, ubah pengguna 30. Batas dihitung per fitur, bukan per alamat halaman. IPv6 dihitung per blok /64.
 - **Batas kiriman:** isi permintaan paling besar 1 MB dan berkas impor 4 MB, diperiksa sebelum login. Impor dan unduhan barang paling banyak 10 kali per menit per akun, dan hanya satu impor berjalan dalam satu waktu; yang lain langsung ditolak. Berkas impor dibaca proses terpisah yang dihentikan setelah 60 detik atau 200 MB memori.
 - **Batas per username:** akun terkunci dari IP mana pun setelah 10 percobaan gagal dalam 15 menit, 20 dalam 6 jam, atau 30 dalam 24 jam. Yang dihitung: PIN salah di mana pun PIN diminta, kode 2FA salah saat masuk atau saat mematikan 2FA, username yang tidak ada, dan akun nonaktif. Kode yang salah saat aktivasi 2FA tidak dihitung.
+- PIN persetujuan yang salah mengunci akun yang mengetiknya dari persetujuan, bukan atasannya, dan atasan itu dikabari. PIN persetujuan satu atasan baru terkunci setelah 100 kali salah dalam 24 jam dari semua akun.
 - Halaman Masuk, konfirmasi di sesi yang terbuka, dan PIN atasan di layar kasir dihitung terpisah. Perangkat yang pernah masuk dengan benar juga punya hitungannya sendiri (cookie 180 hari, sampai PIN atau hak akunnya berubah).
-- Hitungan hanya kosong saat kuncinya dibuka atau PIN-nya baru, bukan saat berhasil masuk. Percobaan saat terkunci dicatat tetapi tidak memperpanjang kunci. Admin atau pemilik bisa membuka kunci, dan itu tercatat di audit (`LOGIN_UNLOCK`).
+- Hitungan hanya kosong saat kuncinya dibuka atau PIN-nya baru, bukan saat berhasil masuk. Hitungan PIN persetujuan hanya kosong saat kuncinya dibuka. Percobaan saat terkunci dicatat tetapi tidak memperpanjang kunci. Admin atau pemilik bisa membuka kunci pegawai, dan itu tercatat di audit (`LOGIN_UNLOCK`). Kunci akun sendiri tidak bisa dibuka sendiri.
 - Percobaan masuk yang gagal dihapus otomatis setelah 90 hari. Masuk yang berhasil, dan PIN salah saat menyetujui di kasir atau mengubah akun, tetap disimpan.
 - Jawaban gagal tidak membocorkan apa pun: isi dan lamanya sama untuk akun yang ada dan tidak ada, dan pesan tidak menyebut faktor mana yang salah.
 - Kasir dan manajer stok wajib punya cabang aktif. Admin dan pemilik tidak terikat cabang. Admin tidak bisa mengubah peran atau menonaktifkan akunnya sendiri.
 - Peran admin hanya diberikan, diubah, dan dicabut oleh admin. Pemilik ditolak saat mengundang admin, mengubah atau menonaktifkan akun admin, dan tidak melihat undangan admin.
 - Undangan berlaku 7 hari dan sekali pakai. Emailnya boleh kosong, dan nama wajib diisi kalau email kosong. Undangan batal saat peran pengundangnya berubah atau akunnya dinonaktifkan.
 - Mengundang admin atau pemilik, dan menjadikan seseorang admin atau pemilik, meminta PIN sendiri (dan kode kalau 2FA aktif).
-- Email dan peran pemilik hanya bisa diubah admin, dan kunci akun admin hanya bisa dibuka admin. Email sendiri hanya diganti di Profil.
+- Kasir atau manajer stok yang menjadi pemilik atau admin kehilangan PIN masuk dan PIN persetujuannya. Yang menaikkannya mendapat tautan sekali pakai (1 jam) untuk membuat PIN baru, dan admin bisa membuatnya lagi selama PIN itu belum dibuat.
+- Email dan peran pemilik hanya bisa diubah admin, dan kunci akun admin serta pemilik hanya bisa dibuka admin. Email sendiri hanya diganti di Profil.
 - Mengubah peran, cabang, status, atau email akun lain tercatat di audit (`USER_CHANGED`, dengan email disamarkan). Email yang diganti dikabarkan ke alamat lama.
 - Admin dan pemilik bisa membuat tautan atur ulang PIN untuk kasir dan manajer stok aktif yang tidak punya email. Tautan berlaku 1 jam, sekali pakai, menggantikan tautan sebelumnya, dan tercatat di audit (`PIN_RESET_LINK`) tanpa isi tautannya. Akun admin dan pemilik, serta pegawai yang punya email, tetap lewat Lupa PIN. Semua tautan atur ulang PIN mati saat PIN, email, peran, cabang, atau status akunnya berubah.
 - Lupa PIN paling cepat 2 menit sekali per akun, dan satu jam sekali setelah 5 kali dalam sehari. Permintaan baru tidak mematikan tautan sebelumnya. Akunnya dicari setelah jawaban terkirim.

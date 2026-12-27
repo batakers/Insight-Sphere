@@ -34,8 +34,13 @@ LOGIN_LOCK_TIERS = (
     (30, timedelta(hours=24)),
 )
 
-# PIN atasan salah saat menyetujui diskon di layar kasir (domains.identity.supervisor).
+# PIN atasan salah saat menyetujui di layar kasir (domains.identity.supervisor). Dicatat dua kali:
+# atas nama atasannya, dan atas nama akun yang mengetik. Yang terkunci adalah akun yang mengetik;
+# atasannya baru terkunci setelah tebakan dari banyak akun mencapai batas sehari.
 SUPERVISOR_APPROVAL_FAILED_REASON = "supervisor_approval_failed"
+APPROVAL_GUESS_REASON = "approval_guess"
+MAX_APPROVAL_FAILURES_PER_DAY = 100
+APPROVER_LOCK_TIERS = ((MAX_APPROVAL_FAILURES_PER_DAY, timedelta(hours=24)),)
 
 GRANT_REAUTH_FAILED_REASON = "grant_reauth_failed"
 EMAIL_TAKEN_REASON = "email_taken"

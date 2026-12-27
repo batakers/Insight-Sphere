@@ -253,8 +253,12 @@ export interface BackendUserListItem extends BackendUser {
   created_at?: string;
   /** Only in `GET /auth/users`: last successful sign-in, null when there was none. */
   last_login_at?: string | null;
-  /** Only in `GET /auth/users`: too many wrong PINs, so sign-in is refused for now. */
+  /** Only in `GET /auth/users`: too many wrong PINs, at sign-in or for approvals at the till. */
   login_locked?: boolean;
+  /** Only in `GET /auth/users`: no PIN yet that fits the role. */
+  must_change_pin?: boolean;
+  /** Only in the answer that made a cashier or stock manager owner or admin: the old PIN stopped working. */
+  pin_link?: PinResetLink | null;
 }
 
 // ---- 2FA ----

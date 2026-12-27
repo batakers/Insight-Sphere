@@ -500,6 +500,17 @@ test("buka kunci hanya untuk akun yang memang terkunci", () => {
   assert.equal(userActions({ ...byId("u-dimas"), locked: true }, "u-raka").canUnlock, true);
   assert.equal(userActions(byId("u-dimas"), "u-raka").canUnlock, false);
   assert.equal(userActions({ ...byId("u-joko"), locked: true }, "u-raka").canUnlock, false);
+  // Kunci sendiri dibuka admin lain; server juga menolaknya.
+  assert.equal(userActions({ ...byId("u-raka"), locked: true }, "u-raka").canUnlock, false);
+});
+
+test("akun yang naik peran dan belum punya PIN bisa dibuatkan tautan lagi", () => {
+  const owner = { ...byId("u-dimas"), role: "owner", email: null };
+  assert.equal(userActions({ ...owner, needsPin: false }, "u-raka").canResetPin, false);
+  assert.equal(userActions({ ...owner, needsPin: true }, "u-raka").canResetPin, true);
+  assert.equal(userActions({ ...owner, needsPin: true, email: "a@b.id" }, "u-raka").pinByEmail, true);
+  const [row] = buildUserRows([user("u-1", "satu", "Satu", "owner", null, true, { must_change_pin: true })], names);
+  assert.equal(row.needsPin, true);
 });
 
 test("reset PIN hanya untuk kasir dan manajer stok aktif yang tidak punya email", () => {

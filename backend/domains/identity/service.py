@@ -22,13 +22,17 @@ from fastapi import HTTPException, status
 from domains.identity.models import (
     User, LoginActivity, LoginStatus, UserInvite, PasswordReset,
 )
-from domains.identity.schemas import InviteEmailStatus, SelfProfileUpdate, UserCreate, UserResponse, UserUpdate
+from domains.identity.schemas import (
+    InviteEmailStatus, PinResetLink, SelfProfileUpdate, UserCreate, UserResponse, UserUpdate,
+)
 from domains.identity.constants import (
     ADMIN_OWNER_ROLES,
     APPROVAL_FAILURE_REASONS,
+    APPROVAL_GUESS_REASON,
     CONFIRM_FAILURE_REASONS,
     FAILED_LOGIN_RETENTION,
     FORGOTTEN_LOGIN_REASONS,
+    LOGIN_CLEARING_REASONS,
     LOGIN_LOCK_TIERS,
     LOGIN_UNLOCK_REASON,
     PIN_CHANGED_REASON,
@@ -223,12 +227,11 @@ def record_login_activity(
 
 
 LONGEST_LOCK = max(window for _, window in LOGIN_LOCK_TIERS)
-MOST_COUNTED_FAILURES = max(limit for limit, _ in LOGIN_LOCK_TIERS)
 
 
-def _lock_ends_at(failures: List[datetime]) -> Optional[datetime]:
+def _lock_ends_at(failures: List[datetime], tiers=LOGIN_LOCK_TIERS) -> Optional[datetime]:
     """Kapan kuncinya terbuka sendiri. `failures` terbaru dulu; None kalau batasnya belum tercapai."""
-    ends = [_as_utc(failures[limit - 1]) + window for limit, window in LOGIN_LOCK_TIERS if len(failures) >= limit]
+    ends = [_as_utc(failures[limit - 1]) + window for limit, window in tiers if len(failures) >= limit]
     return max(ends, default=None)
 
 
@@ -246,6 +249,9 @@ def login_lock_wait(
     username: str,
     reasons: Iterable[str] = SIGN_IN_FAILURE_REASONS,
     device_id: Optional[str] = None,
+    *,
+    tiers=LOGIN_LOCK_TIERS,
+    cleared_by: Iterable[str] = LOGIN_CLEARING_REASONS,
 ) -> int:
     """Berapa detik lagi username ini terkunci (dari IP mana pun); 0 kalau tidak.
 
@@ -255,9 +261,10 @@ def login_lock_wait(
     """
     now = _utcnow()
     failures = identity_repo.login_failure_times(
-        db, normalize_username(username), reasons, device_id, now - LONGEST_LOCK, MOST_COUNTED_FAILURES
+        db, normalize_username(username), reasons, device_id, now - LONGEST_LOCK, max(limit for limit, _ in tiers),
+        cleared_by,
     )
-    ends_at = _lock_ends_at(failures)
+    ends_at = _lock_ends_at(failures, tiers)
     return max(0, ceil((ends_at - now).total_seconds())) if ends_at else 0
 
 
@@ -288,10 +295,21 @@ def unlock_login(
 ) -> int:
     """Buka kunci percobaan masuk `target` (admin/pemilik). Return jumlah gagal yang dikosongkan.
 
-    Semua hitungannya dikosongkan, dan audit LOGIN_UNLOCK dicatat.
+    Semua hitungannya dikosongkan, dan audit LOGIN_UNLOCK dicatat. Kunci sendiri tidak bisa dibuka, dan
+    kunci admin serta pemilik hanya dibuka admin: yang bisa mengosongkannya berulang kali bisa menebak
+    PIN akun itu tanpa batas.
     """
+    if target.id == actor.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={"code": "KUNCI_SENDIRI", "message": "Kunci akun sendiri dibuka admin lain, atau terbuka sendiri"},
+        )
+    if target.role in ADMIN_OWNER_ROLES:
+        require_admin_for_admin_role(actor.role, ROLE_ADMIN)
     lock_login_attempts(db, target.username)
-    every_reason = (*SIGN_IN_FAILURE_REASONS, *CONFIRM_FAILURE_REASONS, *APPROVAL_FAILURE_REASONS)
+    every_reason = (
+        *SIGN_IN_FAILURE_REASONS, *CONFIRM_FAILURE_REASONS, *APPROVAL_FAILURE_REASONS, APPROVAL_GUESS_REASON,
+    )
     failed = len(
         identity_repo.login_failures_of(
             db, [normalize_username(target.username)], every_reason, _utcnow() - LONGEST_LOCK
@@ -497,23 +515,33 @@ def list_users(
 
 
 def with_login_state(db: Session, users: List[User]) -> List[dict]:
-    """Baris daftar Pengguna: data akun ditambah masuk terakhir dan tanda terkunci (dua query)."""
+    """Baris daftar Pengguna: data akun ditambah masuk terakhir dan tanda terkunci (tiga query)."""
     last_logins = identity_repo.last_login_times(db, [user.id for user in users])
     now = _utcnow()
+    names, since = [user.username for user in users], now - LONGEST_LOCK
     failures: dict[tuple, List[datetime]] = {}
-    for username, device_id, at in identity_repo.login_failures_of(
-        db, [user.username for user in users], SIGN_IN_FAILURE_REASONS, now - LONGEST_LOCK
-    ):
+    for username, device_id, at in identity_repo.login_failures_of(db, names, SIGN_IN_FAILURE_REASONS, since):
         failures.setdefault((username, device_id), []).append(at)
+    # Akun yang dikunci dari persetujuan di kasir (supervisor.py) dibuka lewat tombol yang sama.
+    for username, _, at in identity_repo.login_failures_of(
+        db, names, (APPROVAL_GUESS_REASON,), since, (LOGIN_UNLOCK_REASON,)
+    ):
+        failures.setdefault((username, APPROVAL_GUESS_REASON), []).append(at)
     locked = {username for (username, _), times in failures.items() if (_lock_ends_at(times) or now) > now}
     return [
         {
             **UserResponse.model_validate(user).model_dump(),
+            "must_change_pin": user.must_change_pin,
             "last_login_at": last_logins.get(user.id),
             "login_locked": user.username[:identity_repo.USERNAME_ATTEMPTED_MAX_LENGTH] in locked,
         }
         for user in users
     ]
+
+
+def gains_full_access(before: Optional[str], after: str) -> bool:
+    """Kasir atau manajer stok yang menjadi pemilik atau admin."""
+    return before in STORE_SCOPED_ROLES and after in ADMIN_OWNER_ROLES
 
 
 def update_user(
@@ -596,6 +624,11 @@ def update_user(
 
     if (user.role, user.store_nbr, user.is_active) != rights_before:
         end_all_sessions(db, user)
+    if gains_full_access(rights_before[0], user.role):
+        # PIN pegawai bisa pernah dilihat atau ditebak di toko; PIN baru dibuat lewat tautan sekali pakai.
+        user.pin_hash = get_pin_hash(secrets.token_hex(16))
+        user.approval_pin_hash = None
+        user.must_change_pin = True
     _record_user_changes(db, user, actor, before)
 
     db.commit()
@@ -741,6 +774,10 @@ def invite_link(token: str) -> str:
 
 def reset_pin_link(token: str) -> str:
     return f"{settings.FRONTEND_URL}/reset-password/{token}"
+
+
+def pin_link(reset: PasswordReset) -> PinResetLink:
+    return PinResetLink(link=reset_pin_link(reset.token), expires_at=reset.expires_at)
 
 
 def invite_email_status(invite: UserInvite) -> InviteEmailStatus:
@@ -965,9 +1002,11 @@ def create_pin_reset_link(
     """Tautan reset PIN untuk pegawai toko tanpa email (admin/pemilik). Diaudit.
 
     PIN tetap dibuat pegawainya sendiri di halaman reset. Pegawai yang punya email
-    memakai "Lupa PIN", dan akun admin/pemilik tidak bisa diambil alih lewat sini.
+    memakai "Lupa PIN", dan akun admin/pemilik tidak bisa diambil alih lewat sini. Kecuali
+    pemilik atau admin yang baru naik peran dan belum membuat PIN: admin bisa membuat tautannya lagi.
     """
-    if target.role not in STORE_SCOPED_ROLES:
+    waiting_for_first_pin = actor.role == ROLE_ADMIN and target.must_change_pin
+    if target.role not in STORE_SCOPED_ROLES and not waiting_for_first_pin:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail={"code": "NOT_STORE_STAFF", "message": "Tautan reset PIN hanya untuk kasir dan manajer stok"},

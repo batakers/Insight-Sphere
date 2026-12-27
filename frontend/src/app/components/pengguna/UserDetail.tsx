@@ -16,6 +16,7 @@ import {
   editFormErrors,
   editFormFrom,
   givesFullAccess,
+  needsBranch,
   NAME_MAX_LENGTH,
   openablePages,
   PHONE_MAX_LENGTH,
@@ -105,17 +106,21 @@ export function UserDetail({
   const branchOptions = editBranchOptions(branches ?? [], row.storeNbr);
 
   /** Run one server call; the message is set only from its answer. */
-  async function perform<T>(kind: Exclude<Busy, null>, call: () => Promise<PenggunaResult<T>>, done: string) {
+  async function perform<T>(
+    kind: Exclude<Busy, null>,
+    call: () => Promise<PenggunaResult<T>>,
+    done: string,
+  ): Promise<T | null> {
     setBusy(kind);
     setMessage(null);
     const result = await call();
     setBusy(null);
     if (result.ok) {
       setMessage({ kind: "done", text: done });
-      return true;
+      return result.data;
     }
     setMessage({ kind: "error", code: classifyUserError(result.failure) });
-    return false;
+    return null;
   }
 
   const startEdit = () => {
@@ -137,6 +142,7 @@ export function UserDetail({
       t("pengguna.done.saved"),
     );
     if (saved) {
+      if (saved.pin_link) setResetLink(saved.pin_link);
       setConfirming(false);
       setEditing(false);
       setShowErrors(false);
@@ -370,7 +376,7 @@ export function UserDetail({
                     {t("pengguna.reset.button")}
                   </Button>
                   <p id={fieldId("reset-help")} className={PENGGUNA.actionHelp}>
-                    {t("pengguna.reset.help", { name: firstName })}
+                    {t(row.needsPin ? "pengguna.reset.help_needs_pin" : "pengguna.reset.help", { name: firstName })}
                   </p>
                 </>
               ) : null}
@@ -415,6 +421,7 @@ export function UserDetail({
           onConfirm={(credentials) => void save(credentials)}
         >
           {t("pengguna.grant.note", { name: row.name, role: roleLabel(t, form.role) })}
+          {needsBranch(row.role) ? ` ${t("pengguna.grant.note_new_pin", { name: firstName })}` : null}
         </ReauthSheet>
       ) : null}
     </>

@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from core.client_ip import client_ip, client_user_agent
 from core.database import get_db
 from core.exceptions import APIException, get_language
-from core.rate_limit import limiter
+from core.rate_limit import account_rate_limit_key, limiter
 from domains.identity import account_security, mirror_service, service, schemas
 from domains.identity.constants import (
     ADMIN_OWNER_ROLES,
@@ -448,6 +448,7 @@ def register_admin(user: schemas.UserCreate, db: Session = Depends(get_db)):
     status_code=status.HTTP_201_CREATED,
     summary="Buat undangan; jawabannya berisi tautannya, dan email dikirim kalau ada (admin/owner only)",
 )
+@limiter.limit("10/minute", key_func=account_rate_limit_key)
 def invite_user(
     payload: schemas.InviteCreate,
     request: Request,
@@ -764,9 +765,10 @@ def list_users_endpoint(
 @router.patch(
     "/users/{user_id}",
     dependencies=[Depends(forbid_demo_account)],
-    response_model=schemas.UserResponse,
+    response_model=schemas.UserUpdated,
     summary="Update field user (admin/owner only). PIN tidak bisa diubah di sini.",
 )
+@limiter.limit("30/minute", key_func=account_rate_limit_key)
 def update_user_endpoint(
     payload: schemas.UserUpdate,
     request: Request,
@@ -787,17 +789,23 @@ def update_user_endpoint(
     - Pemilik tidak bisa memberi peran admin, mengubah akun admin, atau mengubah email dan
       peran pemilik lain (403 `ADMIN_ONLY`).
     - Menjadikan seseorang admin atau pemilik meminta PIN sendiri (dan kode 2FA).
+    - Kasir atau manajer stok yang menjadi admin atau pemilik kehilangan PIN lamanya; `pin_link` di
+      jawaban ini adalah tautan sekali pakai untuk membuat PIN barunya.
     - Email yang diganti dikabarkan ke alamat lama.
     """
     target = service.get_user_by_id(db, user_id)
     old_email = target.email if target else None
+    old_role = target.role if target else None
     if target and payload.role and payload.role.value in ADMIN_OWNER_ROLES and payload.role.value != target.role:
         service.require_admin_for_admin_role(actor.role, target.role, payload.role.value)
         _confirm_grant(db, request, actor, payload.current_pin, payload.code, lang)
     user = service.update_user(db, user_id=user_id, payload=payload, actor=actor)
     if old_email and user.email != old_email:
         background_tasks.add_task(account_security.send_email_changed_notice, old_email, user.email)
-    return user
+    answer = schemas.UserUpdated.model_validate(user)
+    if service.gains_full_access(old_role, user.role):
+        answer.pin_link = service.pin_link(service.create_password_reset(db, user))
+    return answer
 
 
 @router.delete(
@@ -843,8 +851,6 @@ def unlock_login_endpoint(
     target = service.get_user_by_id(db, user_id)
     if target is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
-    # Pemilik yang bisa membuka kunci admin berulang kali bisa menebak PIN-nya tanpa batas.
-    service.require_admin_for_admin_role(actor.role, target.role)
     ip_address, user_agent = _extract_client_meta(request)
     service.unlock_login(db, actor=actor, target=target, ip_address=ip_address, user_agent=user_agent)
     return {"message": "Kunci masuk dibuka."}
@@ -870,4 +876,4 @@ def create_pin_reset_link_endpoint(
     reset = service.create_pin_reset_link(
         db, actor=actor, target=target, ip_address=ip_address, user_agent=user_agent,
     )
-    return {"link": service.reset_pin_link(reset.token), "expires_at": reset.expires_at}
+    return service.pin_link(reset)

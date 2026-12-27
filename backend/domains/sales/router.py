@@ -111,7 +111,7 @@ def approve_discount(
     cabang, dan isi keranjang ini. Angka di jawaban sama dengan yang akan dicatat.
 
     PIN salah dijawab 403 (`PENYETUJU_DITOLAK`), bukan 401, supaya kasir tidak ikut keluar.
-    Dibatasi 5 kali per menit per akun kasir, dan PIN salah per username atasan
+    Dibatasi 5 kali per menit per akun kasir. PIN salah mengunci akun kasir itu dari persetujuan
     (`PENYETUJU_TERKUNCI`, `LOGIN_LOCK_TIERS`, dihitung terpisah dari halaman Masuk).
     """
     try:

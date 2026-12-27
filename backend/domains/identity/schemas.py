@@ -163,6 +163,18 @@ class UserResponse(UserBase):
     two_factor_enabled: bool = False
 
 
+class PinResetLink(BaseModel):
+    """Tautan sekali pakai untuk membuat PIN, untuk dikirim ke orangnya."""
+    link: str
+    expires_at: datetime
+
+
+class UserUpdated(UserResponse):
+    pin_link: Optional[PinResetLink] = Field(
+        None, description="Hanya saat kasir atau manajer stok menjadi pemilik atau admin: PIN lamanya mati"
+    )
+
+
 class MeResponse(UserResponse):
     is_demo: bool = Field(False, description="Akun demo untuk pengunjung: tidak bisa mengubah akun (SPEC 4.14)")
     secure_steps: list[Literal["pin", "2fa"]] = Field(
@@ -180,7 +192,10 @@ class DemoLogin(BaseModel):
 class UserListItem(UserResponse):
     """Baris daftar Pengguna (admin/owner): ditambah keadaan masuknya."""
     last_login_at: Optional[datetime] = Field(None, description="Masuk terakhir yang berhasil; null kalau belum pernah")
-    login_locked: bool = Field(False, description="Terkunci karena terlalu banyak percobaan PIN salah")
+    login_locked: bool = Field(
+        False, description="Terkunci karena terlalu banyak PIN salah, di halaman Masuk atau persetujuan di kasir"
+    )
+    must_change_pin: bool = Field(False, description="Belum membuat PIN sesuai peran dan aturannya")
 
 
 class Token(BaseModel):
@@ -290,12 +305,6 @@ class InvitePreview(BaseModel):
 # ============================================================
 # Password Reset (Item #8)
 # ============================================================
-
-class PinResetLink(BaseModel):
-    """Output POST /auth/users/{id}/reset-pin-link: tautan sekali pakai untuk dikirim ke pegawai."""
-    link: str
-    expires_at: datetime
-
 
 class ForgotPasswordRequest(BaseModel):
     email: EmailStr

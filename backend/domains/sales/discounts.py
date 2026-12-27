@@ -90,17 +90,20 @@ def verify_approver(
 ) -> User:
     """Atasan dengan PIN yang benar dan berhak di cabang ini. Penolakan tercatat di audit."""
     error: CheckoutError
+    cashier = db.get(User, cashier_id)
     try:
         approver = supervisor.verify_supervisor_pin(
-            db, username=username, pin=pin, ip_address=ip_address, user_agent=user_agent
+            db, username=username, pin=pin, requested_by=cashier.username, ip_address=ip_address, user_agent=user_agent
         )
         if supervisor.can_approve_at(approver, store_nbr):
             return approver
         error = ApproverNotAllowedError("This account cannot approve at this branch.")
     except supervisor.SupervisorPinLocked as locked:
-        error = ApproverLockedError("Too many failed attempts for this approver. Try again later.", locked.wait)
-    except supervisor.SupervisorPinRejected:
+        error = ApproverLockedError("Too many wrong approval PINs from this account. Try again later.", locked.wait)
+    except supervisor.SupervisorPinRejected as rejected:
         error = ApproverRejectedError("Approver username or PIN is incorrect.")
+        if rejected.guessed:
+            _tell_guessing(db, approver=rejected.guessed, store_nbr=store_nbr, cashier=cashier)
     sales_repo.add_audit_event(db, store_nbr, rejected_event, {
         "cashier_id": str(cashier_id),
         "username_attempted": username,
@@ -130,6 +133,23 @@ def tell_approver(
         ),
         action_link="/profil",
         meta_data={"kind": kind, "amount": amount, "store_nbr": store_nbr, "cashier_id": str(cashier_id)},
+    ))
+
+
+def _tell_guessing(db: Session, *, approver: User, store_nbr: int, cashier: User) -> None:
+    """Kabari atasan bahwa PIN-nya ditebak sampai akun yang mengetik terkunci. Pemanggil commit."""
+    branch = branch_repo.get_branch_by_store_nbr(db, store_nbr)
+    db.add(Notification(
+        recipient_id=approver.id,
+        category=NotificationCategory.SYSTEM,
+        priority=NotificationPriority.HIGH,
+        title="PIN persetujuanmu salah diketik berkali-kali",
+        message=(
+            f"Dari akun {cashier.full_name or cashier.username} di {branch.name}, pukul {clock.now_wib():%H.%M}. "
+            "Akun itu dikunci sementara dari persetujuan."
+        ),
+        action_link="/profil",
+        meta_data={"kind": "guess", "store_nbr": store_nbr, "cashier_id": str(cashier.id)},
     ))
 
 

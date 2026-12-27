@@ -210,7 +210,7 @@ Dari audit keamanan seluruh repo, 26 Desember 2026. Pemilik menyetujui rencanany
 Dari pemindaian ulang, 27 Desember 2026. Pemilik menyetujui rencananya beserta sepuluh keputusannya pada 28 Desember. Rincian tiap celah tidak ditulis di sini, karena repo ini publik.
 
 - [x] **T13-01** Berkas impor Excel dibaca proses terpisah dengan batas waktu dan memori. ([PR 109](https://github.com/batakers/Insight-Sphere/pull/109))
-- [ ] **T13-02** **(izin)** Aturan membuka kunci akun, PIN saat naik peran, dan PIN yang ditolak.
+- [x] **T13-02** **(izin)** Aturan membuka kunci akun, PIN saat naik peran, dan PIN yang ditolak. ([PR 110](https://github.com/batakers/Insight-Sphere/pull/110))
 - [ ] **T13-03** **(izin)** Konfirmasi PIN untuk akun pemilik dan admin, tautan undangan, dan nama pegawai.
 - [ ] **T13-04** Koneksi database dan permintaan yang datang bersamaan.
 - [ ] **T13-05** **(izin)** Batas jumlah untuk daftar yang besar.
