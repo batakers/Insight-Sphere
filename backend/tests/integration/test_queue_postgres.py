@@ -4,16 +4,19 @@ from __future__ import annotations
 import time
 import uuid
 
+import pytest
 from sqlalchemy import create_engine, inspect
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
 from core import fonnte
 from core.config import settings
+from domains.identity.models import User
 from domains.inventory.models import Product
 from domains.queue import messages
-from domains.queue.models import QueueOrder
-from domains.queue.schemas import QueueRequest
+from domains.queue import service as queue_service
+from domains.queue.models import NOTED, PENDING, READY, WORKING, QueueMessage, QueueOrder
+from domains.queue.schemas import QueueMove, QueueRequest
 from domains.sales import service as sales_service
 from domains.sales.schemas import TransactionCreate, TransactionItemCreate
 from tests.integration.test_alembic_upgrade import (  # noqa: F401  (fixture)
@@ -89,6 +92,52 @@ def test_two_senders_at_once_send_each_message_once(pg_session: Session, monkeyp
 
     assert sum(results) == 3, results
     assert len(sent) == len(set(sent)) == 3
+
+
+@pytest.mark.parametrize("same,limit,allowed", [("phone", "MAX_PER_PHONE", 6), ("cashier", "MAX_PER_CASHIER", 4)])
+def test_ten_orders_ready_at_once_stay_within_the_daily_limit(
+    pg_session: Session, monkeypatch, same: str, limit: str, allowed: int
+) -> None:
+    _, store_nbr = _seed_inventory(pg_session, stock=1)
+    service = Product(
+        sku=f"PG-JILID-{uuid.uuid4().hex[:8]}", name="Jilid", category="Jilid", family="LAYANAN", unit="buku",
+        base_price=15_000, is_service=True, needs_waiting=True, work_minutes=60,
+    )
+    pg_session.add(service)
+    pg_session.commit()
+    first, orders, start = _seed_cashier(pg_session, store_nbr), [], uuid.uuid4().int % 10**6
+    for number in range(10):  # tanpa token, jadi pesan "dibuat" hanya dicatat dan tidak ikut dihitung
+        actor = first if same == "cashier" else _seed_cashier(pg_session, store_nbr)
+        phone = f"0812{start:06d}{0 if same == 'phone' else number}"
+        sale = sales_service.create_single_transaction(pg_session, TransactionCreate(
+            store_nbr=store_nbr,
+            payment_method="QRIS",
+            queue=QueueRequest(customer_name="Rina", customer_phone=phone),
+            items=[TransactionItemCreate(
+                product_id=service.id, quantity=1, unit_price_at_time=1, version_at_transaction=0, queued=True,
+            )],
+        ), actor)
+        orders.append((sale.queue.id, actor.user_id))
+    pg_session.query(QueueOrder).filter(QueueOrder.id.in_([order for order, _ in orders])).update({"status": WORKING})
+    pg_session.commit()
+    monkeypatch.setattr(settings, "FONNTE_TOKEN", "token-uji")
+    monkeypatch.setattr(messages, limit, allowed)
+
+    def ready(order_id, user_id):
+        step = QueueMove(current=WORKING, status=READY)
+        return lambda session: queue_service.move(
+            session, order_id, step, user=session.get(User, user_id), store_nbr=store_nbr
+        ).status
+
+    results = _run_together(pg_session, [ready(*order) for order in orders])
+
+    assert results == [READY] * 10
+    pg_session.rollback()
+    statuses = [
+        row.status for row in pg_session.query(QueueMessage.status)
+        .filter(QueueMessage.order_id.in_([order for order, _ in orders]), QueueMessage.kind == READY)
+    ]
+    assert (statuses.count(PENDING), statuses.count(NOTED)) == (allowed, 10 - allowed)
 
 
 def test_migration_can_be_undone_and_matches_the_model(

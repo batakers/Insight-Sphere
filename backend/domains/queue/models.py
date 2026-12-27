@@ -104,6 +104,8 @@ class QueueMessage(AbstractBase):
     status = Column(String(10), nullable=False, index=True)
     reason = Column(String(200), nullable=True)  # alasan gagal dari Fonnte
     at = Column(DateTime(timezone=True), nullable=False)  # dicatat, lalu waktu status terakhirnya
+    # Saat diserahkan ke Fonnte, berhasil atau tidak. Tidak pernah dikosongkan: batas harian memakainya.
+    sent_at = Column(DateTime(timezone=True), nullable=True, index=True)
     user_id = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=True)  # yang mengirim manual
 
     order = relationship(QueueOrder, back_populates="messages")

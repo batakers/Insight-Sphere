@@ -6,6 +6,7 @@ berkala, jadi kasir tidak menunggu Fonnte. Setiap pesan dicoba satu kali: kalau 
 staf mengirimnya lewat tombol. Teks dan nomornya tidak disimpan di catatan pesan.
 """
 import re
+import unicodedata
 from datetime import datetime, time, timedelta, timezone
 from typing import Optional
 from uuid import UUID
@@ -28,6 +29,8 @@ STATE_DAYS = 7
 MAX_PER_CASHIER = 200
 MAX_PER_PHONE = 6
 MAX_NAME_LENGTH = 40
+MAX_NAME_DIGITS = 3  # cukup untuk "kelas 5B", kurang untuk nomor telepon atau rekening
+_NAME_MARKS = frozenset(".,'\u2019&()-")
 
 _MONTHS = (
     "Januari", "Februari", "Maret", "April", "Mei", "Juni",
@@ -51,20 +54,33 @@ def _due_text(due_at: datetime, entered_on) -> str:
     return f"{day}pukul {due:%H.%M}"
 
 
-def message_name(name: str) -> str:
-    """Nama pelanggan di dalam pesan, tanpa apa pun yang dibaca WhatsApp sebagai tautan."""
-    name = re.sub(r"[/\\:@]", " ", name[:MAX_NAME_LENGTH])
-    return " ".join(re.sub(r"\.(?=\S)", ". ", name).split())
+def _in_a_name(char: str) -> bool:
+    return char.isalnum() or char in _NAME_MARKS or unicodedata.category(char).startswith("M")
 
 
-def _compose(kind: str, *, name: str, code: str, place: str, due: str) -> str:
+def message_name(name: str) -> Optional[str]:
+    """
+    Nama pelanggan di dalam pesan: hanya huruf dan tanda nama, tanpa apa pun yang dibaca WhatsApp
+    sebagai tautan. None kalau isinya bukan nama, misalnya ada nomor telepon atau rekening.
+    """
+    # NFKC mengubah angka dan titik bentuk lain menjadi yang biasa; Cf adalah karakter tak terlihat.
+    letters = [char for char in unicodedata.normalize("NFKC", name) if unicodedata.category(char) != "Cf"]
+    if sum(unicodedata.category(char).startswith("N") for char in letters) > MAX_NAME_DIGITS:
+        return None
+    shown = "".join(char if _in_a_name(char) else " " for char in letters[:MAX_NAME_LENGTH])
+    shown = " ".join(re.sub(r"\.(?=\S)", ". ", shown).split())
+    return shown if any(char.isalpha() for char in shown) else None
+
+
+def _compose(kind: str, *, name: Optional[str], code: str, place: str, due: str) -> str:
     """Teks tetap untuk pelanggan, atas nama toko."""
+    hello = f"Halo Kak {name}" if name else "Halo Kak"
     if kind == CREATED:
         return (
-            f"Halo Kak {name}, pesanan {code} di {place} sudah kami terima. "
+            f"{hello}, pesanan {code} di {place} sudah kami terima. "
             f"Perkiraan selesai {due}. Kami kabari lagi kalau sudah siap."
         )
-    return f"Halo Kak {name}, pesanan {code} sudah selesai dan siap diambil di {place}."
+    return f"{hello}, pesanan {code} sudah selesai dan siap diambil di {place}."
 
 
 def text_for(order: QueueOrder, kind: str, store_name: str) -> str:
@@ -91,11 +107,17 @@ def note(db: Session, order: QueueOrder, kind: str) -> None:
 
 
 def _too_many_today(db: Session, order: QueueOrder) -> bool:
-    start_of_day = datetime.combine(clock.today_wib(), time.min, clock.WIB).astimezone(timezone.utc)
+    cashier_id, phone = order.transaction.cashier_id, order.customer_phone
+    # Tanpa kunci, permintaan bersamaan membaca jumlah lama yang sama dan semuanya lolos.
+    repository.lock_message_limits(db, phone=phone, cashier_id=cashier_id)
+    since = {
+        "sent_since": datetime.combine(clock.today_wib(), time.min, clock.WIB).astimezone(timezone.utc),
+        "waiting_since": _now() - timedelta(minutes=MAX_AGE_MINUTES),
+    }
     count = repository.count_automatic_messages
     return (
-        count(db, start_of_day, cashier_id=order.transaction.cashier_id) >= MAX_PER_CASHIER
-        or count(db, start_of_day, phone=order.customer_phone) >= MAX_PER_PHONE
+        count(db, **since, cashier_id=cashier_id) >= MAX_PER_CASHIER
+        or count(db, **since, phone=phone) >= MAX_PER_PHONE
     )
 
 
@@ -113,6 +135,7 @@ def send_pending(db: Session) -> int:
         if order.customer_phone is None or _now() - _utc(message.at) > timedelta(minutes=MAX_AGE_MINUTES):
             result = fonnte.Result(ok=False, reason="expired")
         else:
+            message.sent_at = _now()
             result = fonnte.send(order.customer_phone, text_for(order, message.kind, store_name))
         message.status, message.reason, message.at = (SENT if result.ok else FAILED), result.reason, _now()
         db.commit()
@@ -130,14 +153,15 @@ def manual_message(order: QueueOrder, store_name: str) -> Optional[dict]:
 
 
 def mark_manual(db: Session, order_id: UUID, kind: str, *, user_id: UUID, store_nbr: Optional[int]) -> None:
-    """Staf membuka WhatsApp dengan teksnya; pesan otomatisnya tidak dikirim lagi."""
+    """Staf membuka WhatsApp dengan teksnya; pesan otomatisnya tidak dikirim lagi, kecuali sudah terkirim."""
     order = repository.find_for_update(db, order_id)
     if order is None or (store_nbr is not None and order.store_nbr != store_nbr) or order.status == TAKEN:
         db.rollback()
         raise QueueNotFoundError("Queue order not found.")
     message = repository.find_message(db, order_id, kind) or QueueMessage(order_id=order_id, kind=kind)
-    message.status, message.reason, message.at, message.user_id = MANUAL, None, _now(), user_id
-    db.add(message)
+    if message.status != SENT:
+        message.status, message.reason, message.at, message.user_id = MANUAL, None, _now(), user_id
+        db.add(message)
     db.commit()
 
 
