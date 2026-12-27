@@ -145,8 +145,8 @@ def test_long_text_is_named_as_wrong_and_not_kept_whole(login_as, db_session):
     assert "Harga jual" in {problem["column"] for problem in row["problems"]}
 
 
-def _heavy(namespace=200_000, elements=40_000):
-    """Berkas beberapa KB yang lolos semua pemeriksaan, tetapi pembacanya butuh belasan detik."""
+def _heavy(namespace=2_000_000, elements=400_000):
+    """Berkas beberapa KB yang lolos semua pemeriksaan, tetapi pembacanya butuh belasan menit di mesin mana pun."""
     types = b'<Types xmlns="' + b"A" * namespace + b'">' + b"<t/>" * elements + b"</Types>"
     return _file(change={"[Content_Types].xml": lambda data: types})
 
