@@ -372,7 +372,9 @@ class StockMovementResponse(BaseModel):
     quantity: int
     stock_after: Optional[int] = Field(description="Sisa stok setelah catatan ini; null untuk catatan lama")
     reason: str
-    reference_id: Optional[UUID] = Field(description="Id transaksi kalau dari penjualan kasir")
+    reference_id: Optional[UUID] = Field(
+        description="Id transaksi kalau dari penjualan kasir; kosong selama lacinya belum dihitung (SPEC 4.3)"
+    )
     created_at: datetime
     product_id: UUID
     product_name: str

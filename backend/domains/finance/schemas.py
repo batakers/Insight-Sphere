@@ -58,7 +58,11 @@ class CashSessionResponse(BaseModel):
     difference: float | None = None
     counted_at: datetime | None = None
     count_attempts: int = 0
-    first_difference: float | None = Field(None, description="Selisih hitungan pertama, sebelum hitung ulang.")
+    first_difference: float | None = Field(None, description="Selisih terbesar sebelum saldonya terlihat.")
+    last_blind_difference: float | None = Field(None, description="Selisih terakhir sebelum saldonya terlihat.")
+    difference_to_explain: float | None = Field(
+        None, description="Yang wajib bercatatan: `difference`, atau selisih yang hilang setelah hitung ulang."
+    )
     difference_note: str | None = None
     status: str
     checked_by_name: str | None = None

@@ -23,7 +23,7 @@ export function ShiftList({ rows, day, selectedId, onSelect }: ShiftRowsProps) {
       {rows.map((row) => {
         const selected = row.id === selectedId;
         const { time, dayNote } = shiftTimes(t, lang, row, day);
-        const difference = differenceLabel(t, row.difference);
+        const difference = differenceLabel(t, row);
         return (
           <RevealRow key={row.id} className="last:[&>button]:border-b-0">
             <Item asChild>

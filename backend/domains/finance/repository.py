@@ -6,7 +6,7 @@ from datetime import datetime
 from typing import Iterable, Optional
 from uuid import UUID
 
-from sqlalchemy import func, or_
+from sqlalchemy import exists, func, or_
 from sqlalchemy.orm import Session, joinedload
 
 from domains.branches.models import Branch
@@ -18,6 +18,17 @@ from domains.observability.models import AuditEvent
 
 # Laci yang uangnya belum boleh dilihat kasir dan manajer stok (SPEC 4.3).
 UNCOUNTED = (CashSession.status == "open", CashSession.counted_at.is_(None))
+# Penjualan yang bisa membuka isi laci itu: uangnya ada di sana, atau di-refund sejak lacinya dibuka.
+# Refund QRIS ikut, supaya refund yang disembunyikan tidak selalu berarti tunai.
+SALE_UNCOUNTED = or_(
+    exists().where(CashSession.id == Transaction.cash_session_id, *UNCOUNTED).correlate(Transaction),
+    exists().where(
+        Refund.transaction_id == Transaction.id,
+        Refund.store_nbr == CashSession.store_nbr,
+        Refund.created_at >= CashSession.start_time,
+        *UNCOUNTED,
+    ).correlate(Transaction),
+)
 
 
 def lock_user(db: Session, user_id: UUID) -> None:
@@ -41,6 +52,11 @@ def has_uncounted_session(db: Session, store_nbr: Optional[int], until: Optional
     if until is not None:
         query = query.filter(CashSession.start_time < until)
     return query.first() is not None
+
+
+def uncounted_sale_ids(db: Session, sale_ids: Iterable[UUID]) -> set[UUID]:
+    """Dari penjualan ini, yang nomornya belum boleh dilihat (`SALE_UNCOUNTED`)."""
+    return {id for (id,) in db.query(Transaction.id).filter(Transaction.id.in_(sale_ids), SALE_UNCOUNTED)}
 
 
 def lock_open_session_by_cashier(db: Session, cashier_id: UUID) -> Optional[CashSession]:

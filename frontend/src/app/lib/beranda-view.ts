@@ -214,7 +214,10 @@ export type AttentionRow =
       id: string;
       storeNbr: number;
       branch: string;
+      /** What the owner has to look at (`difference_to_explain`). */
       difference: number;
+      /** The drawer only matched after the balance was shown. */
+      recounted: boolean;
       closedAtMinutes: number;
       action: AttentionAction;
     }
@@ -284,6 +287,8 @@ export interface BerandaView {
   date: string;
   /** Sales in the 35-day window (today, the comparison days, or yesterday). */
   hasData: boolean;
+  /** The cashier's own drawer is not counted yet: the page leaves every sales number out. */
+  revenueHidden: boolean;
   history: BerandaHistory;
   openBranches: { open: number; total: number } | null;
   kpis: {
@@ -485,6 +490,11 @@ function closedShiftsToday(beranda: DashboardBerandaResponse, sessions: readonly
   );
 }
 
+/** Whole rupiah; also set when the drawer only matched after the balance was shown (SPEC 4.3). */
+function toExplain(session: CashSessionResponse): number {
+  return Math.round(session.difference_to_explain ?? 0) || 0;
+}
+
 function buildCashKpi(
   beranda: DashboardBerandaResponse,
   sessions: readonly CashSessionResponse[],
@@ -681,10 +691,10 @@ function buildAttention(
   // (a) Selisih kas: every closed shift today with a difference, largest first.
   if (access.cash && sources.cashSessions) {
     const flagged = closedShiftsToday(beranda, sources.cashSessions)
-      .filter((session) => Math.round(session.difference ?? 0) !== 0)
+      .filter((session) => toExplain(session) !== 0)
       .sort(
         (a, b) =>
-          Math.abs(Math.round(b.difference ?? 0)) - Math.abs(Math.round(a.difference ?? 0)) ||
+          Math.abs(toExplain(b)) - Math.abs(toExplain(a)) ||
           instantMs(a.end_time ?? "") - instantMs(b.end_time ?? ""),
       );
     for (const session of flagged) {
@@ -693,7 +703,8 @@ function buildAttention(
         id: `cash-${session.id}`,
         storeNbr: session.store_nbr,
         branch: names.get(session.store_nbr) ?? String(session.store_nbr),
-        difference: Math.round(session.difference ?? 0),
+        difference: toExplain(session),
+        recounted: Math.round(session.difference ?? 0) === 0,
         closedAtMinutes: wibMinutes(session.end_time ?? beranda.as_of),
         action: { kind: "link", href: "/manajemen-kas" },
       });
@@ -804,7 +815,9 @@ function buildAttention(
 export function buildBerandaView(sources: BerandaSources, access: BerandaAccess): BerandaView {
   const { beranda } = sources;
   const hasData = hasWindowData(beranda);
-  const history: BerandaHistory = hasData
+  const revenueHidden = beranda.revenue_hidden === true;
+  // Left-out numbers are not a store that never sold.
+  const history: BerandaHistory = hasData || revenueHidden
     ? "recent"
     : sources.everSold === true
       ? "older"
@@ -812,12 +825,14 @@ export function buildBerandaView(sources: BerandaSources, access: BerandaAccess)
         ? "none"
         : "unknown";
   const now = wibMinutes(beranda.as_of);
-  const names = new Map(beranda.branches_7d.branches.map((row) => [row.store_nbr, row.name]));
+  const named = [...(sources.branches ?? []), ...beranda.branches_7d.branches];
+  const names = new Map(named.map((row) => [row.store_nbr, row.name]));
   const hours = hoursByStore(sources.branches);
 
   return {
     date: beranda.date,
     hasData,
+    revenueHidden,
     history,
     openBranches: buildOpenBranches(beranda, hours, now),
     kpis: {

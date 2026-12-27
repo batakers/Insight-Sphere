@@ -132,6 +132,8 @@ const cashSessions: CashSessionResponse[] = Array.from({ length: 12 }, (_, index
     counted_at: "2026-12-18T06:05:00Z",
     count_attempts: 1,
     first_difference: difference,
+    last_blind_difference: difference,
+    difference_to_explain: difference,
     difference_note: null,
     checked_by_name: null,
     checked_at: null,

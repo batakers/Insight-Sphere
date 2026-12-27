@@ -43,8 +43,11 @@ export interface CashSessionResponse {
   /** null again after a sale or petty cash: the count no longer holds. */
   counted_at: string | null;
   count_attempts: number;
-  /** Difference of the first count, kept when somebody counts again. */
+  /** Largest and last difference counted before the balance was shown; a recount never changes them. */
   first_difference: number | null;
+  last_blind_difference: number | null;
+  /** What needs a note: `difference`, or the one a recount took away (SPEC 4.3). */
+  difference_to_explain: number | null;
   difference_note: string | null;
   status: "open" | "closed";
   checked_by_name: string | null;

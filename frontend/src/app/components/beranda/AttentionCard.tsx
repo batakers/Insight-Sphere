@@ -100,7 +100,7 @@ export function AttentionCard({ attention, lang }: AttentionCardProps) {
       case "cash":
         return {
           title: t("beranda.attention.cash", { branch: row.branch }),
-          detail: t("beranda.attention.cash_sub", {
+          detail: t(row.recounted ? "beranda.attention.cash_recounted_sub" : "beranda.attention.cash_sub", {
             difference: formatRupiah(row.difference, { signed: true }),
             time: formatClock(row.closedAtMinutes, lang),
           }),

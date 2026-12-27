@@ -5,9 +5,9 @@ import { DataTable, type DataColumn, type SortedHeader } from "@/app/components/
 import { useTranslation } from "@/app/i18n";
 import { formatRupiah } from "@/app/lib/format";
 import { SHIFT_KAS } from "@/app/lib/shift-kas-ui";
-import { hasDifference, type ShiftRow } from "@/app/lib/shift-kas-view";
+import { hasDifference, openDifference, type ShiftRow } from "@/app/lib/shift-kas-view";
 import { cn } from "@/app/lib/utils";
-import { branchLabel, cashierLabel, shiftTimes, statusLabel } from "./shift-text";
+import { branchLabel, cashierLabel, differenceLabel, shiftTimes, statusLabel } from "./shift-text";
 
 export interface ShiftRowsProps {
   rows: ShiftRow[];
@@ -94,11 +94,13 @@ export function useShiftColumns(day: string, compact: boolean): DataColumn<Shift
       title: t("shiftkas.table.difference"),
       numeric: true,
       // The largest difference first, short or over.
-      sortBy: (row) => (row.difference == null ? undefined : Math.abs(row.difference)),
+      sortBy: (row) => (row.difference == null ? undefined : Math.abs(openDifference(row))),
       cell: (row) =>
         row.difference != null && hasDifference(row) ? (
           <Badge variant="danger" className="font-normal">
-            {formatRupiah(row.difference, { signed: row.difference > 0 })}
+            {row.before != null
+              ? differenceLabel(t, row)
+              : formatRupiah(row.difference, { signed: row.difference > 0 })}
           </Badge>
         ) : (
           <Money amount={row.difference} />

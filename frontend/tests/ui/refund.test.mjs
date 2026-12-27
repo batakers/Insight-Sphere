@@ -149,3 +149,14 @@ test("a cashier starts with the receipt number; only admin and owner start from 
   assert.match(service, /\/transactions\/by-number\/\$\{number\}/);
   assert.match(service, /\/transactions\/\$\{id\}\/refunds/);
 });
+
+test("a failed try and every edit empty the supervisor PIN, for a refund and for a discount", () => {
+  // Without this the cashier can enlarge what the supervisor just saw, and approve it alone.
+  for (const source of [dialog(), read("src/app/components/pos/DiscountDialog.tsx")]) {
+    const change = source.slice(source.indexOf("const change = ("), source.indexOf("const submit = async"));
+    assert.match(change, /setPin\(""\)/);
+    const submit = source.slice(source.indexOf("const submit = async"));
+    assert.match(submit, /setPin\(""\);\s+setError\(\{ kind/);
+    assert.doesNotMatch(submit, /if \([^)]*\)+ setPin\(""\)/);
+  }
+});

@@ -129,6 +129,8 @@ export interface DashboardBerandaResponse {
   hourly: BerandaHourly;
   branches_7d: BerandaBranches7d;
   top_products_today: BerandaTopProduct[];
+  /** A cashier whose drawer is not counted yet: every number above is left out, not zero (SPEC 4.3). */
+  revenue_hidden?: boolean;
 }
 
 export interface InventoryStockItem {

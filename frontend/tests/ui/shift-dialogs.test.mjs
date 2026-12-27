@@ -27,7 +27,8 @@ test("hitung buta: langkah 1 tidak menampilkan saldo seharusnya, juga untuk pemi
 test("langkah 2: rincian, selisih, dan catatan wajib datang dari jawaban server", () => {
   const step = closing.slice(closing.indexOf("function ResultStep"));
   assert.match(step, /moneyLines\(shift\)/);
-  assert.match(step, /needsNote\(shift\.difference\)/);
+  assert.match(step, /needsNote\(toExplain\)/);
+  assert.match(step, /"shift\.close\.recounted"/);
   assert.match(step, /noteMissing/);
   assert.match(step, /maxLength=\{SHIFT_LIMITS\.maxNote\}/);
 });

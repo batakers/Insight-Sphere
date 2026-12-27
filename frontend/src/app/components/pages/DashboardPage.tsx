@@ -21,6 +21,7 @@ import {
 import { isDemoDataEnabled } from "@/app/lib/demo-mode";
 import { cn } from "@/app/lib/utils";
 import { routes } from "@/app/routes";
+import { Note } from "../Notes";
 import { RevealGroup } from "../motion/Reveal";
 import { AttentionCard } from "../beranda/AttentionCard";
 import { BerandaHeader } from "../beranda/BerandaHeader";
@@ -52,7 +53,7 @@ const noMinuteOnServer = () => null;
  */
 export function DashboardPage() {
   const { user, role } = useAuth();
-  const { lang } = useTranslation();
+  const { t, lang } = useTranslation();
   const { storeNbr: scopeStore } = useBranchScope();
   const demo = isDemoDataEnabled();
 
@@ -137,7 +138,12 @@ export function DashboardPage() {
         />
       ) : null}
 
-      {view && !isLoading ? (
+      {view && !isLoading && view.revenueHidden ? (
+        <div className="flex flex-col gap-3 md:gap-3.5">
+          <Note tone="info">{t("beranda.revenue_hidden")}</Note>
+          <AttentionCard attention={view.attention} lang={lang} />
+        </div>
+      ) : view && !isLoading ? (
         <RevealGroup
           aria-busy={isRetrying}
           className={cn("flex flex-col gap-3 md:gap-3.5", isRetrying && BERANDA.stale)}

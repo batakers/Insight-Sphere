@@ -58,7 +58,7 @@ test("Shift & kas: rincian uang, catatan, dan kas kecil di panel shift", () => {
   const detail = component("ShiftDetail.tsx");
   assert.match(detail, /moneyLines\(row\.money\)/);
   assert.match(detail, /shift\.line\.\$\{line\.key\}/, "nama barisnya sama dengan dialog Tutup shift");
-  for (const part of ["row.note", "row.recount", "row.countPending", "row.check", "row.qris"]) {
+  for (const part of ["row.note", "row.recount", "row.before", "row.countPending", "row.check", "row.qris"]) {
     assert.ok(detail.includes(part), `the panel must show ${part}`);
   }
 });

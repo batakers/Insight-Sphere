@@ -136,3 +136,5 @@ class DashboardBerandaResponse(BaseModel):
     hourly: BerandaHourly
     branches_7d: BerandaBranches7d
     top_products_today: list[BerandaTopProduct]
+    # Kasir yang lacinya belum dihitung: semua angka di atas kosong, bukan nol penjualan (SPEC 4.3).
+    revenue_hidden: bool = False

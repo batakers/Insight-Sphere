@@ -43,8 +43,8 @@ interface DiscountDialogProps {
 const SCOPES: readonly DiscountScope[] = ["order", "items"];
 const SCOPE_LABEL = { order: "kasir.discount.scope.order", items: "kasir.discount.scope.items" } as const;
 
-/** Jawaban yang membuat PIN harus diketik ulang. */
-const RETYPE_PIN: ReadonlySet<ApprovalError> = new Set(["rejected", "not_allowed", "locked"]);
+/** Jawaban tentang persetujuannya: fokus kembali ke username atau PIN. */
+const APPROVAL_ERRORS: ReadonlySet<ApprovalError> = new Set(["rejected", "not_allowed", "locked"]);
 
 /**
  * "Minta diskon" (papan "MintaDiskon"): persen untuk seluruh pesanan atau per
@@ -80,12 +80,14 @@ export function DiscountDialog({
 
   // PIN salah atau ditolak: kembali ke kolom yang harus diisi ulang.
   useEffect(() => {
-    if (!error || !RETYPE_PIN.has(error.kind)) return;
+    if (!error || !APPROVAL_ERRORS.has(error.kind)) return;
     (error.kind === "not_allowed" ? usernameRef : pinRef).current?.focus();
   }, [error]);
 
+  // PIN atasan hanya untuk angka yang baru saja dilihatnya: diubah atau gagal, PIN diketik lagi.
   const change = (next: DiscountDraft) => {
     setError(null);
+    setPin("");
     setDraft(next);
   };
   const setItemPct = (id: string, raw: string) =>
@@ -98,7 +100,7 @@ export function DiscountDialog({
     const failed = await onSubmit(draft, { username, pin });
     if (failed === null) return;
     setSubmitting(false);
-    if (RETYPE_PIN.has(failed)) setPin("");
+    setPin("");
     setError({ kind: failed });
   };
 

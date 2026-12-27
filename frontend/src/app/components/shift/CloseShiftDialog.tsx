@@ -23,7 +23,7 @@ import {
 } from "@/app/lib/shift-cash";
 import { SHIFT_DIALOG } from "@/app/lib/shift-ui";
 import { cn } from "@/app/lib/utils";
-import { ErrorNote } from "../Notes";
+import { ErrorNote, Note } from "../Notes";
 import { TaskBody, TaskDialog, TaskFoot } from "../TaskDialog";
 import { CashCounter } from "./CashCounter";
 import { CountedTotal, DifferenceBox } from "./shift-money";
@@ -82,7 +82,7 @@ export function CloseShiftDialog({ shift: initial, actions, onDismiss, onClosed 
 
   const close = async () => {
     if (busy) return;
-    if (needsNote(shift.difference) && note.trim() === "") {
+    if (needsNote(shift.difference_to_explain) && note.trim() === "") {
       setNoteMissing(true);
       return;
     }
@@ -193,7 +193,9 @@ function ResultStep({ shift, note, noteMissing, onNote, busy, alert, onCountAgai
   const { t } = useTranslation();
   const ids = useId();
   const noteRef = useRef<HTMLTextAreaElement>(null);
-  const wantsNote = needsNote(shift.difference);
+  const toExplain = shift.difference_to_explain;
+  const wantsNote = needsNote(toExplain);
+  const difference = Math.round(shift.difference ?? 0) || 0;
 
   useEffect(() => {
     if (noteMissing) noteRef.current?.focus();
@@ -202,7 +204,12 @@ function ResultStep({ shift, note, noteMissing, onNote, busy, alert, onCountAgai
   return (
     <>
       <TaskBody>
-        {shift.difference != null && <DifferenceBox difference={Math.round(shift.difference) || 0} />}
+        {shift.difference != null && <DifferenceBox difference={difference} />}
+        {toExplain != null && wantsNote && difference === 0 && (
+          <Note tone="warning">
+            {t("shift.close.recounted", { amount: formatRupiah(Math.round(toExplain), { signed: true }) })}
+          </Note>
+        )}
 
         <dl className={SHIFT_DIALOG.lines}>
           {moneyLines(shift).map((line) => (

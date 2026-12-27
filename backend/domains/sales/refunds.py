@@ -7,6 +7,7 @@ permintaan yang sama; tidak ada kode persetujuan seperti diskon, karena refund l
 dicatat saat disetujui. Total yang dilihat atasan ikut dikirim, jadi refund yang nilainya
 berubah sejak itu (misalnya sebagian barangnya baru saja di-refund orang lain) ditolak.
 """
+from collections import Counter
 from dataclasses import dataclass
 from datetime import timedelta
 from typing import Optional
@@ -139,21 +140,28 @@ def _approver_id(
 # --- Mencatat ---
 
 
-def _return_to_stock(db: Session, sale: Transaction, line: RefundLine, actor: CheckoutActor) -> None:
-    inventory = inv_repo.lock_stock(db, line.item.product_id, sale.store_nbr)
-    inventory.current_stock += line.quantity
-    inventory.version += 1
-    inv_repo.create_movement(
-        db,
-        inventory_id=inventory.id,
-        movement_type="IN",
-        quantity=line.quantity,
-        stock_after=inventory.current_stock,
-        reason="Refund",
-        source="cashier",
-        reference_id=sale.id,
-        performed_by=actor.user_id,
-    )
+def _return_to_stock(db: Session, sale: Transaction, lines: list[RefundLine], actor: CheckoutActor) -> None:
+    """Stok tiap barang berubah satu kali, juga kalau barangnya ada di dua baris penjualan lama."""
+    returned: Counter[UUID] = Counter()
+    for line in lines:
+        if not line.damaged and not line.item.is_service:
+            returned[line.item.product_id] += line.quantity
+    # Urut per barang, supaya dua refund yang bersamaan tidak saling menunggu.
+    for product_id in sorted(returned, key=str):
+        inventory = inv_repo.lock_stock(db, product_id, sale.store_nbr)
+        inventory.current_stock += returned[product_id]
+        inventory.version += 1
+        inv_repo.create_movement(
+            db,
+            inventory_id=inventory.id,
+            movement_type="IN",
+            quantity=returned[product_id],
+            stock_after=inventory.current_stock,
+            reason="Refund",
+            source="cashier",
+            reference_id=sale.id,
+            performed_by=actor.user_id,
+        )
 
 
 def create_refund(
@@ -207,10 +215,7 @@ def create_refund(
             cash_session_id=shift.id if shift else None,
             client_refund_id=request.client_refund_id,
         )
-        # Urut per barang, supaya dua refund yang bersamaan tidak saling menunggu.
-        for line in sorted(lines, key=lambda line: str(line.item.product_id)):
-            if not line.damaged and not line.item.is_service:
-                _return_to_stock(db, sale, line, actor)
+        _return_to_stock(db, sale, lines, actor)
         queue_service.cancel_if_refunded(db, sale, user_id=actor.user_id)
         sales_repo.add_audit_event(db, sale.store_nbr, EVENT_CREATED, {
             "refund_id": str(refund.id),
