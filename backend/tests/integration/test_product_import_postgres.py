@@ -9,7 +9,7 @@ from openpyxl import Workbook, load_workbook
 from sqlalchemy.orm import Session
 
 from domains.branches.models import Branch
-from domains.inventory import product_import
+from domains.inventory import product_import, workbook_reader
 from domains.inventory.exceptions import ImportChangedError
 from domains.inventory.models import Inventory, Product, StockMovement
 from tests.integration.test_stock_guard_postgres import _seed_cashier, _seed_inventory
@@ -39,7 +39,7 @@ def _branch(session: Session) -> tuple[int, uuid.UUID, str]:
 def test_a_full_file_is_saved_in_one_go(pg_session: Session) -> None:
     store_nbr, user_id, stock_column = _branch(pg_session)
     prefix = uuid.uuid4().hex[:8]
-    content = _file(prefix, product_import.MAX_ROWS - 1, stock_column)
+    content = _file(prefix, workbook_reader.MAX_ROWS - 1, stock_column)
 
     started = time.monotonic()
     sheet = product_import.read_products(pg_session, content, store_nbr)
@@ -47,14 +47,14 @@ def test_a_full_file_is_saved_in_one_go(pg_session: Session) -> None:
     seconds = time.monotonic() - started
 
     products = pg_session.query(Product.id).filter(Product.sku.startswith(prefix))
-    assert products.count() == product_import.MAX_ROWS - 1
+    assert products.count() == workbook_reader.MAX_ROWS - 1
     stocks = pg_session.query(Inventory.id).filter(Inventory.product_id.in_(products))
-    assert stocks.count() == product_import.MAX_ROWS - 1
+    assert stocks.count() == workbook_reader.MAX_ROWS - 1
     assert pg_session.query(StockMovement).filter(StockMovement.inventory_id.in_(stocks)).count() == stocks.count()
     rows = list(load_workbook(io.BytesIO(product_import.failed_rows(pg_session, job_id))).active.values)
     assert rows[0] == (*HEADERS, stock_column, "Masalah")
     assert (rows[1][0], rows[1][-1]) == (f"{prefix}-salah", "Nama barang belum diisi.")
-    assert seconds < 25, f"impor {product_import.MAX_ROWS} baris butuh {seconds:.0f} detik"
+    assert seconds < 25, f"impor {workbook_reader.MAX_ROWS} baris butuh {seconds:.0f} detik"
 
 
 def test_the_same_file_twice_at_once_is_saved_once(pg_session: Session) -> None:

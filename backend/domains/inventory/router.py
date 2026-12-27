@@ -176,10 +176,11 @@ def import_products(
 ):
     """Tambah barang baru dari Excel. Manajer stok hanya mengisi stok cabangnya."""
     try:
-        sheet = product_import.read_products(
-            db, file.file.read(product_import.MAX_BYTES + 1), resolve_store_scope(None, payload)
-        )
-        job_id = product_import.save_products(db, sheet, performed_by=user.id) if save else None
+        with product_import.one_at_a_time():
+            sheet = product_import.read_products(
+                db, file.file.read(product_import.MAX_BYTES + 1), resolve_store_scope(None, payload)
+            )
+            job_id = product_import.save_products(db, sheet, performed_by=user.id) if save else None
     except InventoryError as e:
         raise HTTPException(status_code=e.status_code, detail=e.to_detail())
     return product_import.report(sheet, job_id)
