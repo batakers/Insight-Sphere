@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from core.database import DB_SESSION
 from core.security import require_roles
+from core.spreadsheet import DOWNLOAD, send
 from domains.identity.constants import ADMIN_OWNER_ROLES, ROLE_ADMIN
 from domains.intelligence import service as intel_service
 from domains.intelligence.schemas import HORIZONS, BatchList, ForecastList
@@ -29,7 +30,7 @@ def list_forecasts(
     return intel_service.list_forecasts(db, horizon_days.value, store_nbr)
 
 
-@router.get("/forecasts/file", response_class=Response)
+@router.get("/forecasts/file", response_class=Response, dependencies=DOWNLOAD)
 def download_forecasts(
     horizon_days: Horizon = Query(Horizon(HORIZONS[0])),
     store_nbr: Optional[int] = Query(None),
@@ -37,11 +38,8 @@ def download_forecasts(
     _payload: dict = Depends(require_roles(ADMIN_OWNER_ROLES)),
 ):
     """Perkiraan yang sama sebagai Excel."""
-    return Response(
-        intel_service.forecast_file(db, horizon_days.value, store_nbr),
-        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        headers={"Content-Disposition": f'attachment; filename="perkiraan-demo-{horizon_days.value}-hari.xlsx"'},
-    )
+    file = intel_service.forecast_file(db, horizon_days.value, store_nbr)
+    return send(file, f"perkiraan-demo-{horizon_days.value}-hari.xlsx")
 
 
 @router.get("/batches", response_model=BatchList)

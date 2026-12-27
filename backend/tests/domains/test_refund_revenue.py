@@ -1,5 +1,4 @@
 """Omzet setelah refund (SPEC 4.4): berkurang di hari refund, dan sama di semua layar dan unduhan."""
-import io
 from datetime import date, datetime, time, timedelta
 
 import pandas as pd
@@ -161,8 +160,10 @@ def test_summary_endpoint_counts_refunds(shop):
 def _export(db, export_type):
     owner = db.query(User).first()
     service = ReportingService(db)
-    buffer, _, _ = service.generate_export(export_type, ExportPeriod.MONTH, ExportFormat.CSV, requested_by=owner.id)
-    return pd.read_csv(io.BytesIO(buffer.getvalue()))
+    file, _, _ = service.generate_export(export_type, ExportPeriod.MONTH, ExportFormat.CSV, requested_by=owner.id)
+    with file:
+        file.seek(0)
+        return pd.read_csv(file)
 
 
 def test_sales_download_has_a_row_for_the_refund(shop):

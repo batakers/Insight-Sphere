@@ -3,14 +3,14 @@ Intelligence Service — Business Logic Layer.
 Perkiraan AI demo dan catatan batchnya (SPEC 4.7).
 """
 from datetime import timedelta
-from typing import Optional
+from typing import IO, Optional
 
 from sqlalchemy.orm import Session
 
 from core import clock
+from core.spreadsheet import write_excel
 from domains.intelligence import repository as intel_repo
 from domains.intelligence.schemas import BatchList, Forecast, ForecastList
-from domains.inventory.product_import import book_bytes, new_book, write_text
 from domains.settings import repository as settings_repo
 
 # Sekitar tiga bulan batch malam.
@@ -46,21 +46,16 @@ def list_forecasts(db: Session, horizon_days: int, store_nbr: Optional[int] = No
     )
 
 
-def forecast_file(db: Session, horizon_days: int, store_nbr: Optional[int] = None) -> bytes:
+def forecast_file(db: Session, horizon_days: int, store_nbr: Optional[int] = None) -> IO[bytes]:
     """Perkiraan yang sama sebagai Excel."""
-    book = new_book(_FILE_HEADERS)
-    sheet = book.active
-    sheet.title = f"Model demo {horizon_days} hari"
-    for number, item in enumerate(list_forecasts(db, horizon_days, store_nbr).items, start=2):
-        change = round(item.change * 100, 1) if item.change is not None else None
-        values = [item.family, item.branch_name, item.favorita_store, item.previous, item.total, change]
-        for column, value in enumerate(values, start=1):
-            cell = sheet.cell(row=number, column=column)
-            if isinstance(value, str):
-                write_text(cell, value)
-            else:
-                cell.value = value
-    return book_bytes(book)
+    rows = (
+        [
+            item.family, item.branch_name, item.favorita_store, item.previous, item.total,
+            round(item.change * 100, 1) if item.change is not None else None,
+        ]
+        for item in list_forecasts(db, horizon_days, store_nbr).items
+    )
+    return write_excel(f"Model demo {horizon_days} hari", _FILE_HEADERS, rows)
 
 
 def list_batches(db: Session) -> BatchList:

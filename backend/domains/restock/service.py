@@ -1,13 +1,13 @@
 """Saran restok dari penjualan toko sendiri (SPEC 4.7). Dihitung saat diminta, tanpa batch."""
 from collections import defaultdict
 from datetime import timedelta, timezone
-from typing import Optional
+from typing import IO, Optional
 
 from sqlalchemy.orm import Session
 
 from core import clock
+from core.spreadsheet import write_excel
 from domains.inventory import repository as inv_repo
-from domains.inventory.product_import import book_bytes, new_book, write_text
 from domains.inventory.service import determine_stock_status
 from domains.restock import repository
 from domains.restock.rules import WINDOW_DAYS, advise, sales_days, two_week_sales
@@ -102,7 +102,7 @@ def list_advice(db: Session, store_nbr: Optional[int], *, compare_branches: bool
     }
 
 
-def shopping_list(db: Session, lines: list[ShoppingLine]) -> bytes:
+def shopping_list(db: Session, lines: list[ShoppingLine]) -> IO[bytes]:
     """Daftar belanja sebagai Excel, urut supplier. Nama dan harganya dibaca dari database, bukan dari kiriman."""
     wanted = inv_repo.list_stock_to_restock(db, {line.product_id for line in lines})
     known = {(row.product_id, row.store_nbr): row for row in wanted}
@@ -113,24 +113,14 @@ def shopping_list(db: Session, lines: list[ShoppingLine]) -> bytes:
         not pair[0].supplier, (pair[0].supplier or "").lower(), pair[0].name.lower(), pair[0].store_nbr,
     ))
 
-    book = new_book(_LIST_HEADERS)
-    sheet = book.active
-    sheet.title = "Daftar belanja"
-    total = 0.0
-    for number, (row, quantity) in enumerate(rows, start=2):
+    lines_out, total = [], 0.0
+    for row, quantity in rows:
         cost = quantity * row.cost_price if row.cost_price else None
         total += cost or 0
         packs = round(quantity / row.pack_size, 2) if row.pack_size and row.pack_size > 1 else None
-        values = [
+        lines_out.append([
             row.supplier or None, row.name, row.sku, row.branch_name, quantity, row.unit, packs,
             row.cost_price or None, cost,
-        ]
-        for index, value in enumerate(values, start=1):
-            cell = sheet.cell(row=number, column=index)
-            if isinstance(value, str):
-                write_text(cell, value)
-            else:
-                cell.value = value
-    sheet.cell(row=len(rows) + 2, column=1).value = "Total"
-    sheet.cell(row=len(rows) + 2, column=len(_LIST_HEADERS)).value = total
-    return book_bytes(book)
+        ])
+    lines_out.append(["Total", *[None] * (len(_LIST_HEADERS) - 2), total])
+    return write_excel("Daftar belanja", _LIST_HEADERS, lines_out, text_columns=("SKU",))
