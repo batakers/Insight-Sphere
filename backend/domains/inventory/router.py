@@ -202,10 +202,10 @@ def update_product(
 
 
 @router.delete("/products/{product_id}", dependencies=[Depends(require_owner_or_admin)])
-def delete_product(product_id: str, db: Session = DB_SESSION):
+def delete_product(product_id: str, db: Session = DB_SESSION, user: User = Depends(get_current_user)):
     """Soft delete produk (nonaktifkan)."""
     try:
-        return inv_service.delete_product(db, product_id)
+        return inv_service.delete_product(db, product_id, actor_id=user.id)
     except ValueError as e:
         raise HTTPException(status_code=404, detail=str(e))
 

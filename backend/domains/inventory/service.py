@@ -210,7 +210,7 @@ def update_product(
         values["default_price"] = None
 
     try:
-        inv_repo.update_product(db, product, values)
+        inv_repo.update_product(db, product, values, actor_id=performed_by)
         if update_data.min_stock is not None:
             inv_repo.set_stock_limits(db, product.id, update_data.min_stock, update_data.reorder_point, store_nbr)
         _add_first_stock(db, product, update_data.initial_stocks, performed_by)
@@ -227,14 +227,14 @@ def update_product(
     return product
 
 
-def delete_product(db: Session, product_id: str):
+def delete_product(db: Session, product_id: str, actor_id: UUID):
     """Soft delete produk (set is_active = False)."""
     product = inv_repo.get_product_by_id(db, product_id)
     if not product:
         raise ProductNotFoundError("Product not found.")
     
-    product.is_active = False
-    product.deleted_at = datetime.now(timezone.utc)
+    values = {"is_active": False, "deleted_at": datetime.now(timezone.utc)}
+    inv_repo.update_product(db, product, values, actor_id=actor_id)
     db.commit()
     return {"detail": "Product deactivated."}
 

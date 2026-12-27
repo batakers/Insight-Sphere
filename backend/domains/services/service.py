@@ -87,10 +87,15 @@ def _find(db: Session, service_id: UUID) -> Product:
     return service
 
 
-def update_service(db: Session, service_id: UUID, data: ServiceUpdate) -> dict:
+def update_service(db: Session, service_id: UUID, data: ServiceUpdate, actor_id: UUID) -> dict:
     service = _find(db, service_id)
+    old = [[tier.min_quantity, tier.price] for tier in repository.list_tiers(db, [service.id]).get(service.id, [])]
+    new = sorted([tier.min_quantity, tier.price] for tier in data.tiers)
     try:
-        inv_repo.update_product(db, service, _values(db, data))
+        inv_repo.update_product(
+            db, service, _values(db, data), actor_id=actor_id,
+            also_changed={"tiers": [old, new]} if sorted(old) != new else None,
+        )
         repository.replace_tiers(db, service.id, _tiers(data))
         db.commit()
     except Exception:
