@@ -14,23 +14,23 @@ from __future__ import annotations
 
 from typing import Annotated, List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from fastapi.responses import StreamingResponse
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from sqlalchemy.orm import Session
 
 from core.database import DB_SESSION
 from core.rate_limit import account_rate_limit_key, limiter
+from core.spreadsheet import CSV_MEDIA_TYPE, DOWNLOAD, XLSX_MEDIA_TYPE, send
 from core.security import get_current_user, get_current_user_payload, require_roles, resolve_store_scope
 from domains.branches import repository as branch_repo
 from domains.finance.service import split_is_hidden
 from domains.identity.constants import ADMIN_OWNER_ROLES, STOCK_ROLES
 from domains.identity.models import User
-from domains.reporting.models import ExportPeriod
+from domains.reporting.models import ExportFormat, ExportPeriod
 from domains.reporting.schemas import (
     ExportHistoryItem, ExportRequest, ReportAsOf, ReportingDashboardStatsResponse,
     SalesOverviewResponse, TemplateInfo,
 )
-from domains.reporting.service import ReportingService, get_sales_overview, media_type_for
+from domains.reporting.service import ReportingService, get_sales_overview
 
 # Laporan bukan untuk kasir, yang hanya melihat transaksinya sendiri (SPEC 2).
 router = APIRouter(
@@ -111,7 +111,8 @@ def sales_overview(
 @router.post(
     "/export",
     summary="Generate dan download report (CSV/XLSX)",
-    response_class=StreamingResponse,
+    response_class=Response,
+    dependencies=DOWNLOAD,
 )
 @limiter.limit("10/minute", key_func=account_rate_limit_key)
 def generate_export(
@@ -136,7 +137,7 @@ def generate_export(
             detail={"code": "CABANG_TIDAK_DIKENAL", "message": f"Branch {effective_store_nbr} not found."},
         )
 
-    buf, filename, row_count = service.generate_export(
+    file, filename, row_count = service.generate_export(
         export_type=payload.export_type,
         period=payload.period,
         export_format=payload.export_format,
@@ -145,14 +146,8 @@ def generate_export(
         hide_split=split_is_hidden(service.db, user_payload, effective_store_nbr),
     )
 
-    return StreamingResponse(
-        iter([buf.getvalue()]),
-        media_type=media_type_for(payload.export_format),
-        headers={
-            "Content-Disposition": f'attachment; filename="{filename}"',
-            "X-Row-Count": str(row_count),
-        },
-    )
+    media_type = CSV_MEDIA_TYPE if payload.export_format == ExportFormat.CSV else XLSX_MEDIA_TYPE
+    return send(file, filename, media_type, **{"X-Row-Count": str(row_count)})
 
 
 @router.get(

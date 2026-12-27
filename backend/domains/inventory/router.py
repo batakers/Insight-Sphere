@@ -11,6 +11,7 @@ from uuid import UUID
 
 from core.database import DB_SESSION
 from core.heavy_work import HEAVY_WORK
+from core.spreadsheet import DOWNLOAD, send
 from core.rate_limit import account_rate_limit_key, limiter
 from core.security import (
     get_current_user,
@@ -90,15 +91,7 @@ def get_filter_options(db: Session = DB_SESSION):
     return inv_service.get_filter_options(db)
 
 
-def _workbook(content: bytes, filename: str) -> Response:
-    return Response(
-        content,
-        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
-    )
-
-
-@router.get("/products/export", response_class=Response)
+@router.get("/products/export", response_class=Response, dependencies=DOWNLOAD)
 @limiter.limit("10/minute", key_func=account_rate_limit_key)
 def export_products(
     request: Request,
@@ -108,7 +101,7 @@ def export_products(
 ):
     """Daftar barang aktif dan stoknya sebagai Excel."""
     store_nbr = resolve_store_scope(store_nbr, payload)
-    return _workbook(product_export.export_products(db, store_nbr), "daftar-barang.xlsx")
+    return send(product_export.export_products(db, store_nbr), "daftar-barang.xlsx")
 
 
 @router.get("/products/{product_id}", response_model=ProductResponse)
@@ -138,16 +131,16 @@ def create_product(
         raise HTTPException(status_code=e.status_code, detail=e.to_detail())
 
 
-@router.get("/products/import/template", response_class=Response)
+@router.get("/products/import/template", response_class=Response, dependencies=DOWNLOAD)
 @limiter.limit("10/minute", key_func=account_rate_limit_key)
 def download_import_template(
     request: Request, db: Session = DB_SESSION, payload: dict = Depends(require_roles(STOCK_ROLES))
 ):
     """Template Excel dengan kolom stok untuk cabang akun ini."""
-    return _workbook(product_import.template(db, resolve_store_scope(None, payload)), "template-barang.xlsx")
+    return send(product_import.template(db, resolve_store_scope(None, payload)), "template-barang.xlsx")
 
 
-@router.get("/products/import/{job_id}/failed", response_class=Response)
+@router.get("/products/import/{job_id}/failed", response_class=Response, dependencies=DOWNLOAD)
 @limiter.limit("10/minute", key_func=account_rate_limit_key)
 def download_failed_import_rows(
     request: Request,
@@ -157,7 +150,7 @@ def download_failed_import_rows(
 ):
     """Baris yang gagal dari satu impor, dengan kolom Masalah."""
     try:
-        return _workbook(product_import.failed_rows(db, job_id), "barang-gagal.xlsx")
+        return send(product_import.failed_rows(db, job_id), "barang-gagal.xlsx")
     except InventoryError as e:
         raise HTTPException(status_code=e.status_code, detail=e.to_detail())
 

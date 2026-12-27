@@ -14,7 +14,7 @@ from core.images import allowed_image_url
 # ========================
 
 # Karakter kendali tidak terlihat di layar, tetapi membuat unduhan Excel gagal.
-_PRINTABLE = r"^[^\x00-\x1f\x7f]*$"
+_PRINTABLE = r"^[^\x00-\x1f\x7f\x{FFFE}\x{FFFF}]*$"  # dua yang terakhir merusak berkas Excel
 
 
 def _text(max_length: int):

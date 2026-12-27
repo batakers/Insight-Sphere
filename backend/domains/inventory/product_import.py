@@ -5,7 +5,6 @@ Hanya menambah barang baru. Berkas yang sama dikirim dua kali: sekali untuk dipe
 sekali untuk disimpan, jadi server tidak menyimpan keadaan di antaranya. Aturan tiap baris
 sama dengan form Barang baru (`ProductCreate`).
 """
-import io
 import json
 import logging
 import os
@@ -16,16 +15,15 @@ import threading
 from collections import Counter
 from contextlib import contextmanager
 from dataclasses import dataclass, field
-from typing import Any, Iterator, Optional
+from typing import IO, Any, Iterator, Optional
 from uuid import UUID, uuid4
 
-from openpyxl import Workbook
-from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
 from pydantic import ValidationError
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from core.base_model import get_utc_now
+from core.spreadsheet import write_excel
 from domains.inventory import repository as inv_repo
 from domains.inventory import service as inv_service
 from domains.inventory import workbook_reader
@@ -67,6 +65,7 @@ COLUMNS = [
     ("reorder_point", "Batas pesan", "Boleh kosong, menjadi 20. Tidak boleh di bawah minimum."),
 ]
 LABELS = {name: label for name, label, _ in COLUMNS}
+TEXT_COLUMNS = (LABELS["sku"], LABELS["barcode"])  # angka 0 di depan tidak hilang
 REQUIRED = ("sku", "name", "category", "base_price")
 STOCK_HELP = "Stok awal di cabang itu. Kosong berarti tidak dijual di sana, 0 berarti dijual tetapi habis."
 
@@ -352,48 +351,20 @@ def report(sheet: ImportSheet, job_id: Optional[UUID]) -> dict:
 # Berkas untuk diunduh
 # ========================
 
-def write_text(cell, value: Optional[str]) -> None:
-    """Teks apa adanya: isi yang diawali = tidak menjadi rumus, dan karakter yang ditolak Excel dibuang."""
-    cell.value = ILLEGAL_CHARACTERS_RE.sub("", value) if value else value
-    if value is not None:
-        cell.data_type = "s"
-
-
-def new_book(headers: list[str]) -> Workbook:
-    book = Workbook()
-    sheet = book.active
-    sheet.title = "Barang"
-    sheet.freeze_panes = "A2"
-    for index, header in enumerate(headers, start=1):
-        cell = sheet.cell(row=1, column=index)
-        write_text(cell, header)
-        column = sheet.column_dimensions[cell.column_letter]
-        column.width = max(14, len(header) + 2)
-        if header in (LABELS["sku"], LABELS["barcode"]):
-            column.number_format = "@"  # teks: angka 0 di depan tidak hilang
-    return book
-
-
-def book_bytes(book: Workbook) -> bytes:
-    buffer = io.BytesIO()
-    book.save(buffer)
-    return buffer.getvalue()
-
-
-def template(db: Session, store_nbr: Optional[int]) -> bytes:
+def template(db: Session, store_nbr: Optional[int]) -> IO[bytes]:
     """Berkas kosong dengan semua kolom, dan lembar Petunjuk."""
     stock_labels = stock_columns(db, store_nbr)
-    book = new_book([*LABELS.values(), *stock_labels])
-    guide = book.create_sheet("Petunjuk")
-    guide.column_dimensions["A"].width, guide.column_dimensions["B"].width = 26, 90
-    for line in [("Kolom", "Isi"), *((label, text) for _, label, text in COLUMNS)]:
-        guide.append(line)
-    for label in stock_labels:
-        guide.append((label, STOCK_HELP))
-    return book_bytes(book)
+    guide = [
+        ("Kolom", "Isi"),
+        *((label, text) for _, label, text in COLUMNS),
+        *((label, STOCK_HELP) for label in stock_labels),
+    ]
+    return write_excel(
+        "Barang", [*LABELS.values(), *stock_labels], (), text_columns=TEXT_COLUMNS, guide=guide
+    )
 
 
-def failed_rows(db: Session, job_id: UUID) -> bytes:
+def failed_rows(db: Session, job_id: UUID) -> IO[bytes]:
     """Baris yang gagal dari satu impor, dengan kolom Masalah, siap diperbaiki lalu diunggah lagi."""
     letters = inv_repo.list_failed_import_rows(db, job_id, JOB_NAME)
     if not letters:
@@ -404,9 +375,5 @@ def failed_rows(db: Session, job_id: UUID) -> bytes:
     # Kolom cabang yang sudah tidak ada tampil di belakang.
     order = [*LABELS.values(), *stock_columns(db, None)]
     headers.sort(key=lambda label: order.index(label) if label in order else len(order))
-    book = new_book([*headers, PROBLEM_COLUMN])
-    for number, letter in enumerate(letters, start=2):
-        for index, header in enumerate(headers, start=1):
-            write_text(book.active.cell(row=number, column=index), letter.raw_data["cells"].get(header))
-        write_text(book.active.cell(row=number, column=len(headers) + 1), letter.error_reason)
-    return book_bytes(book)
+    rows = ([*(letter.raw_data["cells"].get(header) for header in headers), letter.error_reason] for letter in letters)
+    return write_excel("Barang", [*headers, PROBLEM_COLUMN], rows, text_columns=TEXT_COLUMNS)

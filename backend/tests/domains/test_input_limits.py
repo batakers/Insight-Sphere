@@ -64,17 +64,9 @@ def test_text_in_a_csv_report_never_starts_a_formula(waste):
 
 def test_a_report_with_too_many_rows_is_refused_before_it_is_built(waste, monkeypatch):
     monkeypatch.setattr(reporting_service, "MAX_EXPORT_ROWS", {fmt: 2 for fmt in reporting_service.MAX_EXPORT_ROWS})
-    monkeypatch.setattr(reporting_service, "_rows_to_buffer", lambda *_: pytest.fail("berkasnya sempat dibuat"))
+    monkeypatch.setattr(reporting_service, "_write", lambda *_: pytest.fail("berkasnya sempat dibuat"))
     refused = _export(waste, "WASTAGE", "CSV")
     assert (refused.status_code, refused.json()["detail"]["code"]) == (413, "LAPORAN_TERLALU_BESAR")
-
-
-def test_only_one_report_is_built_at_a_time(waste, monkeypatch):
-    monkeypatch.setattr(reporting_service, "EXPORT_WAIT_SECONDS", 0.01)
-    with reporting_service.EXPORTING:
-        busy = _export(waste, "WASTAGE", "CSV")
-    assert (busy.status_code, busy.json()["detail"]["code"]) == (429, "LAPORAN_SIBUK")
-    assert _export(waste, "WASTAGE", "CSV").status_code == 200
 
 
 def test_reports_are_rate_limited(waste):

@@ -51,7 +51,7 @@ def test_a_full_file_is_saved_in_one_go(pg_session: Session) -> None:
     stocks = pg_session.query(Inventory.id).filter(Inventory.product_id.in_(products))
     assert stocks.count() == workbook_reader.MAX_ROWS - 1
     assert pg_session.query(StockMovement).filter(StockMovement.inventory_id.in_(stocks)).count() == stocks.count()
-    rows = list(load_workbook(io.BytesIO(product_import.failed_rows(pg_session, job_id))).active.values)
+    rows = list(load_workbook(product_import.failed_rows(pg_session, job_id)).active.values)
     assert rows[0] == (*HEADERS, stock_column, "Masalah")
     assert (rows[1][0], rows[1][-1]) == (f"{prefix}-salah", "Nama barang belum diisi.")
     assert seconds < 25, f"impor {workbook_reader.MAX_ROWS} baris butuh {seconds:.0f} detik"

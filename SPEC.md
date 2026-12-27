@@ -336,7 +336,7 @@ Pindah ke [`DESIGN.md`](DESIGN.md).
 - **Selisih kas** di Beranda adalah jumlah selisih mutlak shift yang ditutup hari ini, jadi kurang dan lebih tidak saling menghapus.
 - **Omzet rendah:** hari ini di bawah 85% dari biasa, dan biasanya minimal Rp 50.000. **Sepi transaksi:** cabang sedang buka dan tidak ada transaksi selama 60 menit atau lebih (usulan).
 - "N hari" di unduhan berarti N tanggal termasuk hari ini, bukan periode kalender.
-- Satu unduhan laporan paling banyak 50.000 baris Excel atau 100.000 baris CSV, dan hanya satu berkas dibuat dalam satu waktu. Teks yang diketik orang tidak pernah menjadi rumus di Excel, baik di laporan maupun di unduhan lain.
+- Satu unduhan laporan paling banyak 50.000 baris Excel atau 100.000 baris CSV, dan hanya satu berkas dibuat dalam satu waktu untuk seluruh server. Satu akun hanya bisa meminta satu unduhan dalam satu waktu. Teks yang diketik orang tidak pernah menjadi rumus di Excel, baik di laporan maupun di unduhan lain; di CSV, titik koma di dalam teks ditulis sebagai koma.
 - Laba kotor tidak ditampilkan sampai laporannya dibuat (K-02), dan hanya dihitung dari baris penjualan yang menyimpan harga modalnya sendiri.
 
 ### 4.14 Demo

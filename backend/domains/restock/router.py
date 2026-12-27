@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from core.database import DB_SESSION
 from core.heavy_work import HEAVY_WORK
 from core.rate_limit import account_rate_limit_key, limiter
+from core.spreadsheet import DOWNLOAD, send
 from core.security import require_roles, require_store_access, resolve_store_scope
 from domains.identity.constants import ADMIN_OWNER_ROLES, STOCK_ROLES
 from domains.restock import service
@@ -28,7 +29,7 @@ def list_restock_advice(
     )
 
 
-@router.post("/shopping-list", response_class=Response)
+@router.post("/shopping-list", response_class=Response, dependencies=DOWNLOAD)
 def download_shopping_list(
     request: ShoppingListRequest, db: Session = DB_SESSION, payload: dict = Depends(require_roles(STOCK_ROLES))
 ):
@@ -36,11 +37,6 @@ def download_shopping_list(
     for line in request.items:
         require_store_access(line.store_nbr, payload)
     try:
-        content = service.shopping_list(db, request.items)
+        return send(service.shopping_list(db, request.items), "daftar-belanja.xlsx")
     except service.UnknownItemError as error:
         raise HTTPException(status_code=404, detail=str(error)) from error
-    return Response(
-        content,
-        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        headers={"Content-Disposition": 'attachment; filename="daftar-belanja.xlsx"'},
-    )
