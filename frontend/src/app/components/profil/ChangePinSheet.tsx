@@ -11,6 +11,7 @@ import {
   canSubmitChangePin,
   changePinChecks,
   classifyChangePinError,
+  isCompleteCode,
   sanitizePin,
   submitReducer,
 } from "@/app/lib/profil-view";
@@ -18,12 +19,19 @@ import { newPinChecks } from "@/app/lib/sign-in";
 import type { ActionResult } from "@/app/hooks/useProfilActions";
 import { ErrorNote } from "../Notes";
 import { ProfilSheet } from "./ProfilSheet";
+import { TwoFactorCodeField } from "./TwoFactorCodeField";
 
 interface ChangePinSheetProps {
   /** Admin or owner: the new PIN needs 6 digits. */
   fullAccess: boolean;
+  /** The server then asks for a code too. */
+  twoFactorEnabled: boolean;
   onClose: () => void;
-  onSubmit: (payload: { current_pin: string; new_pin: string }) => Promise<ActionResult<{ message: string }>>;
+  onSubmit: (payload: {
+    current_pin: string;
+    code?: string;
+    new_pin: string;
+  }) => Promise<ActionResult<{ message: string }>>;
   /** Called only after the server saved the new PIN. */
   onChanged: () => void;
 }
@@ -35,16 +43,24 @@ const FORM_ID = "profil-change-pin";
  * dengan keyboard angka, lewat `/api/auth/change-password`.
  * Menggantikan form "Ganti Password" lama yang meminta 8 karakter.
  */
-export function ChangePinSheet({ fullAccess, onClose, onSubmit, onChanged }: ChangePinSheetProps) {
+export function ChangePinSheet({
+  fullAccess,
+  twoFactorEnabled,
+  onClose,
+  onSubmit,
+  onChanged,
+}: ChangePinSheetProps) {
   const { t } = useTranslation();
   const [current, setCurrent] = useState("");
+  const [code, setCode] = useState("");
   const [next, setNext] = useState("");
   const [confirm, setConfirm] = useState("");
   const [state, dispatch] = useReducer(submitReducer, SUBMIT_IDLE);
   const submitting = state.status === "submitting";
   const checks = changePinChecks(current, next, confirm);
   const rules = newPinChecks(next, confirm, fullAccess);
-  const ready = canSubmitChangePin(current, next, confirm) && rules.length && rules.strong;
+  const confirmed = !twoFactorEnabled || isCompleteCode(code, "totp") || isCompleteCode(code, "backup");
+  const ready = canSubmitChangePin(current, next, confirm) && rules.length && rules.strong && confirmed;
   const errorId = state.error ? `${FORM_ID}-error` : undefined;
 
   const change = (setter: (value: string) => void) => (value: string) => {
@@ -56,13 +72,13 @@ export function ChangePinSheet({ fullAccess, onClose, onSubmit, onChanged }: Cha
     event.preventDefault();
     if (!ready || submitting) return;
     dispatch({ type: "submitted" });
-    const result = await onSubmit({ current_pin: current, new_pin: next });
+    const result = await onSubmit({ current_pin: current, new_pin: next, ...(twoFactorEnabled ? { code } : {}) });
     if (result.ok) {
       dispatch({ type: "confirmed" });
       onChanged();
       return;
     }
-    dispatch({ type: "rejected", error: classifyChangePinError(result.failure) });
+    dispatch({ type: "rejected", error: classifyChangePinError(result.failure, twoFactorEnabled) });
   };
 
   const checklist = [
@@ -104,10 +120,22 @@ export function ChangePinSheet({ fullAccess, onClose, onSubmit, onChanged }: Cha
           value={current}
           onChange={change(setCurrent)}
           autoComplete="current-password"
-          invalid={state.error === "wrong_current_pin"}
+          invalid={state.error === "wrong_current_pin" || state.error === "reauth_failed"}
           describedBy={errorId}
           disabled={submitting}
         />
+        {twoFactorEnabled ? (
+          <TwoFactorCodeField
+            value={code}
+            onChange={(value) => {
+              setCode(value);
+              dispatch({ type: "edited" });
+            }}
+            invalid={state.error === "reauth_failed"}
+            describedBy={errorId}
+            disabled={submitting}
+          />
+        ) : null}
         <PinField
           id="profil-pin-new"
           label={t("profil.pin.new")}

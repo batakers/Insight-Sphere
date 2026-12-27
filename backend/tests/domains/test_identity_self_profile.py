@@ -106,7 +106,7 @@ def test_self_profile_cannot_change_role_branch_username_status_or_2fa(client, d
         "/auth/me",
         headers=_auth(user),
         json={
-            "full_name": "Kasir Satu",
+            "position": "Kasir Pagi",
             "role": "admin",
             "store_nbr": 9,
             "username": "boss",
@@ -117,7 +117,7 @@ def test_self_profile_cannot_change_role_branch_username_status_or_2fa(client, d
 
     assert response.status_code == 200, response.text
     db_session.refresh(user)
-    assert user.full_name == "Kasir Satu"
+    assert user.position == "Kasir Pagi"
     assert (user.role, user.store_nbr, user.username) == ("cashier", 1, "kasir_self")
     assert user.is_active is True
     assert user.two_factor_enabled is False

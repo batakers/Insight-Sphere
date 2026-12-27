@@ -84,7 +84,7 @@ def test_a_supervisor_can_type_their_username_with_capitals(db_session):
     db_session.commit()
 
     approved = supervisor.verify_supervisor_pin(
-        db_session, username="Dewi", pin=PIN, ip_address=None, user_agent=None,
+        db_session, username="Dewi", pin=PIN, requested_by="kasir", ip_address=None, user_agent=None,
     )
 
     assert approved.id == user.id

@@ -36,7 +36,9 @@ def _headers(client, username):
 
 
 def _approve(db, username, pin):
-    return supervisor.verify_supervisor_pin(db, username=username, pin=pin, ip_address=None, user_agent=None)
+    return supervisor.verify_supervisor_pin(
+        db, username=username, pin=pin, requested_by="kasir", ip_address=None, user_agent=None
+    )
 
 
 # --- Membuat ---

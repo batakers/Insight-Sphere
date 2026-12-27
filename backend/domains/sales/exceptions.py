@@ -203,7 +203,7 @@ class ApproverNotAllowedError(CheckoutError):
 
 
 class ApproverLockedError(CheckoutError):
-    """Terlalu banyak PIN salah untuk username atasan ini."""
+    """Terlalu banyak PIN atasan yang salah dari akun ini, atau untuk atasan ini dalam sehari."""
 
     status_code = 429
     code = "PENYETUJU_TERKUNCI"

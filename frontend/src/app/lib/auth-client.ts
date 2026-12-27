@@ -253,8 +253,12 @@ export interface BackendUserListItem extends BackendUser {
   created_at?: string;
   /** Only in `GET /auth/users`: last successful sign-in, null when there was none. */
   last_login_at?: string | null;
-  /** Only in `GET /auth/users`: too many wrong PINs, so sign-in is refused for now. */
+  /** Only in `GET /auth/users`: too many wrong PINs, at sign-in or for approvals at the till. */
   login_locked?: boolean;
+  /** Only in `GET /auth/users`: no PIN yet that fits the role. */
+  must_change_pin?: boolean;
+  /** Only in the answer that made a cashier or stock manager owner or admin: the old PIN stopped working. */
+  pin_link?: PinResetLink | null;
 }
 
 // ---- 2FA ----
@@ -291,6 +295,8 @@ export function setApprovalPin(payload: {
 
 export function changePin(payload: {
   current_pin: string;
+  /** With 2FA on: the code from the app, or a backup code. */
+  code?: string;
   new_pin: string;
 }): Promise<{ message: string }> {
   return postJson<{ message: string }>("/api/auth/change-password", payload);
@@ -357,7 +363,8 @@ export interface PendingInvite {
   id: string;
   email: string | null;
   email_status: InviteEmailStatus;
-  link: string;
+  /** null in the list for an owner or admin invite: `fetchInviteLink` asks for the PIN. */
+  link: string | null;
   role: BackendUser["role"];
   store_nbr: number | null;
   full_name: string | null;
@@ -376,6 +383,16 @@ export function fetchInvitations(limit: number): Promise<PendingInvite[]> {
   return getJson<PendingInvite[]>(`/api/auth/invitations?limit=${limit}`);
 }
 
+/** The PIN, plus a code when 2FA is on, before anything about an owner or admin account. */
+export interface PinConfirmation {
+  current_pin: string;
+  code?: string;
+}
+
+export function fetchInviteLink(inviteId: string, confirmation: PinConfirmation): Promise<{ link: string }> {
+  return postJson<{ link: string }>(`/api/auth/invitations/${encodeURIComponent(inviteId)}/link`, confirmation);
+}
+
 export async function revokeInvitation(inviteId: string): Promise<void> {
   await deleteJson<unknown>(`/api/auth/invitations/${encodeURIComponent(inviteId)}`);
 }
@@ -389,8 +406,8 @@ export interface PinResetLink {
  * A one-time link where a store employee without email sets a new PIN
  * (admin/owner). Audited as `PIN_RESET_LINK` on the server.
  */
-export function createPinResetLink(userId: string): Promise<PinResetLink> {
-  return postJson<PinResetLink>(`/api/auth/users/${encodeURIComponent(userId)}/reset-pin-link`);
+export function createPinResetLink(userId: string, confirmation?: PinConfirmation): Promise<PinResetLink> {
+  return postJson<PinResetLink>(`/api/auth/users/${encodeURIComponent(userId)}/reset-pin-link`, confirmation);
 }
 
 // ---- User List (admin/owner) ----

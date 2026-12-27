@@ -16,13 +16,16 @@ import pytest
 
 from core.base_model import get_utc_now
 from core.security import get_current_user_payload
+from core.rate_limit import limiter
 from domains.identity import service as identity_service
+from domains.identity import supervisor
 from domains.identity.models import LoginActivity, LoginStatus, User
 from domains.inventory.models import Product
+from domains.notification.models import Notification
 from domains.observability.models import AuditEvent
 from domains.sales.models import DiscountApproval, Transaction, TransactionItem
 from main import app
-from domains.identity.constants import APPROVAL_FAILURE_REASONS
+from domains.identity.constants import APPROVAL_FAILURE_REASONS, MAX_APPROVAL_FAILURES_PER_DAY
 from tests.conftest_values import LOGIN_FAILURE_LIMIT
 from tests.factories import counted_failures
 from tests.domains.test_checkout_integrity import (  # noqa: F401  (fixture)
@@ -54,8 +57,6 @@ SECOND_CASHIER = "kasir_kedua"
 
 @pytest.fixture(autouse=True)
 def _fresh_rate_limit(monkeypatch):
-    from core.rate_limit import limiter
-
     dummy = bcrypt.hashpw(b"dummy-pin", bcrypt.gensalt(rounds=4)).decode("utf-8")
     monkeypatch.setattr(identity_service, "_dummy_pin_hash", lambda: dummy)
     limiter.reset()
@@ -511,9 +512,10 @@ def test_wrong_pin_and_unknown_user_get_the_same_answer(checkout_client, session
         "code": "PENYETUJU_DITOLAK", "message": "Approver username or PIN is incorrect.",
     }
     with session_factory() as db:
-        activity = db.query(LoginActivity).one()
+        activity = db.query(LoginActivity).filter_by(failure_reason="supervisor_approval_failed").one()
         assert (activity.username_attempted, activity.status) == (username, LoginStatus.FAILED)
-        assert activity.failure_reason == "supervisor_approval_failed"
+        typist = db.query(LoginActivity).filter_by(failure_reason="approval_guess").one()
+        assert (typist.username_attempted, typist.user_id) == (CASHIER_USERNAME, None)
         audit = db.query(AuditEvent).filter(AuditEvent.event_type == "DISCOUNT_APPROVAL_REJECTED").one()
         assert audit.event_data["cashier_id"] == str(_user_id(session_factory, CASHIER_USERNAME))
         assert audit.event_data["reason"] == "PENYETUJU_DITOLAK"
@@ -541,17 +543,20 @@ def test_approval_attempts_are_limited_to_five_per_minute(checkout_client, sessi
     assert answers == [403] * 5 + [429]
 
 
-def test_wrong_pins_at_the_register_lock_approvals_but_not_the_sign_in(checkout_client, session_factory):  # noqa: F811
-    from core.rate_limit import limiter
-
-    product_id = _add_product(session_factory, sku="PIN-4", base_price=5_000.0)
-    items = [_discounted(product_id, 1, 10.0)]
-    for _ in range(LOGIN_FAILURE_LIMIT):
+def _guess(client, items, times, **request):
+    """`times` PIN salah, tanpa terhalang batas per menit."""
+    for _ in range(times):
         limiter.reset()
-        assert checkout_client.post(APPROVALS, json=_approval_request(items, pin=WRONG_PIN)).status_code == 403
+        assert client.post(APPROVALS, json=_approval_request(items, pin=WRONG_PIN, **request)).status_code == 403
     limiter.reset()
 
-    # PIN yang benar pun ditolak di layar kasir, tetapi atasan tidak terkunci dari akunnya.
+
+def test_wrong_pins_at_the_register_lock_approvals_but_not_the_sign_in(checkout_client, session_factory):  # noqa: F811
+    product_id = _add_product(session_factory, sku="PIN-4", base_price=5_000.0)
+    items = [_discounted(product_id, 1, 10.0)]
+    _guess(checkout_client, items, LOGIN_FAILURE_LIMIT)
+
+    # PIN yang benar pun ditolak di layar kasir, tetapi keduanya tidak terkunci dari akunnya.
     approval = checkout_client.post(APPROVALS, json=_approval_request(items))
     login = checkout_client.post("/auth/login", data={"username": OWNER, "password": PIN})
 
@@ -559,6 +564,72 @@ def test_wrong_pins_at_the_register_lock_approvals_but_not_the_sign_in(checkout_
     assert _error_code(approval) == "PENYETUJU_TERKUNCI"
     assert 0 < int(approval.headers["Retry-After"]) <= 900
     assert login.status_code == 200, login.text
+    with session_factory() as db:
+        assert identity_service.login_lock_wait(db, CASHIER_USERNAME) == 0
+
+
+def _pin_of(db, username):
+    return supervisor.verify_supervisor_pin(
+        db, username=username, pin=PIN, requested_by="kasir_lain", ip_address=None, user_agent=None
+    )
+
+
+def test_the_account_that_guesses_is_locked_not_the_supervisor(checkout_client, session_factory):  # noqa: F811
+    product_id = _add_product(session_factory, sku="PIN-7", base_price=5_000.0)
+    items = [_discounted(product_id, 1, 10.0)]
+    _guess(checkout_client, items, LOGIN_FAILURE_LIMIT - 1)
+    _guess(checkout_client, items, 1, username="tidak_ada")  # berpindah nama atasan tidak memberi jatah baru
+
+    assert _error_code(checkout_client.post(APPROVALS, json=_approval_request(items))) == "PENYETUJU_TERKUNCI"
+    with session_factory() as db:
+        assert _pin_of(db, OWNER).username == OWNER, "kasir lain tetap bisa memakai PIN atasan ini"
+
+
+def test_a_new_pin_does_not_give_the_guesser_new_tries(checkout_client, session_factory):  # noqa: F811
+    product_id = _add_product(session_factory, sku="PIN-8", base_price=5_000.0)
+    items = [_discounted(product_id, 1, 10.0)]
+    _guess(checkout_client, items, LOGIN_FAILURE_LIMIT)
+
+    with session_factory() as db:
+        cashier = db.query(User).filter_by(username=CASHIER_USERNAME).one()
+        identity_service.update_user_pin(db, cashier, "915273")
+        wait = supervisor.approval_lock_wait(db, OWNER, CASHIER_USERNAME)
+        assert wait > 0
+        identity_service.unlock_login(db, actor=db.query(User).filter_by(username=OWNER).one(), target=cashier)
+        assert supervisor.approval_lock_wait(db, OWNER, CASHIER_USERNAME) == 0
+
+
+def test_many_accounts_together_still_reach_a_daily_limit(checkout_client, session_factory):  # noqa: F811
+    with session_factory() as db:
+        for _ in range(MAX_APPROVAL_FAILURES_PER_DAY):
+            identity_service.record_login_activity(
+                db, username_attempted=OWNER, status=LoginStatus.FAILED, failure_reason="supervisor_approval_failed"
+            )
+        with pytest.raises(supervisor.SupervisorPinLocked):
+            _pin_of(db, OWNER)
+
+
+def test_the_supervisor_is_told_once_when_somebody_keeps_guessing(checkout_client, session_factory):  # noqa: F811
+    product_id = _add_product(session_factory, sku="PIN-9", base_price=5_000.0)
+    items = [_discounted(product_id, 1, 10.0)]
+    _guess(checkout_client, items, LOGIN_FAILURE_LIMIT)
+    checkout_client.post(APPROVALS, json=_approval_request(items, pin=WRONG_PIN))  # sudah terkunci
+
+    with session_factory() as db:
+        told = db.query(Notification).filter_by(recipient_id=_user_id(session_factory, OWNER)).one()
+        assert told.title == "PIN persetujuanmu salah diketik berkali-kali"
+        assert told.meta_data["cashier_id"] == str(_user_id(session_factory, CASHIER_USERNAME))
+
+
+def test_the_user_list_shows_the_account_that_is_locked_from_approvals(session_factory):  # noqa: F811
+    with session_factory() as db:
+        for _ in range(LOGIN_FAILURE_LIMIT):
+            identity_service.record_login_activity(
+                db, username_attempted=CASHIER_USERNAME, status=LoginStatus.FAILED, failure_reason="approval_guess"
+            )
+        users = identity_service.with_login_state(db, db.query(User).all())
+
+    assert [user["username"] for user in users if user["login_locked"]] == [CASHIER_USERNAME]
 
 
 def test_a_stranger_at_the_sign_in_page_does_not_stop_approvals(checkout_client, session_factory):  # noqa: F811

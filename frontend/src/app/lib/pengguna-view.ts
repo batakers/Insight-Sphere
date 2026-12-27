@@ -95,8 +95,10 @@ export interface UserRow {
   twoFactor: boolean;
   /** Last successful sign-in (ISO), null when there was none. */
   lastLoginAt: string | null;
-  /** Too many wrong PINs: the server refuses sign-in for now. */
+  /** Too many wrong PINs: the server refuses sign-in, or approvals at the till, for now. */
   locked: boolean;
+  /** No PIN yet that fits the role, e.g. just made owner. */
+  needsPin: boolean;
   /** Lowercased once, so search does not lowercase per keystroke. */
   searchName: string;
   searchUsername: string;
@@ -115,7 +117,8 @@ export interface InviteRow {
   branch: BranchCell;
   email: string | null;
   emailStatus: InviteEmailStatus;
-  link: string;
+  /** null for an owner or admin invite: its link is shown once, or after the PIN. */
+  link: string | null;
   inviterName: string | null;
   createdAt: string;
   expiresAt: string;
@@ -162,6 +165,7 @@ export function buildUserRows(users: readonly BackendUserListItem[], names: Bran
         twoFactor: user.two_factor_enabled,
         lastLoginAt: user.last_login_at ?? null,
         locked: user.login_locked ?? false,
+        needsPin: user.must_change_pin ?? false,
         searchName: name.toLocaleLowerCase("id"),
         searchUsername: user.username.toLocaleLowerCase("id"),
       };
@@ -376,29 +380,37 @@ export interface UserActions {
   canChangeRole: boolean;
   canDeactivate: boolean;
   canReactivate: boolean;
-  /** Only while the server refuses sign-in after too many wrong PINs. */
+  /** Only while the account is locked after too many wrong PINs; never your own. */
   canUnlock: boolean;
-  /** Same rule as the server: an active cashier or stock manager without email. */
+  /** Same rule as the server: active, no email, and store staff or an account that still needs its first PIN. */
   canResetPin: boolean;
-  /** Store staff with an email use "Lupa PIN" themselves. */
+  /** Those with an email use "Lupa PIN" themselves. */
   pinByEmail: boolean;
 }
 
 /** `selfId` null (own account not loaded yet): role change and deactivation stay closed. */
-export function userActions(row: Pick<UserRow, "id" | "active" | "locked" | "role" | "email">, selfId: string | null): UserActions {
+export function userActions(
+  row: Pick<UserRow, "id" | "active" | "locked" | "role" | "email" | "needsPin">,
+  selfId: string | null,
+): UserActions {
   const known = selfId != null;
   const isSelf = known && row.id === selfId;
-  const activeStaff = row.active && needsBranch(row.role);
+  const getsPinHere = row.active && (needsBranch(row.role) || (row.needsPin && known && !isSelf));
   return {
     isSelf,
     canEdit: true,
     canChangeRole: known && !isSelf,
     canDeactivate: known && !isSelf && row.active,
     canReactivate: !row.active,
-    canUnlock: row.active && row.locked,
-    canResetPin: activeStaff && row.email == null,
-    pinByEmail: activeStaff && row.email != null,
+    canUnlock: row.active && row.locked && known && !isSelf,
+    canResetPin: getsPinHere && row.email == null,
+    pinByEmail: getsPinHere && row.email != null,
   };
+}
+
+/** Same rule as the server: the role or email of an owner or admin, or making someone one, asks for the PIN. */
+export function needsPinToSave(currentRole: string, changes: { role?: string | null; email?: string | null }): boolean {
+  return givesFullAccess(changes.role) || (givesFullAccess(currentRole) && ("role" in changes || "email" in changes));
 }
 
 /* ---------------------------------------------------------------------------

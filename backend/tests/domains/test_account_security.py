@@ -429,6 +429,22 @@ def test_changing_the_pin_signs_out_other_sessions(client, db_session):
     assert client.get("/auth/me", headers=_bearer(renewed)).status_code == 200
 
 
+def test_changing_the_pin_needs_the_code_when_2fa_is_on(client, db_session):
+    """Tanpa ini, pencuri sesi yang tahu PIN-nya bisa mengosongkan hitungan kode yang salah berkali-kali."""
+    secret = pyotp.random_base32()
+    user = _make_user(db_session, "ganti_pin_2fa", two_factor_secret=secret)
+    signed_in = _verify_code(client, user.username, _code_for_step(secret, _current_step(secret) - 1))
+    token = signed_in.json()["access_token"]
+    body = {"current_pin": PIN, "new_pin": NEW_PIN}
+
+    def change(**code):
+        return client.post("/auth/change-password", headers=_bearer(token), json={**body, **code})
+
+    assert [change().status_code, change(code="000000").status_code] == [401, 401]
+    assert counted_failures(db_session, user.username, CONFIRM_FAILURE_REASONS) == 2
+    assert change(code=_current_code(secret)).status_code == 200
+
+
 def test_resetting_the_pin_by_link_signs_out_every_session(client, db_session):
     user = _make_user(db_session, "reset_pin_sesi", email="reset@example.com")
     old = _session(client, user.username)

@@ -20,6 +20,7 @@ import {
   type ProfileForm,
   type ProfileSaveRequest,
 } from "@/app/lib/profil-view";
+import { givesFullAccess } from "@/app/lib/pengguna-view";
 import { cn } from "@/app/lib/utils";
 import type { ActionResult } from "@/app/hooks/useProfilActions";
 import { ErrorNote, SavedNote } from "../Notes";
@@ -42,6 +43,7 @@ function sameForm(a: ProfileForm, b: ProfileForm): boolean {
  * Kartu "Data diri" (papan Profil): nama lengkap, username terkunci, email
  * untuk tautan lupa PIN, dan nomor HP lewat `PATCH /auth/me`. Hanya field
  * yang berubah yang dikirim. "Tersimpan" baru tampil setelah server menjawab.
+ * Nama kasir dan manajer stok hanya diubah admin atau pemilik (SPEC 4.12).
  * Mengganti email membuka lembar PIN dulu (dan kode 2FA kalau aktif), karena
  * server memintanya (review keamanan R9). Foto belum bisa diganti karena
  * belum ada API unggah foto, jadi yang tampil huruf depan nama.
@@ -64,7 +66,8 @@ export function DataDiriCard({ user, twoFactorEnabled, locked = false, onSave }:
 
   const changes = profileChanges(serverForm, form);
   const hasChanges = Object.keys(changes).length > 0;
-  const errors = showErrors ? profileFormErrors(form) : {};
+  const nameLocked = !givesFullAccess(user.role);
+  const errors = showErrors ? profileFormErrors(form, nameLocked) : {};
   const submitting = state.status === "submitting";
   const initial = (form.fullName.trim() || user.username).charAt(0);
 
@@ -94,7 +97,7 @@ export function DataDiriCard({ user, twoFactorEnabled, locked = false, onSave }:
     event.preventDefault();
     if (submitting || !hasChanges) return;
     setShowErrors(true);
-    if (Object.keys(profileFormErrors(form)).length > 0) return;
+    if (Object.keys(profileFormErrors(form, nameLocked)).length > 0) return;
     if (needsReauth(changes)) {
       // The server asks for the PIN before changing the email.
       dispatch({ type: "edited" });
@@ -125,16 +128,22 @@ export function DataDiriCard({ user, twoFactorEnabled, locked = false, onSave }:
       <CardContent>
         <form noValidate onSubmit={handleSubmit}>
           <div className={PROFIL.fields}>
-            <TextField
-              id="profil-name"
-              label={t("profil.data.name")}
-              error={fieldError("fullName")}
-              autoComplete="name"
-              maxLength={NAME_MAX_LENGTH}
-              value={form.fullName}
-              onChange={(value) => edit("fullName", value)}
-              disabled={submitting || locked}
-            />
+            {nameLocked ? (
+              <ReadonlyField label={t("profil.data.name")} help={t("profil.data.name_help")} locked>
+                {user.full_name || t("pengguna.panel.not_filled")}
+              </ReadonlyField>
+            ) : (
+              <TextField
+                id="profil-name"
+                label={t("profil.data.name")}
+                error={fieldError("fullName")}
+                autoComplete="name"
+                maxLength={NAME_MAX_LENGTH}
+                value={form.fullName}
+                onChange={(value) => edit("fullName", value)}
+                disabled={submitting || locked}
+              />
+            )}
             <ReadonlyField label={t("profil.data.username")} help={t("profil.data.username_help")} locked>
               @{user.username}
             </ReadonlyField>

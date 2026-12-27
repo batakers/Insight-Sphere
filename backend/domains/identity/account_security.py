@@ -35,6 +35,7 @@ import hmac
 import logging
 import re
 from datetime import datetime, timedelta, timezone
+from html import escape
 from typing import Optional
 from uuid import uuid4
 
@@ -297,5 +298,5 @@ def send_email_changed_notice(old_email: str, new_email: Optional[str]) -> bool:
         "menonaktifkan akunmu dan mengatur ulang PIN."
     )
     text = f"Halo,\n\n{change}\n\n{advice}\n"
-    html = f"<p>Halo,</p><p>{change}</p><p>{advice}</p>"
+    html = f"<p>Halo,</p><p>{escape(change)}</p><p>{advice}</p>"
     return EmailService.send(old_email, f"Email akun {app} diganti", text, html)

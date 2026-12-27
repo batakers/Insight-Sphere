@@ -37,7 +37,14 @@ const COMMON_PINS = [
   "1122", "2580", "102030", "111222", "112233", "123321", "123654", "147258", "159357", "159753",
 ];
 
-/** One digit repeated (1111), a run (1234, 4321), or a repeated block (1212, 123123). */
+/** A year (1998), a day and month (1708), or both with the year (170898). */
+function isDate(pin: string): boolean {
+  if (pin.length === 4 && /^(19|20)/.test(pin)) return true;
+  const [day, month] = [Number(pin.slice(0, 2)), Number(pin.slice(2, 4))];
+  return (pin.length === 4 || pin.length === 6) && day >= 1 && day <= 31 && month >= 1 && month <= 12;
+}
+
+/** One digit repeated (1111), a run (1234, 4321), a repeated block (1212, 123123), or a date. */
 export function isEasyPin(pin: string): boolean {
   const digits = Array.from(pin, Number);
   const steps = new Set(digits.slice(1).map((digit, index) => (digit - digits[index] + 10) % 10));
@@ -45,7 +52,7 @@ export function isEasyPin(pin: string): boolean {
   for (let size = 2; size <= pin.length / 2; size += 1) {
     if (pin === pin.slice(0, size).repeat(Math.floor(pin.length / size))) return true;
   }
-  return COMMON_PINS.includes(pin);
+  return COMMON_PINS.includes(pin) || isDate(pin);
 }
 
 /** The checks under every new PIN. `fullAccess`: an admin or owner, who needs 6 digits. */

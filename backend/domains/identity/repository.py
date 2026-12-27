@@ -52,7 +52,13 @@ def any_user_exists(db: Session) -> bool:
     return db.query(User.id).limit(1).first() is not None
 
 
-def _counted_failures(db: Session, usernames: Iterable[str], reasons: Iterable[str], since: datetime):
+def _counted_failures(
+    db: Session,
+    usernames: Iterable[str],
+    reasons: Iterable[str],
+    since: datetime,
+    cleared_by: Iterable[str] = LOGIN_CLEARING_REASONS,
+):
     """Percobaan gagal sejak `since`, setelah kunci terakhir dibuka atau PIN terakhir diganti.
 
     Baris dengan `failure_reason` di luar `reasons` (mis. percobaan saat terkunci)
@@ -67,7 +73,7 @@ def _counted_failures(db: Session, usernames: Iterable[str], reasons: Iterable[s
         .filter(
             LoginActivity.username_attempted.in_(names),
             LoginActivity.status == LoginStatus.SUCCESS,
-            LoginActivity.failure_reason.in_(LOGIN_CLEARING_REASONS),
+            LoginActivity.failure_reason.in_(tuple(cleared_by)),
             LoginActivity.timestamp >= since,
         )
         .group_by(LoginActivity.username_attempted)
@@ -88,19 +94,29 @@ def _counted_failures(db: Session, usernames: Iterable[str], reasons: Iterable[s
 
 
 def login_failure_times(
-    db: Session, username: str, reasons: Iterable[str], device_id: Optional[str], since: datetime, limit: int
+    db: Session,
+    username: str,
+    reasons: Iterable[str],
+    device_id: Optional[str],
+    since: datetime,
+    limit: int,
+    cleared_by: Iterable[str] = LOGIN_CLEARING_REASONS,
 ) -> list[datetime]:
     """Waktu `limit` percobaan gagal terakhir, terbaru dulu. `device_id` None = semua perangkat yang tidak dikenal."""
     same_device = LoginActivity.device_id == device_id if device_id else LoginActivity.device_id.is_(None)
-    rows = _counted_failures(db, [username], reasons, since).filter(same_device).limit(limit).all()
+    rows = _counted_failures(db, [username], reasons, since, cleared_by).filter(same_device).limit(limit).all()
     return [at for _, _, at in rows]
 
 
 def login_failures_of(
-    db: Session, usernames: Iterable[str], reasons: Iterable[str], since: datetime
+    db: Session,
+    usernames: Iterable[str],
+    reasons: Iterable[str],
+    since: datetime,
+    cleared_by: Iterable[str] = LOGIN_CLEARING_REASONS,
 ) -> list[tuple[str, Optional[str], datetime]]:
     """(username, perangkat, waktu) untuk seluruh daftar pengguna sekaligus, terbaru dulu."""
-    return [tuple(row) for row in _counted_failures(db, usernames, reasons, since).all()]
+    return [tuple(row) for row in _counted_failures(db, usernames, reasons, since, cleared_by).all()]
 
 
 def delete_failures_before(db: Session, reasons: Iterable[str], before: datetime) -> int:

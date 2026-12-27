@@ -7,7 +7,7 @@ from fastapi.routing import APIRoute
 from core.config import settings
 from core.security import get_current_user_payload
 from domains.identity import service, supervisor
-from domains.identity.constants import LOGIN_LOCK_TIERS, ROLE_CASHIER
+from domains.identity.constants import MAX_APPROVAL_FAILURES_PER_DAY, ROLE_CASHIER
 from domains.identity.demo import DEMO_ACCOUNTS, DEMO_PIN, forbid_demo_account
 from domains.identity.models import User
 from domains.identity.router import router
@@ -70,7 +70,7 @@ def test_a_store_database_has_no_demo_sign_in(client, db_session):
     signed_in = client.post("/auth/login", data={"username": DEMO_ACCOUNTS[ROLE_CASHIER], "password": DEMO_PIN})
     headers = {"Authorization": f"Bearer {signed_in.json()['access_token']}"}
     assert client.get("/auth/me", headers=headers).json()["is_demo"] is False
-    assert client.patch("/auth/me", headers=headers, json={"full_name": "Dimas"}).status_code == 200
+    assert client.patch("/auth/me", headers=headers, json={"position": "Kasir"}).status_code == 200
 
 
 # Yang boleh dilakukan akun demo selain membaca: sesi dan Mode Cermin.
@@ -142,13 +142,12 @@ def test_the_owner_of_a_store_still_sees_everyone(client, db_session):
 def test_a_visitor_cannot_lock_the_demo_supervisor(demo, db_session):
     """PIN-nya memang terbuka, jadi kuncinya hanya akan mengganggu pengunjung lain."""
     owner = DEMO_ACCOUNTS["owner"]
-    for _ in range(LOGIN_LOCK_TIERS[-1][0]):
+    who = {"requested_by": DEMO_ACCOUNTS["cashier"], "ip_address": None, "user_agent": None}
+    for _ in range(MAX_APPROVAL_FAILURES_PER_DAY):
         with pytest.raises(supervisor.SupervisorPinRejected):
-            supervisor.verify_supervisor_pin(db_session, username=owner, pin="0000", ip_address=None, user_agent=None)
+            supervisor.verify_supervisor_pin(db_session, username=owner, pin="0000", **who)
 
-    approved = supervisor.verify_supervisor_pin(
-        db_session, username=owner, pin=DEMO_PIN, ip_address=None, user_agent=None
-    )
+    approved = supervisor.verify_supervisor_pin(db_session, username=owner, pin=DEMO_PIN, **who)
     assert approved.username == owner
 
 

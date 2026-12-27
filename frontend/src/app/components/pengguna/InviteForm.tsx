@@ -6,6 +6,7 @@ import { TextField } from "@/app/components/ui/field";
 import type { PenggunaActions, PenggunaBranch } from "@/app/hooks/usePenggunaData";
 import { useRefusedForm } from "@/app/hooks/useRefusedForm";
 import { useTranslation } from "@/app/i18n";
+import type { PendingInvite } from "@/app/lib/auth-client";
 import { PENGGUNA } from "@/app/lib/pengguna-ui";
 import {
   classifyUserError,
@@ -32,7 +33,7 @@ interface InviteFormProps extends PanelFrame {
   selfTwoFactor: boolean;
   onClose: () => void;
   /** The server made the invite: the panel switches to its link. */
-  onInvited: (inviteId: string) => void;
+  onInvited: (invite: PendingInvite) => void;
 }
 
 /**
@@ -69,7 +70,7 @@ export function InviteForm({
     setError(null);
     const result = await server.invite({ ...inviteRequest(form), ...credentials });
     setBusy(false);
-    if (result.ok) onInvited(result.data.id);
+    if (result.ok) onInvited(result.data);
     else setError(classifyUserError(result.failure));
   };
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {

@@ -199,6 +199,8 @@ class PasswordReset(Base):
         nullable=False,
         index=True,
     )
+    # Admin atau pemilik yang membuat tautannya; kosong untuk Lupa PIN.
+    issued_by = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=True)
     token = Column(String(128), nullable=False, unique=True, index=True)
     used = Column(Boolean, nullable=False, default=False, index=True)
     used_at = Column(DateTime(timezone=True), nullable=True)

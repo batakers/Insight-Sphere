@@ -16,6 +16,8 @@ import {
   editFormErrors,
   editFormFrom,
   givesFullAccess,
+  needsBranch,
+  needsPinToSave,
   NAME_MAX_LENGTH,
   openablePages,
   PHONE_MAX_LENGTH,
@@ -40,7 +42,7 @@ export interface UserDetailProps {
   row: UserRow;
   /** The signed-in admin; null until loaded (role change and deactivation stay closed). */
   selfId: string | null;
-  /** That admin uses 2FA, so making someone owner or admin asks for a code too. */
+  /** That admin uses 2FA, so anything about an owner or admin account asks for a code too. */
   selfTwoFactor: boolean;
   /** null until the branch list loaded. */
   branches: PenggunaBranch[] | null;
@@ -93,7 +95,8 @@ export function UserDetail({
   const [busy, setBusy] = useState<Busy>(null);
   const [message, setMessage] = useState<Message>(null);
   const [resetLink, setResetLink] = useState<PinResetLink | null>(null);
-  const [confirming, setConfirming] = useState(false);
+  /** The action that waits for the PIN sheet. */
+  const [confirming, setConfirming] = useState<"save" | "reactivate" | "reset" | null>(null);
 
   const firstName = row.name.split(/\s+/)[0] || row.name;
   const pages = openablePages(buildNavMenu(routes, row.role), NAV_PROFILE);
@@ -105,17 +108,21 @@ export function UserDetail({
   const branchOptions = editBranchOptions(branches ?? [], row.storeNbr);
 
   /** Run one server call; the message is set only from its answer. */
-  async function perform<T>(kind: Exclude<Busy, null>, call: () => Promise<PenggunaResult<T>>, done: string) {
+  async function perform<T>(
+    kind: Exclude<Busy, null>,
+    call: () => Promise<PenggunaResult<T>>,
+    done: string,
+  ): Promise<T | null> {
     setBusy(kind);
     setMessage(null);
     const result = await call();
     setBusy(null);
     if (result.ok) {
       setMessage({ kind: "done", text: done });
-      return true;
+      return result.data;
     }
     setMessage({ kind: "error", code: classifyUserError(result.failure) });
-    return false;
+    return null;
   }
 
   const startEdit = () => {
@@ -137,7 +144,8 @@ export function UserDetail({
       t("pengguna.done.saved"),
     );
     if (saved) {
-      setConfirming(false);
+      if (saved.pin_link) setResetLink(saved.pin_link);
+      setConfirming(null);
       setEditing(false);
       setShowErrors(false);
     }
@@ -148,22 +156,38 @@ export function UserDetail({
     if (busy || !hasChanges) return;
     setShowErrors(true);
     if (Object.keys(editFormErrors(form)).length > 0) return;
-    if (givesFullAccess(changes.role)) {
-      setMessage(null);
-      setConfirming(true);
-    } else void save();
+    if (needsPinToSave(row.role, changes)) askForPin("save");
+    else void save();
+  };
+
+  const askForPin = (action: "save" | "reactivate" | "reset") => {
+    setMessage(null);
+    setConfirming(action);
+  };
+
+  const reactivate = async (credentials?: ReauthCredentials) => {
+    const done = t("pengguna.done.reactivated", { name: row.name });
+    if (await perform("reactivate", () => server.reactivate(row.id, credentials), done)) setConfirming(null);
   };
 
   const deactivate = () =>
     perform("deactivate", () => server.deactivate(row.id), t("pengguna.done.deactivated", { name: row.name }));
 
-  const resetPin = async () => {
+  const resetPin = async (credentials?: ReauthCredentials) => {
     setBusy("reset");
     setMessage(null);
-    const result = await server.resetPin(row.id);
+    const result = await server.resetPin(row.id, credentials);
     setBusy(null);
-    if (result.ok) setResetLink(result.data);
-    else setMessage({ kind: "error", code: classifyUserError(result.failure) });
+    if (result.ok) {
+      setResetLink(result.data);
+      setConfirming(null);
+    } else setMessage({ kind: "error", code: classifyUserError(result.failure) });
+  };
+  const powerful = givesFullAccess(row.role);
+  const confirmations = {
+    save: { label: t("pengguna.edit.save"), run: save },
+    reactivate: { label: t("pengguna.action.reactivate"), run: reactivate },
+    reset: { label: t("pengguna.reset.button"), run: resetPin },
   };
 
   const nameError = errors.fullName ? t(fieldErrorKey("fullName", errors.fullName)) : null;
@@ -330,13 +354,7 @@ export function UserDetail({
                   disabled={busy != null && busy !== "reactivate"}
                   busy={busy === "reactivate"}
                   busyLabel={t("pengguna.busy")}
-                  onClick={() =>
-                    void perform(
-                      "reactivate",
-                      () => server.reactivate(row.id),
-                      t("pengguna.done.reactivated", { name: row.name }),
-                    )
-                  }
+                  onClick={() => (powerful ? askForPin("reactivate") : void reactivate())}
                 >
                   {t("pengguna.action.reactivate")}
                 </Button>
@@ -364,13 +382,13 @@ export function UserDetail({
                     disabled={busy != null && busy !== "reset"}
                     busy={busy === "reset"}
                     busyLabel={t("pengguna.reset.busy")}
-                    onClick={() => void resetPin()}
+                    onClick={() => (powerful ? askForPin("reset") : void resetPin())}
                     aria-describedby={fieldId("reset-help")}
                   >
                     {t("pengguna.reset.button")}
                   </Button>
                   <p id={fieldId("reset-help")} className={PENGGUNA.actionHelp}>
-                    {t("pengguna.reset.help", { name: firstName })}
+                    {t(row.needsPin ? "pengguna.reset.help_needs_pin" : "pengguna.reset.help", { name: firstName })}
                   </p>
                 </>
               ) : null}
@@ -406,15 +424,20 @@ export function UserDetail({
       {confirming ? (
         <ReauthSheet
           title={t("pengguna.grant.title")}
-          submitLabel={t("pengguna.edit.save")}
+          submitLabel={confirmations[confirming].label}
           twoFactorEnabled={selfTwoFactor}
-          submitting={busy === "save"}
+          submitting={busy === confirming}
           error={message?.kind === "error" ? t(`pengguna.error.${message.code}`) : null}
           refused={message?.kind === "error" && message.code === "wrong_pin"}
-          onClose={() => setConfirming(false)}
-          onConfirm={(credentials) => void save(credentials)}
+          onClose={() => setConfirming(null)}
+          onConfirm={(credentials) => void confirmations[confirming].run(credentials)}
         >
-          {t("pengguna.grant.note", { name: row.name, role: roleLabel(t, form.role) })}
+          {confirming === "save" && givesFullAccess(changes.role)
+            ? t("pengguna.grant.note", { name: row.name, role: roleLabel(t, form.role) })
+            : t("pengguna.grant.note_account", { name: row.name, role: roleLabel(t, row.role) })}
+          {confirming === "save" && needsBranch(row.role)
+            ? ` ${t("pengguna.grant.note_new_pin", { name: firstName })}`
+            : null}
         </ReauthSheet>
       ) : null}
     </>

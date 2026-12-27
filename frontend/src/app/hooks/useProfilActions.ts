@@ -35,7 +35,11 @@ async function run<T>(call: () => Promise<T>): Promise<ActionResult<T>> {
 export interface ProfilActions {
   /** Changes, plus `current_pin` (and `code`) when the email changes. */
   saveProfile: (changes: ProfileSaveRequest) => Promise<ActionResult<BackendUser>>;
-  changePin: (payload: { current_pin: string; new_pin: string }) => Promise<ActionResult<{ message: string }>>;
+  changePin: (payload: {
+    current_pin: string;
+    code?: string;
+    new_pin: string;
+  }) => Promise<ActionResult<{ message: string }>>;
   setApprovalPin: (payload: {
     new_pin: string;
     current_pin: string;

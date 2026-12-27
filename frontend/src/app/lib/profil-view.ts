@@ -452,10 +452,15 @@ export function profileFormFrom(user: {
 export type ProfileFieldError = "required" | "too_long" | "invalid";
 
 /** Catches obvious mistakes; the backend has the final word (422). */
-export function profileFormErrors(form: ProfileForm): Partial<Record<keyof ProfileForm, ProfileFieldError>> {
+export function profileFormErrors(
+  form: ProfileForm,
+  nameLocked = false,
+): Partial<Record<keyof ProfileForm, ProfileFieldError>> {
   const errors: Partial<Record<keyof ProfileForm, ProfileFieldError>> = {};
   const name = form.fullName.trim();
-  if (!name) errors.fullName = "required";
+  if (nameLocked) {
+    // Only an admin or owner fills it in.
+  } else if (!name) errors.fullName = "required";
   else if (name.length > NAME_MAX_LENGTH) errors.fullName = "too_long";
 
   const email = form.email.trim();
@@ -628,11 +633,14 @@ export function classifyApprovalPinError(failure: ServerFailure): ProfilErrorCod
   return failure.status === 422 ? "invalid_pin" : "server";
 }
 
-/** `POST /auth/change-password`: 401 is a wrong current PIN unless the session itself is gone. */
-export function classifyChangePinError(failure: ServerFailure): ProfilErrorCode {
+/** `POST /auth/change-password`: 401 is a wrong current PIN (or code, with 2FA) unless the session itself is gone. */
+export function classifyChangePinError(failure: ServerFailure, twoFactorEnabled = false): ProfilErrorCode {
   const common = commonError(failure);
   if (common) return common;
-  if (failure.status === 401) return isSessionError(failure.detail) ? "session" : "wrong_current_pin";
+  if (failure.status === 401) {
+    if (isSessionError(failure.detail)) return "session";
+    return twoFactorEnabled ? "reauth_failed" : "wrong_current_pin";
+  }
   if (failure.status === 400) return NEW_PIN_REFUSALS[String(detailCode(failure.detail))] ?? "same_pin";
   if (failure.status === 422) return "invalid_pin";
   return "server";
