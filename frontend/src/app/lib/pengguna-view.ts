@@ -117,7 +117,8 @@ export interface InviteRow {
   branch: BranchCell;
   email: string | null;
   emailStatus: InviteEmailStatus;
-  link: string;
+  /** null for an owner or admin invite: its link is shown once, or after the PIN. */
+  link: string | null;
   inviterName: string | null;
   createdAt: string;
   expiresAt: string;
@@ -405,6 +406,11 @@ export function userActions(
     canResetPin: getsPinHere && row.email == null,
     pinByEmail: getsPinHere && row.email != null,
   };
+}
+
+/** Same rule as the server: the role or email of an owner or admin, or making someone one, asks for the PIN. */
+export function needsPinToSave(currentRole: string, changes: { role?: string | null; email?: string | null }): boolean {
+  return givesFullAccess(changes.role) || (givesFullAccess(currentRole) && ("role" in changes || "email" in changes));
 }
 
 /* ---------------------------------------------------------------------------

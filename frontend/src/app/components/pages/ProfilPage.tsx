@@ -142,6 +142,7 @@ export function ProfilPage() {
       {me && sheet === "pin" ? (
         <ChangePinSheet
           fullAccess={givesFullAccess(me.role)}
+          twoFactorEnabled={me.two_factor_enabled}
           onClose={closeSheet}
           onSubmit={actions.changePin}
           onChanged={() => {

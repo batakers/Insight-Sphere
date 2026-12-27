@@ -38,6 +38,7 @@ const {
   penggunaScreen,
   summarize,
   tabCounts,
+  needsPinToSave,
   userActions,
 } = view;
 
@@ -504,6 +505,14 @@ test("buka kunci hanya untuk akun yang memang terkunci", () => {
   assert.equal(userActions({ ...byId("u-raka"), locked: true }, "u-raka").canUnlock, false);
 });
 
+test("PIN diminta untuk peran dan email akun pemilik atau admin, dan saat menjadikan seseorang pemilik", () => {
+  assert.equal(needsPinToSave("cashier", { role: "owner" }), true);
+  assert.equal(needsPinToSave("owner", { role: "cashier" }), true);
+  assert.equal(needsPinToSave("admin", { email: null }), true);
+  assert.equal(needsPinToSave("owner", { phone: "0812" }), false);
+  assert.equal(needsPinToSave("cashier", { email: "a@b.id", role: "inventory_manager" }), false);
+});
+
 test("akun yang naik peran dan belum punya PIN bisa dibuatkan tautan lagi", () => {
   const owner = { ...byId("u-dimas"), role: "owner", email: null };
   assert.equal(userActions({ ...owner, needsPin: false }, "u-raka").canResetPin, false);
@@ -558,9 +567,14 @@ test("memberi hak pemilik atau admin meminta PIN sendiri; pegawai toko tidak (T1
   assert.equal(view.givesFullAccess("admin"), true);
   assert.equal(view.givesFullAccess("cashier"), false);
   assert.equal(view.givesFullAccess(undefined), false, "perannya tidak diubah");
-  for (const file of ["InviteForm", "UserDetail"]) {
+  const guards = {
+    InviteForm: /givesFullAccess\([\s\S]*?setConfirming\(true\)/,
+    InviteDetail: /setConfirming\(true\)/,
+    UserDetail: /needsPinToSave\([^)]*\)\) askForPin\("save"\)/,
+  };
+  for (const [file, guard] of Object.entries(guards)) {
     const source = readFileSync(new URL(`../../src/app/components/pengguna/${file}.tsx`, import.meta.url), "utf8");
-    assert.match(source, /givesFullAccess\([\s\S]*?setConfirming\(true\)/, file);
+    assert.match(source, guard, file);
     assert.match(source, /<ReauthSheet/, file);
   }
 });

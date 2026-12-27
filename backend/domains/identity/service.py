@@ -443,9 +443,17 @@ def update_self_profile(db: Session, user: User, payload: SelfProfileUpdate) -> 
             if existing and existing.id != user.id:
                 raise account_security.EmailTaken()
             cancel_reset_links(db, user)  # tautan yang terkirim ke alamat lama
+    if user.role in STORE_SCOPED_ROLES and updates.get("full_name", user.full_name) != user.full_name:
+        # Pemberitahuan persetujuan, riwayat penjualan, dan shift menyebut orangnya dengan nama ini.
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={"code": "NAMA_LEWAT_ADMIN", "message": "Nama pegawai hanya diubah admin atau pemilik"},
+        )
 
+    before = {"full_name": user.full_name}
     for field, value in updates.items():
         setattr(user, field, value)
+    _record_user_changes(db, user, user, before)
 
     db.commit()
     db.refresh(user)
@@ -544,6 +552,25 @@ def gains_full_access(before: Optional[str], after: str) -> bool:
     return before in STORE_SCOPED_ROLES and after in ADMIN_OWNER_ROLES
 
 
+def needs_confirmation(actor: User, target: User, payload: UserUpdate) -> bool:
+    """Perubahan ini meminta PIN `actor`: peran, email, atau pengaktifan kembali akun pemilik dan admin.
+
+    403 `ADMIN_ONLY` kalau `actor` tidak berhak. Email dan peran pemilik cukup untuk mengambil alih
+    akunnya, jadi bukan urusan sesama pemilik.
+    """
+    role = payload.role.value if payload.role else target.role
+    takes_over = role != target.role or (
+        "email" in payload.model_fields_set and normalize_email(payload.email) != normalize_email(target.email)
+    )
+    require_admin_for_admin_role(actor.role, target.role, role)
+    if target.id == actor.id:
+        return False  # hal yang sama untuk akun sendiri ditolak `update_user`
+    if target.role == ROLE_OWNER and takes_over:
+        require_admin_for_admin_role(actor.role, ROLE_ADMIN)
+    powerful = target.role in ADMIN_OWNER_ROLES or role in ADMIN_OWNER_ROLES
+    return powerful and (takes_over or bool(payload.is_active and not target.is_active))
+
+
 def update_user(
     db: Session,
     user_id: UUIDType,
@@ -584,7 +611,7 @@ def update_user(
     # role dari payload bisa enum, dari user adalah string
     if hasattr(effective_role, "value"):
         effective_role = effective_role.value
-    require_admin_for_admin_role(actor.role, user.role, effective_role)
+    needs_confirmation(actor, user, payload)
     effective_store_nbr = updates.get("store_nbr", user.store_nbr)
     if "store_nbr" in updates and updates["store_nbr"] != user.store_nbr:
         require_assignable_branch(db, updates["store_nbr"])
@@ -601,9 +628,6 @@ def update_user(
                 status_code=400,
                 detail={"code": "GANTI_LEWAT_PROFIL", "message": "Email sendiri diganti di halaman Profil"},
             )
-    if user.role == ROLE_OWNER and ("email" in updates or effective_role != user.role):
-        # Keduanya cukup untuk mengambil alih akunnya, jadi bukan urusan sesama pemilik.
-        require_admin_for_admin_role(actor.role, ROLE_ADMIN)
     new_email = updates.get("email")
     if new_email and new_email != user.email:
         existing = get_user_by_email(db, new_email)
@@ -637,7 +661,7 @@ def update_user(
     return user
 
 
-AUDITED_FIELDS = ("role", "store_nbr", "is_active", "email")
+AUDITED_FIELDS = ("role", "store_nbr", "is_active", "email", "full_name")
 
 
 def _record_user_changes(db: Session, user: User, actor: User, before: dict) -> None:
@@ -647,7 +671,8 @@ def _record_user_changes(db: Session, user: User, actor: User, before: dict) -> 
     }
     if not changes:
         return
-    cancel_reset_links(db, user)
+    if changes.keys() != {"full_name"}:
+        cancel_reset_links(db, user)
     if "role" in changes or "is_active" in changes:
         identity_repo.delete_pending_invites_of(db, user.id)
     if "email" in changes:
@@ -788,6 +813,12 @@ def invite_email_status(invite: UserInvite) -> InviteEmailStatus:
     return InviteEmailStatus.QUEUED
 
 
+def listed_invite(invite: UserInvite) -> dict:
+    """Undangan di daftar. Tautan undangan pemilik dan admin hanya keluar saat dibuat, atau dengan PIN lagi."""
+    details = invite_details(invite)
+    return {**details, "link": None} if invite.role in ADMIN_OWNER_ROLES else details
+
+
 def invite_details(invite: UserInvite) -> dict:
     """Undangan untuk admin/pemilik, lengkap dengan tautan dan nama pengundangnya."""
     inviter = invite.inviter
@@ -860,11 +891,16 @@ def list_pending_invites(db: Session, limit: int = 100, *, viewer_role: str) -> 
     return identity_repo.list_pending_invites(db, _utcnow(), limit, with_admin=viewer_role == ROLE_ADMIN)
 
 
-def revoke_invite(db: Session, invite_id: UUIDType, *, actor_role: str) -> None:
+def find_invite(db: Session, invite_id: UUIDType, *, actor_role: str) -> UserInvite:
     invite = db.query(UserInvite).filter(UserInvite.id == invite_id).first()
     if not invite:
         raise HTTPException(status_code=404, detail="Invite not found")
     require_admin_for_admin_role(actor_role, invite.role)
+    return invite
+
+
+def revoke_invite(db: Session, invite_id: UUIDType, *, actor_role: str) -> None:
+    invite = find_invite(db, invite_id, actor_role=actor_role)
     if invite.accepted:
         raise HTTPException(status_code=400, detail="Cannot revoke an accepted invite")
     db.delete(invite)
@@ -971,18 +1007,19 @@ def request_pin_reset(db: Session, email: str) -> None:
     send_password_reset_email(user.email, reset.token)
 
 
-def create_password_reset(db: Session, user: User) -> PasswordReset:
+def create_password_reset(db: Session, user: User, issued_by: Optional[User] = None) -> PasswordReset:
     """Generate reset token. Invalidate token-token sebelumnya milik user ini."""
     cancel_reset_links(db, user)
-    return _new_password_reset(db, user)
+    return _new_password_reset(db, user, issued_by)
 
 
-def _new_password_reset(db: Session, user: User) -> PasswordReset:
+def _new_password_reset(db: Session, user: User, issued_by: Optional[User] = None) -> PasswordReset:
     expires_at = _utcnow() + timedelta(hours=settings.RESET_TOKEN_EXPIRE_HOURS)
     pr = PasswordReset(
         user_id=user.id,
         token=_generate_token(),
         expires_at=expires_at,
+        issued_by=issued_by.id if issued_by else None,
     )
     db.add(pr)
     db.commit()
@@ -991,19 +1028,10 @@ def _new_password_reset(db: Session, user: User) -> PasswordReset:
     return pr
 
 
-def create_pin_reset_link(
-    db: Session,
-    *,
-    actor: User,
-    target: User,
-    ip_address: Optional[str] = None,
-    user_agent: Optional[str] = None,
-) -> PasswordReset:
-    """Tautan reset PIN untuk pegawai toko tanpa email (admin/pemilik). Diaudit.
-
-    PIN tetap dibuat pegawainya sendiri di halaman reset. Pegawai yang punya email
-    memakai "Lupa PIN", dan akun admin/pemilik tidak bisa diambil alih lewat sini. Kecuali
-    pemilik atau admin yang baru naik peran dan belum membuat PIN: admin bisa membuat tautannya lagi.
+def require_pin_link_allowed(actor: User, target: User) -> None:
+    """Tautan PIN dari halaman Pengguna hanya untuk pegawai toko aktif tanpa email. Yang punya email memakai
+    "Lupa PIN", dan akun admin/pemilik tidak bisa diambil alih lewat sini. Kecuali pemilik atau admin yang
+    baru naik peran dan belum membuat PIN: admin bisa membuat tautannya lagi.
     """
     waiting_for_first_pin = actor.role == ROLE_ADMIN and target.must_change_pin
     if target.role not in STORE_SCOPED_ROLES and not waiting_for_first_pin:
@@ -1021,6 +1049,18 @@ def create_pin_reset_link(
             status_code=status.HTTP_409_CONFLICT,
             detail={"code": "USER_HAS_EMAIL", "message": "Pegawai ini punya email, jadi bisa memakai Lupa PIN"},
         )
+
+
+def create_pin_reset_link(
+    db: Session,
+    *,
+    actor: User,
+    target: User,
+    ip_address: Optional[str] = None,
+    user_agent: Optional[str] = None,
+) -> PasswordReset:
+    """Tautan reset PIN dari admin/pemilik (`require_pin_link_allowed`). Diaudit. PIN-nya dibuat orangnya sendiri."""
+    require_pin_link_allowed(actor, target)
     # Ikut tersimpan di commit create_password_reset. Tokennya tidak dicatat.
     db.add(
         AuditEvent(
@@ -1037,7 +1077,17 @@ def create_pin_reset_link(
             },
         )
     )
-    return create_password_reset(db, target)
+    return create_password_reset(db, target, issued_by=actor)
+
+
+def _maker_may_reset(db: Session, pr: PasswordReset, user: User) -> bool:
+    """Tautan yang dibuat admin atau pemilik berakhir bersama haknya. Tautan Lupa PIN tidak punya pembuat."""
+    if pr.issued_by is None:
+        return True
+    maker = get_user_by_id(db, pr.issued_by)
+    if maker is None or not is_user_active(maker) or maker.role not in ADMIN_OWNER_ROLES:
+        return False
+    return user.role in STORE_SCOPED_ROLES or maker.role == ROLE_ADMIN
 
 
 def consume_password_reset(db: Session, token: str, new_pin: str) -> User:
@@ -1053,6 +1103,8 @@ def consume_password_reset(db: Session, token: str, new_pin: str) -> User:
     user = db.query(User).filter(User.id == pr.user_id).first()
     if not user:
         raise HTTPException(status_code=404, detail="User no longer exists")
+    if not _maker_may_reset(db, pr, user):
+        raise HTTPException(status_code=400, detail="Reset token has expired")
 
     set_new_pin(db, user, new_pin)  # sekaligus mematikan tautan ini dan yang lain
     db.commit()

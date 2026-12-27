@@ -61,13 +61,18 @@ class UserUpdate(BaseModel):
     store_nbr: Optional[int] = Field(
         None, description="Set null untuk admin/owner, wajib untuk cashier/inventory_manager"
     )
-    email: Optional[str] = None
+    email: Optional[EmailStr] = None
     phone: Optional[str] = None
     position: Optional[str] = None
     avatar_url: Optional[str] = None
     is_active: Optional[bool] = Field(None, description="True=aktif, False=soft-deleted")
-    current_pin: Optional[str] = Field(None, max_length=6, description="PIN sendiri, saat menjadikan admin/pemilik")
+    current_pin: Optional[str] = Field(None, max_length=6, description="PIN sendiri, untuk akun pemilik dan admin")
     code: Optional[str] = Field(None, max_length=20, description="Kode 2FA atau kode cadangan kalau 2FA aktif")
+
+    @field_validator("email", mode="before")
+    @classmethod
+    def _strip_email(cls, value):
+        return _blank_to_none(value)
 
     @field_validator("role", "is_active")
     @classmethod
@@ -277,7 +282,9 @@ class InviteRead(BaseModel):
     id: UUID
     email: Optional[str] = None
     email_status: InviteEmailStatus
-    link: str = Field(..., description="Tautan undangan yang dikirim ke pegawai")
+    link: Optional[str] = Field(
+        None, description="Tautan untuk dikirim; kosong di daftar untuk undangan pemilik dan admin (minta dengan PIN)"
+    )
     role: RoleEnum
     store_nbr: Optional[int] = None
     full_name: Optional[str] = None
@@ -287,6 +294,17 @@ class InviteRead(BaseModel):
     accepted_at: Optional[datetime] = None
     expires_at: datetime
     created_at: datetime
+
+
+class PinConfirmation(BaseModel):
+    """PIN sendiri (dan kode kalau 2FA aktif) sebelum hal yang menyangkut akun pemilik atau admin."""
+    current_pin: Optional[str] = Field(None, max_length=6)
+    code: Optional[str] = Field(None, max_length=20, description="Kode 2FA atau kode cadangan kalau 2FA aktif")
+
+
+class InviteLink(BaseModel):
+    link: str
+    expires_at: datetime
 
 
 class InvitePreview(BaseModel):
@@ -323,6 +341,7 @@ class ChangePasswordRequest(BaseModel):
     dipakai untuk menggantinya.
     """
     current_pin: str = Field(..., min_length=4, max_length=6)
+    code: Optional[str] = Field(None, max_length=20, description="Kode 2FA atau kode cadangan kalau 2FA aktif")
     new_pin: str = Field(..., min_length=4, max_length=6, pattern=NEW_PIN_PATTERN)
 
 

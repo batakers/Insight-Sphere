@@ -70,7 +70,7 @@ def test_a_store_database_has_no_demo_sign_in(client, db_session):
     signed_in = client.post("/auth/login", data={"username": DEMO_ACCOUNTS[ROLE_CASHIER], "password": DEMO_PIN})
     headers = {"Authorization": f"Bearer {signed_in.json()['access_token']}"}
     assert client.get("/auth/me", headers=headers).json()["is_demo"] is False
-    assert client.patch("/auth/me", headers=headers, json={"full_name": "Dimas"}).status_code == 200
+    assert client.patch("/auth/me", headers=headers, json={"position": "Kasir"}).status_code == 200
 
 
 # Yang boleh dilakukan akun demo selain membaca: sesi dan Mode Cermin.

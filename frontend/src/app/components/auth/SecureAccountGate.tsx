@@ -51,7 +51,13 @@ export function SecureAccountGate({ user, children }: { user: User; children: Re
       </AuthScreen>
 
       {sheet === "pin" ? (
-        <ChangePinSheet fullAccess={fullAccess} onClose={close} onSubmit={actions.changePin} onChanged={close} />
+        <ChangePinSheet
+          fullAccess={fullAccess}
+          twoFactorEnabled={user.twoFactorEnabled}
+          onClose={close}
+          onSubmit={actions.changePin}
+          onChanged={close}
+        />
       ) : null}
       {sheet === "2fa" ? (
         <TwoFactorSetupSheet

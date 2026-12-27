@@ -13,7 +13,7 @@ import { useAuth } from "@/app/context/AuthContext";
 import { USER_ROLE_VALUES } from "@/app/domain/constants";
 import { usePenggunaActions, usePenggunaData, type PenggunaBranch } from "@/app/hooks/usePenggunaData";
 import { useTranslation } from "@/app/i18n";
-import type { BackendUserListItem } from "@/app/lib/auth-client";
+import type { BackendUserListItem, PendingInvite } from "@/app/lib/auth-client";
 import { formatClock, wibMinutes } from "@/app/lib/beranda-view";
 import { isDemoDataEnabled } from "@/app/lib/demo-mode";
 import { PENGGUNA } from "@/app/lib/pengguna-ui";
@@ -103,7 +103,7 @@ export function UserManagementPage() {
   /** "Undang pegawai" is open. */
   const [inviting, setInviting] = useState(false);
   /** The invite the form just made: its panel says so and offers the link first. */
-  const [createdId, setCreatedId] = useState<string | null>(null);
+  const [created, setCreated] = useState<PendingInvite | null>(null);
   /** Server-confirmed message of a panel that closed itself. */
   const [notice, setNotice] = useState<string | null>(null);
   const resultsRef = useRef<HTMLDivElement>(null);
@@ -127,22 +127,24 @@ export function UserManagementPage() {
   const selectedRow = rows.find((row) => row.id === selectedId) ?? null;
   const panelView = useMemo<PanelView | null>(() => {
     if (inviting) return { kind: "form" };
-    return selectedRow ? { kind: "row", row: selectedRow, justCreated: selectedRow.id === createdId } : null;
-  }, [inviting, selectedRow, createdId]);
+    return selectedRow
+      ? { kind: "row", row: selectedRow, created: selectedRow.id === created?.id ? created : null }
+      : null;
+  }, [inviting, selectedRow, created]);
 
   const openRow = (id: string | null) => {
     setSelectedId(id);
     setInviting(false);
-    setCreatedId(null);
+    setCreated(null);
     setNotice(null);
   };
   const openInviteForm = () => {
     openRow(null);
     setInviting(true);
   };
-  const showNewInvite = (inviteId: string) => {
-    openRow(inviteId);
-    setCreatedId(inviteId);
+  const showNewInvite = (invite: PendingInvite) => {
+    openRow(invite.id);
+    setCreated(invite);
   };
   const panel = {
     view: panelView,

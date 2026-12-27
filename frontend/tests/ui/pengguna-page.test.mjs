@@ -42,7 +42,7 @@ test("Pengguna: undangan lewat client auth dan proxy Next", () => {
   const client = read("src/app/lib/auth-client.ts");
   assert.match(client, /export function fetchInvitations\(/);
   assert.match(client, /export async function revokeInvitation\(inviteId: string\)/);
-  assert.match(client, /export function createPinResetLink\(userId: string\)/);
+  assert.match(client, /export function createPinResetLink\(userId: string, confirmation\?: PinConfirmation\)/);
   const hook = read("src/app/hooks/usePenggunaData.ts");
   assert.match(hook, /fetchInvitations\(/);
   assert.match(hook, /invalidateQueries\(\{ queryKey: PENGGUNA_INVITES_KEY \}\)/);
@@ -53,9 +53,12 @@ test("Pengguna: undangan lewat client auth dan proxy Next", () => {
   assert.match(revoke, /export async function DELETE/);
   assert.match(revoke, /UUID_PATTERN\.test\(id\)/);
   assert.match(revoke, /status: 204/, "jawaban 204 tidak boleh berisi badan");
-  const reset = read("app/api/auth/users/[id]/reset-pin-link/route.ts");
-  assert.match(reset, /export async function POST/);
-  assert.match(reset, /UUID_PATTERN\.test\(id\)/);
+  for (const path of ["app/api/auth/users/[id]/reset-pin-link/route.ts", "app/api/auth/invitations/[id]/link/route.ts"]) {
+    const route = read(path);
+    assert.match(route, /export async function POST/);
+    assert.match(route, /UUID_PATTERN\.test\(id\)/);
+    assert.match(route, /body: JSON\.stringify\(body\)/, "PIN-nya diteruskan");
+  }
 });
 
 test("Pengguna: id selain UUID berhenti di server web, sebelum alamat backend dan log", () => {

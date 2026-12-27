@@ -89,8 +89,8 @@ def _require_admin_or_owner_user(current_user: User = Depends(get_current_user))
 def _confirm_grant(
     db: Session, request: Request, actor: User, pin: Optional[str], code: Optional[str], lang: str
 ) -> None:
-    """PIN (dan kode 2FA) sebelum memberi hak admin atau pemilik, supaya layar yang ditinggal terbuka
-    tidak cukup untuk membuat akun baru yang berkuasa. Yang salah dihitung di batas per username."""
+    """PIN (dan kode 2FA) sebelum hal yang menyangkut akun admin atau pemilik, supaya layar yang ditinggal
+    terbuka tidak cukup untuk membuat atau mengambil alihnya. Yang salah dihitung di batas per username."""
     ip_address, user_agent = _extract_client_meta(request)
     _begin_confirmation(db, actor, ip_address, user_agent, lang)
     try:
@@ -492,7 +492,27 @@ def list_invitations(
     if is_demo_account(db, actor.username):
         return []  # tautannya bisa dipakai siapa saja untuk membuat akun sungguhan
     invites = service.list_pending_invites(db, limit=limit, viewer_role=actor.role)
-    return [service.invite_details(invite) for invite in invites]
+    return [service.listed_invite(invite) for invite in invites]
+
+
+@router.post(
+    "/invitations/{invite_id}/link",
+    dependencies=[Depends(forbid_demo_account)],
+    response_model=schemas.InviteLink,
+    summary="Tautan undangan pemilik atau admin yang masih menunggu, setelah PIN sendiri (admin/owner only)",
+)
+@limiter.limit("10/minute", key_func=account_rate_limit_key)
+def show_invitation_link(
+    payload: schemas.PinConfirmation,
+    request: Request,
+    invite_id: UUID = Path(...),
+    db: Session = Depends(get_db),
+    actor: User = Depends(_require_admin_or_owner_user),
+    lang: str = Depends(get_language),
+):
+    invite = service.find_invite(db, invite_id, actor_role=actor.role)
+    _confirm_grant(db, request, actor, payload.current_pin, payload.code, lang)
+    return {"link": service.invite_link(invite.token), "expires_at": invite.expires_at}
 
 
 @router.delete(
@@ -590,10 +610,12 @@ def change_password(
     db: Session = Depends(get_db),
     lang: str = Depends(get_language),
 ):
-    """PIN salah di sini ikut dihitung di batas percobaan gagal per username."""
+    """PIN (atau kode, kalau 2FA aktif) yang salah di sini ikut dihitung di batas percobaan gagal per username."""
     ip_address, user_agent = _extract_client_meta(request)
     _begin_confirmation(db, current_user, ip_address, user_agent, lang)
-    if not service.verify_pin(payload.current_pin, current_user.pin_hash):
+    try:
+        account_security.require_reauth(db, current_user, payload.current_pin, payload.code)
+    except account_security.ReauthFailed:
         service.record_login_activity(
             db, username_attempted=current_user.username, status=LoginStatus.FAILED,
             user_id=current_user.id, ip_address=ip_address, user_agent=user_agent,
@@ -788,7 +810,8 @@ def update_user_endpoint(
     - Email yang di-update harus unik.
     - Pemilik tidak bisa memberi peran admin, mengubah akun admin, atau mengubah email dan
       peran pemilik lain (403 `ADMIN_ONLY`).
-    - Menjadikan seseorang admin atau pemilik meminta PIN sendiri (dan kode 2FA).
+    - Mengubah peran atau email, dan mengaktifkan kembali, akun admin atau pemilik meminta PIN
+      sendiri (dan kode 2FA). Begitu juga menjadikan seseorang admin atau pemilik.
     - Kasir atau manajer stok yang menjadi admin atau pemilik kehilangan PIN lamanya; `pin_link` di
       jawaban ini adalah tautan sekali pakai untuk membuat PIN barunya.
     - Email yang diganti dikabarkan ke alamat lama.
@@ -796,15 +819,14 @@ def update_user_endpoint(
     target = service.get_user_by_id(db, user_id)
     old_email = target.email if target else None
     old_role = target.role if target else None
-    if target and payload.role and payload.role.value in ADMIN_OWNER_ROLES and payload.role.value != target.role:
-        service.require_admin_for_admin_role(actor.role, target.role, payload.role.value)
+    if target and service.needs_confirmation(actor, target, payload):
         _confirm_grant(db, request, actor, payload.current_pin, payload.code, lang)
     user = service.update_user(db, user_id=user_id, payload=payload, actor=actor)
     if old_email and user.email != old_email:
         background_tasks.add_task(account_security.send_email_changed_notice, old_email, user.email)
     answer = schemas.UserUpdated.model_validate(user)
     if service.gains_full_access(old_role, user.role):
-        answer.pin_link = service.pin_link(service.create_password_reset(db, user))
+        answer.pin_link = service.pin_link(service.create_password_reset(db, user, issued_by=actor))
     return answer
 
 
@@ -865,13 +887,20 @@ def unlock_login_endpoint(
 )
 def create_pin_reset_link_endpoint(
     request: Request,
+    payload: Optional[schemas.PinConfirmation] = None,
     user_id: UUID = Path(..., description="UUID pegawai yang PIN-nya direset"),
     db: Session = Depends(get_db),
     actor: User = Depends(_require_admin_or_owner_user),
+    lang: str = Depends(get_language),
 ):
+    """Untuk pemilik atau admin yang belum membuat PIN pertamanya, tautannya meminta PIN sendiri."""
     target = service.get_user_by_id(db, user_id)
     if target is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+    service.require_pin_link_allowed(actor, target)
+    if target.role in ADMIN_OWNER_ROLES:
+        payload = payload or schemas.PinConfirmation()
+        _confirm_grant(db, request, actor, payload.current_pin, payload.code, lang)
     ip_address, user_agent = _extract_client_meta(request)
     reset = service.create_pin_reset_link(
         db, actor=actor, target=target, ip_address=ip_address, user_agent=user_agent,

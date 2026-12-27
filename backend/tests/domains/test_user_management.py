@@ -137,9 +137,10 @@ def test_store_staff_are_invited_to_a_branch(admin_client, db_session, role):
     assert db_session.query(UserInvite).count() == 0
 
 
-def test_pending_invites_show_link_inviter_and_creation_time(admin_client):
+def test_pending_invites_show_link_inviter_and_creation_time(admin_client, db_session):
+    add_branch(db_session, 1)
     created = admin_client.post(
-        "/auth/invite-user", json={"role": "owner", "full_name": "Dewi", "current_pin": OLD_PIN}
+        "/auth/invite-user", json={"role": "cashier", "store_nbr": 1, "full_name": "Dewi"}
     ).json()
 
     [row] = admin_client.get("/auth/invitations").json()

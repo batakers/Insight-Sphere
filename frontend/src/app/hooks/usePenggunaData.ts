@@ -7,6 +7,7 @@ import {
   deleteUser,
   describeAuthError,
   fetchInvitations,
+  fetchInviteLink,
   fetchUsers,
   inviteUser,
   revokeInvitation,
@@ -16,6 +17,7 @@ import {
   type BackendUserListItem,
   type InviteUserRequest,
   type PendingInvite,
+  type PinConfirmation,
   type PinResetLink,
   type UserUpdateRequest,
 } from "@/app/lib/auth-client";
@@ -114,13 +116,15 @@ export interface PenggunaActions {
   /** `DELETE /auth/users/{id}` (soft delete: `is_active` false). */
   deactivate: (userId: string) => Promise<PenggunaResult<BackendUserListItem>>;
   /** `PATCH /auth/users/{id}` with `is_active: true`. */
-  reactivate: (userId: string) => Promise<PenggunaResult<BackendUserListItem>>;
+  reactivate: (userId: string, confirmation?: PinConfirmation) => Promise<PenggunaResult<BackendUserListItem>>;
   /** `POST /auth/users/{id}/unlock-login`. */
   unlock: (userId: string) => Promise<PenggunaResult<{ message: string }>>;
   /** `POST /auth/users/{id}/reset-pin-link`: the link to send, the PIN itself is set by the employee. */
-  resetPin: (userId: string) => Promise<PenggunaResult<PinResetLink>>;
+  resetPin: (userId: string, confirmation?: PinConfirmation) => Promise<PenggunaResult<PinResetLink>>;
   /** `POST /auth/invite-user`. */
   invite: (request: InviteUserRequest) => Promise<PenggunaResult<PendingInvite>>;
+  /** `POST /auth/invitations/{id}/link`: the link of a waiting owner or admin invite. */
+  inviteLink: (inviteId: string, confirmation: PinConfirmation) => Promise<PenggunaResult<{ link: string }>>;
   /** `DELETE /auth/invitations/{id}`: its link stops working. */
   revokeInvite: (inviteId: string) => Promise<PenggunaResult<void>>;
 }
@@ -162,10 +166,12 @@ export function usePenggunaActions(): PenggunaActions {
         return result;
       },
       deactivate: (userId) => run(() => deleteUser(userId), reloadUsers),
-      reactivate: (userId) => run(() => updateUser(userId, { is_active: true }), reloadUsers),
+      reactivate: (userId, confirmation) =>
+        run(() => updateUser(userId, { is_active: true, ...confirmation }), reloadUsers),
       unlock: (userId) => run(() => unlockUserLogin(userId), reloadUsers),
-      resetPin: (userId) => run(() => createPinResetLink(userId)),
+      resetPin: (userId, confirmation) => run(() => createPinResetLink(userId, confirmation)),
       invite: (request) => run(() => inviteUser(request), reloadInvites),
+      inviteLink: (inviteId, confirmation) => run(() => fetchInviteLink(inviteId, confirmation)),
       revokeInvite: (inviteId) => run(() => revokeInvitation(inviteId), reloadInvites),
     };
   }, [queryClient]);

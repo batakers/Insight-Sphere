@@ -628,8 +628,8 @@ test("R9 changing the email opens a PIN sheet before saving", () => {
   assert.match(data, /<ReauthSheet/);
   const sheet = read("src/app/components/profil/ReauthSheet.tsx");
   assert.match(sheet, /autoComplete="current-password"/);
-  assert.match(sheet, /autoComplete="one-time-code"/);
-  assert.match(sheet, /twoFactorEnabled/);
+  assert.match(sheet, /twoFactorEnabled \? \(\s*<TwoFactorCodeField/);
+  assert.match(read("src/app/components/profil/TwoFactorCodeField.tsx"), /autoComplete="one-time-code"/);
   // The old address is only told when there was one.
   assert.match(data, /user\.email \? ` \$\{t\("profil\.reauth\.note"\)\}`/);
 });
