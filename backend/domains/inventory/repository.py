@@ -4,7 +4,7 @@ Query database murni. Tidak ada logika bisnis.
 """
 from sqlalchemy.orm import Session, contains_eager
 from sqlalchemy import and_, case, func, literal_column, or_
-from typing import Optional
+from typing import Iterable, Optional
 from uuid import UUID
 from datetime import datetime
 
@@ -162,11 +162,9 @@ def update_product(db: Session, product: Product, update_data: dict) -> Product:
     return product
 
 
-def count_products(db: Session, is_active: Optional[bool] = None) -> int:
-    query = db.query(func.count(Product.id))
-    if is_active is not None:
-        query = query.filter(Product.is_active == is_active)
-    return query.scalar() or 0
+def count_products(db: Session) -> int:
+    """Barang dan layanan yang belum dihapus."""
+    return db.query(func.count(Product.id)).filter(Product.deleted_at.is_(None)).scalar()
 
 
 def _distinct(db: Session, column) -> list[str]:
@@ -417,11 +415,31 @@ def list_products_with_stock(db: Session, store_nbrs: list[int]):
     )
 
 
-def list_stock_to_restock(db: Session, store_nbr: Optional[int] = None):
-    """Baris stok barang aktif di cabang aktif, dengan yang dipakai saran restok (SPEC 4.7)."""
+def list_stock_levels(db: Session, store_nbr: Optional[int] = None):
+    """Angka stok setiap barang aktif di cabang aktif, urut nama lalu cabang. Tanpa teks, karena barisnya banyak."""
     query = (
         db.query(
-            Inventory.id.label("inventory_id"),
+            Inventory.product_id,
+            Inventory.store_nbr,
+            Inventory.current_stock,
+            Inventory.min_stock,
+            Inventory.created_at,
+            Product.pack_size,
+        )
+        .join(Product, Inventory.product_id == Product.id)
+        .join(Branch, Inventory.store_nbr == Branch.store_nbr)
+        .filter(*_counted_product(), *_counted_branch())
+        .order_by(func.lower(Product.name), Inventory.store_nbr)
+    )
+    if store_nbr is not None:
+        query = query.filter(Inventory.store_nbr == store_nbr)
+    return query.all()
+
+
+def list_stock_to_restock(db: Session, product_ids: Iterable[UUID]):
+    """Rincian barang ini di setiap cabang aktif, untuk saran restok dan daftar belanja (SPEC 4.7)."""
+    return (
+        db.query(
             Product.id.label("product_id"),
             Product.sku,
             Product.name,
@@ -436,16 +454,13 @@ def list_stock_to_restock(db: Session, store_nbr: Optional[int] = None):
             Inventory.min_stock,
             Inventory.reorder_point,
             Inventory.max_stock,
-            Inventory.created_at,
         )
         .select_from(Inventory)
         .join(Product, Inventory.product_id == Product.id)
         .join(Branch, Inventory.store_nbr == Branch.store_nbr)
-        .filter(*_counted_product(), *_counted_branch())
+        .filter(*_counted_product(), *_counted_branch(), Product.id.in_(list(product_ids)))
+        .all()
     )
-    if store_nbr is not None:
-        query = query.filter(Inventory.store_nbr == store_nbr)
-    return query.all()
 
 
 # ========================

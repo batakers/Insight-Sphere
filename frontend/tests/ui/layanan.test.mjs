@@ -74,7 +74,7 @@ test("Layanan: token Ritma dan semua teks ada dalam dua bahasa", () => {
     for (const match of source.matchAll(/["`](layanan\.[a-z_.]+)["`]/g)) used.add(match[1]);
   }
   for (const code of ["quantity", "price", "order"]) used.add(`layanan.form.tier_${code}`);
-  for (const code of ["sku_taken", "not_found", "forbidden", "session", "invalid_input", "network", "server"]) used.add(`layanan.error.${code}`);
+  for (const code of ["sku_taken", "too_many", "not_found", "forbidden", "session", "invalid_input", "network", "server"]) used.add(`layanan.error.${code}`);
   const i18n = read("src/app/i18n.tsx");
   const enStart = i18n.indexOf("\n  EN: {");
   const keysIn = (block) => [...new Set([...block.matchAll(/"(layanan\.[^"]+)":/g)].map((match) => match[1]))].sort();

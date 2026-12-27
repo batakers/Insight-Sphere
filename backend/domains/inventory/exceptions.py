@@ -30,6 +30,13 @@ class ProductNotFoundError(ProductError):
     code = "BARANG_TIDAK_DITEMUKAN"
 
 
+class TooManyProductsError(ProductError):
+    """Barang aktif sudah mencapai batasnya; hapus yang tidak dijual lagi dulu."""
+
+    status_code = 409
+    code = "BARANG_TERLALU_BANYAK"
+
+
 class SkuTakenError(ProductError):
     """SKU dipakai barang lain, termasuk barang yang sudah dihapus."""
 

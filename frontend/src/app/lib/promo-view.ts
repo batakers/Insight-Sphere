@@ -188,6 +188,7 @@ export function promoPayload(form: PromoForm): PromoRequest {
 export type PromoFailure =
   | "not_found"
   | "finished"
+  | "too_many"
   | "target_missing"
   | "forbidden"
   | "session"
@@ -198,6 +199,7 @@ export type PromoFailure =
 const FAILURE_BY_CODE: Readonly<Record<string, PromoFailure>> = {
   PROMO_TIDAK_ADA: "not_found",
   PROMO_SUDAH_SELESAI: "finished",
+  PROMO_TERLALU_BANYAK: "too_many",
   PROMO_BARANG_TIDAK_ADA: "target_missing",
   CABANG_TIDAK_ADA: "target_missing",
 };

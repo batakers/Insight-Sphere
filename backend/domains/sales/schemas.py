@@ -119,6 +119,14 @@ class TransactionCreate(BaseModel):
     queue: Optional[QueueRequest] = Field(None, description="Wajib kalau ada `items[].queued`.")
     items: List[TransactionItemCreate] = Field(..., min_length=1, max_length=MAX_LINES)
 
+    @field_validator("items")
+    @classmethod
+    def _one_line_per_product(cls, items):
+        """Kasir selalu menggabungkannya. Baris kembar melipatgandakan pekerjaan server tanpa mengubah penjualannya."""
+        if len({item.product_id for item in items}) != len(items):
+            raise ValueError("Each product appears once per sale")
+        return items
+
     @model_validator(mode="after")
     def check_queue(self):
         if (self.queue is not None) != any(item.queued for item in self.items):

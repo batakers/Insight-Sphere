@@ -56,6 +56,9 @@ export function AntrianPage() {
         ...(board.average_minutes === null
           ? []
           : [t("antrian.facts.average", { time: text.length(board.average_minutes) })]),
+        ...(board.hidden_count > 0
+          ? [t("antrian.facts.hidden", { count: formatNumber(board.hidden_count) })]
+          : []),
       ]
     : [];
 

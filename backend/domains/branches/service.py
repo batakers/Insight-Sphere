@@ -28,6 +28,7 @@ EVENT_DEACTIVATED = "BRANCH_DEACTIVATED"
 EVENT_REACTIVATED = "BRANCH_REACTIVATED"
 BRANCH_EVENTS = (EVENT_CREATED, EVENT_UPDATED, EVENT_DEACTIVATED, EVENT_REACTIVATED)
 HISTORY_LIMIT = 50
+MAX_BRANCHES = 50  # setiap barang punya baris stok per cabang
 # Sudah terbaca dari jenis kejadiannya, jadi tidak diulang sebagai perubahan.
 STATUS_FIELDS = ("is_active", "deleted_at")
 
@@ -265,6 +266,8 @@ def get_branch(db: Session, *, branch_id: UUID, payload: dict[str, Any]) -> Bran
 
 def create_branch(db: Session, *, payload: BranchCreate, actor: User) -> Branch:
     _require_mutation_role(actor)
+    if branch_repo.count_branches(db) >= MAX_BRANCHES:
+        raise BranchConflictError({"code": "TOO_MANY_BRANCHES", "message": f"At most {MAX_BRANCHES} branches."})
     _check_unique_store_nbr(db, store_nbr=payload.store_nbr)
     _check_unique_branch_code(db, branch_code=payload.branch_code)
 

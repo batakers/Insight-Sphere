@@ -42,8 +42,10 @@ export interface BranchWithSpare {
 export interface RestockResponse {
   date_from: string;
   date_to: string;
-  /** Runs out first comes first. */
+  /** Runs out first comes first; at most 1,000. */
   items: RestockItem[];
+  /** Everything that needs buying, also what is not in `items`. */
+  total_items: number;
 }
 
 export const fetchRestock = (storeNbr: number | null) =>

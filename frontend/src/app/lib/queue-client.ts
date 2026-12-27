@@ -52,6 +52,8 @@ export interface QueueOrder extends Omit<QueueTicket, "transaction_id"> {
 export interface QueueBoard {
   /** Open orders of any day, and what was taken today. */
   items: QueueOrder[];
+  /** Orders that are not in `items`: each status shows at most 200. */
+  hidden_count: number;
   today_count: number;
   average_minutes: number | null;
 }

@@ -129,7 +129,7 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 - Kasir dan cabang diambil dari akun yang login, bukan dari kiriman browser.
 - Tanggal dan jam memakai waktu Indonesia Barat (Asia/Jakarta). Untuk penjualan biasa, server yang menentukan. Untuk penjualan offline, dipakai jam perangkat kasir saat transaksi terjadi.
 - API penjualan offline ditutup sampai Tahap 7 membangunnya, dengan batas umur dan jam penjualan yang diperiksa server.
-- Satu penjualan paling banyak 200 baris.
+- Satu penjualan paling banyak 200 baris, dan satu barang hanya di satu baris.
 - Metode bayar hanya Tunai dan QRIS, dan server menolak yang lain. QRIS hanya dicatat, tanpa terhubung ke bank. Bayar Split tidak dipakai.
 - Kalau hasil bayar tidak pasti (jaringan putus, server error), bayar berikutnya mengirim `client_txn_id` yang sama, juga setelah halaman dimuat ulang. Id itu dilepas hanya setelah jawaban pasti dari server atau lewat "Mulai transaksi baru".
 - Uang diterima paling banyak total + Rp 1.000.000, supaya barcode yang tidak sengaja di-scan ke kolom uang tidak menghasilkan kembalian yang salah.
@@ -171,7 +171,7 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 
 - `branches.store_nbr` adalah satu-satunya kunci cabang. Nomor ini tidak bisa diubah setelah cabang dibuat.
 - Pengguna, stok, transaksi, dan shift merujuk ke nomor itu dan dijaga database.
-- Cabang tidak pernah dihapus, hanya dinonaktifkan. Cabang yang masih punya pengguna aktif tidak bisa dinonaktifkan.
+- Paling banyak 50 cabang. Cabang tidak pernah dihapus, hanya dinonaktifkan. Cabang yang masih punya pengguna aktif tidak bisa dinonaktifkan.
 - `branches.ml_store_nbr` menunjuk toko di data latih yang polanya dipakai untuk prediksi cabang itu.
 - Admin dan pemilik memilih satu cabang atau semua cabang di sidebar, dan semua halaman operasional mengikutinya, termasuk angka ringkasannya. Kasir memakai cabang shift yang sedang buka; tanpa shift, satu cabang harus dipilih dulu.
 - Tabel `stores` hanya berisi data latih AI. Fitur kasir tidak boleh memakainya.
@@ -208,6 +208,7 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 - Tabel stok semua cabang membawa harga modal dan supplier, jadi hanya untuk admin, pemilik, dan manajer stok (cabangnya sendiri). Daftar barang dan ringkasan stok yang dibaca kasir tidak membawa harga modal, supplier, atau nilai stok.
 - Admin, pemilik, dan manajer stok boleh menambah dan mengubah barang. Manajer stok hanya mengisi stok awal, minimum, dan batas pesan cabangnya sendiri. Menonaktifkan barang hanya untuk admin dan pemilik.
 - Stok awal diisi per cabang dan tersimpan bersama barangnya sebagai catatan `IN` "Stok awal". Cabang yang dikosongkan tidak menjual barang itu. Setelah ada, jumlahnya hanya berubah lewat pergerakan stok.
+- Paling banyak 10.000 barang dan layanan yang belum dihapus (demo 2.000). Tabel stok dan Saran Restok memuat semuanya sekaligus, jadi dihitung satu per satu untuk seluruh server.
 - SKU tidak membedakan huruf besar dan kecil, tidak boleh kembar (termasuk dengan barang yang sudah dihapus), dan tidak bisa diubah.
 - Harga modal diisi pengguna dan tidak pernah dihitung dari harga jual. Nilai 0 berarti belum diisi.
 - Barang ikut kelompok AI dari kategorinya. Kategori yang benar-benar baru tidak ikut diprediksi sampai kelompoknya diisi.
@@ -219,7 +220,7 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
   - **Demo portofolio:** model yang dilatih dari data supermarket publik (Kaggle, Corporación Favorita). Tampilan prediksi harus menyebutkan bahwa datanya bukan data toko.
   - **Toko sungguhan:** saran restok sederhana dari penjualan toko sendiri, misalnya rata-rata 4 minggu terakhir. Model dilatih ulang dari data toko setelah sekitar 6 bulan berjualan.
 - Prediksi berjalan di proses latar belakang, tidak pernah saat kasir menunggu.
-- Batch AI berjalan di GitHub Actions setiap malam, dan file modelnya tetap di repo. Saran restok sederhana dihitung langsung dari database, tanpa batch.
+- Batch AI berjalan di GitHub Actions setiap malam, dan file modelnya tetap di repo. Saran restok sederhana dihitung langsung dari database, tanpa batch, dan menampilkan paling banyak 1.000 yang paling mendesak beserta jumlah seluruhnya.
 - Batch AI hanya mau jalan di database demo. Data Favorita berhenti di tahun 2017, jadi setiap hari diputar satu hari berikutnya dari masa yang tidak ikut melatih model, lalu tanggalnya digeser ke hari ini.
 - Data Kaggle dimuat sendiri oleh pemilik ke database demo dan tidak pernah masuk repo.
 - Hasil model harus tetap sama kalau versi XGBoost diganti. Angka acuannya dijaga test.
@@ -249,7 +250,8 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 - Pemakaian kertas dan tinta dicatat manajer stok lewat pergerakan stok.
 - Pekerjaan yang perlu ditunggu (print, jilid, cetak foto) dibayar di depan, lalu masuk antrian cabang dengan status menunggu → dikerjakan → selesai → diambil.
 - Setiap layanan punya setelan bawaan "perlu ditunggu", dan kasir bisa mengubahnya untuk satu transaksi.
-- Status maju atau mundur satu langkah. Kalau orang lain sudah lebih dulu mengubahnya, perubahan ditolak dan layar menampilkan status terbaru.
+- Papan antrian menampilkan paling banyak 200 pesanan per status, dengan janji terdekat, dan menulis berapa yang tidak tampil.
+- Status maju atau mundur satu langkah. Setelah 50 perubahan, status satu pesanan hanya bisa maju. Kalau orang lain sudah lebih dulu mengubahnya, perubahan ditolak dan layar menampilkan status terbaru.
 - Satu transaksi mendapat satu nomor antrian, walau isinya beberapa pekerjaan. Nomornya mulai lagi setiap hari di tiap cabang.
 - Perkiraan selesai dihitung dari lama kerja bawaan tiap layanan, memakai pekerjaan yang paling lama, dan kasir bisa mengubahnya. Pesanan yang tidak diambil lebih dari 7 hari diberi tanda.
 - Semua pegawai di cabang itu boleh mengubah status antrian, dan setiap perubahan mencatat orang dan jamnya. Nomor transaksi, total, dan metode bayarnya hanya terlihat oleh yang menjualnya, admin, dan pemilik. Pembatalan dilakukan lewat refund: antrian batal kalau semua pekerjaannya di-refund.
@@ -259,6 +261,7 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 - Pesan otomatis dikirim di belakang layar, paling cepat 15 detik setelah dicatat, supaya salah tekan masih bisa dibatalkan. Setiap pesan dicoba satu kali, dan yang tertahan lebih dari 60 menit tidak dikirim. Catatan pesan tidak menyimpan nomor HP dan isinya.
 - Kalau promo mulai atau berakhir di antara keranjang dan pembayaran, penjualan ditahan dan kasir diminta mengecek total baru.
 - Promo yang sudah selesai tidak bisa diubah. Promo yang berjalan bisa dihentikan, dan yang belum mulai bisa dibatalkan.
+- Paling banyak 200 promo yang berjalan atau terjadwal.
 - Promo tidak bertumpuk: hanya potongan terbesar yang dipakai. Kupon dan poin hanya ada di situs Lisna, tidak di kasir.
 
 ### 4.9 Situs Lisna dan perangkat toko

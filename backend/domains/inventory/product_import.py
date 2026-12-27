@@ -289,6 +289,7 @@ def read_products(db: Session, content: bytes, store_nbr: Optional[int]) -> Impo
 
 def save_products(db: Session, sheet: ImportSheet, performed_by: UUID) -> UUID:
     """Simpan baris baru dan catat baris yang salah dalam satu penyimpanan. Mengembalikan id impornya."""
+    inv_service.require_room(db, sum(row.status == "new" for row in sheet.rows))
     categories = inv_repo.known_categories(db)
     failed = [row for row in sheet.rows if row.status == "error"]
     started = get_utc_now()

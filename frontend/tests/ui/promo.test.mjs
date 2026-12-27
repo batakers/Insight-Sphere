@@ -188,7 +188,7 @@ test("Promo: token Ritma dan semua teks ada dalam dua bahasa", () => {
     assert.doesNotMatch(source, /#[0-9a-fA-F]{6}\b|text-\[\d+px\]|aria-label="[^"]+"|["'`]\/api\//, name);
     for (const match of source.matchAll(/["`](promo\.[a-z_.]+)["`]/g)) used.add(match[1]);
   }
-  for (const code of ["not_found", "finished", "target_missing", "forbidden", "session", "invalid_input", "network", "server"]) used.add(`promo.error.${code}`);
+  for (const code of ["not_found", "finished", "too_many", "target_missing", "forbidden", "session", "invalid_input", "network", "server"]) used.add(`promo.error.${code}`);
   for (const code of ["all", "running", "scheduled", "finished"]) used.add(`promo.tab.${code}`);
   for (const code of ["running", "scheduled", "finished"]) used.add(`promo.status.${code}`);
   for (const code of ["product", "category", "service"]) used.add(`promo.target.${code}`);

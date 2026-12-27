@@ -14,6 +14,8 @@ from domains.restock.rules import WINDOW_DAYS, advise, sales_days, two_week_sale
 from domains.restock.schemas import ShoppingLine
 
 MOST_BRANCHES = 3
+MAX_ITEMS = 1_000  # sama dengan isi terbanyak satu daftar belanja
+_NO_SALES = [0] * repository.WEEKS
 _STATES = {"OUT_OF_STOCK": "out", "CRITICAL": "critical", "LOW": "reorder"}
 _LIST_HEADERS = [
     "Supplier", "Barang", "SKU", "Cabang", "Jumlah", "Satuan", "Dus", "Harga modal", "Perkiraan biaya",
@@ -42,30 +44,42 @@ def list_advice(db: Session, store_nbr: Optional[int], *, compare_branches: bool
     for row in repository.list_weekly_sales(db, first_day, scope):
         weeks[row.product_id, row.store_nbr][row.week] = int(row.sold)
 
-    rows = inv_repo.list_stock_to_restock(db, scope)
-    days = {row.inventory_id: sales_days(_first_day_in_wib(row.created_at), today) for row in rows}
+    levels = inv_repo.list_stock_levels(db, scope)
+    # Yang paling cepat habis lebih dulu. Barisnya sudah urut nama dan cabang, dan rinciannya hanya dibaca
+    # untuk yang dikirim: satu toko bisa punya 100.000 baris stok.
+    found = []
+    for level in levels:
+        if store_nbr not in (None, level.store_nbr):
+            continue
+        sold = weeks.get((level.product_id, level.store_nbr), _NO_SALES)
+        advice = advise(
+            sold=sum(sold), days=sales_days(_first_day_in_wib(level.created_at), today), stock=level.current_stock,
+            minimum=level.min_stock, pack_size=level.pack_size,
+        )
+        if advice is not None:
+            found.append((level, sold, advice))
+    found.sort(key=lambda item: (item[2].days_left is None, item[2].days_left or 0, item[0].current_stock > 0))
+    sent = found[:MAX_ITEMS]
+    product_ids = {level.product_id for level, _, _ in sent}
+    details = {(row.product_id, row.store_nbr): row for row in inv_repo.list_stock_to_restock(db, product_ids)}
+
     spare: dict = defaultdict(list)
     if compare_branches:
-        for row in rows:
-            sold = sum(weeks[row.product_id, row.store_nbr])
-            left = row.current_stock - two_week_sales(sold, days[row.inventory_id]) - row.min_stock
+        for level in levels:
+            if level.product_id not in product_ids:
+                continue
+            sold = sum(weeks.get((level.product_id, level.store_nbr), _NO_SALES))
+            days = sales_days(_first_day_in_wib(level.created_at), today)
+            left = level.current_stock - two_week_sales(sold, days) - level.min_stock
             if left > 0:
-                spare[row.product_id].append({
-                    "store_nbr": row.store_nbr, "name": row.branch_name, "current_stock": row.current_stock,
-                    "spare": left,
+                spare[level.product_id].append({
+                    "store_nbr": level.store_nbr, "name": details[level.product_id, level.store_nbr].branch_name,
+                    "current_stock": level.current_stock, "spare": left,
                 })
 
     items = []
-    for row in rows:
-        if store_nbr not in (None, row.store_nbr):
-            continue
-        sold = weeks[row.product_id, row.store_nbr]
-        advice = advise(
-            sold=sum(sold), days=days[row.inventory_id], stock=row.current_stock, minimum=row.min_stock,
-            pack_size=row.pack_size,
-        )
-        if advice is None:
-            continue
+    for level, sold, advice in sent:
+        row = details[level.product_id, level.store_nbr]
         status = determine_stock_status(row.current_stock, row.min_stock, row.max_stock, row.reorder_point)
         items.append({
             **{name: getattr(row, name) for name in (
@@ -83,16 +97,15 @@ def list_advice(db: Session, store_nbr: Optional[int], *, compare_branches: bool
             "cost": advice.quantity * row.cost_price if row.cost_price else None,
             "other_branches": sorted(spare[row.product_id], key=lambda branch: -branch["spare"])[:MOST_BRANCHES],
         })
-    items.sort(key=lambda item: (
-        item["days_left"] is None, item["days_left"] or 0, item["current_stock"] > 0, item["name"].lower(),
-        item["store_nbr"],
-    ))
-    return {"date_from": first_day, "date_to": today - timedelta(days=1), "items": items}
+    return {
+        "date_from": first_day, "date_to": today - timedelta(days=1), "items": items, "total_items": len(found),
+    }
 
 
 def shopping_list(db: Session, lines: list[ShoppingLine]) -> bytes:
     """Daftar belanja sebagai Excel, urut supplier. Nama dan harganya dibaca dari database, bukan dari kiriman."""
-    known = {(row.product_id, row.store_nbr): row for row in inv_repo.list_stock_to_restock(db)}
+    wanted = inv_repo.list_stock_to_restock(db, {line.product_id for line in lines})
+    known = {(row.product_id, row.store_nbr): row for row in wanted}
     if any((line.product_id, line.store_nbr) not in known for line in lines):
         raise UnknownItemError("An item is no longer sold at that branch.")
     rows = [(known[line.product_id, line.store_nbr], line.quantity) for line in lines]

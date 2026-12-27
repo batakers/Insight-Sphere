@@ -1,9 +1,11 @@
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from sqlalchemy.orm import Session
 
 from core.database import DB_SESSION
+from core.heavy_work import HEAVY_WORK
+from core.rate_limit import account_rate_limit_key, limiter
 from core.security import require_roles, require_store_access, resolve_store_scope
 from domains.identity.constants import ADMIN_OWNER_ROLES, STOCK_ROLES
 from domains.restock import service
@@ -12,8 +14,10 @@ from domains.restock.schemas import RestockResponse, ShoppingListRequest
 router = APIRouter(prefix="/restock", tags=["Restock"])
 
 
-@router.get("", response_model=RestockResponse)
+@router.get("", response_model=RestockResponse, dependencies=[HEAVY_WORK])
+@limiter.limit("60/minute", key_func=account_rate_limit_key)
 def list_restock_advice(
+    request: Request,
     store_nbr: Optional[int] = Query(None, description="Satu cabang (admin/owner); manajer stok selalu cabangnya"),
     db: Session = DB_SESSION,
     payload: dict = Depends(require_roles(STOCK_ROLES)),

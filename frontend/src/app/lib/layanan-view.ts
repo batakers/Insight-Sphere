@@ -153,6 +153,7 @@ export function filterServices(services: readonly ServiceItem[], filter: Layanan
 
 export type LayananFailure =
   | "sku_taken"
+  | "too_many"
   | "not_found"
   | "forbidden"
   | "session"
@@ -163,6 +164,7 @@ export type LayananFailure =
 export function classifyServiceError(status: number, body: unknown): LayananFailure {
   const detail = (body as { detail?: { code?: unknown } } | null | undefined)?.detail;
   if (detail?.code === "SKU_SUDAH_DIPAKAI") return "sku_taken";
+  if (detail?.code === "BARANG_TERLALU_BANYAK") return "too_many";
   if (status === 0 || status === 502 || status === 503 || status === 504) return "network";
   if (status === 401) return "session";
   if (status === 403) return "forbidden";

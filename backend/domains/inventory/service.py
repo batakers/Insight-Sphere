@@ -12,9 +12,10 @@ from core import clock
 from domains.inventory import repository as inv_repo
 from domains.inventory.exceptions import (
     BarcodeTakenError, BranchNotFoundError, MovementIdReusedError, NotEnoughStockError, ProductNotFoundError,
-    SkuTakenError, StockExistsError, StockNotFoundError,
+    SkuTakenError, StockExistsError, StockNotFoundError, TooManyProductsError,
 )
 from domains.inventory.models import Inventory, Product, StockMovement
+from domains.settings import repository as settings_repo
 from domains.inventory.schemas import (
     ProductCreate, ProductUpdate, StockCountCreate, StockMovementCreate, StockStart, StockTransferCreate,
     InventoryResponse, StockSummaryResponse,
@@ -56,6 +57,16 @@ def calculate_days_remaining(current_stock: int, avg_daily_demand: float) -> flo
 # ========================
 
 FIRST_STOCK_REASON = "Stok awal"
+# Tabel stok, ekspor, dan saran restok memuat semuanya sekaligus.
+MAX_PRODUCTS = 10_000
+MAX_DEMO_PRODUCTS = 2_000
+
+
+def require_room(db: Session, extra: int = 1) -> None:
+    """`extra` barang baru masih muat. Demo lebih kecil, karena siapa pun bisa mengisinya."""
+    most = MAX_DEMO_PRODUCTS if settings_repo.is_demo(db) else MAX_PRODUCTS
+    if inv_repo.count_products(db) + extra > most:
+        raise TooManyProductsError(f"At most {most} products.", most=most)
 
 
 def _check_first_stock(db: Session, stocks: list[StockStart], product_id: Optional[UUID] = None) -> None:
@@ -144,6 +155,7 @@ def create_product(db: Session, product_data: ProductCreate, performed_by: UUID)
     """Buat barang beserta stok awalnya dalam satu penyimpanan. SKU tidak membedakan huruf besar kecil."""
     if inv_repo.get_product_by_sku(db, product_data.sku):
         raise SkuTakenError(f"SKU '{product_data.sku}' is already used.")
+    require_room(db)
     _check_barcode(db, product_data.barcode)
     _check_first_stock(db, product_data.initial_stocks)
 

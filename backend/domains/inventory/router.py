@@ -3,12 +3,14 @@ Inventory Router — HTTP Endpoint Layer.
 8 Endpoint: CRUD Products + Stock per Cabang + Movement.
 """
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, UploadFile
+from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 from typing import List, Optional
 from datetime import date, datetime
 from uuid import UUID
 
 from core.database import DB_SESSION
+from core.heavy_work import HEAVY_WORK
 from core.rate_limit import account_rate_limit_key, limiter
 from core.security import (
     get_current_user,
@@ -256,7 +258,7 @@ def get_stock_summary(
     return summary
 
 
-@router.get("/stock/matrix", response_model=StockMatrixResponse)
+@router.get("/stock/matrix", response_model=StockMatrixResponse, dependencies=[HEAVY_WORK])
 @limiter.limit("60/minute", key_func=account_rate_limit_key)
 def get_stock_matrix(
     request: Request,
@@ -270,7 +272,8 @@ def get_stock_matrix(
     stok (halaman Inventaris). Manajer stok hanya melihat cabangnya.
     """
     store_nbr = resolve_store_scope(store_nbr, payload)
-    return inv_service.get_stock_matrix(db, store_nbr)
+    # Sudah berbentuk JSON; memeriksanya lagi lewat skema menggandakan memorinya.
+    return JSONResponse(inv_service.get_stock_matrix(db, store_nbr))
 
 
 @router.post("/stock/movement", response_model=StockMovementResponse, status_code=201)

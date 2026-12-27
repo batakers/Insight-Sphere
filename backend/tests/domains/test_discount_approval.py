@@ -436,8 +436,7 @@ def test_splitting_a_line_cannot_round_the_discount_up(checkout_client, session_
         ),
     )
 
-    assert response.status_code == 409, response.text
-    assert _error_code(response) == "PERSETUJUAN_TIDAK_COCOK"
+    assert response.status_code == 422, response.text
     assert _transaction_count(session_factory) == 0
 
 
