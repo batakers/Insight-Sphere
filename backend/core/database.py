@@ -1,6 +1,6 @@
 from fastapi import Depends
-from sqlalchemy import create_engine, event
-from sqlalchemy.orm import declarative_base, sessionmaker
+from sqlalchemy import create_engine, event, text
+from sqlalchemy.orm import Session, declarative_base, sessionmaker
 
 from core.config import settings
 
@@ -34,6 +34,16 @@ def _limit_query_time(session, transaction, connection) -> None:
     """Satu query yang lambat tidak menahan koneksinya terus. SET LOCAL, karena pooler Neon berbagi koneksi."""
     if connection.dialect.name == "postgresql":
         connection.exec_driver_sql(f"SET LOCAL statement_timeout = '{QUERY_SECONDS}s'")
+
+
+def advisory_xact_lock(db: Session, space: int, key: str) -> None:
+    """Kunci transaksi Postgres untuk `(space, key)`; tanpa efek di database lain.
+
+    Dilepas otomatis saat transaksi sesi di-commit atau di-rollback. `space` membedakan
+    pemakainya: 7301 dan 7302 milik identity, 7401 dan 7402 milik antrian.
+    """
+    if db.get_bind().dialect.name == "postgresql":
+        db.execute(text("SELECT pg_advisory_xact_lock(:space, hashtext(:key))"), {"space": space, "key": key})
 
 
 def get_db():

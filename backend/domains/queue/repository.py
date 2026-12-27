@@ -5,6 +5,7 @@ from uuid import UUID
 from sqlalchemy import and_, func, or_
 from sqlalchemy.orm import Session, joinedload, selectinload
 
+from core.database import advisory_xact_lock
 from domains.branches.models import Branch
 from domains.queue.models import (
     CANCELLED, FAILED, OPEN, PENDING, READY, SENT, TAKEN, WAITING, QueueEvent, QueueJob, QueueMessage, QueueOrder,
@@ -13,6 +14,7 @@ from domains.sales.models import Transaction, TransactionItem
 
 
 MAX_PER_STATUS = 200  # pesanan per kolom di papan antrian
+_PHONE_LOCK_SPACE, _CASHIER_LOCK_SPACE = 7401, 7402  # lihat `advisory_xact_lock`
 
 def next_number(db: Session, store_nbr: int, day: date) -> int:
     """
@@ -110,14 +112,22 @@ def find_message(db: Session, order_id: UUID, kind: str) -> Optional[QueueMessag
     return db.query(QueueMessage).filter_by(order_id=order_id, kind=kind).first()
 
 
+def lock_message_limits(db: Session, *, phone: str, cashier_id: UUID) -> None:
+    """Hitung lalu catat bergantian per nomor dan per kasir, sampai commit. Urutannya selalu sama."""
+    advisory_xact_lock(db, _PHONE_LOCK_SPACE, phone)
+    advisory_xact_lock(db, _CASHIER_LOCK_SPACE, str(cashier_id))
+
+
 def count_automatic_messages(
-    db: Session, since: datetime, *, cashier_id: Optional[UUID] = None, phone: Optional[str] = None
+    db: Session, *, sent_since: datetime, waiting_since: datetime,
+    cashier_id: Optional[UUID] = None, phone: Optional[str] = None,
 ) -> int:
-    """Pesan otomatis sejak `since`, terkirim atau belum, untuk satu kasir atau satu nomor."""
+    """Pesan yang sudah diserahkan ke Fonnte atau masih akan dikirim, untuk satu kasir atau satu nomor."""
+    waiting = and_(QueueMessage.status == PENDING, QueueMessage.at >= waiting_since)
     query = (
         db.query(func.count(QueueMessage.id))
         .join(QueueOrder, QueueOrder.id == QueueMessage.order_id)
-        .filter(QueueMessage.at >= since, QueueMessage.status.in_((PENDING, SENT, FAILED)))
+        .filter(or_(QueueMessage.sent_at >= sent_since, waiting))
     )
     if cashier_id is not None:
         query = query.join(Transaction, Transaction.id == QueueOrder.transaction_id).filter(
