@@ -5,8 +5,13 @@ __pycache__/
 .ruff_cache/
 .venv/
 venv/
+.env
+.env.*
+!.env.example
+store-sales-time-series-forecasting/
 *.log
 system_api.log
+system_api.log.*
 output/
 alembic/versions/__pycache__/
 tests/__pycache__/

@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from core.database import DB_SESSION
 from core.security import (
+    get_current_user,
     get_current_user_payload,
     require_owner_or_admin,
     require_roles,
@@ -12,6 +13,7 @@ from core.security import (
     resolve_store_scope,
 )
 from domains.identity.constants import STOCK_ROLES
+from domains.identity.models import User
 from domains.inventory.exceptions import InventoryError
 from domains.services import service
 from domains.services.schemas import ServiceCreate, ServiceResponse, ServiceSwitch, ServiceUpdate
@@ -41,10 +43,12 @@ def create_service(data: ServiceCreate, db: Session = DB_SESSION):
 
 
 @router.put("/{service_id}", response_model=ServiceResponse, dependencies=[Depends(require_owner_or_admin)])
-def update_service(service_id: UUID, data: ServiceUpdate, db: Session = DB_SESSION):
+def update_service(
+    service_id: UUID, data: ServiceUpdate, db: Session = DB_SESSION, user: User = Depends(get_current_user)
+):
     """Ganti semua isian layanan, termasuk tingkat harganya. Penjualan lama tidak berubah."""
     try:
-        return service.update_service(db, service_id, data)
+        return service.update_service(db, service_id, data, actor_id=user.id)
     except InventoryError as error:
         raise _fail(error)
 

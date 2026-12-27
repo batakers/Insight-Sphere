@@ -209,6 +209,7 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 - Nilai stok = Σ stok × harga modal. Barang yang harga modalnya belum diisi (0) tidak dihitung, dan halaman menulis berapa barang yang dihitung.
 - Tabel stok semua cabang membawa harga modal dan supplier, jadi hanya untuk admin, pemilik, dan manajer stok (cabangnya sendiri). Daftar barang dan ringkasan stok yang dibaca kasir tidak membawa harga modal, supplier, atau nilai stok.
 - Admin, pemilik, dan manajer stok boleh menambah dan mengubah barang. Manajer stok hanya mengisi stok awal, minimum, dan batas pesan cabangnya sendiri. Menonaktifkan barang hanya untuk admin dan pemilik.
+- Mengubah harga jual, harga modal, tingkat harga layanan, atau status barang tercatat di audit (`PRODUCT_CHANGED`), dengan nilai lama, nilai baru, dan orangnya.
 - Stok awal diisi per cabang dan tersimpan bersama barangnya sebagai catatan `IN` "Stok awal". Cabang yang dikosongkan tidak menjual barang itu. Setelah ada, jumlahnya hanya berubah lewat pergerakan stok.
 - Paling banyak 10.000 barang dan layanan yang belum dihapus (demo 2.000). Tabel stok dan Saran Restok memuat semuanya sekaligus, jadi dihitung satu per satu untuk seluruh server.
 - SKU tidak membedakan huruf besar dan kecil, tidak boleh kembar (termasuk dengan barang yang sudah dihapus), dan tidak bisa diubah.

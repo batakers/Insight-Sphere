@@ -13,7 +13,10 @@ from domains.branches.models import Branch
 from domains.identity.models import User
 from domains.identity.names import shown_name_column
 from domains.inventory.models import Product, Inventory, StockMovement
-from domains.observability.models import DeadLetterQueue, ETLJobLog
+from domains.observability.models import AuditEvent, DeadLetterQueue, ETLJobLog
+
+
+AUDITED_FIELDS = ("base_price", "cost_price", "is_active")
 
 
 def _coerce_uuid(value: str | UUID) -> Optional[UUID]:
@@ -157,9 +160,24 @@ def create_product(db: Session, product_data: dict) -> Product:
     return db_product
 
 
-def update_product(db: Session, product: Product, update_data: dict) -> Product:
+def update_product(
+    db: Session, product: Product, update_data: dict, *, actor_id: UUID, also_changed: Optional[dict] = None
+) -> Product:
+    """
+    Isi kolomnya, dan catat harga atau status yang berubah di audit: `{kolom: [lama, baru]}`.
+    `also_changed`: perubahan di tabel lain yang ikut dicatat, misalnya tingkat harga layanan.
+    """
+    changed = {
+        key: [getattr(product, key), update_data[key]]
+        for key in AUDITED_FIELDS
+        if key in update_data and update_data[key] != getattr(product, key)
+    } | (also_changed or {})
     for key, value in update_data.items():
         setattr(product, key, value)
+    if changed:
+        db.add(AuditEvent(event_type="PRODUCT_CHANGED", event_data={
+            "product_id": str(product.id), "sku": product.sku, "changed": changed, "actor_user_id": str(actor_id),
+        }))
     return product
 
 

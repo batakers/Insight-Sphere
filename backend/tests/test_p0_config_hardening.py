@@ -185,3 +185,10 @@ def test_render_blueprint_keeps_secrets_out_of_the_repo_and_migrates_before_star
     start = (BACKEND_ROOT / "scripts" / "start_server.sh").read_text(encoding="utf-8")
     assert start.index("alembic upgrade head") < start.index("uvicorn main:app")
     assert "set -e" in start
+
+
+def test_the_image_never_contains_secrets_and_workflows_only_read() -> None:
+    ignored = (BACKEND_ROOT / ".dockerignore").read_text(encoding="utf-8").splitlines()
+    assert {".env", ".env.*"} <= set(ignored)
+    for workflow in (BACKEND_ROOT.parent / ".github" / "workflows").glob("*.yml"):
+        assert "\npermissions:\n  contents: read\n" in workflow.read_text(encoding="utf-8"), workflow.name
