@@ -8,7 +8,7 @@ import { QueryClient, QueryObserver } from "@tanstack/react-query";
 // layar kembali ke halaman masuk. Dulu pemantau "siapa yang masuk" ikut
 // terhapus lalu mengambil ulang tanpa henti, jadi layar macet.
 
-const { ME_QUERY_KEY, endSession } = await import("../../src/app/lib/end-session.ts");
+const { ME_QUERY_KEY, dropAccountData, endSession } = await import("../../src/app/lib/end-session.ts");
 
 const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
 
@@ -23,6 +23,22 @@ test("keluar membuang data akun lama dan mencatat tidak ada yang masuk", () => {
   assert.equal(client.getQueryData(ME_QUERY_KEY), null);
   assert.equal(client.getQueryData(["shift", "current"]), undefined);
   assert.equal(client.getQueryData(["auth", "mirror"]), undefined);
+});
+
+test("akun baru tidak pernah menerima data akun sebelumnya, lewat jalan apa pun sesinya berakhir", () => {
+  const client = new QueryClient();
+  client.setQueryData(ME_QUERY_KEY, { id: "ayu" });
+  client.setQueryData(["profil", "me"], { email: "ayu@example.com" });
+
+  dropAccountData(client);
+
+  assert.equal(client.getQueryData(["profil", "me"]), undefined);
+  assert.deepEqual(client.getQueryData(ME_QUERY_KEY), { id: "ayu" }, "yang memanggil yang menggantinya");
+
+  const context = read("src/app/context/AuthContext.tsx");
+  const store = context.slice(context.indexOf("const storeSignedInUser"), context.indexOf("const login = useCallback"));
+  assert.match(store, /dropAccountData\(queryClient\);\s+if \(profileCacheAction/, "dibuang sebelum akun baru dicatat");
+  assert.match(context, /err\.status === 401\) \{[^}]*dropAccountData\(queryClient\);\s+return null;/);
 });
 
 test("pemantau sesi yang masih terpasang tidak mengambil ulang setelah keluar", async () => {
@@ -71,6 +87,9 @@ test("keluar mengakhiri sesi di server, bukan hanya menghapus cookie", () => {
   const route = read("app/api/auth/logout/route.ts");
   assert.match(route, /\/auth\/logout`/);
   assert.match(route, /clearAuthCookie\(resp\)/);
+  // Kalau server tidak mengakhirinya, cookie-nya tetap ada supaya bisa dicoba lagi.
+  assert.match(route, /!\(await endBackendSession\(token\)\)\) \{\s+return NextResponse\.json\([^;]*status: 503/);
+  assert.match(route, /return response\.ok \|\| response\.status === 401;/);
   assert.equal(existsSync(new URL("../../app/api/auth/refresh/route.ts", import.meta.url)), false);
 });
 

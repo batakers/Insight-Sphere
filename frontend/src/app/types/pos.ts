@@ -158,6 +158,7 @@ export interface TransactionResponse {
   _mock?: boolean;
   queue?: QueueTicket | null; // Nomor antrian, kalau ada yang ditunggu
   receipt_code?: string | null; // Kode tautan struk digital
+  printed_name?: string | null; // Nama petugas untuk struk; kosong kalau yang ada hanya username
 }
 
 /** Satu baris `GET /transactions/history`. */
@@ -235,6 +236,7 @@ export interface TransactionDetail extends TransactionHistoryItem {
   refund_state: "open" | "expired" | "done";
   queue?: QueueTicket | null;
   receipt_code?: string | null;
+  printed_name: string | null;
   refund_until: string; // "YYYY-MM-DD" (WIB)
 }
 
@@ -260,6 +262,7 @@ export interface RefundResponse {
   reason: RefundReason;
   note: string | null;
   processed_by_name: string | null;
+  printed_name: string | null;
   approved_by_name: string | null;
   items: { product_name: string; sku: string; quantity: number; amount: number; damaged: boolean }[];
 }

@@ -48,6 +48,8 @@ export interface CompletedSale {
   queue?: { code: string; customerName: string; customerPhone: string | null; dueAt: string } | null;
   /** Kode struk digital; kosong untuk penjualan lama dan mode demo. */
   receiptCode?: string | null;
+  /** Nama petugas untuk struk pembeli, dari server; kosong kalau yang ada hanya username. */
+  printedName?: string | null;
   /** null kalau penjualan ini tanpa diskon. */
   discount: CompletedSaleDiscount | null;
   /** Tunai diterima dan kembalian terhadap total tercatat; null untuk non-tunai. */
@@ -123,6 +125,7 @@ type RecordedTransaction = Pick<
   | "discount_approved_by_name"
   | "queue"
   | "receipt_code"
+  | "printed_name"
 >;
 
 function recordedDiscount(transaction: RecordedTransaction): CompletedSaleDiscount | null {
@@ -161,6 +164,7 @@ export function buildCompletedSale(
     promo: transaction.promo_amount ?? 0,
     queue: recordedQueue(transaction),
     receiptCode: transaction.receipt_code ?? null,
+    printedName: transaction.printed_name ?? null,
     discount: recordedDiscount(transaction),
     cash: sale.method === "CASH" ? { received, change: received - total } : null,
     recordedAt: transaction.date && transaction.time ? { date: transaction.date, time: transaction.time } : null,

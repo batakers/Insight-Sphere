@@ -47,7 +47,6 @@ export const PROFIL = {
   listTop: "flex items-center justify-between gap-2 text-body",
   listSub: "text-caption text-text-secondary",
   resultPlain: "text-text-strong",
-  resultMuted: "text-text-secondary",
 
   /* ---------- States ("Keadaan layar") ---------- */
   /** Old rows while their reload failed: dimmed, like old numbers on Beranda. */

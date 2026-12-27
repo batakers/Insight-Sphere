@@ -326,6 +326,51 @@ def test_login_history_lists_only_own_entries_newest_first(client, db_session):
     assert "Chrome" in entries[0]["user_agent"]
 
 
+def _history(client, user, failed):
+    response = client.get(f"/auth/login-history?limit=5&failed={failed}", headers=_auth(user))
+    assert response.status_code == 200, response.text
+    return [(entry["ip_address"], entry["failure_reason"]) for entry in response.json()]
+
+
+def _record(db_session, user, *rows):
+    """(menit, IP, alasan gagal atau None untuk masuk)."""
+    start = datetime(2026, 12, 15, 0, 0, tzinfo=timezone.utc)
+    db_session.add_all([
+        LoginActivity(
+            user_id=user.id, username_attempted=user.username, ip_address=ip, user_agent="Chrome",
+            status=LoginStatus.FAILED if reason else LoginStatus.SUCCESS, failure_reason=reason,
+            timestamp=start + timedelta(minutes=minute),
+        )
+        for minute, ip, reason in rows
+    ])
+    db_session.commit()
+
+
+def test_failed_tries_do_not_push_a_sign_in_off_the_list(client, db_session):
+    user = _make_user(db_session, "riwayat_banjir")
+    _record(db_session, user, (0, "10.0.0.9", None), *[(n, "10.0.0.8", "invalid_pin") for n in range(1, 21)])
+
+    assert _history(client, user, "false") == [("10.0.0.9", None)]
+    assert _history(client, user, "true") == [("10.0.0.8", "invalid_pin")] * 5
+
+
+def test_a_right_pin_without_the_code_stays_in_sight(client, db_session):
+    user = _make_user(db_session, "riwayat_kode")
+    _record(
+        db_session, user,
+        (0, "10.0.0.7", "awaiting_2fa"), (1, "10.0.0.7", None),  # masuk biasa: PIN, lalu kode
+        (10, "10.0.0.6", "awaiting_2fa"),  # orang lain tahu PIN-nya, tetapi tidak punya kodenya
+        (11, "10.0.0.7", "awaiting_2fa"), (12, "10.0.0.7", None),
+        (20, "10.0.0.7", "awaiting_2fa"), (40, "10.0.0.7", None),  # kodenya sudah kedaluwarsa saat itu
+    )
+
+    assert _history(client, user, "false") == [
+        ("10.0.0.7", None), ("10.0.0.7", "awaiting_2fa"), ("10.0.0.7", None), ("10.0.0.6", "awaiting_2fa"),
+        ("10.0.0.7", None),
+    ]
+    assert _history(client, user, "true") == []
+
+
 def test_login_history_needs_a_session(client):
     assert client.get("/auth/login-history").status_code == 401
 

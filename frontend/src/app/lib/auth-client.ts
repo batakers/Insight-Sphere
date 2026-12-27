@@ -304,8 +304,9 @@ export function changePin(payload: {
 
 // ---- Login History ----
 
-export function fetchLoginHistory(limit = 20): Promise<LoginActivityItem[]> {
-  return getJson<LoginActivityItem[]>(`/api/auth/login-history?limit=${limit}`);
+/** `failed: false` lists sign-ins and right PINs without a code; `true` lists the rest. */
+export function fetchLoginHistory(limit: number, failed: boolean): Promise<LoginActivityItem[]> {
+  return getJson<LoginActivityItem[]>(`/api/auth/login-history?limit=${limit}&failed=${failed}`);
 }
 
 // ---- User CRUD (admin/owner) ----

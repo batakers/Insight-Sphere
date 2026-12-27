@@ -19,6 +19,7 @@ from domains.identity.constants import (
     CONFIRM_FAILURE_REASONS,
     EMAIL_TAKEN_REASON,
     GRANT_REAUTH_FAILED_REASON,
+    AWAITING_CODE_REASON,
     LOGIN_LOCKED_REASON,
     ROLE_ADMIN,
 )
@@ -223,7 +224,7 @@ def login_for_access_token(
         service.record_login_activity(
             db, username_attempted=user.username, status=LoginStatus.FAILED,
             user_id=user.id, ip_address=ip_address, user_agent=user_agent,
-            failure_reason="awaiting_2fa",
+            failure_reason=AWAITING_CODE_REASON,
         )
         return {
             "requires_2fa": True,
@@ -416,12 +417,15 @@ def logout(payload: dict = Depends(get_current_user_payload), db: Session = DB_S
 )
 def read_login_history(
     limit: int = Query(10, ge=1, le=100),
+    failed: Optional[bool] = Query(
+        None, description="true: yang gagal; false: yang masuk atau PIN-nya benar; kosong: semuanya."
+    ),
     current_user: User = Depends(get_current_user),
     db: Session = DB_SESSION,
 ):
     if is_demo_account(db, current_user.username):
         return []  # akunnya dipakai bersama: isinya IP dan perangkat pengunjung lain
-    return service.get_user_login_history(db, user_id=current_user.id, limit=limit)
+    return service.get_user_login_history(db, user_id=current_user.id, limit=limit, failed=failed)
 
 
 @router.post(

@@ -48,6 +48,7 @@ export function refundReceiptHtml(
   sale: Pick<TransactionDetail, "id" | "branch_name">,
   refund: RefundResponse,
   printedAt: Date,
+  showCashier: boolean,
 ): string {
   return receiptHtml(
     t,
@@ -66,7 +67,7 @@ export function refundReceiptHtml(
       cash: null,
       recordedAt: { date: refund.date, time: refund.time },
     },
-    { storeName: null, branchName: sale.branch_name, cashierName: refund.processed_by_name },
+    { storeName: null, branchName: sale.branch_name, cashierName: showCashier ? refund.printed_name : null },
     printedAt,
     { title: t("refund.receipt.title"), total: t("refund.receipt.total"), paid: t("refund.receipt.returned") },
   );

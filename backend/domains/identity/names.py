@@ -34,6 +34,12 @@ def shown_name(user: Optional[User]) -> Optional[str]:
     return _full(user)
 
 
+def printed_name(user: Optional[User]) -> Optional[str]:
+    """Nama petugas di struk untuk pembeli. Username tidak ikut, karena itu yang diketik saat masuk."""
+    name = (user.full_name or "").strip() if shown_name(user) else ""
+    return name if name and name.lower() != user.username.lower() else None
+
+
 def shown_name_column(db: Session):
     """`shown_name` untuk query yang membaca `User` langsung."""
     name = func.coalesce(User.full_name, User.username)

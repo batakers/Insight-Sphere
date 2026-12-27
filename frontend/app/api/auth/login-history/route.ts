@@ -10,11 +10,12 @@ export async function GET(request: NextRequest) {
 
   const { searchParams } = new URL(request.url);
   const limit = clampHistoryLimit(searchParams.get("limit"));
+  const failed = searchParams.get("failed") === "true";
 
   let backendResponse: Response;
   try {
     backendResponse = await backendFetch(
-      `${getBackendUrl()}/auth/login-history?${new URLSearchParams({ limit: String(limit) })}`,
+      `${getBackendUrl()}/auth/login-history?${new URLSearchParams({ limit: String(limit), failed: String(failed) })}`,
       {
         method: "GET",
         headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
