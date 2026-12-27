@@ -14,6 +14,7 @@ from core import clock
 from domains.finance import repository as finance_repo
 from domains.finance.models import CashSession
 from domains.identity.constants import ADMIN_OWNER_ROLES
+from domains.identity.names import shown_name
 from domains.sales import repository as sales_repo
 from domains.sales.exceptions import TransactionAccessDeniedError, TransactionNotFoundError
 from domains.sales.models import Transaction
@@ -94,8 +95,9 @@ def list_history(
     numbers = sales_repo.count_history(db, scope)
     refunds = sales_repo.count_refunds(db, refund_scope)
     cashiers = [
-        {"id": user.id, "name": user.full_name or user.username}
+        {"id": user.id, "name": name}
         for user in sales_repo.history_cashiers(db, scope, cashier_id)
+        if (name := shown_name(user))
     ]
     return {
         "items": [_row(sale, shift.id if shift else None) for sale in items],

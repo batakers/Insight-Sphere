@@ -477,6 +477,7 @@ export function KasirPage() {
             minutes: waitMinutes,
             errors: showQueueErrors ? queueProblems : {},
             focusSignal: focusQueueSignal,
+            demo: user?.isDemo ?? false,
           },
   };
 

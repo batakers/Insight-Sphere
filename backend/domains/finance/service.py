@@ -25,6 +25,7 @@ from domains.finance.schemas import (
 )
 from domains.identity.constants import ADMIN_OWNER_ROLES, ROLE_CASHIER
 from domains.identity.models import User
+from domains.identity.names import shown_name
 
 
 def calculate_expected_balance(
@@ -42,9 +43,6 @@ def detect_fraud_type(difference: float) -> str:
         return "CASH_OVERAGE"
     return "CASH_SESSION_CLOSED_NORMAL"
 
-
-def _name(user: Optional[User]) -> Optional[str]:
-    return None if user is None else user.full_name or user.username
 
 
 def _day_range(day: date) -> tuple[datetime, datetime]:
@@ -158,7 +156,7 @@ def describe_sessions(db: Session, sessions: list[CashSession], payload: dict) -
             CashSessionResponse(
                 id=session.id,
                 cashier_id=session.cashier_id,
-                cashier_name=_name(session.cashier),
+                cashier_name=shown_name(session.cashier),
                 store_nbr=session.store_nbr,
                 branch_name=session.branch.name if session.branch else None,
                 start_time=session.start_time,
@@ -175,7 +173,7 @@ def describe_sessions(db: Session, sessions: list[CashSession], payload: dict) -
                 difference_to_explain=_to_explain(session),
                 difference_note=session.difference_note,
                 status=session.status,
-                checked_by_name=_name(session.checker),
+                checked_by_name=shown_name(session.checker),
                 checked_at=session.checked_at,
                 **(parts or {}),
             )
@@ -196,7 +194,7 @@ def _describe_petty(record: PettyCashTransaction) -> PettyCashResponse:
         description=record.description,
         type=record.type,
         created_at=record.created_at,
-        recorded_by_name=_name(record.recorder),
+        recorded_by_name=shown_name(record.recorder),
         store_nbr=session.store_nbr,
         branch_name=session.branch.name if session.branch else None,
     )

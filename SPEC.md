@@ -317,7 +317,7 @@ Pindah ke [`DESIGN.md`](DESIGN.md).
 - Username tidak membedakan huruf besar dan kecil di mana pun diketik, termasuk di batas percobaan, dan disimpan huruf kecil. Username baru tidak boleh berisi spasi.
 - Akun yang dinonaktifkan atau dihapus langsung ditolak di semua endpoint, termasuk sesi yang sedang berjalan.
 - Peran dan cabang selalu dibaca dari data akun sekarang. Mengubah peran, cabang, atau status akun mengakhiri semua sesinya, juga lewat `scripts/create_admin.py --promote`, yang sekaligus meminta 2FA dipasang ulang.
-- Sesi berlaku 7 hari dan tidak bisa diperpanjang. Keluar mengakhiri sesi itu di server dan di semua tab browsernya. Kalau server tidak menjawab, layar mengatakan akunnya masih terbuka.
+- Sesi berlaku 7 hari dan tidak bisa diperpanjang. Sesi terikat ke akunnya, bukan ke username, jadi username yang dipakai lagi tidak mewarisi sesi lama. Keluar mengakhiri sesi itu di server dan di semua tab browsernya. Kalau server tidak menjawab, layar mengatakan akunnya masih terbuka.
 - Ganti PIN, atur ulang PIN, serta menyalakan dan mematikan 2FA mengeluarkan semua perangkat lain. Mengganti PIN atau email meminta PIN sekarang (dan kode kalau 2FA aktif), dan alamat email lama mendapat pemberitahuan.
 - Kunci 2FA, kode cadangan, dan PIN tidak pernah ditulis ke log atau disimpan di browser. Kode TOTP hanya bisa dipakai sekali.
 - Log server staging dan produksi tidak memuat tautan undangan dan atur ulang PIN, isi email yang gagal terkirim, nilai dari database, atau isi pengaturan rahasia. Jawaban ke luar tidak menjelaskan kenapa server gagal.
@@ -346,10 +346,10 @@ Pindah ke [`DESIGN.md`](DESIGN.md).
 
 - Demo di internet punya tombol masuk sebagai pemilik, kasir, dan manajer stok tanpa mengetik PIN. Peran admin tidak dibuka.
 - Tombol itu dan pengembalian data hanya jalan di lingkungan demo, yang databasenya terpisah dari toko.
-- Akun demo tidak bisa mengubah akun siapa pun: data diri, PIN, email, 2FA, undangan, dan pengguna lain. Yang terlihat olehnya hanya sesama akun demo, tanpa undangan dan tanpa riwayat masuk.
+- Akun demo tidak bisa mengubah akun siapa pun: data diri, PIN, email, 2FA, undangan, dan pengguna lain. Yang terlihat olehnya hanya sesama akun demo, tanpa undangan dan tanpa riwayat masuk. Di semua layar, orang di luar data contoh, seperti admin asli, tampil tanpa nama.
 - PIN atasan demo tidak pernah terkunci, karena PIN-nya memang terbuka.
-- Pesanan yang dibuat akun demo tidak mengirim WhatsApp otomatis, walau token Fonnte terpasang. Tombol Kabari tetap jalan.
-- Data demo kembali ke contoh awal setiap malam, dengan tanggal yang mengikuti hari itu. Semua isinya dihapus, kecuali akun admin dan data latih AI.
+- Pesanan yang dibuat akun demo tidak mengirim WhatsApp otomatis, walau token Fonnte terpasang. Nomor HP yang diketik di akun demo tidak disimpan, jadi tombol Kabari membuka WhatsApp tanpa nomor tujuan. Layar kasir menulis bahwa pengunjung lain bisa melihat nama pelanggannya.
+- Data demo kembali ke contoh awal setiap malam, dengan tanggal yang mengikuti hari itu. Semua isinya dihapus, kecuali akun admin, daftar sesi yang sudah keluar, dan data latih AI.
 - Database demo ditandai sekali, saat masih kosong. Tanpa tanda itu, tombol masuk dan pengembalian data menolak jalan.
 - Isinya toko fiktif dengan 3 cabang dan riwayat 60 hari, tanpa nomor HP. PIN akun demo ditampilkan, karena dipakai untuk mencoba persetujuan atasan.
 - Kalau server sedang bangun dari tidur, halaman masuk mengatakannya.

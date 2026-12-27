@@ -79,12 +79,12 @@ class QueueTicket(BaseModel):
     code: str = Field(description='Nomor yang disebut ke pelanggan, misalnya "A-001".')
     status: Status
     customer_name: str
-    customer_phone: Optional[str]
+    customer_phone: Optional[str] = Field(validation_alias="shown_phone")
     due_at: UtcDatetime
     events: list[QueueEventResponse]
     messages: list[QueueMessageResponse]
 
-    model_config = ConfigDict(from_attributes=True)
+    model_config = ConfigDict(from_attributes=True, populate_by_name=True)
 
 
 class QueueJobResponse(BaseModel):

@@ -63,7 +63,7 @@ test("Struk: nomor antrian dan perkiraan ambil dalam WIB", () => {
 
 const order = (over = {}) => ({
   id: "o", transaction_id: "3e7a90c2-0000", code: "A-031", status: "working", customer_name: "Bu Wati", customer_phone: null,
-  due_at: at("14:05"), day: "2026-12-23", store_nbr: 1, branch_name: "Cempaka Putih", total_amount: 50_000, payment_method: "CASH",
+  due_at: at("14:05"), day: "2026-12-23", store_nbr: 1, branch_name: "Cempaka Putih", total_amount: 50_000, payment_method: "CASH", manual_message: null,
   jobs: [{ name: "Jilid hard cover", quantity: 2, unit: "buku" }],
   events: [{ status: "waiting", at: at("13:05"), by: "Ayu" }, { status: "working", at: at("13:20"), by: "Dimas" }], ...over,
 });
@@ -144,6 +144,21 @@ test("WhatsApp: tombol Kabari hanya kalau Fonnte tidak mengirimnya", () => {
   assert.equal(view.needsManualMessage(order({ messages: [] })), false, "tanpa nomor");
   assert.equal(view.whatsappUrl("6281", "Halo Kak & kawan"), "https://wa.me/6281?text=Halo%20Kak%20%26%20kawan");
   assert.match(read("src/app/components/antrian/QueueDetail.tsx"), /order\.manual_message/, "teksnya dari server");
+});
+
+test("Demo: nomor HP tidak disimpan, dan Kabari membuka WhatsApp tanpa nomor tujuan", () => {
+  const shared = order({ messages: [], manual_message: { kind: "created", text: "Halo Kak Rina" } });
+  assert.equal(view.messageState(shared), "noted");
+  assert.equal(view.needsManualMessage(shared), true);
+  assert.equal(view.whatsappUrl(null, "Halo"), "https://wa.me/?text=Halo");
+  assert.doesNotMatch(read("src/app/components/antrian/QueueDetail.tsx"), /manual && order\.customer_phone/);
+});
+
+test("Demo: kasir membaca bahwa pengunjung lain bisa melihat nama yang diketik", () => {
+  const fields = read("src/app/components/pos/QueueFields.tsx");
+  assert.match(fields, /"kasir\.queue\.demo_name"/);
+  assert.match(fields, /"kasir\.queue\.demo_phone"/);
+  assert.match(read("src/app/components/pages/KasirPage.tsx"), /demo: user\?\.isDemo \?\? false/);
 });
 
 test("Pengaturan: tab WhatsApp untuk admin dan pemilik, tanpa isian token", () => {

@@ -217,7 +217,7 @@ Dari pemindaian ulang, 27 Desember 2026. Pemilik menyetujui rencananya beserta s
 - [x] **T13-06** Unduhan Excel dan CSV lewat satu jalur. ([PR 114](https://github.com/batakers/Insight-Sphere/pull/114))
 - [x] **T13-07** **(izin)** Hitung laci, refund, dan angka yang disembunyikan sampai laci dihitung. ([PR 115](https://github.com/batakers/Insight-Sphere/pull/115))
 - [x] **T13-08** Aturan pesan WhatsApp otomatis. ([PR 116](https://github.com/batakers/Insight-Sphere/pull/116))
-- [ ] **T13-09** **(izin)** Nama dan nomor HP di demo.
+- [x] **T13-09** **(izin)** Nama dan nomor HP di demo. ([PR 117](https://github.com/batakers/Insight-Sphere/pull/117))
 - [ ] **T13-10** Sesi di browser, struk kertas, dan riwayat masuk.
 - [ ] **T13-11** Pemeriksaan sisa tempat dan pemindaian ulang.
 

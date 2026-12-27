@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from core import clock
 from domains.identity.models import User
+from domains.identity.names import is_outsider
 from domains.sales import repository as sales_repo
 from domains.sales.exceptions import TransactionNotFoundError
 from domains.sales.schemas import PublicReceipt, PublicReceiptLine, PublicReceiptQueue
@@ -14,9 +15,11 @@ from domains.settings import service as settings_service
 RECEIPT_DAYS = 30
 
 
-def _public_name(cashier: Optional[User]) -> Optional[str]:
+def _public_name(db: Session, cashier: Optional[User]) -> Optional[str]:
     """Nama untuk pembeli. Username tidak ikut, karena itu yang diketik saat masuk."""
-    name = (cashier.full_name or "").strip() if cashier else ""
+    if cashier is None or is_outsider(db, cashier):
+        return None
+    name = (cashier.full_name or "").strip()
     return name if name and name.lower() != cashier.username.lower() else None
 
 
@@ -30,7 +33,7 @@ def get_public_receipt(db: Session, code: str) -> PublicReceipt:
         store_name=settings.receipt_name or settings.store_name,
         thanks=settings.receipt_thanks,
         branch_name=sale.branch_name,
-        cashier_name=_public_name(sale.cashier) if settings.receipt_show_cashier else None,
+        cashier_name=_public_name(db, sale.cashier) if settings.receipt_show_cashier else None,
         number=sale.id.hex[:8].upper(),
         date=sale.date,
         time=sale.time,

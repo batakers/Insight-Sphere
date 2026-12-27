@@ -10,6 +10,7 @@ from domains.branches.models import Branch
 from domains.dataset.models import Store
 from domains.branches.schemas import BranchStatus
 from domains.identity.models import User
+from domains.identity.names import shown_name
 from domains.observability.models import AuditEvent
 
 
@@ -116,5 +117,4 @@ def list_branch_events(db: Session, *, branch_id: UUID, event_types: tuple[str, 
 def user_names(db: Session, user_ids: set[UUID]) -> dict[str, str]:
     if not user_ids:
         return {}
-    rows = db.query(User.id, User.full_name, User.username).filter(User.id.in_(user_ids)).all()
-    return {str(user_id): full_name or username for user_id, full_name, username in rows}
+    return {str(user.id): name for user in db.query(User).filter(User.id.in_(user_ids)) if (name := shown_name(user))}

@@ -12,7 +12,7 @@ from domains.finance import service as finance_service
 from domains.finance.models import CashSession
 from domains.identity.constants import ROLE_ADMIN
 from domains.identity.demo import DEMO_ACCOUNTS, DEMO_PIN
-from domains.identity.models import User
+from domains.identity.models import RevokedSession, User
 from domains.identity.service import verify_pin
 from domains.inventory import repository as inv_repo
 from domains.inventory.models import Inventory, Product, StockMovement
@@ -177,6 +177,7 @@ def test_running_it_again_starts_over(monkeypatch):
         ids = {row.id for row in db.query(Product.id)}
         db.add(Branch(store_nbr=9, branch_code="COBA", name="Buatan pengunjung", address="-"))
         db.add(User(username="tamu", role="cashier", store_nbr=9, pin_hash="x"))
+        db.add(RevokedSession(session_id="sesi-admin", expires_at=THURSDAY + timedelta(days=7)))
         db.commit()
 
         _freeze(monkeypatch, THURSDAY + timedelta(days=1))
@@ -184,6 +185,8 @@ def test_running_it_again_starts_over(monkeypatch):
 
         assert {row.store_nbr for row in db.query(Branch.store_nbr)} == {1, 2, 3}
         assert db.query(User).filter_by(username="tamu").count() == 0
+        # Akun admin tetap ada, jadi sesinya yang sudah keluar harus tetap keluar.
+        assert db.query(RevokedSession).count() == 1
         assert {row.id for row in db.query(Product.id)} == ids
         assert max(row.date for row in db.query(Transaction.date).distinct()) == THURSDAY.date() + timedelta(days=1)
 
@@ -191,8 +194,8 @@ def test_running_it_again_starts_over(monkeypatch):
 def test_every_table_is_either_kept_or_emptied():
     names = set(Base.metadata.tables)
     assert reset.KEPT_TABLES < names
-    # Tabel baru ikut dikosongkan dengan sendirinya; yang disimpan hanya data latih AI.
+    # Tabel baru ikut dikosongkan dengan sendirinya; yang disimpan hanya data latih AI dan sesi yang sudah keluar.
     assert reset.KEPT_TABLES == {
         "stores", "holiday_events", "oil_prices", "sales_transactions", "ml_feature_store", "ai_model_metrics",
-        "ai_batch_runs", "feature_flags",
+        "ai_batch_runs", "feature_flags", "revoked_sessions",
     }

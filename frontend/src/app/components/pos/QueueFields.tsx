@@ -16,10 +16,12 @@ interface QueueFieldsProps {
   errors: QueueErrors;
   /** Naik setiap Bayar ditekan dengan isian yang belum lengkap: fokus ke isian pertama yang salah. */
   focusSignal: number;
+  /** A demo account: other visitors read what is typed here (SPEC 4.14). */
+  demo: boolean;
 }
 
 /** Nama, nomor WhatsApp, dan janji selesai untuk pesanan yang ditunggu (SPEC 4.8). */
-export function QueueFields({ draft, onChange, minutes, errors, focusSignal }: QueueFieldsProps) {
+export function QueueFields({ draft, onChange, minutes, errors, focusSignal, demo }: QueueFieldsProps) {
   const { t, lang } = useTranslation();
   const ids = useId();
   const now = useNow();
@@ -35,12 +37,13 @@ export function QueueFields({ draft, onChange, minutes, errors, focusSignal }: Q
     if (input && input.offsetParent !== null) input.focus();
   }, [focusSignal]);
 
-  const field = (name: "name" | "phone", error: string | undefined) => (
+  const field = (name: "name" | "phone", error: string | undefined, help: string) => (
     <TextField
       id={`${ids}-${name}`}
       type={name === "phone" ? "tel" : "text"}
       label={t(`kasir.queue.${name}`)}
       error={error}
+      help={demo ? help : null}
       maxLength={name === "phone" ? 30 : 100}
       value={draft[name]}
       onChange={(value) => onChange({ ...draft, [name]: value })}
@@ -73,8 +76,8 @@ export function QueueFields({ draft, onChange, minutes, errors, focusSignal }: Q
         />
       ) : null}
       <div className={KASIR.queue.fields}>
-        {field("name", errors.name && t("kasir.queue.name_required"))}
-        {field("phone", errors.phone && t("kasir.queue.phone_invalid"))}
+        {field("name", errors.name && t("kasir.queue.name_required"), t("kasir.queue.demo_name"))}
+        {field("phone", errors.phone && t("kasir.queue.phone_invalid"), t("kasir.queue.demo_phone"))}
       </div>
     </div>
   );
