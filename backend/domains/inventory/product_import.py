@@ -6,15 +6,20 @@ sekali untuk disimpan, jadi server tidak menyimpan keadaan di antaranya. Aturan 
 sama dengan form Barang baru (`ProductCreate`).
 """
 import io
+import json
+import logging
+import os
 import re
+import subprocess
+import sys
 import threading
-import zipfile
 from collections import Counter
+from contextlib import contextmanager
 from dataclasses import dataclass, field
-from typing import Any, Optional
+from typing import Any, Iterator, Optional
 from uuid import UUID, uuid4
 
-from openpyxl import Workbook, load_workbook
+from openpyxl import Workbook
 from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
 from pydantic import ValidationError
 from sqlalchemy.exc import IntegrityError
@@ -23,6 +28,7 @@ from sqlalchemy.orm import Session
 from core.base_model import get_utc_now
 from domains.inventory import repository as inv_repo
 from domains.inventory import service as inv_service
+from domains.inventory import workbook_reader
 from domains.inventory.exceptions import (
     ImportBusyError,
     ImportChangedError,
@@ -30,20 +36,14 @@ from domains.inventory.exceptions import (
     ImportJobNotFoundError,
 )
 from domains.inventory.schemas import ProductCreate
+from domains.inventory.workbook_reader import text_of
+
+logger = logging.getLogger(__name__)
 
 MAX_BYTES = 4 * 1024 * 1024  # batas isi permintaan di Vercel 4,5 MB
-MAX_UNPACKED_BYTES = 20 * 1024 * 1024
-MAX_XML_PARTS = 2_000_000  # tag dan atribut; 5.000 baris dengan 30 kolom sekitar 1,1 juta
-MAX_OTHER_TAGS = 100_000  # tag di luar isi tabel, misalnya gaya; membacanya jauh lebih lambat
-MAX_STRINGS = 200_000  # teks berbeda di seluruh berkas
-MAX_SHEETS = 50
-MAX_ROWS = 5_000
-LAST_ROW = 20_000  # nomor baris terakhir yang dibaca, termasuk baris kosong
-MAX_COLUMNS = 200
-MAX_ROW_CELLS = 2_000  # sel di satu baris, termasuk kolom yang tidak dibaca
-MAX_CELL = 32_767  # batas Excel sendiri
-MAX_KEPT_TEXT = 300  # lebih panjang dari kolom barang mana pun, jadi tetap ditolak sebagai isian
-WAIT_SECONDS = 10
+READ_SECONDS = 60  # berkas penuh butuh 3 detik di laptop; server demo jauh lebih lambat
+MAX_FIRST_STOCKS = 50_000  # stok awal di satu berkas: 5.000 barang di 10 cabang
+SAVE_BATCH = 500  # barang per pengiriman ke database, supaya memorinya tidak menumpuk sampai baris terakhir
 MAX_MONEY = 1_000_000_000
 MAX_STOCK = 1_000_000
 MAX_PACK = 10_000
@@ -98,7 +98,6 @@ class ImportRow:
 
 @dataclass
 class ImportSheet:
-    headers: list[str]
     unknown_columns: list[str]
     rows: list[ImportRow]
 
@@ -116,15 +115,6 @@ def stock_columns(db: Session, store_nbr: Optional[int]) -> dict[str, int]:
 # ========================
 # Membaca berkas
 # ========================
-
-def _text(value: Any) -> Optional[str]:
-    """Isi sel sebagai teks. Barcode yang tersimpan sebagai angka tidak menjadi 8.99e+12 atau berakhiran .0."""
-    if value is None:
-        return None
-    if isinstance(value, float) and value.is_integer():
-        value = int(value)
-    return str(value).strip() or None
-
 
 def _whole(value: Any, most: int) -> Optional[int]:
     """Angka bulat 0 sampai `most`; "Rp 48.000" dibaca 48000. None kalau bukan angka bulat."""
@@ -144,90 +134,42 @@ def _too_large(message: str = "The file is too large.", **extra: Any) -> ImportF
     return ImportFileError("BERKAS_TERLALU_BESAR", message, **extra)
 
 
-ROW_TAG, CELL_TAG, SHEET_TAG, STRING_TAG, TABLE_TAG = (
-    re.compile(rb"<(?:[\w.-]+:)?(?:%s)[\s/>]" % name) for name in (b"row", b"c", b"sheet", b"si", b"row|c|v|is|t|si")
-)
+_running = threading.Lock()
 
 
-def _check_package(content: bytes) -> None:
-    """Tolak berkas yang bisa menghabiskan memori, sebelum openpyxl membukanya.
-
-    Yang dihitung adalah isi yang benar-benar keluar, karena ukuran yang tertulis di ZIP bisa dipalsukan.
-    """
-    left, parts, others, strings, sheets = MAX_UNPACKED_BYTES, 0, 0, 0, 0
-    with zipfile.ZipFile(io.BytesIO(content)) as package:
-        for entry in package.infolist():
-            # Pembaca bzip2 dan LZMA di Python tidak bisa dibatasi keluarannya; Excel tidak memakainya.
-            if entry.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
-                raise ValueError("unexpected compression")
-            with package.open(entry) as part:
-                data = part.read(left + 1)
-            left -= len(data)
-            data = data.replace(b"\0", b"")  # XML dalam UTF-16 terbaca sama
-            if b"<!DOCTYPE" in data:
-                raise ValueError("entity declarations are not allowed")
-            tags = data.count(b"<")
-            parts += tags + data.count(b"=")
-            others += tags - data.count(b"</") - len(TABLE_TAG.findall(data))
-            strings += len(STRING_TAG.findall(data))
-            sheets += len(SHEET_TAG.findall(data))
-            if left < 0 or parts > MAX_XML_PARTS or others > MAX_OTHER_TAGS:
-                raise _too_large()
-            if strings > MAX_STRINGS or sheets > MAX_SHEETS:
-                raise _too_large()
-            # openpyxl menahan semua sel satu baris di memori sebelum memberikannya.
-            if any(len(CELL_TAG.findall(row)) > MAX_ROW_CELLS for row in ROW_TAG.split(data)):
-                raise _too_large()
+@contextmanager
+def one_at_a_time() -> Iterator[None]:
+    """Satu impor dalam satu waktu, dari membaca sampai menyimpan. Yang lain langsung ditolak, tidak menunggu."""
+    if not _running.acquire(blocking=False):
+        raise ImportBusyError("Another file is being imported; try again in a moment.")
+    try:
+        yield
+    finally:
+        _running.release()
 
 
-def _open_sheet(content: bytes):
+def _read_rows(content: bytes, wanted: list[str]) -> tuple[list[str], list[list]]:
+    """(judul kolom, [[nomor baris di Excel, {judul yang dicari: isi sel}]]) tanpa baris kosong."""
     if len(content) > MAX_BYTES:
         raise _too_large()
     try:
-        _check_package(content)
-        book = load_workbook(io.BytesIO(content), read_only=True, data_only=True, keep_links=False)
-        sheet = book.worksheets[0]
-        sheet.reset_dimensions()
-        return sheet.iter_rows(values_only=True, max_row=LAST_ROW + 1, max_col=MAX_COLUMNS)
-    except ImportFileError:
-        raise
-    except Exception as error:  # openpyxl melempar banyak jenis error untuk berkas yang rusak
-        raise ImportFileError("BERKAS_TIDAK_TERBACA", "The file is not a readable .xlsx workbook.") from error
-
-
-_reading = threading.Lock()
-
-
-def _read_rows(content: bytes) -> tuple[list[str], list[tuple[int, list[Any]]]]:
-    """(judul kolom, [(nomor baris di Excel, isi sel)]) tanpa baris kosong. Satu berkas dalam satu waktu."""
-    if not _reading.acquire(timeout=WAIT_SECONDS):
-        raise ImportBusyError("Another file is being read; try again in a moment.")
-    try:
-        return _parse_rows(content)
-    finally:
-        _reading.release()
-
-
-def _parse_rows(content: bytes) -> tuple[list[str], list[tuple[int, list[Any]]]]:
-    lines = _open_sheet(content)
-    try:
-        headers = [_text(value) or "" for value in next(lines, ())]
-        rows = []
-        for number, line in enumerate(lines, start=2):
-            if number > LAST_ROW:
-                raise _too_large(f"At most {MAX_ROWS} rows per file.", max_rows=MAX_ROWS)
-            if any(isinstance(value, str) and len(value) > MAX_CELL for value in line):
-                raise _too_large("A cell is too long.")
-            if all(_text(value) is None for value in line):
-                continue
-            if len(rows) == MAX_ROWS:
-                raise _too_large(f"At most {MAX_ROWS} rows per file.", max_rows=MAX_ROWS)
-            rows.append((number, list(line) + [None] * (len(headers) - len(line))))
-    except ImportFileError:
-        raise
-    except Exception as error:
-        raise ImportFileError("BERKAS_TIDAK_TERBACA", "The file is not a readable .xlsx workbook.") from error
-    return headers, rows
+        # Tanpa variabel lingkungan aplikasi: proses ini membuka berkas orang lain.
+        done = subprocess.run(
+            [sys.executable, "-I", workbook_reader.__file__],
+            input=json.dumps(wanted).encode() + b"\n" + content,
+            capture_output=True,
+            timeout=READ_SECONDS,
+            env={name: os.environ[name] for name in ("PATH", "SYSTEMROOT") if name in os.environ},
+        )
+    except subprocess.TimeoutExpired as error:
+        raise _too_large("The file takes too long to read.") from error
+    if done.returncode:
+        logger.error("Import reader stopped with %s: %r", done.returncode, done.stderr[-500:])
+        raise ImportFileError("BERKAS_TIDAK_TERBACA", "The file is not a readable .xlsx workbook.")
+    answer = json.loads(done.stdout)
+    if "code" in answer:
+        raise ImportFileError(answer["code"], answer["message"], **answer["extra"])
+    return answer["headers"], answer["rows"]
 
 
 # ========================
@@ -237,11 +179,11 @@ def _parse_rows(content: bytes) -> tuple[list[str], list[tuple[int, list[Any]]]]
 def _fill_product(row: ImportRow, values: dict[str, Any], stock_labels: dict[str, int]) -> None:
     """Isi `row.product`, atau catat sel yang salah."""
     for name in REQUIRED:
-        if _text(values.get(LABELS[name])) is None:
+        if text_of(values.get(LABELS[name])) is None:
             row.fail(LABELS[name], "required")
 
     def number(label: str, most: int, *, least: int = 0, empty: Optional[int] = None) -> Optional[int]:
-        if _text(values.get(label)) is None:
+        if text_of(values.get(label)) is None:
             return empty
         value = _whole(values[label], most)
         if value is None or value < least:
@@ -261,7 +203,7 @@ def _fill_product(row: ImportRow, values: dict[str, Any], stock_labels: dict[str
         return
 
     text_fields = ("sku", "barcode", "name", "category", "unit", "supplier")
-    texts = {name: _text(values.get(LABELS[name])) for name in text_fields}
+    texts = {name: text_of(values.get(LABELS[name])) for name in text_fields}
     try:
         row.product = ProductCreate(
             **{**texts, "unit": texts["unit"] or "pcs"},
@@ -310,32 +252,32 @@ def _check_unique(db: Session, rows: list[ImportRow]) -> None:
 
 def read_products(db: Session, content: bytes, store_nbr: Optional[int]) -> ImportSheet:
     """Baca dan periksa setiap baris. `store_nbr` membatasi kolom stok ke satu cabang (manajer stok)."""
-    headers, lines = _read_rows(content)
     stock_labels = stock_columns(db, store_nbr)
-    names = {label.casefold(): label for label in (*LABELS.values(), *stock_labels, PROBLEM_COLUMN)}
-    columns = [names.get(header.casefold()) for header in headers]
+    names = {label.casefold(): label for label in (*LABELS.values(), *stock_labels)}
+    db.commit()  # koneksinya tidak ditahan selama berkasnya dibaca
+    headers, lines = _read_rows(content, list(names))
+    found = {header.casefold() for header in headers}
 
-    missing = [LABELS[name] for name in REQUIRED if LABELS[name] not in columns]
+    missing = [LABELS[name] for name in REQUIRED if LABELS[name].casefold() not in found]
     if missing:
         raise ImportFileError("KOLOM_TIDAK_ADA", f"Missing columns: {missing}.", columns=missing)
     if not lines:
         raise ImportFileError("BERKAS_KOSONG", "The file has no rows.")
+    if sum(text_of(line.get(label.casefold())) is not None for _, line in lines for label in stock_labels) > (
+        MAX_FIRST_STOCKS
+    ):
+        raise _too_large(f"At most {MAX_FIRST_STOCKS} first stocks per file.")
 
     rows = []
     for number, line in lines:
-        # Judul yang muncul dua kali: yang paling kiri dipakai.
-        values: dict[str, Any] = {}
-        for column, value in zip(columns, line):
-            if column and column != PROBLEM_COLUMN:
-                values.setdefault(column, value[:MAX_KEPT_TEXT] if isinstance(value, str) else value)
-        row = ImportRow(number, {label: _text(value) for label, value in values.items()})
+        values = {names[name]: value for name, value in line.items()}
+        row = ImportRow(number, {label: text_of(value) for label, value in values.items()})
         _fill_product(row, values, stock_labels)
         rows.append(row)
     _check_unique(db, rows)
     return ImportSheet(
-        headers=[column for column in dict.fromkeys(columns) if column and column != PROBLEM_COLUMN],
         unknown_columns=[
-            header[:MAX_KEPT_TEXT] for header, column in zip(headers, columns) if header and column is None
+            header for header in headers if header and header.casefold() not in {*names, PROBLEM_COLUMN.casefold()}
         ],
         rows=rows,
     )
@@ -362,9 +304,9 @@ def save_products(db: Session, sheet: ImportSheet, performed_by: UUID) -> UUID:
                 {"raw_data": {"row": row.number, "cells": row.cells}, "error_reason": row.reason} for row in failed
             ],
         )
-        for row in sheet.rows:
-            if row.status != "new":
-                continue
+        for number, row in enumerate(row for row in sheet.rows if row.status == "new"):
+            if number % SAVE_BATCH == 0:
+                db.flush()
             values = row.product.model_dump(exclude={"initial_stocks"})
             # Ejaan dan family AI yang sudah ada; kategori baru menjadi family-nya sendiri.
             category = values["category"]

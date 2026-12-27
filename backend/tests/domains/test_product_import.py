@@ -9,7 +9,7 @@ import pytest
 from openpyxl import Workbook, load_workbook
 from sqlalchemy.orm.attributes import flag_modified
 
-from domains.inventory import product_import
+from domains.inventory import workbook_reader
 from domains.inventory.models import Inventory, Product, StockMovement
 from domains.observability.models import DeadLetterQueue, ETLJobLog
 from tests.factories import add_branch
@@ -259,9 +259,8 @@ def test_the_template_has_every_column_of_the_account(login_as, shop, role):
     assert book.worksheets[0].column_dimensions["B"].number_format == "@"
 
 
-def test_files_that_cannot_be_used(login_as, shop, monkeypatch):
+def test_files_that_cannot_be_used(login_as, shop):
     client = login_as("owner")
-    monkeypatch.setattr(product_import, "MAX_ROWS", 2)
 
     def code(content):
         response = _send(client, content)
@@ -270,7 +269,8 @@ def test_files_that_cannot_be_used(login_as, shop, monkeypatch):
 
     assert code(b"bukan excel")["code"] == "BERKAS_TIDAK_TERBACA"
     assert code(_file())["code"] == "BERKAS_KOSONG"
-    assert code(_file(_row("A"), _row("B"), _row("C")))["code"] == "BERKAS_TERLALU_BESAR"
+    too_many = code(_file(*([f"A-{number}"] for number in range(workbook_reader.MAX_ROWS + 1))))
+    assert (too_many["code"], too_many["max_rows"]) == ("BERKAS_TERLALU_BESAR", workbook_reader.MAX_ROWS)
     missing = code(_file(["A"], headers=["SKU"]))
     assert (missing["code"], missing["columns"]) == ("KOLOM_TIDAK_ADA", ["Nama barang", "Kategori", "Harga jual"])
 
