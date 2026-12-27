@@ -361,13 +361,12 @@ def forget_old_failed_logins(db: Session) -> int:
     return deleted
 
 
-def _code_followed(waiting: LoginActivity, sign_in: Optional[LoginActivity]) -> bool:
+def _code_followed(waiting: LoginActivity, sign_in: LoginActivity) -> bool:
     """Langkah kode dari `waiting` selesai menjadi `sign_in`, di perangkat yang sama."""
+    wait = sign_in.timestamp - waiting.timestamp
     return (
-        sign_in is not None
-        and sign_in.status == LoginStatus.SUCCESS
-        and (sign_in.ip_address, sign_in.user_agent) == (waiting.ip_address, waiting.user_agent)
-        and sign_in.timestamp - waiting.timestamp <= timedelta(minutes=CHALLENGE_TOKEN_EXPIRE_MINUTES)
+        (sign_in.ip_address, sign_in.user_agent) == (waiting.ip_address, waiting.user_agent)
+        and timedelta(0) <= wait <= timedelta(minutes=CHALLENGE_TOKEN_EXPIRE_MINUTES)
     )
 
 
@@ -393,10 +392,8 @@ def get_user_login_history(
         return query.filter(~knew_the_pin).limit(limit).all()
     # Masuk dengan 2FA menulis dua baris; yang pertama tidak perlu tampil kalau kodenya menyusul.
     rows = query.filter(knew_the_pin).limit(limit * 2).all()
-    shown = [
-        row for newer, row in zip([None, *rows], rows)
-        if row.status == LoginStatus.SUCCESS or not _code_followed(row, newer)
-    ]
+    sign_ins = [row for row in rows if row.status == LoginStatus.SUCCESS]
+    shown = [row for row in rows if row in sign_ins or not any(_code_followed(row, done) for done in sign_ins)]
     return shown[:limit]
 
 

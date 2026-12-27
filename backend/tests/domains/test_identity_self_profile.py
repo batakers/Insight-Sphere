@@ -360,15 +360,23 @@ def test_a_right_pin_without_the_code_stays_in_sight(client, db_session):
         db_session, user,
         (0, "10.0.0.7", "awaiting_2fa"), (1, "10.0.0.7", None),  # masuk biasa: PIN, lalu kode
         (10, "10.0.0.6", "awaiting_2fa"),  # orang lain tahu PIN-nya, tetapi tidak punya kodenya
-        (11, "10.0.0.7", "awaiting_2fa"), (12, "10.0.0.7", None),
         (20, "10.0.0.7", "awaiting_2fa"), (40, "10.0.0.7", None),  # kodenya sudah kedaluwarsa saat itu
     )
 
     assert _history(client, user, "false") == [
-        ("10.0.0.7", None), ("10.0.0.7", "awaiting_2fa"), ("10.0.0.7", None), ("10.0.0.6", "awaiting_2fa"),
-        ("10.0.0.7", None),
+        ("10.0.0.7", None), ("10.0.0.7", "awaiting_2fa"), ("10.0.0.6", "awaiting_2fa"), ("10.0.0.7", None),
     ]
     assert _history(client, user, "true") == []
+
+
+def test_somebody_elses_right_pin_is_not_hidden_by_your_own_sign_in(client, db_session):
+    user = _make_user(db_session, "riwayat_bersamaan")
+    _record(
+        db_session, user,
+        (0, "10.0.0.7", "awaiting_2fa"), (1, "10.0.0.6", "awaiting_2fa"), (2, "10.0.0.7", None),
+    )
+
+    assert _history(client, user, "false") == [("10.0.0.7", None), ("10.0.0.6", "awaiting_2fa")]
 
 
 def test_login_history_needs_a_session(client):
