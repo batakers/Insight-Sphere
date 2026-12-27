@@ -3,7 +3,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
-from core.database import get_db
+from core.database import DB_SESSION
 from core.security import get_current_user_payload, resolve_store_scope
 from domains.dashboard.schemas import BerandaAsOf, DashboardBerandaResponse, DashboardOverviewResponse
 from domains.dashboard.service import get_dashboard_beranda, get_dashboard_overview
@@ -15,7 +15,7 @@ router = APIRouter(prefix="/dashboard", tags=["Dashboard"])
 @router.get("/overview", response_model=DashboardOverviewResponse)
 def dashboard_overview(
     store_nbr: int | None = Query(None),
-    db: Session = Depends(get_db),
+    db: Session = DB_SESSION,
     payload: dict = Depends(get_current_user_payload),
 ):
     """
@@ -41,7 +41,7 @@ def dashboard_beranda(
             ),
         ),
     ] = None,
-    db: Session = Depends(get_db),
+    db: Session = DB_SESSION,
     payload: dict = Depends(get_current_user_payload),
 ):
     """

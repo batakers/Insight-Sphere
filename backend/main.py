@@ -119,6 +119,7 @@ async def lifespan(app: FastAPI):
 
 # 3. Inisialisasi Aplikasi Utama
 from core.mirror_middleware import MirrorReadOnlyMiddleware
+from core.open_requests import OpenRequestLimitMiddleware
 from core.rate_limit import limiter
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
@@ -134,7 +135,7 @@ app = FastAPI(
 )
 
 @app.get("/health", tags=["Observability"])
-def health_check(db = Depends(get_db)):
+def health_check(db = Depends(get_db, scope="function")):
     """ Endpoint Observabilitas untuk Container Orchestration (Docker/Kubernetes). """
     try:
         db.execute(text("SELECT 1"))
@@ -196,12 +197,23 @@ app.add_exception_handler(RateLimitExceeded, rate_limit_exceeded_handler)
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 app.add_middleware(SlowAPIMiddleware)
 app.add_middleware(MirrorReadOnlyMiddleware)
+app.add_middleware(OpenRequestLimitMiddleware)  # paling luar: ditolak sebelum yang lain bekerja
 
 @app.get("/")
 def read_root():
     return {"message": "InsightSphere API v2.0 — Domain-Driven Design. Welcome!"}
 
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+
+MAX_REPORTED_ERRORS = 20
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
+    """Bentuk bawaan FastAPI, tanpa mengulang isian yang ditolak: isinya bisa 1 MB, dan bisa memuat PIN."""
+    errors = [{key: error[key] for key in ("type", "loc", "msg")} for error in exc.errors()[:MAX_REPORTED_ERRORS]]
+    return JSONResponse(status_code=422, content={"detail": errors})
 
 
 @app.exception_handler(Exception)

@@ -18,7 +18,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
-from core.database import get_db
+from core.database import DB_SESSION
 from core.rate_limit import account_rate_limit_key, limiter
 from core.security import get_current_user, get_current_user_payload, require_roles, resolve_store_scope
 from domains.branches import repository as branch_repo
@@ -39,7 +39,7 @@ router = APIRouter(
 
 
 # DI factory — kelola Session per-request, hindari circular import.
-def get_reporting_service(db: Session = Depends(get_db)) -> ReportingService:
+def get_reporting_service(db: Session = DB_SESSION) -> ReportingService:
     return ReportingService(db)
 
 
@@ -91,7 +91,7 @@ def sales_overview(
             ),
         ),
     ] = None,
-    db: Session = Depends(get_db),
+    db: Session = DB_SESSION,
     user_payload: dict = Depends(get_current_user_payload),
 ):
     """

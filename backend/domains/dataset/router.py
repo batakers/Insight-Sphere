@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 from typing import List
 
-from core.database import get_db
+from core.database import DB_SESSION
 from core.security import get_current_user_payload
 from domains.dataset.models import Store
 from domains.dataset.schemas import StoreResponse
@@ -13,7 +13,7 @@ router = APIRouter(prefix="/stores", tags=["Stores"])
 @router.get("/", response_model=List[StoreResponse])
 def get_stores(
     payload: dict = Depends(get_current_user_payload),
-    db: Session = Depends(get_db),
+    db: Session = DB_SESSION,
 ):
     """
     Mengambil daftar toko (cabang) dataset. Wajib login (JWT).

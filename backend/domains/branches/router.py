@@ -6,7 +6,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
-from core.database import get_db
+from core.database import DB_SESSION
 from core.security import get_current_user, get_current_user_payload
 from domains.branches import service
 from domains.branches.schemas import (
@@ -47,7 +47,7 @@ def list_branches(
     skip: int = Query(default=0, ge=0),
     limit: int = Query(default=100, ge=1, le=200),
     payload: dict = Depends(get_current_user_payload),
-    db: Session = Depends(get_db),
+    db: Session = DB_SESSION,
 ):
     try:
         return service.list_branches(
@@ -65,7 +65,7 @@ def list_branches(
 @router.get("/ml-stores", response_model=list[MlStoreItem])
 def list_ml_stores(
     payload: dict = Depends(get_current_user_payload),
-    db: Session = Depends(get_db),
+    db: Session = DB_SESSION,
 ):
     try:
         return service.list_ml_stores(db, payload=payload)
@@ -77,7 +77,7 @@ def list_ml_stores(
 def get_branch_history(
     branch_id: UUID,
     payload: dict = Depends(get_current_user_payload),
-    db: Session = Depends(get_db),
+    db: Session = DB_SESSION,
 ):
     try:
         return service.branch_history(db, branch_id=branch_id, payload=payload)
@@ -91,7 +91,7 @@ def get_branch_history(
 def get_branch(
     branch_id: UUID,
     payload: dict = Depends(get_current_user_payload),
-    db: Session = Depends(get_db),
+    db: Session = DB_SESSION,
 ):
     try:
         return service.get_branch(db, branch_id=branch_id, payload=payload)
@@ -105,7 +105,7 @@ def get_branch(
 def create_branch(
     payload: BranchCreate,
     actor: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    db: Session = DB_SESSION,
 ):
     try:
         return service.create_branch(db, payload=payload, actor=actor)
@@ -122,7 +122,7 @@ def update_branch(
     branch_id: UUID,
     payload: BranchUpdate,
     actor: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    db: Session = DB_SESSION,
 ):
     try:
         return service.update_branch(db, branch_id=branch_id, payload=payload, actor=actor)
@@ -140,7 +140,7 @@ def update_branch(
 def deactivate_branch(
     branch_id: UUID,
     actor: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    db: Session = DB_SESSION,
 ):
     try:
         return service.deactivate_branch(db, branch_id=branch_id, actor=actor)

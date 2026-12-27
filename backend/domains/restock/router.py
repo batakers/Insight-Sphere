@@ -3,7 +3,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy.orm import Session
 
-from core.database import get_db
+from core.database import DB_SESSION
 from core.security import require_roles, require_store_access, resolve_store_scope
 from domains.identity.constants import ADMIN_OWNER_ROLES, STOCK_ROLES
 from domains.restock import service
@@ -15,7 +15,7 @@ router = APIRouter(prefix="/restock", tags=["Restock"])
 @router.get("", response_model=RestockResponse)
 def list_restock_advice(
     store_nbr: Optional[int] = Query(None, description="Satu cabang (admin/owner); manajer stok selalu cabangnya"),
-    db: Session = Depends(get_db),
+    db: Session = DB_SESSION,
     payload: dict = Depends(require_roles(STOCK_ROLES)),
 ):
     """Barang yang perlu dibeli untuk 2 minggu ke depan, dari penjualan 4 minggu terakhir."""
@@ -26,7 +26,7 @@ def list_restock_advice(
 
 @router.post("/shopping-list", response_class=Response)
 def download_shopping_list(
-    request: ShoppingListRequest, db: Session = Depends(get_db), payload: dict = Depends(require_roles(STOCK_ROLES))
+    request: ShoppingListRequest, db: Session = DB_SESSION, payload: dict = Depends(require_roles(STOCK_ROLES))
 ):
     """Barang dan jumlah yang dipilih, sebagai Excel per supplier. Tidak ada yang dicatat."""
     for line in request.items:

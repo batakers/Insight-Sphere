@@ -12,3 +12,5 @@ RESET_TOKEN_EXPIRE_HOURS = 1
 # Isi permintaan terbesar, diperiksa sebelum dibaca dan sebelum login (SPEC 4.12).
 # Yang terbesar secara wajar adalah lembar opname 5.000 barang, sekitar 0,6 MB.
 MAX_BODY_BYTES = 1_000_000
+# Halaman tanpa login hanya mengirim username, PIN, kode, atau email.
+PUBLIC_BODY_BYTES = 16_000

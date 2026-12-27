@@ -4,7 +4,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from core.database import get_db
+from core.database import DB_SESSION
 from core.security import (
     get_current_user, get_current_user_payload, require_owner_or_admin, require_store_access, resolve_store_scope,
 )
@@ -23,7 +23,7 @@ def _fail(error: InventoryError) -> HTTPException:
 @router.get("/active", response_model=list[ActivePromoResponse])
 def list_active(
     store_nbr: Optional[int] = None,
-    db: Session = Depends(get_db),
+    db: Session = DB_SESSION,
     payload: dict = Depends(get_current_user_payload),
 ):
     """Promo yang berjalan sekarang di cabang ini, untuk harga di kasir."""
@@ -36,13 +36,13 @@ def list_active(
 
 
 @router.get("", response_model=PromoListResponse, dependencies=[Depends(require_owner_or_admin)])
-def list_promos(db: Session = Depends(get_db)):
+def list_promos(db: Session = DB_SESSION):
     """Semua promo dengan pemakaiannya. Hanya admin dan pemilik."""
     return service.list_promos(db)
 
 
 @router.post("", response_model=PromoResponse, status_code=201, dependencies=[Depends(require_owner_or_admin)])
-def create_promo(data: PromoUpsert, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+def create_promo(data: PromoUpsert, db: Session = DB_SESSION, user: User = Depends(get_current_user)):
     """Promo baru. Jalan sendiri sesuai jadwalnya."""
     try:
         return service.save_promo(db, data, user.id)
@@ -52,7 +52,7 @@ def create_promo(data: PromoUpsert, db: Session = Depends(get_db), user: User = 
 
 @router.put("/{promo_id}", response_model=PromoResponse, dependencies=[Depends(require_owner_or_admin)])
 def update_promo(
-    promo_id: UUID, data: PromoUpsert, db: Session = Depends(get_db), user: User = Depends(get_current_user)
+    promo_id: UUID, data: PromoUpsert, db: Session = DB_SESSION, user: User = Depends(get_current_user)
 ):
     """Ganti semua isian promo yang belum selesai."""
     try:
@@ -62,7 +62,7 @@ def update_promo(
 
 
 @router.post("/{promo_id}/stop", status_code=204, dependencies=[Depends(require_owner_or_admin)])
-def stop_promo(promo_id: UUID, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+def stop_promo(promo_id: UUID, db: Session = DB_SESSION, user: User = Depends(get_current_user)):
     """Akhiri sekarang, atau batalkan promo yang belum mulai."""
     try:
         service.stop_promo(db, promo_id, user.id)

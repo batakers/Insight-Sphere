@@ -3,7 +3,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from core.database import get_db
+from core.database import DB_SESSION
 from core.security import (
     get_current_user_payload,
     require_owner_or_admin,
@@ -24,7 +24,7 @@ def _fail(error: InventoryError) -> HTTPException:
 
 
 @router.get("", response_model=list[ServiceResponse])
-def list_services(db: Session = Depends(get_db), payload: dict = Depends(get_current_user_payload)):
+def list_services(db: Session = DB_SESSION, payload: dict = Depends(get_current_user_payload)):
     """Semua layanan dengan tingkat harganya, urut kategori dan nama. Kasir tidak menerima harga modal."""
     return service.list_services(
         db, store_nbr=resolve_store_scope(None, payload), with_cost=payload.get("role") in STOCK_ROLES
@@ -32,7 +32,7 @@ def list_services(db: Session = Depends(get_db), payload: dict = Depends(get_cur
 
 
 @router.post("", response_model=ServiceResponse, status_code=201, dependencies=[Depends(require_owner_or_admin)])
-def create_service(data: ServiceCreate, db: Session = Depends(get_db)):
+def create_service(data: ServiceCreate, db: Session = DB_SESSION):
     """Tambah layanan. Hanya admin dan pemilik; berlaku di semua cabang."""
     try:
         return service.create_service(db, data)
@@ -41,7 +41,7 @@ def create_service(data: ServiceCreate, db: Session = Depends(get_db)):
 
 
 @router.put("/{service_id}", response_model=ServiceResponse, dependencies=[Depends(require_owner_or_admin)])
-def update_service(service_id: UUID, data: ServiceUpdate, db: Session = Depends(get_db)):
+def update_service(service_id: UUID, data: ServiceUpdate, db: Session = DB_SESSION):
     """Ganti semua isian layanan, termasuk tingkat harganya. Penjualan lama tidak berubah."""
     try:
         return service.update_service(db, service_id, data)
@@ -54,7 +54,7 @@ def switch_branch(
     service_id: UUID,
     store_nbr: int,
     data: ServiceSwitch,
-    db: Session = Depends(get_db),
+    db: Session = DB_SESSION,
     payload: dict = Depends(require_roles(STOCK_ROLES)),
 ):
     """Nyalakan atau matikan di satu cabang. Manajer stok hanya di cabangnya."""

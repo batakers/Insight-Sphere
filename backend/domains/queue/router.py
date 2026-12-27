@@ -4,7 +4,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from core.database import get_db
+from core.database import DB_SESSION
 from core.security import (
     get_current_user, get_current_user_payload, require_owner_or_admin, resolve_store_scope,
 )
@@ -19,7 +19,7 @@ router = APIRouter(prefix="/queue", tags=["Queue"])
 @router.get("", response_model=QueueBoardResponse)
 def get_board(
     store_nbr: Optional[int] = None,
-    db: Session = Depends(get_db),
+    db: Session = DB_SESSION,
     user: User = Depends(get_current_user),
     payload: dict = Depends(get_current_user_payload),
 ):
@@ -28,7 +28,7 @@ def get_board(
 
 
 @router.get("/whatsapp", response_model=WhatsappState, dependencies=[Depends(require_owner_or_admin)])
-def get_whatsapp_state(db: Session = Depends(get_db)):
+def get_whatsapp_state(db: Session = DB_SESSION):
     """Keadaan WhatsApp antrian untuk Pengaturan. Hanya admin dan pemilik."""
     return messages.get_state(db)
 
@@ -37,7 +37,7 @@ def get_whatsapp_state(db: Session = Depends(get_db)):
 def mark_manual(
     order_id: UUID,
     kind: Literal["created", "ready"],
-    db: Session = Depends(get_db),
+    db: Session = DB_SESSION,
     user: User = Depends(get_current_user),
     payload: dict = Depends(get_current_user_payload),
 ):
@@ -53,7 +53,7 @@ def mark_manual(
 def move(
     order_id: UUID,
     request: QueueMove,
-    db: Session = Depends(get_db),
+    db: Session = DB_SESSION,
     user: User = Depends(get_current_user),
     payload: dict = Depends(get_current_user_payload),
 ):
