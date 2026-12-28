@@ -11,7 +11,7 @@ Apa yang sedang dan akan dikerjakan. Aturan bisnis ada di [`SPEC.md`](SPEC.md), 
 
 ## Sekarang
 
-Tahap 4 selesai pada 23 Desember 2026, dan langkah 9 sudah dicoba di laptop dengan selisih kas Rp 0. Kode Tahap 5 selesai; sisanya menunggu pemilik memasang hosting. Kode Tahap 6 selesai kecuali T6-02. Tahap 8 dan 9 selesai pada 24 Desember 2026, dan Tahap 10 pada 25 Desember 2026. Tahap 11 selesai pada 25 Desember 2026 kecuali T11-07, yang ditunda pemilik. Yang berjalan sekarang adalah Tahap 12. Tahap 7 menunggu persetujuan rencananya.
+Tahap 4 selesai pada 23 Desember 2026, dan langkah 9 sudah dicoba di laptop dengan selisih kas Rp 0. Kode Tahap 5 selesai; sisanya menunggu pemilik memasang hosting. Kode Tahap 6 selesai kecuali T6-02. Tahap 8 dan 9 selesai pada 24 Desember 2026, dan Tahap 10 pada 25 Desember 2026. Tahap 11 selesai pada 25 Desember 2026 kecuali T11-07, yang ditunda pemilik. Tahap 12 dan 13 selesai kecuali pemindaian penutupnya, yang dikerjakan di T14-09. Yang berjalan sekarang adalah Tahap 14, tahap keamanan terakhir sebelum staging. Tahap 7 menunggu persetujuan rencananya.
 
 ## Tahap 2 — Halaman operasional tersambung
 
@@ -254,3 +254,19 @@ Rinciannya ada di PR masing-masing.
 - **Tahap 1 — Kasir benar (kecuali shift, lihat T2-10):** layar sukses dan struk 58 mm, waktu WIB dari server, fitur palsu disembunyikan, bayar Split dihapus, dan diskon dengan PIN atasan (PR 26 dan 28).
 - **Tahap 1R — Redesign Ritma:** pedoman merek, desain semua halaman, dan penerapannya R1–R9: token, kerangka, layar masuk, Kasir, Beranda, Laporan, Inventaris, Profil, serta perbaikan keamanan (PR 15–25).
 - **Tahap 2 sejauh ini:** Pengguna tanpa undangan (PR 27), Shift & kas untuk membaca (PR 29), Pengaturan tanpa tombol palsu (PR 30), Riwayat Transaksi (PR 31).
+
+## Tahap 14 — Penutup keamanan
+
+Dari pemindaian ketiga, 28 Desember 2026. Pemilik menyetujui rencananya beserta sembilan keputusannya di hari yang sama. Ini tahap keamanan terakhir sebelum staging. Rincian tiap celah tidak ditulis di sini, karena repo ini publik.
+
+- [x] **T14-01** Giliran, batas waktu, dan pemeriksaan server. ([PR 120](https://github.com/batakers/Insight-Sphere/pull/120))
+- [ ] **T14-02** **(izin)** Impor barang, dan baris gagal yang terhapus otomatis setelah 30 hari.
+- [ ] **T14-03** **(izin)** Batas barang, cabang, dan layanan.
+- [ ] **T14-04** **(izin)** Batas riwayat refund, promo, opname, dan papan antrian.
+- [ ] **T14-05** **(izin)** Hitung laci dan catatan perubahan barang. Rincian shift pemilik menampilkan hitungan pertama dan terakhir.
+- [ ] **T14-06** **(izin)** PIN persetujuan, atur ulang PIN, dan email saat naik peran.
+- [ ] **T14-07** **(izin)** WhatsApp di demo, dan tautan untuk pemilik dan admin.
+- [ ] **T14-08** Log server dan data yang tertinggal di browser.
+- [ ] **T14-09** Pemeriksaan sisa tempat dan pemindaian penutup. Hanya temuan tinggi dan sedang yang diperbaiki; yang rendah dicatat.
+
+**Selesai kalau:** pemindaian penutup tidak menemukan celah tinggi atau sedang yang tersisa tanpa keputusan pemilik.

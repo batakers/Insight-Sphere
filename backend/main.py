@@ -1,16 +1,14 @@
 import logging
 import os
 
-from sqlalchemy import text
-from fastapi import FastAPI, Depends, Request, Response
+from fastapi import FastAPI, Request, Response
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 
-from core import fonnte
+from core import fonnte, health_monitor
 from core.client_ip import report_proxy_secret_status
 from core.config import settings
-from core.database import get_db
 from core.email import report_email_status
 from core.log_filter import HideTokensFilter, hide_tokens
 from core.runtime_constants import MAX_BODY_BYTES
@@ -76,9 +74,8 @@ async def lifespan(app: FastAPI):
     scheduler = AsyncIOScheduler()
 
     # DB healthcheck setiap 60 detik — catat audit DB_HEALTH_FAIL kalau gagal.
-    from core.health_monitor import db_healthcheck_tick
     scheduler.add_job(
-        db_healthcheck_tick,
+        health_monitor.db_healthcheck_tick,
         'interval',
         seconds=60,
         next_run_time=None,
@@ -119,7 +116,7 @@ async def lifespan(app: FastAPI):
 
 # 3. Inisialisasi Aplikasi Utama
 from core.mirror_middleware import MirrorReadOnlyMiddleware
-from core.open_requests import OpenRequestLimitMiddleware
+from core.open_requests import BodyInTimeMiddleware, OpenRequestLimitMiddleware
 from core.rate_limit import limiter
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
@@ -135,15 +132,9 @@ app = FastAPI(
 )
 
 @app.get("/health", tags=["Observability"])
-def health_check(db = Depends(get_db, scope="function")):
+async def health_check():
     """ Endpoint Observabilitas untuk Container Orchestration (Docker/Kubernetes). """
-    try:
-        db.execute(text("SELECT 1"))
-        logger.info("Health check berhasil: API dan Database terkoneksi.")
-        return {"api": "healthy", "database": "connected"}
-    except Exception as e:
-        logger.error(f"Health check gagal! Database terputus. Reason: {e}")
-        return {"api": "healthy", "database": "disconnected"}
+    return {"api": "healthy", "database": await health_monitor.database_state.read()}
 
 # 4. Registrasi Router dari setiap Domain
 from domains.sales.router import receipts_router, router as sales_router
@@ -189,8 +180,9 @@ def rate_limit_exceeded_handler(request: Request, exc: Exception) -> Response:
 
 
 app.add_exception_handler(RateLimitExceeded, rate_limit_exceeded_handler)
+app.add_middleware(BodyInTimeMiddleware)  # paling dalam
 # Jawaban JSON besar (matriks Inventaris ~2,7 MB untuk 3.000 barang × 10 cabang) dikompres;
-# jawaban di bawah ~1 KB tidak. Dipasang paling dalam: middleware berbasis BaseHTTPMiddleware
+# jawaban di bawah ~1 KB tidak. Dipasang di dalam: middleware berbasis BaseHTTPMiddleware
 # di luarnya mengubah jawaban jadi aliran, dan GZip lalu tidak bisa melihat ukurannya.
 # Proxy Next membuka kompresnya sendiri (undici) dan tidak meneruskan Content-Encoding,
 # jadi unduhan laporan tetap utuh di browser.
