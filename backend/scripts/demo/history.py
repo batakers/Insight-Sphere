@@ -181,7 +181,8 @@ class DemoHistory:
             "created_at": at, "opening_balance": float(OPENING_CASH), "status": "open", "count_attempts": 0,
             **dict.fromkeys((
                 "end_time", "expected_closing_balance", "actual_closing_balance", "difference", "counted_at",
-                "first_difference", "last_blind_difference", "first_counted_balance", "first_counted_difference",
+                "first_difference", "last_blind_difference", "blind_shortage", "blind_overage",
+                "first_counted_balance", "first_counted_difference",
                 "difference_note", "checked_by", "checked_at",
             )),
             "cash_in": 0.0, "cash_out": 0.0, "refunds": 0.0,

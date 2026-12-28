@@ -10,7 +10,7 @@ import type { ShiftActions } from "@/app/hooks/useShift";
 import { useTranslation } from "@/app/i18n";
 import { formatClock, wibMinutes } from "@/app/lib/beranda-view";
 import type { CashSessionResponse } from "@/app/lib/finance-client";
-import { formatRupiah } from "@/app/lib/format";
+import { formatRupiah, signedList } from "@/app/lib/format";
 import {
   countTotal,
   EMPTY_COUNT,
@@ -205,9 +205,9 @@ function ResultStep({ shift, note, noteMissing, onNote, busy, alert, onCountAgai
     <>
       <TaskBody>
         {shift.difference != null && <DifferenceBox difference={difference} />}
-        {toExplain != null && wantsNote && Math.round(toExplain) !== difference && (
+        {shift.earlier_differences.length > 0 && (
           <Note tone="warning">
-            {t("shift.close.recounted", { amount: formatRupiah(Math.round(toExplain), { signed: true }) })}
+            {t("shift.close.recounted", { amount: signedList(shift.earlier_differences.map(Math.round)) })}
           </Note>
         )}
 

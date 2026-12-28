@@ -136,6 +136,7 @@ const cashSessions: CashSessionResponse[] = Array.from({ length: 12 }, (_, index
     first_counted_balance: null,
     first_counted_difference: difference,
     difference_to_explain: difference,
+    earlier_differences: [],
     difference_note: null,
     checked_by_name: null,
     checked_at: null,

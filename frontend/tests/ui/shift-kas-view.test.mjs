@@ -55,6 +55,7 @@ const base = (id, cashier, store, start, opening) => ({
   first_difference: null,
   last_blind_difference: null,
   difference_to_explain: null,
+  earlier_differences: [],
   difference_note: null,
   status: "open",
   checked_by_name: null,
@@ -133,7 +134,7 @@ test("baris: nama, cabang, jam WIB, dan uang dari server", () => {
     counted: 1_255_000,
     difference: -45_000,
     countPending: false,
-    before: null,
+    before: [],
     recount: null,
     note: null,
     check: null,
@@ -195,20 +196,20 @@ test("hitung ulang: hitungan pertama dan terakhir berdampingan, supaya salah ket
 });
 
 test("hitungan yang meleset satu rupiah tetap menampilkan selisih yang lebih besar dari hitungan pertama", () => {
-  const nearly = { ...sessions[2], difference: -1, count_attempts: 2, difference_to_explain: -50_000 };
+  const nearly = { ...sessions[2], difference: -1, count_attempts: 2, earlier_differences: [-50_000] };
   const [row] = build(TODAY, [nearly]);
-  assert.deepEqual([row.difference, row.before, openDifference(row)], [-1, -50_000, -50_000]);
-  const [same] = build(TODAY, [{ ...nearly, difference: -50_000 }]);
-  assert.equal(same.before, null, "yang terakhir memang yang terbesar");
+  assert.deepEqual([row.difference, row.before, openDifference(row)], [-1, [-50_000], -50_000]);
+  const [both] = build(TODAY, [{ ...nearly, difference: -20_000, earlier_differences: [9_900_000] }]);
+  assert.deepEqual([both.difference, both.before], [-20_000, [9_900_000]], "kelebihan yang diketik tidak menggantikan kekurangannya");
 });
 
 test("hitungan yang baru cocok setelah saldonya terlihat masuk Ada selisih, dengan angka awalnya", () => {
   const match = { ...sessions[2], difference: 0, count_attempts: 2 };
-  const [row] = build(TODAY, [{ ...match, difference_to_explain: -20_000 }]);
-  assert.deepEqual([row.difference, row.before], [0, -20_000]);
+  const [row] = build(TODAY, [{ ...match, earlier_differences: [-20_000] }]);
+  assert.deepEqual([row.difference, row.before], [0, [-20_000]]);
   assert.equal(tabCounts([row]).difference, 1);
-  const [honest] = build(TODAY, [{ ...match, difference_to_explain: 0 }]);
-  assert.deepEqual([honest.before, tabCounts([honest]).difference], [null, 0]);
+  const [honest] = build(TODAY, [match]);
+  assert.deepEqual([honest.before, tabCounts([honest]).difference], [[], 0]);
 });
 
 test("catatan selisih dan siapa yang memeriksa", () => {

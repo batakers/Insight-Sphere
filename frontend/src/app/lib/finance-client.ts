@@ -51,6 +51,8 @@ export interface CashSessionResponse {
   first_counted_difference: number | null;
   /** What needs a note: `difference`, or the one a recount took away (SPEC 4.3). */
   difference_to_explain: number | null;
+  /** The largest shortage and overage from before the balance was shown, when the last count no longer has them. */
+  earlier_differences: number[];
   difference_note: string | null;
   status: "open" | "closed";
   checked_by_name: string | null;
