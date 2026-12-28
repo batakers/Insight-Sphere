@@ -20,6 +20,19 @@ class PromoLimitError(InventoryError):
     code = "PROMO_TERLALU_BANYAK"
 
 
+class PromoDailyLimitError(InventoryError):
+    """Promo baru hari ini sudah terlalu banyak."""
+
+    status_code = 409
+    code = "PROMO_HARI_INI_PENUH"
+
+
+class PromoPastError(InventoryError):
+    """Jam selesainya sudah lewat."""
+
+    code = "PROMO_SUDAH_LEWAT"
+
+
 class PromoTargetError(InventoryError):
     """Barang, layanan, atau kategorinya tidak ada."""
 

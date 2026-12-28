@@ -21,8 +21,12 @@ export interface PromoItem {
   kind: PromoKind;
   value: number;
   target: PromoTarget;
+  /** In the list only the first one; `fetchPromo` has them all. */
   products: { id: string; name: string; unit: string }[];
+  /** In the list only the first one. */
   categories: string[];
+  /** How many items, services, or categories there are. */
+  target_count: number;
   /** Empty means every branch. */
   store_nbrs: number[];
   starts_at: string;
@@ -50,6 +54,11 @@ export function fetchActivePromos(storeNbr: number): Promise<ActivePromo[]> {
 
 export function fetchPromos(): Promise<{ items: PromoItem[]; month_amount: number }> {
   return api("/promos");
+}
+
+/** One promo with everything it is for. */
+export function fetchPromo(id: string): Promise<PromoItem> {
+  return api<PromoItem>(`/promos/${id}`);
 }
 
 export function createPromo(body: PromoRequest): Promise<PromoItem> {

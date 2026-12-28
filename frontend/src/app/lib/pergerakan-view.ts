@@ -374,7 +374,7 @@ export function movementPayload(
 export type MovementFailure =
   | { code: "not_enough"; available: number }
   | {
-      code: "already_saved" | "no_stock_row" | "forbidden" | "session" | "invalid_input" | "network" | "server";
+      code: "already_saved" | "no_stock_row" | "counted_enough" | "forbidden" | "session" | "invalid_input" | "network" | "server";
     };
 
 /** `status` 0 means no answer: the record may or may not be saved, so the same `client_id` is sent again. */
@@ -385,6 +385,7 @@ export function classifyMovementError(status: number, body: unknown): MovementFa
   if (code === "STOK_TIDAK_CUKUP" && typeof available === "number") return { code: "not_enough", available };
   if (code === "CATATAN_SUDAH_DIPAKAI") return { code: "already_saved" };
   if (code === "STOK_TIDAK_DITEMUKAN") return { code: "no_stock_row" };
+  if (code === "OPNAME_HARI_INI_PENUH") return { code: "counted_enough" };
   if (status === 0 || status === 502 || status === 503 || status === 504) return { code: "network" };
   if (status === 401) return { code: "session" };
   if (status === 403) return { code: "forbidden" };

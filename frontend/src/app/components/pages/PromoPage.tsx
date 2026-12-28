@@ -13,7 +13,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/app/components/ui/ta
 import { useAuth } from "@/app/context/AuthContext";
 import { useActiveBranches } from "@/app/hooks/useBranchName";
 import { usePromoChoices } from "@/app/hooks/usePromoChoices";
-import { usePromoActions, usePromoList } from "@/app/hooks/usePromos";
+import { usePromo, usePromoActions, usePromoList } from "@/app/hooks/usePromos";
 import { useTranslation } from "@/app/i18n";
 import { formatNumber, formatRupiah } from "@/app/lib/format";
 import { paginate } from "@/app/lib/inventaris-view";
@@ -50,7 +50,9 @@ export function PromoPage() {
   const counts = promoCounts(promos);
   const slice = paginate(filterPromos(promos, { tab, query }), page);
   const selected = promos.find((promo) => promo.id === selectedId) ?? null;
-  const edited = editor && editor.id !== "new" ? (promos.find((promo) => promo.id === editor.id) ?? null) : null;
+  const { whole, isError: wholeFailed, isRetrying: wholeRetrying, retry: retryWhole } = usePromo(selected?.id ?? null);
+  // Only the whole promo can fill the form: the list has the first item of each.
+  const edited = editor && whole?.id === editor.id ? whole : null;
   const formOpen = editor != null && (editor.id === "new" || edited != null);
   const choices = usePromoChoices(formOpen);
   const next = nextStart(promos);
@@ -196,6 +198,8 @@ export function PromoPage() {
               <PromoDetail
                 key={selected.id}
                 promo={selected}
+                whole={whole}
+                loadError={wholeFailed ? { retry: () => void retryWhole(), retrying: wholeRetrying } : null}
                 justSaved={selected.id === savedId}
                 branchText={branchText}
                 stop={stop}

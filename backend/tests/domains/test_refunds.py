@@ -4,7 +4,7 @@ from datetime import timedelta
 
 import bcrypt
 import pytest
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -16,6 +16,10 @@ from domains.identity import service as identity_service
 from domains.identity.models import User
 from domains.inventory.models import Inventory, Product, StockMovement
 from domains.observability.models import AuditEvent
+from domains.reporting import service as reporting_service
+from domains.reporting.models import ExportFormat
+from domains.reporting.service import ReportingService
+from domains.sales import refunds
 from domains.sales.models import Refund, Transaction, TransactionItem
 from domains.sales.pricing import refund_amount
 from main import app
@@ -324,6 +328,52 @@ def test_more_than_what_is_left_is_refused(cashier):
 
     assert (response.status_code, _code(response)) == (409, "REFUND_MELEBIHI_PEMBELIAN")
     assert len(cashier.refunds()) == 1
+
+
+@pytest.mark.parametrize("limit", ["MAX_REFUNDS", "MAX_REFUND_LINES"])
+def test_one_sale_has_a_limit_on_its_refunds(cashier, monkeypatch, limit):
+    """Semua refund satu penjualan dimuat setiap penjualannya dibuka."""
+    monkeypatch.setattr(refunds, limit, 2)
+    sale = cashier.sell({"PEN-1": 3})
+    for _ in range(2):
+        assert cashier.refund(sale, {"PEN-1": 1}).status_code == 201
+
+    refused = cashier.refund(sale, {"PEN-1": 1})
+
+    assert (refused.status_code, _code(refused)) == (409, "REFUND_TERLALU_BANYAK")
+    assert len(cashier.refunds()) == 2
+
+
+def test_the_public_receipt_does_not_load_the_refunds(cashier):
+    sale = cashier.sell({"PEN-1": 2})
+    assert cashier.refund(sale, {"PEN-1": 1}).status_code == 201
+    statements = []
+    listener = lambda *args: statements.append(args[2])  # noqa: E731
+    event.listen(cashier.db.get_bind(), "before_cursor_execute", listener)
+    try:
+        assert cashier.client.get(f"/receipts/{sale['receipt_code']}").status_code == 200
+    finally:
+        event.remove(cashier.db.get_bind(), "before_cursor_execute", listener)
+
+    assert statements
+    assert not [statement for statement in statements if "refund" in statement or "queue_events" in statement]
+
+
+def test_sales_and_refunds_share_the_limit_of_one_download(cashier, monkeypatch):
+    for _ in range(2):
+        assert cashier.refund(cashier.sell({"PEN-1": 1})).status_code == 201
+    read = []
+    build = ReportingService._build_sales_df
+    monkeypatch.setattr(ReportingService, "_build_sales_df", lambda *args: read.append(build(*args)) or read[-1])
+    monkeypatch.setitem(reporting_service.MAX_EXPORT_ROWS, ExportFormat.CSV, 2)
+    cashier.login("pemilik")
+
+    refused = cashier.client.post("/reporting/export", json={
+        "export_type": "SALES", "export_format": "CSV", "period": "week",
+    })
+
+    assert refused.status_code == 413
+    assert len(read[0]) == 3, "berhenti membaca di satu baris lewat batas"
 
 
 def test_total_that_the_supervisor_did_not_see_is_refused(cashier):

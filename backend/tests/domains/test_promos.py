@@ -138,10 +138,12 @@ def test_owner_creates_a_promo_and_sees_it_running(shop):
     assert listed["month_amount"] == 0
 
 
-def test_status_follows_the_schedule_in_wib(shop):
+def test_status_follows_the_schedule_in_wib(shop, monkeypatch):
     later = shop.promo(name="Nanti", starts_at="2026-12-24T08:00:00+07:00", ends_at="2026-12-31T21:00:00+07:00")
-    done = shop.promo(name="Lalu", starts_at="2026-12-22T08:00:00+07:00", ends_at="2026-12-23T14:30:00+07:00")
-    assert (later["status"], done["status"]) == ("scheduled", "finished")
+    done = shop.promo(name="Lalu", starts_at="2026-12-22T08:00:00+07:00", ends_at="2026-12-23T15:00:00+07:00")
+    assert (later["status"], done["status"]) == ("scheduled", "running")
+    monkeypatch.setattr(clock, "now_wib", lambda: datetime(2026, 12, 23, 15, 0, tzinfo=WIB))
+    assert shop.client.get(f"{URL}/{done['id']}").json()["status"] == "finished"
     assert datetime.fromisoformat(later["starts_at"]) == datetime(2026, 12, 24, 8, tzinfo=WIB)
 
 
@@ -192,7 +194,8 @@ def test_a_promo_can_change_until_it_is_finished(shop):
     assert (body["name"], body["products"]) == ("Kertas 10%", [])
     assert (body["categories"], body["store_nbrs"]) == (["Kertas"], [2])
 
-    done = shop.promo(starts_at="2026-12-20T08:00:00+07:00", ends_at="2026-12-21T08:00:00+07:00")
+    done = shop.promo()
+    assert shop.client.post(f"{URL}/{done['id']}/stop").status_code == 204
     late = shop.client.put(f"{URL}/{done['id']}", json=shop.body())
     assert (late.status_code, _code(late)) == (409, "PROMO_SUDAH_SELESAI")
     assert shop.client.put(f"{URL}/{uuid.uuid4()}", json=shop.body()).status_code == 404

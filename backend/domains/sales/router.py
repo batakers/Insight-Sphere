@@ -263,7 +263,9 @@ def create_refund(
 
 # Harus paling bawah, supaya kata seperti "history" dan "mine" tidak dibaca sebagai id.
 @router.get("/{transaction_id}", response_model=TransactionDetailResponse)
+@limiter.limit("60/minute", key_func=account_rate_limit_key)
 def transaction_detail(
+    request: Request,
     transaction_id: UUID,
     db: Session = DB_SESSION,
     actor: sales_service.CheckoutActor = Depends(get_checkout_actor),

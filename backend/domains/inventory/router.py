@@ -272,7 +272,9 @@ def get_stock_matrix(
 
 
 @router.post("/stock/movement", response_model=StockMovementResponse, status_code=201)
+@limiter.limit("60/minute", key_func=account_rate_limit_key)
 def record_stock_movement(
+    request: Request,
     movement: StockMovementCreate,
     db: Session = DB_SESSION,
     payload: dict = Depends(require_roles(STOCK_ROLES)),
@@ -287,7 +289,9 @@ def record_stock_movement(
 
 
 @router.post("/stock/transfer", response_model=StockMovementResponse, status_code=201)
+@limiter.limit("60/minute", key_func=account_rate_limit_key)
 def record_stock_transfer(
+    request: Request,
     transfer: StockTransferCreate,
     db: Session = DB_SESSION,
     payload: dict = Depends(require_roles(STOCK_ROLES)),
@@ -317,7 +321,9 @@ def list_transfer_destinations(
 
 
 @router.post("/stock/count", response_model=StockCountResponse, status_code=201)
+@limiter.limit("10/minute", key_func=account_rate_limit_key)
 def record_stock_count(
+    request: Request,
     sheet: StockCountCreate,
     db: Session = DB_SESSION,
     payload: dict = Depends(require_roles(STOCK_ROLES)),

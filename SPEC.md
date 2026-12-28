@@ -160,7 +160,7 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 - Di dialog diskon dan refund, PIN atasan diketik lagi setelah setiap percobaan yang gagal dan setiap perubahan isinya.
 - Kasir memulai refund dengan mengetik nomor transaksi di struk, juga untuk penjualan kasir lain, tetapi hanya di cabangnya. Tanpa nomor itu kasir tidak bisa me-refund. Admin dan pemilik memulainya dari Riwayat Transaksi.
 - Yang boleh menyetujui sama dengan diskon: admin, pemilik, dan manajer stok di cabangnya.
-- Refund merujuk ke transaksi asal, bisa sebagian atau semua barang, dan boleh beberapa kali sampai jumlah yang dibeli habis. Alasannya wajib: rusak, salah barang, tidak jadi, atau lainnya dengan catatan.
+- Refund merujuk ke transaksi asal, bisa sebagian atau semua barang, dan boleh beberapa kali sampai jumlah yang dibeli habis, paling banyak 50 kali dan 2.000 baris per penjualan. Alasannya wajib: rusak, salah barang, tidak jadi, atau lainnya dengan catatan.
 - Refund hanya bisa dilakukan paling lama 7 hari setelah transaksi asal.
 - Jumlah yang dikembalikan tidak boleh melebihi jumlah yang dibeli.
 - Nilainya memakai harga setelah diskon pada transaksi asal.
@@ -187,7 +187,7 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 - Jenisnya: `IN` menambah, `OUT` dan `WASTE` mengurangi, `ADJUSTMENT` menetapkan jumlah baru.
 - Stock opname dicatat sebagai `ADJUSTMENT`. Transfer dicatat sebagai `OUT` dan `IN` dalam satu penyimpanan.
 - Stock opname memakai lembar hitung per cabang dan kategori. Stok menurut sistem disembunyikan sampai jumlahnya diisi, selisihnya diperiksa sebelum disimpan, dan barang yang stoknya berubah selama dihitung harus dihitung ulang.
-- Setiap barang yang dihitung dicatat, juga kalau cocok. Barang yang tidak diisi tidak berubah.
+- Setiap barang yang dihitung dicatat, juga kalau cocok. Barang yang tidak diisi tidak berubah. Satu akun mencatat paling banyak 20.000 hasil hitung per hari (demo 5.000).
 - Semua yang mengubah stok beberapa barang sekaligus mengunci barisnya urut `product_id`, supaya tidak saling menunggu.
 - Transfer langsung memindahkan stok saat disimpan. Manajer stok hanya mengirim dari cabangnya sendiri, dan di cabang tujuan ia hanya melihat jumlah stok barang yang dikirim.
 - Barang hanya bisa ditransfer ke cabang yang sudah menjualnya. Di daftar, satu transfer tampil sebagai satu baris; di tampilan satu cabang hanya bagian cabang itu.
@@ -253,7 +253,7 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 - Pemakaian kertas dan tinta dicatat manajer stok lewat pergerakan stok.
 - Pekerjaan yang perlu ditunggu (print, jilid, cetak foto) dibayar di depan, lalu masuk antrian cabang dengan status menunggu → dikerjakan → selesai → diambil.
 - Setiap layanan punya setelan bawaan "perlu ditunggu", dan kasir bisa mengubahnya untuk satu transaksi.
-- Papan antrian menampilkan paling banyak 200 pesanan per status, dengan janji terdekat, dan menulis berapa yang tidak tampil.
+- Papan antrian menampilkan paling banyak 200 pesanan per status dan 2.000 pekerjaan bersama-sama, dengan janji terdekat, dan menulis berapa yang tidak tampil.
 - Status maju atau mundur satu langkah. Setelah 50 perubahan, status satu pesanan hanya bisa maju. Kalau orang lain sudah lebih dulu mengubahnya, perubahan ditolak dan layar menampilkan status terbaru.
 - Satu transaksi mendapat satu nomor antrian, walau isinya beberapa pekerjaan. Nomornya mulai lagi setiap hari di tiap cabang.
 - Perkiraan selesai dihitung dari lama kerja bawaan tiap layanan, memakai pekerjaan yang paling lama, dan kasir bisa mengubahnya. Pesanan yang tidak diambil lebih dari 7 hari diberi tanda.
@@ -265,7 +265,7 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 - Pesan otomatis dikirim di belakang layar, paling cepat 15 detik setelah dicatat, supaya salah tekan masih bisa dibatalkan. Setiap pesan dicoba satu kali, dan yang tertahan lebih dari 60 menit tidak dikirim. Catatan pesan tidak menyimpan nomor HP dan isinya.
 - Kalau promo mulai atau berakhir di antara keranjang dan pembayaran, penjualan ditahan dan kasir diminta mengecek total baru.
 - Promo yang sudah selesai tidak bisa diubah. Promo yang berjalan bisa dihentikan, dan yang belum mulai bisa dibatalkan.
-- Paling banyak 200 promo yang berjalan atau terjadwal.
+- Paling banyak 200 promo yang berjalan atau terjadwal, dan 50 promo baru per hari. Promo yang jam selesainya sudah lewat ditolak. Daftar promo hanya membawa sasaran pertama dan jumlahnya; sisanya dibaca saat promonya dibuka.
 - Promo tidak bertumpuk: hanya potongan terbesar yang dipakai. Kupon dan poin hanya ada di situs Lisna, tidak di kasir.
 
 ### 4.9 Situs Lisna dan perangkat toko

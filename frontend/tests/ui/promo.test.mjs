@@ -98,7 +98,7 @@ test("Kasir: total promo yang dilihat ikut dikirim, dan promo yang berubah menah
 
 const row = (over = {}) => ({
   id: "x", name: "Kertas hemat", kind: "amount", value: 5_000, target: "product",
-  products: [{ id: "p1", name: "Kertas HVS", unit: "rim" }], categories: [], store_nbrs: [],
+  products: [{ id: "p1", name: "Kertas HVS", unit: "rim" }], categories: [], target_count: 1, store_nbrs: [],
   starts_at: "2026-12-24T01:00:00Z", ends_at: "2026-12-31T14:00:00Z", status: "scheduled", sold_quantity: 0, promo_amount: 0, ...over,
 });
 
@@ -167,6 +167,13 @@ test("Promo: pesan, formulir, baris daftar, dan \"Yakin?\" memakai komponen shad
   assert.match(notes, /<Empty\b/);
 });
 
+test("Promo: formulir ubah diisi dari promo lengkap, bukan dari daftar yang hanya memuat barang pertama", () => {
+  const page = files.find((file) => file.name === "PromoPage.tsx").source;
+  assert.match(page, /usePromo\(selected\?\.id \?\? null\)/);
+  assert.match(page, /const edited = editor && whole\?\.id === editor\.id \? whole : null;/);
+  assert.match(files.find((file) => file.name === "PromoDetail.tsx").source, /onClick=\{onEdit\} disabled=\{!whole\}/);
+});
+
 test("Promo: jendela \"Yakin?\" tetap terbuka selama menunggu server, dan fokus tidak hilang setelahnya", () => {
   const detail = read("src/app/components/ConfirmDialog.tsx");
   assert.match(detail, /<AlertDialogTitle>/);
@@ -188,7 +195,7 @@ test("Promo: token Ritma dan semua teks ada dalam dua bahasa", () => {
     assert.doesNotMatch(source, /#[0-9a-fA-F]{6}\b|text-\[\d+px\]|aria-label="[^"]+"|["'`]\/api\//, name);
     for (const match of source.matchAll(/["`](promo\.[a-z_.]+)["`]/g)) used.add(match[1]);
   }
-  for (const code of ["not_found", "finished", "too_many", "target_missing", "forbidden", "session", "invalid_input", "network", "server"]) used.add(`promo.error.${code}`);
+  for (const code of ["not_found", "finished", "too_many", "too_many_today", "past", "target_missing", "forbidden", "session", "invalid_input", "network", "server"]) used.add(`promo.error.${code}`);
   for (const code of ["all", "running", "scheduled", "finished"]) used.add(`promo.tab.${code}`);
   for (const code of ["running", "scheduled", "finished"]) used.add(`promo.status.${code}`);
   for (const code of ["product", "category", "service"]) used.add(`promo.target.${code}`);

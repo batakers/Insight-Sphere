@@ -50,8 +50,9 @@ class PromoResponse(BaseModel):
     kind: str
     value: float
     target: str
-    products: list[PromoProduct]
-    categories: list[str]
+    products: list[PromoProduct] = Field(description="Di daftar hanya yang pertama; lihat `target_count`.")
+    categories: list[str] = Field(description="Di daftar hanya yang pertama; lihat `target_count`.")
+    target_count: int = Field(description="Jumlah semua barang, layanan, atau kategorinya.")
     store_nbrs: list[int] = Field(description="Kosong berarti semua cabang.")
     starts_at: datetime
     ends_at: datetime

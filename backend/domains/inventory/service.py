@@ -13,8 +13,8 @@ from core.database import advisory_xact_lock
 from domains.finance import repository as finance_repo
 from domains.inventory import repository as inv_repo
 from domains.inventory.exceptions import (
-    BarcodeTakenError, BranchNotFoundError, MovementIdReusedError, NotEnoughStockError, ProductNotFoundError,
-    SkuTakenError, StockExistsError, StockNotFoundError, TooManyProductsError,
+    BarcodeTakenError, BranchNotFoundError, CountLimitError, MovementIdReusedError, NotEnoughStockError,
+    ProductNotFoundError, SkuTakenError, StockExistsError, StockNotFoundError, TooManyProductsError,
 )
 from domains.inventory.models import Inventory, Product, StockMovement
 from domains.settings import repository as settings_repo
@@ -64,7 +64,8 @@ FIRST_STOCK_REASON = "Stok awal"
 MAX_PRODUCTS, MAX_DEMO_PRODUCTS = 10_000, 2_000  # termasuk layanan
 MAX_SERVICES, MAX_DEMO_SERVICES = 1_000, 200
 MAX_STOCK_ROWS, MAX_DEMO_STOCK_ROWS = 100_000, 20_000  # barang dikali cabang
-_ROOM_LOCK_SPACE = 7501  # lihat `advisory_xact_lock`
+MAX_COUNTED_PER_DAY, MAX_DEMO_COUNTED_PER_DAY = 20_000, 5_000  # hasil hitung opname per akun
+_ROOM_LOCK_SPACE, _COUNT_LOCK_SPACE = 7501, 7503  # lihat `advisory_xact_lock`
 
 
 def lock_room(db: Session) -> None:
@@ -540,6 +541,14 @@ def list_transfer_destinations(db: Session, product_id: UUID, from_store: int) -
     return [row for row in stocks if row.store_nbr != from_store]
 
 
+def _require_count_room(db: Session, performed_by: UUID, items: int) -> None:
+    advisory_xact_lock(db, _COUNT_LOCK_SPACE, str(performed_by))
+    most = MAX_DEMO_COUNTED_PER_DAY if settings_repo.is_demo(db) else MAX_COUNTED_PER_DAY
+    today = datetime.combine(clock.today_wib(), time.min, clock.WIB).astimezone(timezone.utc)
+    if inv_repo.count_adjustments_since(db, performed_by, today) + items > most:
+        raise CountLimitError(f"At most {most} counted items per day.", most=most)
+
+
 def record_stock_count(db: Session, data: StockCountCreate, performed_by: UUID) -> dict:
     """Simpan lembar hitung opname (SPEC 4.6).
 
@@ -551,6 +560,7 @@ def record_stock_count(db: Session, data: StockCountCreate, performed_by: UUID) 
     if not inv_repo.list_counted_branches(db, data.store_nbr):
         raise BranchNotFoundError(f"Branch {data.store_nbr} is not available.")
 
+    _require_count_room(db, performed_by, len(data.items))
     stocks = inv_repo.lock_stocks(db, [item.product_id for item in data.items], data.store_nbr)
     for item in data.items:
         if item.product_id not in stocks:
