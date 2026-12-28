@@ -1109,11 +1109,16 @@ def create_pin_reset_link(
     *,
     actor: User,
     target: User,
+    confirmed: bool = False,
     ip_address: Optional[str] = None,
     user_agent: Optional[str] = None,
 ) -> PasswordReset:
-    """Tautan reset PIN dari admin/pemilik (`require_pin_link_allowed`). Diaudit. PIN-nya dibuat orangnya sendiri."""
+    """Tautan reset PIN dari admin/pemilik (`require_pin_link_allowed`). Diaudit. PIN-nya dibuat orangnya sendiri.
+    `confirmed`: PIN `actor` sudah diperiksa, wajib untuk akun pemilik dan admin."""
+    identity_repo.lock_user(db, target.id)
     require_pin_link_allowed(actor, target)
+    if target.role in ADMIN_OWNER_ROLES and not confirmed:
+        raise grant_refused()  # akunnya naik peran setelah pemanggil memeriksanya
     # Ikut tersimpan di commit create_password_reset. Tokennya tidak dicatat.
     db.add(
         AuditEvent(
@@ -1134,13 +1139,17 @@ def create_pin_reset_link(
 
 
 def _maker_may_reset(db: Session, pr: PasswordReset, user: User) -> bool:
-    """Tautan yang dibuat admin atau pemilik berakhir bersama haknya. Tautan Lupa PIN tidak punya pembuat."""
+    """Tautan yang dibuat admin atau pemilik berakhir bersama haknya. Tautan Lupa PIN tidak punya pembuat.
+
+    Dari pemilik: untuk pegawai toko, dan untuk PIN pertama pemilik yang baru ia naikkan.
+    """
     if pr.issued_by is None:
         return True
     maker = get_user_by_id(db, pr.issued_by)
     if maker is None or not is_user_active(maker) or maker.role not in ADMIN_OWNER_ROLES:
         return False
-    return user.role in STORE_SCOPED_ROLES or maker.role == ROLE_ADMIN
+    first_pin = user.role == ROLE_OWNER and user.must_change_pin
+    return user.role in STORE_SCOPED_ROLES or first_pin or maker.role == ROLE_ADMIN
 
 
 def consume_password_reset(db: Session, token: str, new_pin: str) -> User:

@@ -849,7 +849,7 @@ def update_user_endpoint(
     if old_email and user.email != old_email:
         background_tasks.add_task(account_security.send_email_changed_notice, old_email, user.email)
     answer = schemas.UserUpdated.model_validate(user)
-    if service.gains_full_access(old_role, user.role):
+    if confirmed and service.gains_full_access(old_role, user.role):
         answer.pin_link = service.pin_link(service.create_password_reset(db, user, issued_by=actor))
     return answer
 
@@ -922,11 +922,12 @@ def create_pin_reset_link_endpoint(
     if target is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
     service.require_pin_link_allowed(actor, target)
-    if target.role in ADMIN_OWNER_ROLES:
+    confirmed = target.role in ADMIN_OWNER_ROLES
+    if confirmed:
         payload = payload or schemas.PinConfirmation()
         _confirm_grant(db, request, actor, payload.current_pin, payload.code, lang)
     ip_address, user_agent = _extract_client_meta(request)
     reset = service.create_pin_reset_link(
-        db, actor=actor, target=target, ip_address=ip_address, user_agent=user_agent,
+        db, actor=actor, target=target, confirmed=confirmed, ip_address=ip_address, user_agent=user_agent,
     )
     return service.pin_link(reset)
