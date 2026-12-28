@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from domains.identity import account_security, service
 from domains.identity.models import PasswordReset, User
 from domains.identity.schemas import SelfProfileUpdate, UserUpdate
+from scripts import create_admin
 
 PIN = "482615"
 
@@ -153,6 +154,46 @@ def test_an_owner_cannot_put_an_email_on_an_account_that_is_becoming_admin(pg_se
     assert isinstance(refused, HTTPException) and refused.detail["code"] == "ADMIN_ONLY"
     pg_session.expire_all()
     assert (pg_session.get(User, person_id).role, pg_session.get(User, person_id).email) == ("admin", None)
+
+
+def test_a_pin_link_for_staff_is_refused_when_the_account_is_becoming_owner(pg_session, factory, paused_hash) -> None:
+    """Tautan kasir dibuat tanpa PIN, jadi tidak boleh sampai ke akun yang baru saja menjadi pemilik."""
+    person = _person(pg_session)
+    person.is_active = True
+    pg_session.commit()
+    person_id, admin_id = person.id, _person(pg_session, "admin").id
+
+    def link():
+        with factory() as db:
+            service.create_pin_reset_link(db, actor=db.get(User, admin_id), target=db.get(User, person_id))
+
+    promote = _update(factory, person_id, admin_id, role="owner")
+
+    refused = _overlap(paused_hash, promote, link)
+
+    assert isinstance(refused, HTTPException) and refused.detail["code"] == "KONFIRMASI_GAGAL"
+    assert pg_session.query(PasswordReset).filter_by(user_id=person_id, used=False).count() == 0
+
+
+def test_the_admin_script_waits_for_a_reset_of_the_same_account(pg_session, factory, paused_hash) -> None:
+    person = _person(pg_session)
+    username, person_id = person.username, person.id
+    token = service.create_password_reset(pg_session, person).token
+
+    def reset():
+        with factory() as db:
+            service.consume_password_reset(db, token, "739164")
+
+    def promote():
+        with factory() as db:
+            create_admin.create_or_promote(db, username=username, pin="915273", promote=True)
+
+    assert _overlap(paused_hash, reset, promote) is None
+
+    pg_session.expire_all()
+    person = pg_session.get(User, person_id)
+    assert (person.role, person.token_version) == ("admin", 2), "sesi dari PIN yang direset tidak ikut menjadi admin"
+    assert service.verify_pin("915273", person.pin_hash)
 
 
 def test_an_admin_confirms_again_when_the_account_became_powerful(pg_session, factory, paused_hash) -> None:
