@@ -4,7 +4,10 @@ from __future__ import annotations
 import time
 import uuid
 
-from sqlalchemy.orm import Session
+import pytest
+from fastapi import HTTPException
+from sqlalchemy import text
+from sqlalchemy.orm import Session, sessionmaker
 
 from domains.inventory import repository as inv_repo
 from domains.inventory import service as inv_service
@@ -74,3 +77,20 @@ def test_two_new_products_at_once_do_not_pass_the_limit(pg_session: Session, mon
     results = _run_together(pg_session, [job, job])
 
     assert [type(result) for result in results if isinstance(result, Exception)] == [TooManyProductsError], results
+
+
+def test_a_long_import_does_not_hold_up_everyone_who_waits_for_it(pg_session: Session) -> None:
+    """Yang menunggu memegang koneksi database, dan kasir memakai koneksi yang sama."""
+    factory = sessionmaker(bind=pg_session.get_bind(), autoflush=False)
+
+    with factory() as importing, factory() as adding:
+        inv_service.lock_room(importing)
+        started = time.monotonic()
+        with pytest.raises(HTTPException) as busy:
+            inv_service.lock_room(adding)
+
+        assert (busy.value.status_code, busy.value.detail["code"]) == (503, "SERVER_PENUH")
+        assert time.monotonic() - started < 5
+        importing.commit()
+        inv_service.lock_room(adding)
+        assert adding.execute(text("SHOW lock_timeout")).scalar() == "0", "batasnya hanya untuk kunci ini"

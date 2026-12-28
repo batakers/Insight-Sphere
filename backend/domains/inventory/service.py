@@ -10,6 +10,7 @@ from uuid import UUID, uuid4, uuid5
 
 from core import clock
 from core.database import advisory_xact_lock
+from core.heavy_work import server_busy
 from domains.finance import repository as finance_repo
 from domains.inventory import repository as inv_repo
 from domains.inventory.exceptions import (
@@ -66,11 +67,14 @@ MAX_SERVICES, MAX_DEMO_SERVICES = 1_000, 200
 MAX_STOCK_ROWS, MAX_DEMO_STOCK_ROWS = 100_000, 20_000  # barang dikali cabang
 MAX_COUNTED_PER_DAY, MAX_DEMO_COUNTED_PER_DAY = 20_000, 5_000  # hasil hitung opname per akun
 _ROOM_LOCK_SPACE, _COUNT_LOCK_SPACE = 7501, 7503  # lihat `advisory_xact_lock`
+ROOM_WAIT_SECONDS = 2
 
 
 def lock_room(db: Session) -> None:
-    """Yang menambah barang, layanan, baris stok, atau cabang menunggu bergantian, sampai commit."""
-    advisory_xact_lock(db, _ROOM_LOCK_SPACE, "barang dan cabang")
+    """Yang menambah barang, layanan, baris stok, atau cabang menunggu bergantian, sampai commit. Impor besar bisa
+    memegangnya lama, dan yang menunggu memegang koneksi database yang juga dipakai kasir, jadi tunggunya singkat."""
+    if not advisory_xact_lock(db, _ROOM_LOCK_SPACE, "barang dan cabang", wait_seconds=ROOM_WAIT_SECONDS):
+        raise server_busy()
 
 
 def require_room(db: Session, *, products: int = 0, services: int = 0, stock_rows: int = 0) -> None:

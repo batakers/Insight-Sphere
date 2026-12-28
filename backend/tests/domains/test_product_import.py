@@ -185,6 +185,22 @@ def test_failed_rows_are_deleted_after_30_days(login_as, db_session, shop):
     assert product_import.forget_old_failed_rows(db_session) == 0
 
 
+def test_failed_rows_are_measured_with_their_column_titles(login_as, db_session, shop):
+    """Judul kolom tersimpan di setiap baris gagal, dan nama cabang boleh 150 huruf dari aksara apa pun."""
+    names = [f"{number}" + "\U0001F600" * 148 for number in range(11, 19)]
+    for number, name in enumerate(names, start=11):
+        add_branch(db_session, number, name=name)
+    client = login_as("owner")
+    headers = [*HEADERS, *(f"Stok {name}" for name in names)]
+    rows = [[*_row(f"SALAH-{number}"), *["x"] * len(names)] for number in range(1_000)]
+
+    refused = _send(client, _file(*rows, headers=headers), save=True)
+
+    assert (refused.status_code, refused.json()["detail"]["code"]) == (400, "BERKAS_TERLALU_BESAR"), refused.text[:200]
+    assert db_session.query(DeadLetterQueue).count() == 0
+    assert _send(client, _file(*rows[:100], headers=headers)).status_code == 200, "berkas yang dibagi tetap diterima"
+
+
 def test_failed_rows_keep_the_column_order_of_the_template(login_as, db_session, shop):
     client = login_as("owner")
     job_id = _send(client, _file(_row("RUSAK", Kategori=None)), save=True).json()["job_id"]

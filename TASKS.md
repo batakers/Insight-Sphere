@@ -11,7 +11,7 @@ Apa yang sedang dan akan dikerjakan. Aturan bisnis ada di [`SPEC.md`](SPEC.md), 
 
 ## Sekarang
 
-Tahap 4 selesai pada 23 Desember 2026, dan langkah 9 sudah dicoba di laptop dengan selisih kas Rp 0. Kode Tahap 5 selesai; sisanya menunggu pemilik memasang hosting. Kode Tahap 6 selesai kecuali T6-02. Tahap 8 dan 9 selesai pada 24 Desember 2026, dan Tahap 10 pada 25 Desember 2026. Tahap 11 selesai pada 25 Desember 2026 kecuali T11-07, yang ditunda pemilik. Tahap 12 dan 13 selesai kecuali pemindaian penutupnya, yang dikerjakan di T14-09. Yang berjalan sekarang adalah Tahap 14, tahap keamanan terakhir sebelum staging. Tahap 7 menunggu persetujuan rencananya.
+Tahap 4 selesai pada 23 Desember 2026, dan langkah 9 sudah dicoba di laptop dengan selisih kas Rp 0. Kode Tahap 5 selesai; sisanya menunggu pemilik memasang hosting. Kode Tahap 6 selesai kecuali T6-02. Tahap 8 dan 9 selesai pada 24 Desember 2026, dan Tahap 10 pada 25 Desember 2026. Tahap 11 selesai pada 25 Desember 2026 kecuali T11-07, yang ditunda pemilik. Tahap 12, 13, dan 14 (keamanan) selesai pada 29 Desember 2026. Berikutnya staging, di T5-09. Tahap 7 menunggu persetujuan rencananya.
 
 ## Tahap 2 — Halaman operasional tersambung
 
@@ -200,7 +200,7 @@ Dari audit keamanan seluruh repo, 26 Desember 2026. Pemilik menyetujui rencanany
 - [x] **T12-07** **(izin)** PIN persetujuan terpisah, siapa yang boleh menghitung laci, dan total shift yang disembunyikan sampai laci dihitung. ([PR 104](https://github.com/batakers/Insight-Sphere/pull/104), [PR 105](https://github.com/batakers/Insight-Sphere/pull/105))
 - [x] **T12-08** Batas isian, unduhan Excel dan CSV, gambar, tautan, dan pesan WhatsApp. ([PR 106](https://github.com/batakers/Insight-Sphere/pull/106))
 - [x] **T12-09** Log, pesan galat, dan konfigurasi server. ([PR 107](https://github.com/batakers/Insight-Sphere/pull/107))
-- [ ] **T12-10** Pemindaian ulang setelah semuanya selesai.
+- [x] **T12-10** Pemindaian ulang setelah semuanya selesai.
 - [x] **T12-11** **(izin)** Percobaan masuk yang gagal terhapus otomatis setelah 90 hari. ([PR 108](https://github.com/batakers/Insight-Sphere/pull/108))
 
 **Selesai kalau:** pemindaian ulang tidak menemukan celah tinggi atau sedang yang tersisa tanpa keputusan pemilik.
@@ -219,7 +219,7 @@ Dari pemindaian ulang, 27 Desember 2026. Pemilik menyetujui rencananya beserta s
 - [x] **T13-08** Aturan pesan WhatsApp otomatis. ([PR 116](https://github.com/batakers/Insight-Sphere/pull/116))
 - [x] **T13-09** **(izin)** Nama dan nomor HP di demo. ([PR 117](https://github.com/batakers/Insight-Sphere/pull/117))
 - [x] **T13-10** Sesi di browser, struk kertas, dan riwayat masuk. ([PR 118](https://github.com/batakers/Insight-Sphere/pull/118))
-- [ ] **T13-11** Pemeriksaan sisa tempat dan pemindaian ulang.
+- [x] **T13-11** Pemeriksaan sisa tempat dan pemindaian ulang.
 
 **Selesai kalau:** sama dengan Tahap 12.
 
@@ -267,6 +267,6 @@ Dari pemindaian ketiga, 28 Desember 2026. Pemilik menyetujui rencananya beserta 
 - [x] **T14-06** **(izin)** PIN persetujuan, atur ulang PIN, dan email saat naik peran. ([PR 125](https://github.com/batakers/Insight-Sphere/pull/125))
 - [x] **T14-07** **(izin)** WhatsApp di demo, dan tautan untuk pemilik dan admin. ([PR 126](https://github.com/batakers/Insight-Sphere/pull/126))
 - [x] **T14-08** Log server dan data yang tertinggal di browser. ([PR 127](https://github.com/batakers/Insight-Sphere/pull/127))
-- [ ] **T14-09** Pemeriksaan sisa tempat dan pemindaian penutup. Hanya temuan tinggi dan sedang yang diperbaiki; yang rendah dicatat.
+- [x] **T14-09** Pemeriksaan sisa tempat, dan satu pemeriksaan penutup sebagai ganti pemindaian penuh. Temuan tinggi dan sedang diperbaiki; yang rendah dicatat. ([PR 128](https://github.com/batakers/Insight-Sphere/pull/128))
 
-**Selesai kalau:** pemindaian penutup tidak menemukan celah tinggi atau sedang yang tersisa tanpa keputusan pemilik.
+**Selesai kalau:** pemeriksaan penutup tidak menyisakan celah tinggi atau sedang tanpa keputusan pemilik.

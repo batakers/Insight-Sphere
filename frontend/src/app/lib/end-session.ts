@@ -18,7 +18,16 @@ export function dropAccountData(client: QueryClient): void {
     predicate: ({ queryKey }) => !(queryKey[0] === ME_QUERY_KEY[0] && queryKey[1] === ME_QUERY_KEY[1]),
   });
   client.getMutationCache().clear();
+}
+
+/**
+ * Buang lembar hitung yang masih terbuka, kecuali milik `nextUserId`. Sesi yang habis di tengah
+ * hitungan tidak memanggil ini: orangnya masuk lagi dan melanjutkan.
+ */
+export function dropCountSheet(nextUserId?: string): void {
   try {
+    const stored = JSON.parse(sessionStorage.getItem(OPNAME_STORAGE_KEY) ?? "null") as { userId?: string } | null;
+    if (nextUserId && stored?.userId === nextUserId) return;
     sessionStorage.removeItem(OPNAME_STORAGE_KEY);
   } catch {
     // Browser menolak penyimpanan, jadi lembarnya memang tidak pernah tersimpan.

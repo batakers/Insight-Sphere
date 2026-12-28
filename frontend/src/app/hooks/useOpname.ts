@@ -40,7 +40,7 @@ function readDraft(userId: string | null): OpnameDraft | null {
 export function useOpnameDraft(userId: string | null) {
   const [draft, setDraft] = useState<OpnameDraft | null>(() => readDraft(userId));
   useEffect(() => {
-    if (!userId) return; // signed out: `dropAccountData` just removed the sheet
+    if (!userId) return; // signed out: the stored sheet waits for its owner, or is gone
     try {
       if (draft) sessionStorage.setItem(OPNAME_STORAGE_KEY, JSON.stringify({ userId, draft }));
       else sessionStorage.removeItem(OPNAME_STORAGE_KEY);

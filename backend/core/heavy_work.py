@@ -16,6 +16,12 @@ _SERVER = "server"
 _turns: WeakValueDictionary[str, Semaphore] = WeakValueDictionary()  # hilang sendiri setelah tidak ada yang memakai
 
 
+def server_busy() -> HTTPException:
+    return HTTPException(
+        503, {"code": "SERVER_PENUH", "message": "Server sedang penuh. Coba lagi."}, {"Retry-After": "5"}
+    )
+
+
 async def _one_at_a_time(request: Request):
     """Giliran akunnya sendiri dulu, baru giliran server: satu akun di satu alamat hanya punya satu tempat."""
     async with AsyncExitStack() as held:
@@ -27,9 +33,7 @@ async def _one_at_a_time(request: Request):
                         turn = _turns[name] = Semaphore(1)
                     await held.enter_async_context(turn)
         except TimeoutError:
-            raise HTTPException(
-                503, {"code": "SERVER_PENUH", "message": "Server sedang penuh. Coba lagi."}, {"Retry-After": "5"}
-            ) from None
+            raise server_busy() from None
         yield
 
 
