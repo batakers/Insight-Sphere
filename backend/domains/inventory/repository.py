@@ -3,7 +3,7 @@ Inventory Repository — Data Access Layer.
 Query database murni. Tidak ada logika bisnis.
 """
 from sqlalchemy.orm import Session, contains_eager
-from sqlalchemy import and_, case, func, literal_column, or_, select
+from sqlalchemy import and_, case, func, literal_column, or_, select, tuple_
 from typing import Iterable, Optional
 from uuid import UUID
 from datetime import datetime
@@ -17,6 +17,7 @@ from domains.observability.models import AuditEvent, DeadLetterQueue, ETLJobLog
 
 
 AUDITED_FIELDS = ("base_price", "cost_price", "is_active")
+MAX_CATEGORIES = 5_000  # barang yang dihapus ikut dibaca, dan jumlahnya tidak dibatasi
 
 
 def _coerce_uuid(value: str | UUID) -> Optional[UUID]:
@@ -116,6 +117,7 @@ def known_categories(db: Session) -> dict[str, tuple[str, str]]:
         .filter(Product.is_service.is_(False))
         .group_by(Product.category, Product.family)
         .order_by(func.count(Product.id).desc(), Product.category, Product.family)
+        .limit(MAX_CATEGORIES)
     )
     found: dict[str, tuple[str, str]] = {}
     for row in rows:
@@ -212,19 +214,22 @@ def count_products(db: Session) -> int:
     return db.query(func.count(Product.id)).filter(Product.deleted_at.is_(None)).scalar()
 
 
-def _distinct(db: Session, column) -> list[str]:
-    rows = db.query(column).filter(Product.is_service.is_(False)).distinct().order_by(column).all()
-    return [row[0] for row in rows if row[0]]
+def count_services(db: Session) -> int:
+    return (
+        db.query(func.count(Product.id)).filter(Product.deleted_at.is_(None), Product.is_service.is_(True)).scalar()
+    )
 
 
-def get_distinct_families(db: Session):
-    """Ambil daftar family unik untuk filter dropdown."""
-    return _distinct(db, Product.family)
-
-
-def get_distinct_categories(db: Session):
-    """Ambil daftar kategori unik untuk filter dropdown."""
-    return _distinct(db, Product.category)
+def count_stock_rows(db: Session, store_nbr: Optional[int] = None) -> int:
+    """Baris stok barang yang belum dihapus, di semua cabang yang buka atau di satu cabang (juga yang tutup)."""
+    query = (
+        db.query(func.count(Inventory.id))
+        .join(Product, Inventory.product_id == Product.id)
+        .filter(Product.deleted_at.is_(None))
+    )
+    if store_nbr is not None:
+        return query.filter(Inventory.store_nbr == store_nbr).scalar()
+    return query.join(Branch, Inventory.store_nbr == Branch.store_nbr).filter(Branch.deleted_at.is_(None)).scalar()
 
 
 # ========================
@@ -481,8 +486,8 @@ def list_stock_levels(db: Session, store_nbr: Optional[int] = None):
     return query.all()
 
 
-def list_stock_to_restock(db: Session, product_ids: Iterable[UUID]):
-    """Rincian barang ini di setiap cabang aktif, untuk saran restok dan daftar belanja (SPEC 4.7)."""
+def list_stock_to_restock(db: Session, wanted: Iterable[tuple[UUID, int]]):
+    """Rincian (barang, cabang) yang diminta dan masih aktif, untuk saran restok dan daftar belanja (SPEC 4.7)."""
     return (
         db.query(
             Product.id.label("product_id"),
@@ -503,7 +508,10 @@ def list_stock_to_restock(db: Session, product_ids: Iterable[UUID]):
         .select_from(Inventory)
         .join(Product, Inventory.product_id == Product.id)
         .join(Branch, Inventory.store_nbr == Branch.store_nbr)
-        .filter(*_counted_product(), *_counted_branch(), Product.id.in_(list(product_ids)))
+        .filter(
+            *_counted_product(), *_counted_branch(),
+            tuple_(Inventory.product_id, Inventory.store_nbr).in_(list(wanted)),
+        )
         .all()
     )
 

@@ -85,12 +85,6 @@ def list_products(
     return [_product_for(product, payload) for product in products]
 
 
-@router.get("/products/filters", dependencies=[Depends(get_current_user_payload)])
-def get_filter_options(db: Session = DB_SESSION):
-    """Ambil daftar family & category unik untuk dropdown filter."""
-    return inv_service.get_filter_options(db)
-
-
 @router.get("/products/export", response_class=Response, dependencies=DOWNLOAD)
 @limiter.limit("10/minute", key_func=account_rate_limit_key)
 def export_products(
@@ -116,7 +110,9 @@ def get_product(
 
 
 @router.post("/products", response_model=ProductResponse, status_code=201)
+@limiter.limit("60/minute", key_func=account_rate_limit_key)
 def create_product(
+    request: Request,
     product: ProductCreate,
     db: Session = DB_SESSION,
     payload: dict = Depends(require_roles(STOCK_ROLES)),
@@ -183,7 +179,9 @@ def import_products(
 
 
 @router.put("/products/{product_id}", response_model=ProductResponse)
+@limiter.limit("60/minute", key_func=account_rate_limit_key)
 def update_product(
+    request: Request,
     product_id: str,
     update_data: ProductUpdate,
     db: Session = DB_SESSION,
@@ -203,7 +201,10 @@ def update_product(
 
 
 @router.delete("/products/{product_id}", dependencies=[Depends(require_owner_or_admin)])
-def delete_product(product_id: str, db: Session = DB_SESSION, user: User = Depends(get_current_user)):
+@limiter.limit("60/minute", key_func=account_rate_limit_key)
+def delete_product(
+    request: Request, product_id: str, db: Session = DB_SESSION, user: User = Depends(get_current_user)
+):
     """Soft delete produk (nonaktifkan)."""
     try:
         return inv_service.delete_product(db, product_id, actor_id=user.id)

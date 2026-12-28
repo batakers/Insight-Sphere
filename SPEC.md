@@ -173,7 +173,7 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 
 - `branches.store_nbr` adalah satu-satunya kunci cabang. Nomor ini tidak bisa diubah setelah cabang dibuat.
 - Pengguna, stok, transaksi, dan shift merujuk ke nomor itu dan dijaga database.
-- Paling banyak 50 cabang. Cabang tidak pernah dihapus, hanya dinonaktifkan. Cabang yang masih punya pengguna aktif tidak bisa dinonaktifkan.
+- Paling banyak 50 cabang yang buka (demo 10), juga saat cabang lama diaktifkan lagi. Cabang tidak pernah dihapus, hanya dinonaktifkan. Cabang yang masih punya pengguna aktif tidak bisa dinonaktifkan.
 - `branches.ml_store_nbr` menunjuk toko di data latih yang polanya dipakai untuk prediksi cabang itu.
 - Admin dan pemilik memilih satu cabang atau semua cabang di sidebar, dan semua halaman operasional mengikutinya, termasuk angka ringkasannya. Kasir memakai cabang shift yang sedang buka; tanpa shift, satu cabang harus dipilih dulu.
 - Tabel `stores` hanya berisi data latih AI. Fitur kasir tidak boleh memakainya.
@@ -211,7 +211,7 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 - Admin, pemilik, dan manajer stok boleh menambah dan mengubah barang. Manajer stok hanya mengisi stok awal, minimum, dan batas pesan cabangnya sendiri. Menonaktifkan barang hanya untuk admin dan pemilik.
 - Mengubah harga jual, harga modal, tingkat harga layanan, atau status barang tercatat di audit (`PRODUCT_CHANGED`), dengan nilai lama, nilai baru, dan orangnya.
 - Stok awal diisi per cabang dan tersimpan bersama barangnya sebagai catatan `IN` "Stok awal". Cabang yang dikosongkan tidak menjual barang itu. Setelah ada, jumlahnya hanya berubah lewat pergerakan stok.
-- Paling banyak 10.000 barang dan layanan yang belum dihapus (demo 2.000). Tabel stok dan Saran Restok memuat semuanya sekaligus, jadi dihitung satu per satu untuk seluruh server.
+- Paling banyak 10.000 barang dan layanan yang belum dihapus (demo 2.000), 1.000 di antaranya layanan (demo 200), dan 100.000 baris stok, yaitu barang dikali cabang yang menjualnya (demo 20.000). Tabel stok dan Saran Restok memuat semuanya sekaligus, jadi dihitung satu per satu untuk seluruh server.
 - SKU tidak membedakan huruf besar dan kecil, tidak boleh kembar (termasuk dengan barang yang sudah dihapus), dan tidak bisa diubah.
 - Harga modal diisi pengguna dan tidak pernah dihitung dari harga jual. Nilai 0 berarti belum diisi.
 - Barang ikut kelompok AI dari kategorinya. Kategori yang benar-benar baru tidak ikut diprediksi sampai kelompoknya diisi.

@@ -21,10 +21,12 @@ def find_service(db: Session, service_id: UUID, *, lock: bool = False) -> Option
     return (query.with_for_update() if lock else query).first()
 
 
-def list_tiers(db: Session, service_ids: Iterable[UUID]) -> dict[UUID, list[ServicePriceTier]]:
-    """Tingkat harga per layanan, dari jumlah terkecil."""
-    found: dict[UUID, list[ServicePriceTier]] = {}
-    rows = db.query(ServicePriceTier).filter(ServicePriceTier.product_id.in_(list(service_ids)))
+def list_tiers(db: Session, service_ids: Iterable[UUID]) -> dict[UUID, list]:
+    """Tingkat harga per layanan, dari jumlah terkecil: baris (product_id, min_quantity, price)."""
+    found: dict[UUID, list] = {}
+    rows = db.query(
+        ServicePriceTier.product_id, ServicePriceTier.min_quantity, ServicePriceTier.price
+    ).filter(ServicePriceTier.product_id.in_(list(service_ids)))
     for row in rows.order_by(ServicePriceTier.min_quantity):
         found.setdefault(row.product_id, []).append(row)
     return found

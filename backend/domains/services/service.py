@@ -62,7 +62,7 @@ def _tiers(data: ServiceUpdate) -> list[dict]:
 def create_service(db: Session, data: ServiceCreate) -> dict:
     if inv_repo.get_product_by_sku(db, data.sku):
         raise SkuTakenError(f"SKU '{data.sku}' is already used.")
-    require_room(db)
+    require_room(db, services=1)
     try:
         service = inv_repo.create_product(
             db, {"id": uuid4(), "sku": data.sku, "is_service": True, "family": SERVICE_FAMILY, **_values(db, data)}

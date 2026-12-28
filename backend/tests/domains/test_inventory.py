@@ -85,14 +85,6 @@ def test_delete_product(admin_client):
     get_res = admin_client.get(f"/inventory/products/{product_id}")
     assert get_res.status_code == 404
 
-def test_get_filter_options(admin_client):
-    response = admin_client.get("/inventory/products/filters")
-    assert response.status_code == 200
-    data = response.json()
-    assert "categories" in data
-    assert "families" in data
-    # The key is 'families', not 'suppliers'
-    assert "suppliers" not in data
 
 def test_record_stock_movement_and_summary(admin_client):
     admin_client.post("/inventory/products", json={

@@ -9,7 +9,9 @@ from core import clock
 from core.heavy_work import HEAVY_WORK
 from core.rate_limit import limiter
 from domains.branches import service as branch_service
+from domains.branches.models import Branch
 from domains.identity.models import User
+from domains.inventory import repository as inv_repo
 from domains.inventory import service as inv_service
 from domains.inventory.models import Inventory, Product
 from domains.inventory.router import router as inventory_router
@@ -21,6 +23,7 @@ from domains.restock import service as restock_service
 from domains.restock.router import router as restock_router
 from domains.settings import repository as settings_repo
 from tests.domains.test_checkout_integrity import _item, _transaction
+from tests.domains.test_product_import import _file, _row, _send
 from tests.domains.test_queue import shop  # noqa: F401  (fixture)
 from tests.factories import add_branch
 
@@ -152,15 +155,119 @@ def test_the_number_of_products_is_limited(login_as, db_session, monkeypatch, is
         assert (refused.status_code, refused.json()["detail"]["code"]) == (409, "BARANG_TERLALU_BANYAK")
 
 
-def test_the_number_of_branches_is_limited(login_as, db_session, monkeypatch):
-    monkeypatch.setattr(branch_service, "MAX_BRANCHES", 1)
-    add_branch(db_session, 1)
+@pytest.mark.parametrize(("is_demo", "limit"), [(False, "MAX_SERVICES"), (True, "MAX_DEMO_SERVICES")])
+def test_the_number_of_services_is_limited(login_as, db_session, monkeypatch, is_demo, limit):
+    monkeypatch.setattr(inv_service, limit, 1)
+    _set_demo(db_session, is_demo)
+    owner = login_as("owner")
 
-    refused = login_as("owner").post("/branches", json={
-        "store_nbr": 2, "branch_code": "DUA", "name": "Dua", "address": "Jalan Dua",
+    def create(sku):
+        return owner.post("/services", json={
+            "sku": sku, "name": sku, "category": "Jilid", "unit": "buku", "price": 5_000, "needs_waiting": False,
+        })
+
+    assert create("L-1").status_code == 201
+    assert _refusal(create("L-2")) == (409, "BARANG_TERLALU_BANYAK")
+    assert _goods(owner, "B-1").status_code == 201, "barang punya batasnya sendiri"
+
+
+def _set_demo(db_session, is_demo):
+    (settings_repo.find(db_session) or settings_repo.add(db_session)).is_demo = is_demo
+    db_session.commit()
+
+
+def _refusal(response):
+    return response.status_code, response.json()["detail"]["code"]
+
+
+def _goods(owner, sku, *store_nbrs):
+    return owner.post("/inventory/products", json={
+        "sku": sku, "name": sku, "category": "Kertas", "unit": "pcs", "base_price": 1_000,
+        "initial_stocks": [{"store_nbr": store_nbr, "quantity": 1} for store_nbr in store_nbrs],
     })
 
-    assert (refused.status_code, refused.json()["detail"]["code"]) == (409, "TOO_MANY_BRANCHES")
+
+@pytest.mark.parametrize(("is_demo", "limit"), [(False, "MAX_STOCK_ROWS"), (True, "MAX_DEMO_STOCK_ROWS")])
+def test_products_times_branches_is_limited_on_every_way_in(login_as, db_session, monkeypatch, is_demo, limit):
+    """Batas barang saja tidak cukup: 10.000 barang di 50 cabang adalah 500.000 baris."""
+    monkeypatch.setattr(inv_service, limit, 3)
+    _set_demo(db_session, is_demo)
+    add_branch(db_session, 1, name="Rawamangun")
+    add_branch(db_session, 2, name="Pulogadung")
+    owner = login_as("owner")
+    first = _goods(owner, "B-1", 1, 2)
+    assert (first.status_code, _goods(owner, "B-2", 1).status_code) == (201, 201)
+
+    more = [{"store_nbr": 2, "quantity": 1}]
+    product_id = db_session.query(Product.id).filter_by(sku="B-2").scalar()
+    for refused in (
+        _goods(owner, "B-3", 1),
+        owner.put(f"/inventory/products/{product_id}", json={"initial_stocks": more}),
+        _send(owner, _file(_row("B-4", **{"Stok Rawamangun": 1})), save=True),
+    ):
+        assert _refusal(refused) == (409, "BARANG_TERLALU_BANYAK")
+
+    assert _goods(owner, "B-3").status_code == 201, "tanpa stok awal tidak menambah baris"
+    assert owner.delete(f"/inventory/products/{first.json()['id']}").status_code == 200
+    assert _goods(owner, "B-5", 1, 2).status_code == 201, "stok barang yang dihapus tidak dihitung"
+
+
+@pytest.mark.parametrize(("is_demo", "limit"), [(False, "MAX_BRANCHES"), (True, "MAX_DEMO_BRANCHES")])
+def test_the_number_of_branches_is_limited_also_when_one_opens_again(
+    login_as, db_session, monkeypatch, is_demo, limit
+):
+    monkeypatch.setattr(branch_service, limit, 1)
+    _set_demo(db_session, is_demo)
+    add_branch(db_session, 1)
+    owner = login_as("owner")
+    new = {"store_nbr": 2, "branch_code": "DUA", "name": "Dua", "address": "Jalan Dua"}
+
+    assert _refusal(owner.post("/branches", json=new)) == (409, "TOO_MANY_BRANCHES")
+
+    old = str(db_session.query(Branch.id).filter_by(store_nbr=1).scalar())
+    assert owner.delete(f"/branches/{old}").status_code == 200
+    assert owner.post("/branches", json=new).status_code == 201
+    assert _refusal(owner.patch(f"/branches/{old}", json={"is_active": True})) == (409, "TOO_MANY_BRANCHES")
+    assert owner.patch(f"/branches/{old}", json={"name": "Lama"}).status_code == 200, "isinya tetap bisa diubah"
+
+
+def test_a_branch_that_opens_again_brings_its_stock_back(login_as, db_session, monkeypatch):
+    for store_nbr in (1, 2):
+        add_branch(db_session, store_nbr, name=f"Cabang {store_nbr}")
+    owner = login_as("owner")
+    assert _goods(owner, "B-1", 1, 2).status_code == 201
+    old = str(db_session.query(Branch.id).filter_by(store_nbr=2).scalar())
+    assert owner.delete(f"/branches/{old}").status_code == 200
+
+    monkeypatch.setattr(inv_service, "MAX_STOCK_ROWS", 1)
+    assert _refusal(owner.patch(f"/branches/{old}", json={"is_active": True})) == (409, "TOO_MANY_STOCK_ROWS")
+    monkeypatch.setattr(inv_service, "MAX_STOCK_ROWS", 2)
+    assert owner.patch(f"/branches/{old}", json={"is_active": True}).status_code == 200
+
+
+def test_restock_details_are_only_read_for_the_rows_that_are_sent(login_as, db_session, monkeypatch):
+    """Satu barang di 50 cabang tidak boleh membawa 50 baris teks kalau yang dikirim hanya satu."""
+    for store_nbr in (1, 2, 3):
+        add_branch(db_session, store_nbr, name=f"Cabang {store_nbr}")
+    product = _product("A-1")
+    db_session.add(product)
+    db_session.flush()
+    for store_nbr, stock in ((1, 0), (2, 500), (3, 500)):
+        db_session.add(Inventory(product_id=product.id, store_nbr=store_nbr, current_stock=stock, min_stock=10))
+    db_session.commit()
+    read = []
+    details = inv_repo.list_stock_to_restock
+    monkeypatch.setattr(inv_repo, "list_stock_to_restock", lambda *args: read.append(details(*args)) or read[-1])
+    owner = login_as("owner")
+
+    items = owner.get("/restock").json()["items"]
+    assert [(item["store_nbr"], [other["name"] for other in item["other_branches"]]) for item in items] == [
+        (1, ["Cabang 2", "Cabang 3"]),
+    ]
+    lines = [{"product_id": str(product.id), "store_nbr": 1, "quantity": 5}]
+    assert owner.post("/restock/shopping-list", json={"items": lines}).status_code == 200
+
+    assert [len(rows) for rows in read] == [1, 1]
 
 
 # ---- Hitungan berat ----
@@ -188,7 +295,9 @@ def test_lists_that_load_everything_run_one_at_a_time():
     assert HEAVY_WORK.scope == "function", "gilirannya kembali sebelum jawaban dikirim"
 
 
-@pytest.mark.parametrize("path", ["/queue", "/transactions/", "/promos", "/promos/active?store_nbr=1", "/restock"])
+@pytest.mark.parametrize(
+    "path", ["/queue", "/transactions/", "/promos", "/promos/active?store_nbr=1", "/restock", "/services"]
+)
 def test_big_lists_have_a_limit_per_account(login_as, db_session, path):
     add_branch(db_session, 1)
     owner = login_as("owner")

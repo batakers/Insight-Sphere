@@ -265,6 +265,7 @@ export type CabangErrorCode =
   | "number_taken"
   | "code_taken"
   | "too_many"
+  | "too_much_stock"
   | "has_staff"
   | "ml_store_gone"
   | "not_found"
@@ -278,6 +279,7 @@ const CODE_BY_DETAIL: Record<string, CabangErrorCode> = {
   BRANCH_STORE_NBR_EXISTS: "number_taken",
   BRANCH_CODE_EXISTS: "code_taken",
   TOO_MANY_BRANCHES: "too_many",
+  TOO_MANY_STOCK_ROWS: "too_much_stock",
   BRANCH_HAS_ACTIVE_USERS: "has_staff",
   ML_STORE_NOT_FOUND: "ml_store_gone",
 };
