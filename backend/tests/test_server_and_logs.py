@@ -6,7 +6,6 @@ from pathlib import Path
 
 import pytest
 from pydantic import ValidationError
-from sqlalchemy.exc import OperationalError
 
 from core.config import Settings, settings
 from core.database import engine, get_db
@@ -111,21 +110,6 @@ def test_docker_compose_has_no_password_and_stays_on_this_computer():
 
 def test_database_errors_do_not_carry_the_values():
     assert engine.hide_parameters is True
-
-
-def test_health_does_not_explain_why_the_database_is_down(client):
-    def broken():
-        class Down:
-            def execute(self, *_):
-                raise OperationalError("SELECT 1", {}, Exception("connection to db.internal failed for user toko"))
-
-        yield Down()
-
-    app.dependency_overrides[get_db] = broken
-
-    response = client.get("/health")
-
-    assert response.json() == {"api": "healthy", "database": "disconnected"}
 
 
 # ---- Tautan sekali pakai di log ----

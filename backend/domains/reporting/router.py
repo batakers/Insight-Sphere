@@ -32,10 +32,11 @@ from domains.reporting.schemas import (
 )
 from domains.reporting.service import ReportingService, get_sales_overview
 
-# Laporan bukan untuk kasir, yang hanya melihat transaksinya sendiri (SPEC 2).
-router = APIRouter(
-    prefix="/reporting", tags=["Reporting"], dependencies=[Depends(require_roles(STOCK_ROLES))]
-)
+router = APIRouter(prefix="/reporting", tags=["Reporting"])
+
+# Laporan bukan untuk kasir, yang hanya melihat transaksinya sendiri (SPEC 2). Dipasang di setiap endpoint, bukan
+# di router: unduhan harus mendapat giliran `HEAVY_WORK` sebelum pemeriksaan peran memakai koneksi database.
+NOT_FOR_CASHIERS = Depends(require_roles(STOCK_ROLES))
 
 
 # DI factory — kelola Session per-request, hindari circular import.
@@ -47,6 +48,7 @@ def get_reporting_service(db: Session = DB_SESSION) -> ReportingService:
     "/templates",
     response_model=List[TemplateInfo],
     summary="List metadata export template (untuk dropdown UI)",
+    dependencies=[NOT_FOR_CASHIERS],
 )
 def list_templates(
     _: User = Depends(get_current_user),
@@ -59,6 +61,7 @@ def list_templates(
     "/dashboard-stats",
     response_model=ReportingDashboardStatsResponse,
     summary="Ringkasan KPI dashboard reporting",
+    dependencies=[NOT_FOR_CASHIERS],
 )
 def dashboard_stats(
     period: str = Query("month", pattern="^(week|month|quarter|year)$"),
@@ -75,6 +78,7 @@ def dashboard_stats(
     "/sales-overview",
     response_model=SalesOverviewResponse,
     summary="Omzet per cabang dan terlaris per periode, dengan pembanding",
+    dependencies=[NOT_FOR_CASHIERS],
 )
 def sales_overview(
     period: ExportPeriod = Query(
@@ -112,7 +116,7 @@ def sales_overview(
     "/export",
     summary="Generate dan download report (CSV/XLSX)",
     response_class=Response,
-    dependencies=DOWNLOAD,
+    dependencies=[*DOWNLOAD, NOT_FOR_CASHIERS],
 )
 @limiter.limit("10/minute", key_func=account_rate_limit_key)
 def generate_export(
@@ -154,6 +158,7 @@ def generate_export(
     "/history",
     response_model=List[ExportHistoryItem],
     summary="Riwayat export — admin/owner lihat semua, user lain lihat miliknya",
+    dependencies=[NOT_FOR_CASHIERS],
 )
 def list_history(
     limit: int = Query(50, ge=1, le=200),

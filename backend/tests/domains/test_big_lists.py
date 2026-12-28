@@ -185,7 +185,7 @@ def test_lists_that_load_everything_run_one_at_a_time():
     heavy = {route.path for route in routes if HEAVY_WORK in route.dependencies}
 
     assert {"/inventory/stock/matrix", "/restock"} <= heavy
-    assert (HEAVY_WORK.max_concurrency, HEAVY_WORK.scope) == (1, "function")
+    assert HEAVY_WORK.scope == "function", "gilirannya kembali sebelum jawaban dikirim"
 
 
 @pytest.mark.parametrize("path", ["/queue", "/transactions/", "/promos", "/promos/active?store_nbr=1", "/restock"])

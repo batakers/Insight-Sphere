@@ -1,16 +1,14 @@
 import logging
 import os
 
-from sqlalchemy import text
-from fastapi import FastAPI, Depends, Request, Response
+from fastapi import FastAPI, Request, Response
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 
-from core import fonnte
+from core import fonnte, health_monitor
 from core.client_ip import report_proxy_secret_status
 from core.config import settings
-from core.database import get_db
 from core.email import report_email_status
 from core.log_filter import HideTokensFilter, hide_tokens
 from core.runtime_constants import MAX_BODY_BYTES
@@ -76,9 +74,8 @@ async def lifespan(app: FastAPI):
     scheduler = AsyncIOScheduler()
 
     # DB healthcheck setiap 60 detik — catat audit DB_HEALTH_FAIL kalau gagal.
-    from core.health_monitor import db_healthcheck_tick
     scheduler.add_job(
-        db_healthcheck_tick,
+        health_monitor.db_healthcheck_tick,
         'interval',
         seconds=60,
         next_run_time=None,
@@ -135,15 +132,9 @@ app = FastAPI(
 )
 
 @app.get("/health", tags=["Observability"])
-def health_check(db = Depends(get_db, scope="function")):
+async def health_check():
     """ Endpoint Observabilitas untuk Container Orchestration (Docker/Kubernetes). """
-    try:
-        db.execute(text("SELECT 1"))
-        logger.info("Health check berhasil: API dan Database terkoneksi.")
-        return {"api": "healthy", "database": "connected"}
-    except Exception as e:
-        logger.error(f"Health check gagal! Database terputus. Reason: {e}")
-        return {"api": "healthy", "database": "disconnected"}
+    return {"api": "healthy", "database": await health_monitor.database_state.read()}
 
 # 4. Registrasi Router dari setiap Domain
 from domains.sales.router import receipts_router, router as sales_router
