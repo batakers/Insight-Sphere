@@ -47,12 +47,15 @@ export function shiftTimes(t: Translate, lang: Lang, row: ShiftRow, day: string)
   return { time, dayNote: notes.length > 0 ? notes.join(", ") : null };
 }
 
-/** "Kurang Rp 45.000", "Lebih Rp 10.000", or "Awalnya −Rp 20.000"; null when there is nothing to explain. */
-export function differenceLabel(t: Translate, row: Pick<ShiftRow, "difference" | "before">): string | null {
-  const { difference, before } = row;
-  if (before != null) return t("shiftkas.difference.before", { amount: formatRupiah(before, { signed: true }) });
-  if (difference == null || difference === 0) return null;
+/** "Kurang Rp 45.000", "Lebih Rp 10.000", or "pas" for one count of the drawer. */
+export function countLabel(t: Translate, difference: number): string {
+  if (difference === 0) return t("shiftkas.difference.none");
   return t(difference < 0 ? "shiftkas.difference.short" : "shiftkas.difference.over", {
     amount: formatRupiah(Math.abs(difference)),
   });
+}
+
+/** "Sempat −Rp 50.000" for each amount that a recount took away. */
+export function beforeLabels(t: Translate, row: Pick<ShiftRow, "before">): string[] {
+  return row.before.map((amount) => t("shiftkas.difference.before", { amount: formatRupiah(amount, { signed: true }) }));
 }

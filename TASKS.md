@@ -263,7 +263,7 @@ Dari pemindaian ketiga, 28 Desember 2026. Pemilik menyetujui rencananya beserta 
 - [x] **T14-02** **(izin)** Impor barang, dan baris gagal yang terhapus otomatis setelah 30 hari. ([PR 121](https://github.com/batakers/Insight-Sphere/pull/121))
 - [x] **T14-03** **(izin)** Batas barang, cabang, dan layanan. ([PR 122](https://github.com/batakers/Insight-Sphere/pull/122))
 - [x] **T14-04** **(izin)** Batas riwayat refund, promo, opname, dan papan antrian. ([PR 123](https://github.com/batakers/Insight-Sphere/pull/123))
-- [ ] **T14-05** **(izin)** Hitung laci dan catatan perubahan barang. Rincian shift pemilik menampilkan hitungan pertama dan terakhir.
+- [x] **T14-05** **(izin)** Hitung laci dan catatan perubahan barang. Rincian shift pemilik menampilkan hitungan pertama dan terakhir. ([PR 124](https://github.com/batakers/Insight-Sphere/pull/124))
 - [ ] **T14-06** **(izin)** PIN persetujuan, atur ulang PIN, dan email saat naik peran.
 - [ ] **T14-07** **(izin)** WhatsApp di demo, dan tautan untuk pemilik dan admin.
 - [ ] **T14-08** Log server dan data yang tertinggal di browser.

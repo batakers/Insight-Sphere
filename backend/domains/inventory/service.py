@@ -394,10 +394,15 @@ def _signed_change(movement_type: str, quantity: int, current: int) -> int:
     return -quantity
 
 
-def _is_same_record(stored: StockMovement, inventory: Inventory, data: StockMovementCreate) -> bool:
+def _is_same_record(
+    stored: StockMovement, inventory: Inventory, data: StockMovementCreate, performed_by: UUID
+) -> bool:
+    """Hanya catatan staf milik akun ini. Catatan kasir membawa nomor penjualan yang mungkin belum boleh dilihat."""
     sent = data.quantity == (stored.stock_after if data.movement_type == "ADJUSTMENT" else abs(stored.quantity))
     return (
-        stored.inventory_id == inventory.id
+        stored.source == "staff"
+        and stored.performed_by == performed_by
+        and stored.inventory_id == inventory.id
         and stored.movement_type == data.movement_type
         and stored.reason == data.reason
         and sent
@@ -418,7 +423,7 @@ def record_stock_movement(db: Session, data: StockMovementCreate, performed_by: 
     # Setelah kunci didapat, supaya dua kiriman yang sama tidak sama-sama lolos.
     stored = db.get(StockMovement, data.client_id) if data.client_id else None
     if stored is not None:
-        if not _is_same_record(stored, inventory, data):
+        if not _is_same_record(stored, inventory, data, performed_by):
             raise MovementIdReusedError("client_id is already used by a different record.")
         return inv_repo.get_movement_row(db, stored.id)
 

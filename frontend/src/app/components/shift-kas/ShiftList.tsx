@@ -7,7 +7,7 @@ import { useTranslation } from "@/app/i18n";
 import { formatRupiah } from "@/app/lib/format";
 import { SHIFT_KAS } from "@/app/lib/shift-kas-ui";
 import { cn } from "@/app/lib/utils";
-import { branchLabel, cashierLabel, differenceLabel, shiftTimes, statusLabel } from "./shift-text";
+import { beforeLabels, branchLabel, cashierLabel, countLabel, shiftTimes, statusLabel } from "./shift-text";
 import type { ShiftRowsProps } from "./ShiftTable";
 
 /**
@@ -23,7 +23,7 @@ export function ShiftList({ rows, day, selectedId, onSelect }: ShiftRowsProps) {
       {rows.map((row) => {
         const selected = row.id === selectedId;
         const { time, dayNote } = shiftTimes(t, lang, row, day);
-        const difference = differenceLabel(t, row);
+        const differences = [...(row.difference ? [countLabel(t, row.difference)] : []), ...beforeLabels(t, row)];
         return (
           <RevealRow key={row.id} className="last:[&>button]:border-b-0">
             <Item asChild>
@@ -42,10 +42,12 @@ export function ShiftList({ rows, day, selectedId, onSelect }: ShiftRowsProps) {
                 </ItemContent>
                 <ItemActions className="gap-1">
                   {row.counted != null ? <span className="whitespace-nowrap">{formatRupiah(row.counted)}</span> : null}
-                  {difference ? (
-                    <Badge variant="danger" className="font-normal">
-                      {difference}
-                    </Badge>
+                  {differences.length > 0 ? (
+                    differences.map((label) => (
+                      <Badge key={label} variant="danger" className="font-normal">
+                        {label}
+                      </Badge>
+                    ))
                   ) : (
                     <Badge variant={row.open ? "muted" : "outline"}>{statusLabel(t, row)}</Badge>
                   )}

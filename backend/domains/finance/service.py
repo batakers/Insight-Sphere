@@ -128,14 +128,32 @@ def _expected(session: CashSession, money: dict[str, float]) -> float:
     )
 
 
+def _worst(session: CashSession) -> tuple[float, float]:
+    """
+    Kekurangan (≤ 0) dan kelebihan (≥ 0) terbesar dari semua hitungan (SPEC 4.3). Hitungan ulang bisa sekadar
+    disamakan, atau dibuat meleset satu rupiah. Keduanya dicari sendiri-sendiri: angka yang sengaja diketik terlalu
+    besar tidak menutupi uang yang kurang. Dua angka terakhir untuk shift dari sebelum `largest_*` ada.
+    """
+    found = [amount or 0.0 for amount in (
+        session.difference, session.largest_shortage, session.largest_overage,
+        session.last_blind_difference, session.first_difference,
+    )]
+    return min(0.0, *found), max(0.0, *found)
+
+
 def _to_explain(session: CashSession) -> Optional[float]:
-    """
-    Selisih yang harus dijelaskan. Kalau hitungan terakhir cocok, yang dipakai hitungan sebelum
-    saldonya terlihat, karena hitungan sesudahnya bisa sekadar disamakan (SPEC 4.3).
-    """
+    """Selisih yang harus dijelaskan: kekurangan lebih dulu, lalu kelebihan."""
     if session.difference is None:
         return None
-    return session.difference or session.last_blind_difference or session.first_difference or 0.0
+    shortage, overage = _worst(session)
+    return shortage or overage
+
+
+def _earlier_differences(session: CashSession) -> list[float]:
+    """Yang harus dijelaskan juga, tetapi tidak lagi terlihat di hitungan terakhir."""
+    if session.difference is None:
+        return []
+    return [amount for amount in _worst(session) if amount and amount != session.difference]
 
 
 def describe_sessions(db: Session, sessions: list[CashSession], payload: dict) -> list[CashSessionResponse]:
@@ -170,7 +188,10 @@ def describe_sessions(db: Session, sessions: list[CashSession], payload: dict) -
                 # Selisih lama juga membocorkan saldo, jadi ikut aturan hitung buta.
                 first_difference=session.first_difference if parts is not None else None,
                 last_blind_difference=session.last_blind_difference if parts is not None else None,
+                first_counted_balance=session.first_counted_balance if parts is not None else None,
+                first_counted_difference=session.first_counted_difference if parts is not None else None,
                 difference_to_explain=_to_explain(session),
+                earlier_differences=_earlier_differences(session),
                 difference_note=session.difference_note,
                 status=session.status,
                 checked_by_name=shown_name(session.checker),
@@ -401,6 +422,8 @@ def count_shift(
         expected = _expected(session, _money_in_shift(db, [session])[session.id])
         difference = round(data.actual_closing_balance - expected, 2)
 
+        shortage, overage = _worst(session)
+        session.largest_shortage, session.largest_overage = min(shortage, difference), max(overage, difference)
         # Hitungan buta: saldo seharusnya belum pernah ditampilkan sejak uangnya berubah. Yang
         # terakhir dan yang selisihnya paling besar disimpan: hitungan yang cocok tidak menutupi
         # selisih, dan hitungan asal yang besar tidak menutupi kekurangan yang sebenarnya.
@@ -408,6 +431,9 @@ def count_shift(
             session.last_blind_difference = difference
             if abs(difference) >= abs(session.first_difference or 0):
                 session.first_difference = difference
+        if not session.count_attempts:
+            session.first_counted_balance = data.actual_closing_balance
+            session.first_counted_difference = difference
 
         session.expected_closing_balance = expected
         session.actual_closing_balance = data.actual_closing_balance
@@ -456,6 +482,10 @@ def close_shift(
             "difference": session.difference,
             "last_blind_difference": session.last_blind_difference,
             "first_difference": session.first_difference,
+            "largest_shortage": session.largest_shortage,
+            "largest_overage": session.largest_overage,
+            "first_counted_balance": session.first_counted_balance,
+            "first_counted_difference": session.first_counted_difference,
             "note": note,
             "closed_by": str(user.id),
         })

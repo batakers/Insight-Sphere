@@ -214,10 +214,10 @@ export type AttentionRow =
       id: string;
       storeNbr: number;
       branch: string;
-      /** What the owner has to look at (`difference_to_explain`). */
+      /** Of the last count. */
       difference: number;
-      /** The drawer only matched after the balance was shown. */
-      recounted: boolean;
+      /** The largest shortage and overage of all counts, which a recount took away. */
+      before: number[];
       closedAtMinutes: number;
       action: AttentionAction;
     }
@@ -490,9 +490,11 @@ function closedShiftsToday(beranda: DashboardBerandaResponse, sessions: readonly
   );
 }
 
-/** Whole rupiah; also set when the drawer only matched after the balance was shown (SPEC 4.3). */
-function toExplain(session: CashSessionResponse): number {
-  return Math.round(session.difference_to_explain ?? 0) || 0;
+/** Whole rupiah, the last count first; earlier ones are what a recount took away (SPEC 4.3). */
+function differences(session: CashSessionResponse): { last: number; before: number[]; most: number } {
+  const last = Math.round(session.difference ?? 0) || 0;
+  const before = session.earlier_differences.map(Math.round).filter((amount) => amount !== 0 && amount !== last);
+  return { last, before, most: Math.max(...[last, ...before].map(Math.abs)) };
 }
 
 function buildCashKpi(
@@ -691,20 +693,21 @@ function buildAttention(
   // (a) Selisih kas: every closed shift today with a difference, largest first.
   if (access.cash && sources.cashSessions) {
     const flagged = closedShiftsToday(beranda, sources.cashSessions)
-      .filter((session) => toExplain(session) !== 0)
+      .filter((session) => differences(session).most !== 0)
       .sort(
         (a, b) =>
-          Math.abs(toExplain(b)) - Math.abs(toExplain(a)) ||
+          differences(b).most - differences(a).most ||
           instantMs(a.end_time ?? "") - instantMs(b.end_time ?? ""),
       );
     for (const session of flagged) {
+      const { last, before } = differences(session);
       rows.push({
         kind: "cash",
         id: `cash-${session.id}`,
         storeNbr: session.store_nbr,
         branch: names.get(session.store_nbr) ?? String(session.store_nbr),
-        difference: toExplain(session),
-        recounted: Math.round(session.difference ?? 0) === 0,
+        difference: last,
+        before,
         closedAtMinutes: wibMinutes(session.end_time ?? beranda.as_of),
         action: { kind: "link", href: "/manajemen-kas" },
       });

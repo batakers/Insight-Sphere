@@ -43,6 +43,27 @@ def test_saving_without_a_change_records_nothing(login_as, db_session, goods):
     assert _events(db_session) == []
 
 
+def test_what_decides_the_price_at_the_till_is_recorded(login_as, db_session, goods):
+    """Kategori menentukan promo yang berlaku, dan barcode menentukan barang yang masuk keranjang."""
+    manager = login_as("inventory_manager", 1)
+    changed = {"name": "Pena biru", "category": "Promo", "barcode": "899123"}
+    assert manager.put(f"/inventory/products/{goods['pen']}", json=changed).status_code == 200
+
+    assert _events(db_session) == [
+        ("PEN", {"name": ["Pena", "Pena biru"], "category": ["ATK", "Promo"], "barcode": [None, "899123"]}),
+    ]
+
+
+def test_an_old_till_price_that_disappears_is_recorded(login_as, db_session, goods):
+    """Menyimpan harga yang sama menghapus harga kasir lama, jadi harga yang dibayar pembeli tetap berubah."""
+    db_session.query(Product).filter_by(sku="PEN").update({"default_price": 8_000})
+    db_session.commit()
+
+    assert login_as("owner").put(f"/inventory/products/{goods['pen']}", json={"base_price": 5_000}).status_code == 200
+
+    assert _events(db_session) == [("PEN", {"base_price": [8_000, 5_000]})]
+
+
 def test_switching_off_and_deleting_are_recorded(login_as, db_session, goods):
     owner = login_as("owner")
     assert owner.put(f"/inventory/products/{goods['pen']}", json={"is_active": False}).status_code == 200

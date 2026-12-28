@@ -17,7 +17,7 @@ import {
   type AttentionView,
   type SetupStep,
 } from "@/app/lib/beranda-view";
-import { formatNumber, formatRupiah, formatRupiahJuta } from "@/app/lib/format";
+import { formatNumber, formatRupiah, formatRupiahJuta, signedList } from "@/app/lib/format";
 import { cn } from "@/app/lib/utils";
 
 interface AttentionCardProps {
@@ -100,8 +100,11 @@ export function AttentionCard({ attention, lang }: AttentionCardProps) {
       case "cash":
         return {
           title: t("beranda.attention.cash", { branch: row.branch }),
-          detail: t(row.recounted ? "beranda.attention.cash_recounted_sub" : "beranda.attention.cash_sub", {
-            difference: formatRupiah(row.difference, { signed: true }),
+          detail: t("beranda.attention.cash_sub", {
+            difference: [
+              ...(row.difference !== 0 ? [formatRupiah(row.difference, { signed: true })] : []),
+              ...(row.before.length > 0 ? [t("beranda.attention.cash_before", { amount: signedList(row.before) })] : []),
+            ].join(", "),
             time: formatClock(row.closedAtMinutes, lang),
           }),
           label: t("beranda.attention.cash_action"),

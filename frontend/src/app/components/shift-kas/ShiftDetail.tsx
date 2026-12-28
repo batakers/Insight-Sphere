@@ -6,7 +6,7 @@ import { Badge } from "@/app/components/ui/badge";
 import { Button } from "@/app/components/ui/button";
 import { useTranslation } from "@/app/i18n";
 import { formatClock } from "@/app/lib/beranda-view";
-import { formatNumber, formatRupiah } from "@/app/lib/format";
+import { formatNumber, formatRupiah, signedList } from "@/app/lib/format";
 import { moneyLines, type ShiftFailure } from "@/app/lib/shift-cash";
 import { SHIFT_KAS } from "@/app/lib/shift-kas-ui";
 import type { PettyRow, ShiftRow } from "@/app/lib/shift-kas-view";
@@ -14,7 +14,7 @@ import { cn } from "@/app/lib/utils";
 import { ErrorNote } from "../Notes";
 import { PanelHead, PanelMeta, type PanelFrame } from "../PanelHead";
 import { Timeline, TimelineStep } from "../Timeline";
-import { branchLabel, cashierLabel, shortDate } from "./shift-text";
+import { branchLabel, cashierLabel, countLabel, shortDate } from "./shift-text";
 
 export interface ShiftDetailData {
   row: ShiftRow;
@@ -74,8 +74,12 @@ export function ShiftDetail({
         {difference != null && difference !== 0 ? (
           <Badge variant="danger">{difference < 0 ? t("shiftkas.panel.short") : t("shiftkas.panel.over")}</Badge>
         ) : null}
-        {row.before != null ? <Badge variant="danger">{t("shiftkas.panel.match_recounted")}</Badge> : null}
-        {difference === 0 && row.before == null ? <Badge variant="lime">{t("shiftkas.panel.match")}</Badge> : null}
+        {row.before.length > 0 ? (
+          <Badge variant="danger">
+            {t(difference === 0 ? "shiftkas.panel.match_recounted" : "shiftkas.panel.changed_recounted")}
+          </Badge>
+        ) : null}
+        {difference === 0 && row.before.length === 0 ? <Badge variant="lime">{t("shiftkas.panel.match")}</Badge> : null}
       </div>
 
       <Timeline aria-label={t("shiftkas.panel.steps")}>
@@ -174,16 +178,31 @@ export function ShiftDetail({
         </div>
       ) : null}
       {row.recount ? (
-        <p className={cn(SHIFT_KAS.boxHelp, "px-1")}>
-          {t(
-            row.recount.last === row.recount.largest ? "shiftkas.panel.recounted" : "shiftkas.panel.recounted_largest",
-            {
-              count: formatNumber(row.recount.attempts),
-              amount: signed(row.recount.last),
-              largest: signed(row.recount.largest),
-            },
-          )}
-        </p>
+        <div className={SHIFT_KAS.sums}>
+          <dl aria-label={t("shiftkas.panel.counts")} className={SHIFT_KAS.sumList}>
+            {(
+              [
+                ["shiftkas.panel.count_first", row.recount.first],
+                ["shiftkas.panel.count_last", row.recount.last],
+              ] as const
+            ).map(([label, count]) =>
+              count ? (
+                <div key={label} className={SHIFT_KAS.sumRow}>
+                  <dt className={SHIFT_KAS.sumLabel}>{t(label)}</dt>
+                  <dd className={SHIFT_KAS.sumValue}>
+                    {formatRupiah(count.counted)} · {countLabel(t, count.difference)}
+                  </dd>
+                </div>
+              ) : null,
+            )}
+          </dl>
+          <p className={SHIFT_KAS.boxHelp}>
+            {t("shiftkas.panel.recounted", { count: formatNumber(row.recount.attempts) })}
+            {row.before.length > 0
+              ? ` ${t("shiftkas.panel.recounted_before", { amount: signedList(row.before) })}`
+              : null}
+          </p>
+        </div>
       ) : null}
 
       <ShiftActionsBar key={row.id} onCheck={onCheck} onCloseShift={onCloseShift} salesHref={salesHref} />

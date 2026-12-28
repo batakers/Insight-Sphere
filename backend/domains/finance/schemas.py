@@ -60,8 +60,14 @@ class CashSessionResponse(BaseModel):
     count_attempts: int = 0
     first_difference: float | None = Field(None, description="Selisih terbesar sebelum saldonya terlihat.")
     last_blind_difference: float | None = Field(None, description="Selisih terakhir sebelum saldonya terlihat.")
+    first_counted_balance: float | None = Field(None, description="Uang fisik di hitungan pertama shift ini.")
+    first_counted_difference: float | None = Field(None, description="Selisih di hitungan pertama shift ini.")
     difference_to_explain: float | None = Field(
-        None, description="Yang wajib bercatatan: `difference`, atau selisih yang hilang setelah hitung ulang."
+        None, description="Yang wajib bercatatan: kekurangan terbesar, atau kelebihan terbesar kalau tidak ada."
+    )
+    earlier_differences: list[float] = Field(
+        default_factory=list,
+        description="Kekurangan dan kelebihan terbesar yang tidak lagi ada di hitungan terakhir.",
     )
     difference_note: str | None = None
     status: str

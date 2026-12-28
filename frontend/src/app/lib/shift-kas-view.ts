@@ -51,6 +51,11 @@ export function parseDay(value: string, today: string): string | null {
 
 export type ShiftBranch = Pick<BranchResponse, "store_nbr" | "name" | "is_active">;
 
+export interface DrawerCount {
+  counted: number;
+  difference: number;
+}
+
 export interface ShiftRow {
   id: string;
   /** Full name, else the username (the server decides); null when the account is gone. */
@@ -77,10 +82,10 @@ export interface ShiftRow {
   difference: number | null;
   /** The drawer was counted, but the shift was not closed yet. */
   countPending: boolean;
-  /** The drawer only matched after the balance was shown: the difference before that. */
-  before: number | null;
-  /** Set when somebody counted more than once: last and largest difference before the balance was shown. */
-  recount: { attempts: number; last: number; largest: number } | null;
+  /** The largest shortage and overage of all counts, which the last count no longer has. */
+  before: number[];
+  /** Set when somebody counted more than once: the first and the last count, to tell a typing slip from missing money. */
+  recount: { attempts: number; first: DrawerCount | null; last: DrawerCount } | null;
   /** Why the money did not match, in the cashier's words. */
   note: string | null;
   check: { by: string | null; day: string; minutes: number } | null;
@@ -96,8 +101,10 @@ function toRow(session: CashSessionResponse): ShiftRow {
   const open = session.status === "open";
   const start = wibParts(session.start_time);
   const end = session.end_time ? wibParts(session.end_time) : null;
-  const largest = rupiah(session.first_difference);
   const difference = open ? null : rupiah(session.difference);
+  const counted = open ? null : rupiah(session.actual_closing_balance);
+  const firstCounted = rupiah(session.first_counted_balance);
+  const firstDifference = rupiah(session.first_counted_difference);
   return {
     id: session.id,
     cashier,
@@ -119,22 +126,29 @@ function toRow(session: CashSessionResponse): ShiftRow {
     },
     qris: rupiah(session.qris_sales),
     expected: rupiah(session.expected_closing_balance),
-    counted: open ? null : rupiah(session.actual_closing_balance),
+    counted,
     difference,
-    before: difference === 0 ? rupiah(session.difference_to_explain) || null : null,
+    before: open ? [] : session.earlier_differences.map(Math.round).filter((amount) => amount !== 0 && amount !== difference),
     countPending: open && session.counted_at != null,
     recount:
-      session.count_attempts > 1 && largest != null
-        ? { attempts: session.count_attempts, last: rupiah(session.last_blind_difference) ?? largest, largest }
+      session.count_attempts > 1 && counted != null && difference != null
+        ? {
+            attempts: session.count_attempts,
+            first:
+              firstCounted != null && firstDifference != null
+                ? { counted: firstCounted, difference: firstDifference }
+                : null,
+            last: { counted, difference },
+          }
         : null,
     note: session.difference_note?.trim() || null,
     check: session.checked_at ? { by: session.checked_by_name, ...wibParts(session.checked_at) } : null,
   };
 }
 
-/** What has to be explained: the final difference, or the one a recount took away. */
+/** The largest amount that has to be explained: the final difference, or one that a recount took away. */
 export function openDifference(row: Pick<ShiftRow, "difference" | "before">): number {
-  return row.before ?? row.difference ?? 0;
+  return [row.difference ?? 0, ...row.before].reduce((most, amount) => (Math.abs(amount) > Math.abs(most) ? amount : most));
 }
 
 export function hasDifference(row: Pick<ShiftRow, "difference" | "before">): boolean {
