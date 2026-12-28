@@ -211,7 +211,7 @@ test("R6 needs attention: cash variance, quiet branch, low revenue, each with on
       storeNbr: 2,
       branch: "Rawamangun",
       difference: -45_000,
-      recounted: false,
+      before: [],
       closedAtMinutes: 13 * 60 + 5,
       action: { kind: "link", href: "/manajemen-kas" },
     },
@@ -443,12 +443,10 @@ test("R6 client: Beranda data comes from the R5 endpoint through api()", () => {
  * -----------------------------------------------------------------------*/
 
 test("a shortage that went away after a recount still asks for attention", () => {
-  const recounted = { ...cashSessions()[0], difference: 0, difference_to_explain: -20_000 };
+  const recounted = { ...cashSessions()[0], difference: 0, earlier_differences: [-20_000, 9_900_000] };
   const built = build({ cashSessions: [recounted] });
   const [row] = built.attention.rows.filter((entry) => entry.kind === "cash");
-  assert.deepEqual([row.difference, row.recounted], [-20_000, true]);
-  const nearly = build({ cashSessions: [{ ...recounted, difference: -1 }] });
-  assert.equal(nearly.attention.rows.find((entry) => entry.kind === "cash").recounted, true, "meleset satu rupiah sama saja");
+  assert.deepEqual([row.difference, row.before], [0, [-20_000, 9_900_000]]);
   assert.equal(built.kpis.cash.total, 0, "the card adds up what the drawers hold");
 });
 

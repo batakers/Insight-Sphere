@@ -104,6 +104,11 @@ export function formatRupiah(
   return `${sign}${prefix}${formatted}`;
 }
 
+/** "-Rp 20.000 / +Rp 9.900.000": a shortage and an overage of one shift, side by side. */
+export function signedList(amounts: number[]): string {
+  return amounts.map((amount) => formatRupiah(amount, { signed: true })).join(" / ");
+}
+
 /**
  * Compact Rupiah (Indonesian abbreviation).
  *

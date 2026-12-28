@@ -495,6 +495,28 @@ def test_the_supervisor_hears_about_a_right_pin_when_the_refund_fails(cashier, m
     assert cashier.refunds() == []
 
 
+@pytest.mark.parametrize("second, told", [("pemilik", ["pemilik"]), ("manajer_1", [])])
+def test_a_repeated_refund_cannot_check_a_pin_in_silence(cashier, monkeypatch, second, told):
+    """Kiriman kembar yang menunggu kunci: PIN keduanya diterima, tetapi jawabannya refund yang pertama."""
+    sale, refund_id = cashier.sell({"PEN-1": 2}), str(uuid.uuid4())
+    first = cashier.refund(sale, username="manajer_1", client_refund_id=refund_id)
+    cashier.db.query(Notification).delete()
+    cashier.db.commit()
+    find, looked = refunds._recorded, []
+
+    def not_recorded_yet(*args):
+        looked.append(1)
+        return None if len(looked) == 1 else find(*args)
+
+    monkeypatch.setattr(refunds, "_recorded", not_recorded_yet)
+
+    again = cashier.refund(sale, username=second, client_refund_id=refund_id)
+
+    assert (again.status_code, again.json()["id"]) == (first.status_code, first.json()["id"]), again.text
+    names = [cashier.db.get(User, note.recipient_id).username for note in cashier.db.query(Notification)]
+    assert names == told
+
+
 def test_the_supervisor_hears_about_a_right_pin_at_another_branch(cashier):
     refused = cashier.refund(cashier.sell(), username="manajer_2")
 

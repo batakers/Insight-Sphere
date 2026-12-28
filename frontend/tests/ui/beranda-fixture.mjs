@@ -147,6 +147,7 @@ function session(id, storeNbr, endTime, difference, status = "closed") {
     actual_closing_balance: status === "closed" ? 1_500_000 + (difference ?? 0) : null,
     difference,
     difference_to_explain: difference,
+    earlier_differences: [],
     status,
   };
 }

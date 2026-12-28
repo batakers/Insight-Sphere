@@ -56,6 +56,7 @@ function demoSession(shift: DemoShift, index: number): CashSessionResponse {
     first_counted_balance: shift.closed?.counted ?? null,
     first_counted_difference: difference,
     difference_to_explain: difference,
+    earlier_differences: [],
     difference_note: shift.closed?.note ?? null,
     checked_by_name: null,
     checked_at: null,

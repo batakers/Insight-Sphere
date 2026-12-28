@@ -7,7 +7,7 @@ import { formatRupiah } from "@/app/lib/format";
 import { SHIFT_KAS } from "@/app/lib/shift-kas-ui";
 import { hasDifference, openDifference, type ShiftRow } from "@/app/lib/shift-kas-view";
 import { cn } from "@/app/lib/utils";
-import { branchLabel, cashierLabel, differenceLabel, shiftTimes, statusLabel } from "./shift-text";
+import { beforeLabels, branchLabel, cashierLabel, shiftTimes, statusLabel } from "./shift-text";
 
 export interface ShiftRowsProps {
   rows: ShiftRow[];
@@ -97,11 +97,18 @@ export function useShiftColumns(day: string, compact: boolean): DataColumn<Shift
       sortBy: (row) => (row.difference == null ? undefined : Math.abs(openDifference(row))),
       cell: (row) =>
         row.difference != null && hasDifference(row) ? (
-          <Badge variant="danger" className="font-normal">
-            {row.before != null
-              ? differenceLabel(t, row)
-              : formatRupiah(row.difference, { signed: row.difference > 0 })}
-          </Badge>
+          <span className="inline-flex flex-col items-end gap-1">
+            {row.difference !== 0 ? (
+              <Badge variant="danger" className="font-normal">
+                {formatRupiah(row.difference, { signed: row.difference > 0 })}
+              </Badge>
+            ) : null}
+            {beforeLabels(t, row).map((label) => (
+              <Badge key={label} variant="danger" className="font-normal">
+                {label}
+              </Badge>
+            ))}
+          </span>
         ) : (
           <Money amount={row.difference} />
         ),

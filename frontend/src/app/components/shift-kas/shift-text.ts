@@ -55,9 +55,7 @@ export function countLabel(t: Translate, difference: number): string {
   });
 }
 
-/** "Kurang Rp 45.000", "Lebih Rp 10.000", or "Awalnya −Rp 20.000"; null when there is nothing to explain. */
-export function differenceLabel(t: Translate, row: Pick<ShiftRow, "difference" | "before">): string | null {
-  const { difference, before } = row;
-  if (before != null) return t("shiftkas.difference.before", { amount: formatRupiah(before, { signed: true }) });
-  return difference == null || difference === 0 ? null : countLabel(t, difference);
+/** "Sempat −Rp 50.000" for each amount that a recount took away. */
+export function beforeLabels(t: Translate, row: Pick<ShiftRow, "before">): string[] {
+  return row.before.map((amount) => t("shiftkas.difference.before", { amount: formatRupiah(amount, { signed: true }) }));
 }

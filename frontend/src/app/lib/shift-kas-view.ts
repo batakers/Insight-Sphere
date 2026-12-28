@@ -82,8 +82,8 @@ export interface ShiftRow {
   difference: number | null;
   /** The drawer was counted, but the shift was not closed yet. */
   countPending: boolean;
-  /** A larger difference from before the balance was shown, which the last count no longer has. */
-  before: number | null;
+  /** The largest shortage and overage of all counts, which the last count no longer has. */
+  before: number[];
   /** Set when somebody counted more than once: the first and the last count, to tell a typing slip from missing money. */
   recount: { attempts: number; first: DrawerCount | null; last: DrawerCount } | null;
   /** Why the money did not match, in the cashier's words. */
@@ -105,7 +105,6 @@ function toRow(session: CashSessionResponse): ShiftRow {
   const counted = open ? null : rupiah(session.actual_closing_balance);
   const firstCounted = rupiah(session.first_counted_balance);
   const firstDifference = rupiah(session.first_counted_difference);
-  const toExplain = rupiah(session.difference_to_explain);
   return {
     id: session.id,
     cashier,
@@ -129,7 +128,7 @@ function toRow(session: CashSessionResponse): ShiftRow {
     expected: rupiah(session.expected_closing_balance),
     counted,
     difference,
-    before: difference != null && toExplain && toExplain !== difference ? toExplain : null,
+    before: open ? [] : session.earlier_differences.map(Math.round).filter((amount) => amount !== 0 && amount !== difference),
     countPending: open && session.counted_at != null,
     recount:
       session.count_attempts > 1 && counted != null && difference != null
@@ -147,9 +146,9 @@ function toRow(session: CashSessionResponse): ShiftRow {
   };
 }
 
-/** What has to be explained: the final difference, or a larger one that a recount took away. */
+/** The largest amount that has to be explained: the final difference, or one that a recount took away. */
 export function openDifference(row: Pick<ShiftRow, "difference" | "before">): number {
-  return row.before ?? row.difference ?? 0;
+  return [row.difference ?? 0, ...row.before].reduce((most, amount) => (Math.abs(amount) > Math.abs(most) ? amount : most));
 }
 
 export function hasDifference(row: Pick<ShiftRow, "difference" | "before">): boolean {

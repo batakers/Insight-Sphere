@@ -29,7 +29,8 @@ BACKEND_ROOT = Path(__file__).resolve().parents[1]
 if str(BACKEND_ROOT) not in sys.path:
     sys.path.insert(0, str(BACKEND_ROOT))
 
-from domains.identity import models, service  # noqa: E402
+from domains.identity import account_security, models, service  # noqa: E402
+from domains.identity import repository as identity_repo  # noqa: E402
 from domains.identity.constants import ROLE_ADMIN  # noqa: E402
 from domains.identity.pin_policy import pin_problem  # noqa: E402
 
@@ -93,6 +94,7 @@ def create_or_promote(
         holder = service.get_user_by_email(db, new_email) if new_email else None
         if holder is not None and holder.id != existing.id:
             raise AdminScriptError("Email itu sudah dipakai akun lain.")
+        identity_repo.lock_user(db, existing.id)
         before = {field: getattr(existing, field) for field in service.AUDITED_FIELDS}
         existing.role = ROLE_ADMIN
         existing.email = new_email
@@ -101,6 +103,8 @@ def create_or_promote(
         service.clear_2fa(existing)
         service.record_user_changes(db, existing, None, before)
         db.commit()
+        if before["email"] and before["email"] != existing.email:
+            account_security.send_email_changed_notice(before["email"], existing.email)
         return "promoted"
 
     if re.search(r"\s", username):

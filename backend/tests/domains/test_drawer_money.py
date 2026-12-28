@@ -44,6 +44,7 @@ def test_a_throwaway_count_does_not_hide_the_real_shortage(shop):  # noqa: F811
         0, -20_000, -100_000,
     )
     assert counted["difference_to_explain"] == -100_000, "yang terbesar, dan pemilik melihat hitungan pertamanya Rp 0"
+    assert counted["earlier_differences"] == [-100_000]
     assert (counted["first_counted_balance"], counted["first_counted_difference"]) == (0, -100_000)
 
     refused = _close(shop, shift)
@@ -89,6 +90,49 @@ def test_a_recount_cannot_shrink_a_shortage(shop, last):  # noqa: F811
     assert (recorded["first_counted_balance"], recorded["first_counted_difference"]) == (60_000, -50_000)
 
 
+@pytest.mark.parametrize("counts, last, earlier", [
+    # Angka yang sengaja diketik terlalu besar, lalu hitungan yang jujur.
+    ([(10_000_000, 0), (80_000, 0)], -20_000, [9_900_000]),
+    # Sama, tetapi saldonya sudah terlihat, jadi hitungan terakhirnya disamakan.
+    ([(10_000_000, 1), (90_000, 0), (110_000, 0)], 0, [-20_000, 9_900_000]),
+    ([(10_000_000, 1), (90_000, 1), (120_000, 0)], 0, [-20_000, 9_900_000]),
+    # Kurang dan lebih sama besar.
+    ([(80_000, 1), (130_000, 0), (110_000, 0)], 0, [-20_000, 20_000]),
+    # Kelebihan yang lebih kecil dari kekurangannya, dan bukan hitungan terakhir.
+    ([(50_000, 1), (130_000, 1), (120_000, 0)], 0, [-50_000, 20_000]),
+    # Kurang setelah saldonya terlihat, lalu disamakan.
+    ([(100_000, 0), (50_000, 1), (110_000, 0)], 0, [-50_000]),
+    ([(10_000_000, 0), (80_000, 0), (100_000, 0)], 0, [-20_000, 9_900_000]),
+    # Uang lebih yang diambil, lalu laci dibuat kurang satu rupiah.
+    ([(150_000, 0), (99_999, 0)], -1, [50_000]),
+])
+def test_a_shortage_and_an_overage_do_not_hide_each_other(shop, counts, last, earlier):  # noqa: F811
+    """`counts`: uang yang dihitung, lalu berapa pena yang dijual sesudahnya (Rp 10.000 per pena)."""
+    shift = shop.login("kasir_a").open_shift()  # 100.000
+    for amount, sold in counts:
+        counted = _count(shop, shift, amount)
+        if sold:
+            shop.sell({"PEN-1": sold})
+
+    assert (counted["difference"], counted["earlier_differences"]) == (last, earlier)
+    assert counted["difference_to_explain"] == min([last, *earlier]), "kekurangannya lebih dulu"
+    assert _close(shop, shift).status_code == 400
+    assert _close(shop, shift, "salah hitung").status_code == 200
+    assert _closing_event(shop).event_type == "FRAUD_ALERT_CASH_SHORTAGE"
+
+
+def test_a_shift_that_was_counted_before_the_migration_keeps_its_shortage(shop):  # noqa: F811
+    """Shift itu masih buka saat kolom barunya dipasang, jadi kolomnya kosong."""
+    shift = shop.login("kasir_a").open_shift()
+    _count(shop, shift, 80_000)
+    shop.db.query(CashSession).update({"largest_shortage": None, "largest_overage": None})
+    shop.db.commit()
+    shop.sell({"PEN-1": 1})
+
+    assert _count(shop, shift, 140_000)["earlier_differences"] == [-20_000]
+    assert _count(shop, shift, 110_000)["earlier_differences"] == [-20_000, 30_000]
+
+
 def test_one_rupiah_of_petty_cash_does_not_start_the_shift_over(shop):  # noqa: F811
     """Uang yang berubah membatalkan hitungan, tetapi saldonya sudah pernah terlihat."""
     shift = shop.login("kasir_a").open_shift()
@@ -129,6 +173,7 @@ def test_the_blind_difference_waits_for_the_count_too(shop):  # noqa: F811
         "first_difference", "last_blind_difference", "first_counted_balance", "first_counted_difference",
         "difference_to_explain",
     )] == [None] * 5
+    assert now["earlier_differences"] == []
 
 
 # --- Stok dari refund ---
@@ -216,12 +261,39 @@ def test_repeating_a_movement_of_the_till_gives_no_sale_number(busy, sku):
     busy.login("manajer_1")
     rows = busy.client.get("/inventory/stock/movements", params={"source": "cashier"}).json()["items"]
     assert rows
-    for row in rows:
+    for row in (row for row in rows if row["product_id"] == str(busy.product(sku).id)):
         again = busy.client.post("/inventory/stock/movement", json={
             "store_nbr": 1, "product_id": row["product_id"], "movement_type": row["movement_type"],
             "quantity": abs(row["quantity"]), "reason": row["reason"], "client_id": row["id"],
         })
         assert (again.status_code, again.json()["detail"]["code"]) == (409, "CATATAN_SUDAH_DIPAKAI"), row
+
+
+def test_a_repeated_record_is_only_answered_for_its_own_author(shop):  # noqa: F811
+    record = {
+        "store_nbr": 1, "product_id": str(shop.product().id), "movement_type": "IN", "quantity": 2, "reason": "Kiriman",
+        "client_id": "7b0f5a51-2a3c-4d7e-9d9f-0d3a55c1f001",
+    }
+    send = lambda: shop.client.post("/inventory/stock/movement", json=record)  # noqa: E731
+    shop.login("manajer_1")
+    assert (send().status_code, send().status_code) == (201, 201), "kiriman ulang sendiri dijawab sama"
+
+    shop.login("pemilik")
+    assert send().status_code == 409
+
+
+def test_a_till_record_of_the_same_account_is_not_a_staff_record(shop):  # noqa: F811
+    """Pemilik yang ikut menjual juga punya catatan kasir atas namanya."""
+    shop.login("pemilik").open_shift()
+    shop.sell({"PEN-1": 1})
+    row = shop.db.query(StockMovement).filter_by(source="cashier").one()
+
+    again = shop.client.post("/inventory/stock/movement", json={
+        "store_nbr": 1, "product_id": str(shop.product().id), "movement_type": "OUT", "quantity": 1,
+        "reason": row.reason, "client_id": str(row.id),
+    })
+
+    assert again.status_code == 409
 
 
 def test_stock_movements_give_no_sale_number_from_an_uncounted_drawer(busy):
