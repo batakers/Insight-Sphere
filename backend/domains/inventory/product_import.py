@@ -11,11 +11,11 @@ import os
 import re
 import subprocess
 import sys
-import threading
 from collections import Counter
-from contextlib import contextmanager
 from dataclasses import dataclass, field
-from typing import IO, Any, Iterator, Optional
+from datetime import timedelta
+from time import monotonic
+from typing import IO, Any, Optional
 from uuid import UUID, uuid4
 
 from pydantic import ValidationError
@@ -28,10 +28,10 @@ from domains.inventory import repository as inv_repo
 from domains.inventory import service as inv_service
 from domains.inventory import workbook_reader
 from domains.inventory.exceptions import (
-    ImportBusyError,
     ImportChangedError,
     ImportFileError,
     ImportJobNotFoundError,
+    ImportPausedError,
 )
 from domains.inventory.schemas import ProductCreate
 from domains.inventory.workbook_reader import text_of
@@ -41,12 +41,15 @@ logger = logging.getLogger(__name__)
 MAX_BYTES = 4 * 1024 * 1024  # batas isi permintaan di Vercel 4,5 MB
 READ_SECONDS = 60  # berkas penuh butuh 3 detik di laptop; server demo jauh lebih lambat
 MAX_FIRST_STOCKS = 50_000  # stok awal di satu berkas: 5.000 barang di 10 cabang
+PAUSE_SECONDS = 10 * 60  # sesudah berkas yang dihentikan, supaya satu akun tidak memakai semua giliran
 SAVE_BATCH = 500  # barang per pengiriman ke database, supaya memorinya tidak menumpuk sampai baris terakhir
 MAX_MONEY = 1_000_000_000
 MAX_STOCK = 1_000_000
 MAX_PACK = 10_000
 
 JOB_NAME = "product_import"
+FAILED_ROWS_KEPT = timedelta(days=30)
+FAILED_IMPORTS_KEPT = 5  # impor terakhir satu akun yang baris gagalnya masih bisa diunduh
 PROBLEM_COLUMN = "Masalah"
 STOCK_PREFIX = "Stok "
 
@@ -133,21 +136,19 @@ def _too_large(message: str = "The file is too large.", **extra: Any) -> ImportF
     return ImportFileError("BERKAS_TERLALU_BESAR", message, **extra)
 
 
-_running = threading.Lock()
+_paused_until: dict[UUID, float] = {}
 
 
-@contextmanager
-def one_at_a_time() -> Iterator[None]:
-    """Satu impor dalam satu waktu, dari membaca sampai menyimpan. Yang lain langsung ditolak, tidak menunggu."""
-    if not _running.acquire(blocking=False):
-        raise ImportBusyError("Another file is being imported; try again in a moment.")
-    try:
-        yield
-    finally:
-        _running.release()
+def check_pause(user_id: UUID) -> None:
+    """Akun yang berkas terakhirnya terlalu lama dibaca menunggu dulu."""
+    now = monotonic()
+    for account in [account for account, until in _paused_until.items() if until <= now]:
+        del _paused_until[account]
+    if user_id in _paused_until:
+        raise ImportPausedError("The last file took too long to read.", wait=round(_paused_until[user_id] - now))
 
 
-def _read_rows(content: bytes, wanted: list[str]) -> tuple[list[str], list[list]]:
+def _read_rows(content: bytes, wanted: list[str], user_id: Optional[UUID] = None) -> tuple[list[str], list[list]]:
     """(judul kolom, [[nomor baris di Excel, {judul yang dicari: isi sel}]]) tanpa baris kosong."""
     if len(content) > MAX_BYTES:
         raise _too_large()
@@ -161,6 +162,8 @@ def _read_rows(content: bytes, wanted: list[str]) -> tuple[list[str], list[list]
             env={name: os.environ[name] for name in ("PATH", "SYSTEMROOT") if name in os.environ},
         )
     except subprocess.TimeoutExpired as error:
+        if user_id is not None:
+            _paused_until[user_id] = monotonic() + PAUSE_SECONDS
         raise _too_large("The file takes too long to read.") from error
     if done.returncode:
         logger.error("Import reader stopped with %s: %r", done.returncode, done.stderr[-500:])
@@ -249,12 +252,14 @@ def _check_unique(db: Session, rows: list[ImportRow]) -> None:
             first_barcode[barcode] = row.number
 
 
-def read_products(db: Session, content: bytes, store_nbr: Optional[int]) -> ImportSheet:
+def read_products(
+    db: Session, content: bytes, store_nbr: Optional[int], user_id: Optional[UUID] = None
+) -> ImportSheet:
     """Baca dan periksa setiap baris. `store_nbr` membatasi kolom stok ke satu cabang (manajer stok)."""
     stock_labels = stock_columns(db, store_nbr)
     names = {label.casefold(): label for label in (*LABELS.values(), *stock_labels)}
     db.commit()  # koneksinya tidak ditahan selama berkasnya dibaca
-    headers, lines = _read_rows(content, list(names))
+    headers, lines = _read_rows(content, list(names), user_id)
     found = {header.casefold() for header in headers}
 
     missing = [LABELS[name] for name in REQUIRED if LABELS[name].casefold() not in found]
@@ -299,11 +304,14 @@ def save_products(db: Session, sheet: ImportSheet, performed_by: UUID) -> UUID:
             job_id=job_id,
             job_name=JOB_NAME,
             started=started,
+            started_by=performed_by,
             processed=len(sheet.rows),
             failed=[
                 {"raw_data": {"row": row.number, "cells": row.cells}, "error_reason": row.reason} for row in failed
             ],
         )
+        db.flush()
+        inv_repo.keep_last_failed_imports(db, JOB_NAME, performed_by, FAILED_IMPORTS_KEPT)
         for number, row in enumerate(row for row in sheet.rows if row.status == "new"):
             if number % SAVE_BATCH == 0:
                 db.flush()
@@ -345,6 +353,13 @@ def report(sheet: ImportSheet, job_id: Optional[UUID]) -> dict:
             for row in sheet.rows
         ],
     }
+
+
+def forget_old_failed_rows(db: Session) -> int:
+    """Hapus baris gagal yang lebih dari 30 hari (SPEC 4.6); berapa yang dihapus."""
+    deleted = inv_repo.delete_failed_rows_before(db, JOB_NAME, get_utc_now() - FAILED_ROWS_KEPT)
+    db.commit()
+    return deleted
 
 
 # ========================

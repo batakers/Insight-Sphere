@@ -1503,7 +1503,8 @@ const translations: Record<string, Record<string, string>> = {
     "impor.error.too_many": "Belum ada yang tersimpan, karena jumlah barang akan melewati batas. Kurangi barisnya, atau hapus barang yang tidak dijual lagi.",
     "impor.error.session": "Sesi berakhir. Masuk lagi untuk mengimpor.",
     "impor.error.forbidden": "Akun ini tidak boleh menambah barang. Minta admin atau pemilik melakukannya.",
-    "impor.error.busy": "Server sedang memeriksa berkas lain. Tunggu sebentar, lalu coba lagi.",
+    "impor.error.busy": "Server sedang mengerjakan hal lain. Tunggu sebentar, lalu coba lagi.",
+    "impor.error.paused": "Berkas terakhirmu terlalu lama dibaca. Tunggu 10 menit, lalu coba berkas yang lebih kecil.",
     "impor.error.network": "Server tidak menjawab. Coba lagi; barang yang sama tidak tersimpan dua kali.",
     "impor.error.server": "Belum bisa diproses karena ada masalah di server. Coba lagi.",
 
@@ -4121,7 +4122,8 @@ const translations: Record<string, Record<string, string>> = {
     "impor.error.too_many": "Nothing was saved, because the product limit would be passed. Use fewer rows, or delete products you no longer sell.",
     "impor.error.session": "Your session ended. Sign in again to import.",
     "impor.error.forbidden": "This account may not add items. Ask an admin or the owner.",
-    "impor.error.busy": "The server is checking another file. Wait a moment, then try again.",
+    "impor.error.busy": "The server is busy with other work. Wait a moment, then try again.",
+    "impor.error.paused": "Your last file took too long to read. Wait 10 minutes, then try a smaller file.",
     "impor.error.network": "The server did not answer. Try again; the same item is never saved twice.",
     "impor.error.server": "Could not be processed because of a server problem. Try again.",
 

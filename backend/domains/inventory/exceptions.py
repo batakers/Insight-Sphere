@@ -73,11 +73,11 @@ class ImportFileError(InventoryError):
         self.code = code
 
 
-class ImportBusyError(InventoryError):
-    """Berkas lain masih dibaca; berkas ini belum diperiksa sama sekali."""
+class ImportPausedError(InventoryError):
+    """Berkas terakhir akun ini terlalu lama dibaca; berkas ini belum diperiksa sama sekali."""
 
     status_code = 429
-    code = "IMPOR_SEDANG_BERJALAN"
+    code = "IMPOR_DIJEDA"
 
 
 class ImportChangedError(InventoryError):

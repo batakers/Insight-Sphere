@@ -32,6 +32,7 @@ class ETLJobLog(AbstractBase):
     records_processed = Column(Integer, default=0, nullable=False)
     records_failed = Column(Integer, default=0, nullable=False)
     status = Column(String, nullable=False)  # 'running', 'success', 'failed'
+    started_by = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=True, index=True)
 
     dead_letters = relationship("DeadLetterQueue", back_populates="job", uselist=True)
 

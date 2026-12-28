@@ -4,12 +4,16 @@ Hanya menambah barang baru. SKU yang sudah ada dan baris yang salah dilaporkan t
 mengubah apa pun, dan baris yang salah disimpan di `dead_letter_queue` supaya bisa diunduh.
 """
 import io
+from datetime import timedelta
+from uuid import UUID
 
 import pytest
 from openpyxl import Workbook, load_workbook
 from sqlalchemy.orm.attributes import flag_modified
 
-from domains.inventory import workbook_reader
+from core.base_model import get_utc_now
+from core.rate_limit import limiter
+from domains.inventory import product_import, workbook_reader
 from domains.inventory.models import Inventory, Product, StockMovement
 from domains.observability.models import DeadLetterQueue, ETLJobLog
 from tests.factories import add_branch
@@ -141,6 +145,44 @@ def test_failed_rows_are_kept_and_can_be_downloaded(login_as, db_session, shop):
     assert sheet["F2"].data_type == "s", "isi pengguna tidak boleh menjadi rumus"
     # Berkas itu bisa diunggah lagi apa adanya; kolom Masalah tidak dianggap salah ketik.
     assert _send(client, download.content).json()["unknown_columns"] == []
+
+
+def _failed_import(client):
+    limiter.reset()
+    return _send(client, _file(_row("RUSAK", Kategori=None)), save=True).json()["job_id"]
+
+
+def _downloads(client, *job_ids):
+    limiter.reset()
+    return [client.get(f"{URL}/{job_id}/failed").status_code for job_id in job_ids]
+
+
+def test_an_account_keeps_the_failed_rows_of_its_last_imports(login_as, db_session, shop, monkeypatch):
+    monkeypatch.setattr(product_import, "FAILED_IMPORTS_KEPT", 2)
+    others = _failed_import(login_as("admin"))
+    client = login_as("owner")
+    first, second = _failed_import(client), _failed_import(client)
+    assert _send(client, _file(_row()), save=True).json()["saved"] == 1, "impor tanpa baris gagal tidak dihitung"
+    assert _downloads(client, first, second) == [200, 200]
+
+    third = _failed_import(client)
+
+    assert _downloads(client, first, second, third, others) == [404, 200, 200, 200]
+    assert db_session.query(ETLJobLog).count() == 5, "catatan impornya tetap ada"
+
+
+def test_failed_rows_are_deleted_after_30_days(login_as, db_session, shop):
+    client = login_as("owner")
+    old, new = _failed_import(client), _failed_import(client)
+    for job_id, days in ((old, 31), (new, 29)):
+        started = get_utc_now() - timedelta(days=days)
+        db_session.query(ETLJobLog).filter_by(id=UUID(job_id)).update({"start_time": started})
+    db_session.commit()
+
+    assert product_import.forget_old_failed_rows(db_session) == 1
+
+    assert _downloads(client, old, new) == [404, 200]
+    assert product_import.forget_old_failed_rows(db_session) == 0
 
 
 def test_failed_rows_keep_the_column_order_of_the_template(login_as, db_session, shop):

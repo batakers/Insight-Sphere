@@ -3,7 +3,7 @@ Inventory Repository — Data Access Layer.
 Query database murni. Tidak ada logika bisnis.
 """
 from sqlalchemy.orm import Session, contains_eager
-from sqlalchemy import and_, case, func, literal_column, or_
+from sqlalchemy import and_, case, func, literal_column, or_, select
 from typing import Iterable, Optional
 from uuid import UUID
 from datetime import datetime
@@ -136,13 +136,39 @@ def list_barcode_holders(db: Session, barcodes: set[str]) -> dict[str, str]:
     return {row.barcode.lower(): row.name for row in rows}
 
 
-def add_import_job(db: Session, *, job_id: UUID, job_name: str, started: datetime, processed: int, failed: list[dict]):
+def add_import_job(
+    db: Session, *, job_id: UUID, job_name: str, started: datetime, started_by: UUID, processed: int,
+    failed: list[dict],
+):
     """Catatan satu impor dan baris yang gagal. Pemanggil yang commit."""
     db.add(ETLJobLog(
-        id=job_id, job_name=job_name, start_time=started, end_time=get_utc_now(),
+        id=job_id, job_name=job_name, start_time=started, end_time=get_utc_now(), started_by=started_by,
         records_processed=processed, records_failed=len(failed), status="success",
     ))
     db.add_all(DeadLetterQueue(job_id=job_id, **letter) for letter in failed)
+
+
+def _delete_failed_rows(db: Session, jobs) -> int:
+    return (
+        db.query(DeadLetterQueue).filter(DeadLetterQueue.job_id.in_(jobs)).delete(synchronize_session=False)
+    )
+
+
+def keep_last_failed_imports(db: Session, job_name: str, started_by: UUID, kept: int) -> None:
+    """Hapus baris gagal dari impor akun ini, kecuali `kept` yang terakhir. Pemanggil yang commit."""
+    with_failures = (
+        db.query(ETLJobLog.id)
+        .filter(ETLJobLog.job_name == job_name, ETLJobLog.started_by == started_by, ETLJobLog.records_failed > 0)
+        .order_by(ETLJobLog.start_time.desc())
+    )
+    _delete_failed_rows(db, [row.id for row in with_failures.offset(kept).limit(100)])
+
+
+def delete_failed_rows_before(db: Session, job_name: str, before: datetime) -> int:
+    """Hapus baris gagal dari impor sebelum `before`; berapa yang dihapus. Pemanggil yang commit."""
+    return _delete_failed_rows(
+        db, select(ETLJobLog.id).where(ETLJobLog.job_name == job_name, ETLJobLog.start_time < before)
+    )
 
 
 def list_failed_import_rows(db: Session, job_id: UUID, job_name: str) -> list[DeadLetterQueue]:

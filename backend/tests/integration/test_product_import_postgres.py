@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import io
+import threading
 import time
 import uuid
 
@@ -62,9 +63,11 @@ def test_the_same_file_twice_at_once_is_saved_once(pg_session: Session) -> None:
     prefix = uuid.uuid4().hex[:8]
     content = _file(prefix, 3, stock_column)
 
+    both_checked = threading.Barrier(2, timeout=60)
+
     def job(db):
         sheet = product_import.read_products(db, content, store_nbr)
-        time.sleep(0.3)  # keduanya sudah selesai memeriksa sebelum ada yang menyimpan
+        both_checked.wait()  # keduanya sudah selesai memeriksa sebelum ada yang menyimpan
         return product_import.save_products(db, sheet, user_id)
 
     results = _run_together(pg_session, [job, job])

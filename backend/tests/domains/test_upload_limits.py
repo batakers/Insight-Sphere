@@ -10,9 +10,12 @@ import zipfile
 import pytest
 from openpyxl import Workbook
 
+from core.heavy_work import HEAVY_WORK
+from core.rate_limit import limiter
 from core.runtime_constants import MAX_BODY_BYTES
 from domains.inventory import product_import, workbook_reader
 from domains.inventory.exceptions import ImportFileError
+from domains.inventory.router import router as inventory_router
 from tests.factories import add_branch
 
 URL = "/inventory/products/import"
@@ -222,6 +225,13 @@ def test_the_text_that_leaves_the_reader_is_limited(monkeypatch):
     monkeypatch.setattr(workbook_reader, "MAX_TEXT", 1_000)
 
     assert _refused(_file(*([f"A-{number}", "x" * 200] for number in range(6)))) == "BERKAS_TERLALU_BESAR"
+    assert _refused(_file(*([f"A-{number}", None, None, 10**15] for number in range(70)))) == "BERKAS_TERLALU_BESAR"
+
+
+def test_text_in_other_alphabets_comes_back_whole():
+    _, rows = product_import._read_rows(_file(["A-1", "Krayon 漢字 é 😀"]), ["nama barang"])
+
+    assert rows == [[2, {"nama barang": "Krayon 漢字 é 😀"}]]
 
 
 def test_no_database_connection_is_held_while_a_file_is_read(login_as, db_session, monkeypatch):
@@ -238,14 +248,34 @@ def test_no_database_connection_is_held_while_a_file_is_read(login_as, db_sessio
     assert held == [False]
 
 
-def test_a_second_file_is_refused_at_once(login_as, db_session):
-    client = login_as("owner")
-    with product_import.one_at_a_time():
-        started = time.perf_counter()
-        response = client.post(URL, files={"file": ("barang.xlsx", _file())})
+def test_an_import_waits_for_the_same_turn_as_the_other_heavy_work():
+    """Memori pembaca berkas dan tabel stok bersama-sama melebihi server demo."""
+    route = next(route for route in inventory_router.routes if route.path == URL)
 
-    assert (response.status_code, response.json()["detail"]["code"]) == (429, "IMPOR_SEDANG_BERJALAN")
-    assert time.perf_counter() - started < 2
+    assert HEAVY_WORK in route.dependencies
+
+
+def test_an_account_whose_file_was_stopped_waits_before_the_next_one(login_as, db_session, monkeypatch):
+    add_branch(db_session, 1, name="Rawamangun")
+    now = product_import.monotonic()
+    monkeypatch.setattr(product_import, "monotonic", lambda: now)
+
+    def send(client, seconds=60):
+        limiter.reset()
+        monkeypatch.setattr(product_import, "READ_SECONDS", seconds)
+        return client.post(URL, files={"file": ("barang.xlsx", _file(["A-1", "Pensil", "Alat", 2_000]))})
+
+    owner = login_as("owner")
+    assert send(owner, 0.01).json()["detail"]["code"] == "BERKAS_TERLALU_BESAR"
+    refused = send(owner)
+    assert (refused.status_code, refused.json()["detail"]["code"]) == (429, "IMPOR_DIJEDA")
+    assert refused.json()["detail"]["wait"] == product_import.PAUSE_SECONDS
+
+    now += product_import.PAUSE_SECONDS
+    assert send(owner).status_code == 200
+
+    assert send(owner, 0.01).status_code == 400
+    assert send(login_as("admin")).status_code == 200, "akun lain tidak ikut menunggu"
 
 
 def test_the_first_stocks_in_one_file_are_limited(login_as, db_session, monkeypatch):
