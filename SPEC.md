@@ -325,7 +325,7 @@ Pindah ke [`DESIGN.md`](DESIGN.md).
 - Riwayat masuk di Profil memisahkan yang masuk dari yang gagal, masing-masing 5 terakhir. PIN benar yang tidak diikuti kode 2FA tampil di antara yang masuk, dengan saran mengganti PIN.
 - Ganti PIN, atur ulang PIN, serta menyalakan dan mematikan 2FA mengeluarkan semua perangkat lain. Sesi baru hanya berlaku untuk PIN yang diperiksa saat ia dibuat, juga kalau PIN-nya diganti di saat yang sama. Perubahan dengan PIN lama ditolak kalau PIN, peran, cabang, atau status akunnya berubah sebelum perubahan itu tersimpan. Mengganti PIN atau email meminta PIN sekarang (dan kode kalau 2FA aktif), dan alamat email lama mendapat pemberitahuan.
 - Kunci 2FA, kode cadangan, dan PIN tidak pernah ditulis ke log atau disimpan di browser. Kode TOTP hanya bisa dipakai sekali.
-- Log server staging dan produksi tidak memuat tautan undangan dan atur ulang PIN, isi email yang gagal terkirim, nilai dari database, atau isi pengaturan rahasia. Jawaban ke luar tidak menjelaskan kenapa server gagal.
+- Log server staging dan produksi tidak memuat tautan undangan dan atur ulang PIN, kode struk digital, alamat dan isi email, nilai dari database (juga di pesan galatnya), atau isi pengaturan rahasia. Jawaban ke luar tidak menjelaskan kenapa server gagal.
 - `register-admin` hanya ada saat pengembangan dan selama tabel pengguna kosong. Di server, admin dibuat lewat `scripts/create_admin.py`. Batch ML hanya bisa dipicu admin.
 - **IP browser:** backend hanya memercayai IP yang dikirim server Next bersama `PROXY_SHARED_SECRET` (minimal 32 karakter, sama di Render dan Vercel). Tanpa itu backend tetap menyala, tetapi batas per IP dibagi semua pengguna dan log mencatat CRITICAL. `X-Forwarded-For` dari pihak lain diabaikan.
 - **Risiko yang diterima:**

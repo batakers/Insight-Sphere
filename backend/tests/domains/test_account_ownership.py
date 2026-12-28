@@ -10,7 +10,7 @@ from core.email import EmailService
 from core.rate_limit import limiter
 from domains.identity import account_security, service
 from domains.identity.models import LoginActivity, PasswordReset, User, UserInvite
-from domains.identity.schemas import RoleEnum, UserCreate, UserUpdate
+from domains.identity.schemas import RoleEnum, SelfProfileUpdate, UserCreate, UserUpdate
 from domains.observability.models import AuditEvent
 from tests.conftest_values import LOGIN_FAILURE_LIMIT, TEST_PIN
 from tests.factories import add_branch
@@ -190,6 +190,22 @@ def test_other_changes_keep_the_pin(client, login_as, db_session):
 
     assert (changed.status_code, changed.json()["pin_link"]) == (200, None)
     assert client.post("/auth/login", data={"username": "sari", "password": NEW_PIN}).status_code == 200
+
+
+@pytest.mark.parametrize("own", [True, False])
+def test_an_email_taken_at_the_same_moment_is_refused(db_session, monkeypatch, own):
+    """Dua akun menyimpan email yang sama bersamaan: keduanya lolos pemeriksaan, lalu indeksnya menolak yang kedua."""
+    boss, person = _user(db_session, "bos", RoleEnum.OWNER), _user(db_session, "sari")
+    _user(db_session, "lain", email="sama@example.com")
+    monkeypatch.setattr(service, "get_user_by_email", lambda *_: None)
+
+    with pytest.raises(account_security.EmailTaken):
+        if own:
+            service.update_self_profile(
+                db_session, person, SelfProfileUpdate(email="sama@example.com", current_pin=NEW_PIN)
+            )
+        else:
+            service.update_user(db_session, person.id, UserUpdate(email="sama@example.com"), actor=boss)
 
 
 def test_an_owner_cannot_reset_the_pin_of_an_owner_who_has_one(db_session):

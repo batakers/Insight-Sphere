@@ -182,6 +182,16 @@ def test_update_branch_rejects_store_nbr_change(admin_client):
     assert admin_client.get(f"/branches/{branch_id}").json()["store_nbr"] == 120
 
 
+@pytest.mark.parametrize("field", ["store_nbr", "branch_code", "name", "address", "is_active"])
+def test_a_branch_keeps_what_it_must_have(admin_client, field):
+    branch = admin_client.post("/branches", json=_payload()).json()
+
+    refused = admin_client.patch(f"/branches/{branch['id']}", json={field: None})
+
+    assert refused.status_code == 422, refused.text
+    assert admin_client.get(f"/branches/{branch['id']}").json()[field] == branch[field]
+
+
 def test_update_branch_accepts_unchanged_store_nbr(admin_client):
     created = admin_client.post("/branches", json=_payload(store_nbr=122, branch_code="JKT-IMM-02"))
     assert created.status_code == 201, created.text

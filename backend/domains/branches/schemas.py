@@ -89,18 +89,22 @@ class BranchUpdate(BaseModel):
     closing_time: Optional[time] = None
     is_active: Optional[bool] = None
 
+    @field_validator("store_nbr", "branch_code", "name", "address", "is_active", mode="before")
+    @classmethod
+    def refuse_null(cls, value: Any) -> Any:
+        """Boleh tidak dikirim, tetapi tidak boleh dikosongkan."""
+        if value is None:
+            raise ValueError("Field cannot be empty")
+        return value
+
     @field_validator("branch_code")
     @classmethod
-    def normalize_branch_code(cls, value: Optional[str]) -> Optional[str]:
-        if value is None:
-            return None
+    def normalize_branch_code(cls, value: str) -> str:
         return _strip_required(value).upper()
 
     @field_validator("name", "address")
     @classmethod
-    def normalize_required_text(cls, value: Optional[str]) -> Optional[str]:
-        if value is None:
-            return None
+    def normalize_required_text(cls, value: str) -> str:
         return _strip_required(value)
 
     @field_validator("phone", mode="before")

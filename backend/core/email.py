@@ -90,10 +90,12 @@ class EmailService:
                 ) as s:
                     s.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
                     s.send_message(msg)
-            logger.info("Email sent to=%s subject=%r", to_email, subject)
+            logger.info("Email sent. subject=%r", subject)
             return True
         except Exception as exc:
-            logger.error("Email send FAILED to=%s subject=%r err=%s", to_email, subject, exc)
+            # Pesan dari server email bisa menyebut alamatnya.
+            logger.error("Email send FAILED. subject=%r err=%s %s", subject, type(exc).__name__,
+                         getattr(exc, "smtp_code", ""))
             return False
 
     @staticmethod
