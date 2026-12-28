@@ -76,7 +76,12 @@ test("Pengguna: tautan bisa disalin atau dibuka di WhatsApp, dan pesannya jujur"
   assert.match(share, /rel="noopener noreferrer"/);
   assert.match(share, /navigator\.clipboard\.writeText/);
   assert.match(share, /pengguna\.share\.copy_failed/, "gagal menyalin tidak boleh ditulis tersalin");
-  for (const name of ["InviteDetail.tsx", "UserDetail.tsx"]) assert.match(component(name), /<ShareLink/);
+  for (const name of ["InviteDetail.tsx", "UserDetail.tsx"]) {
+    assert.match(component(name), /<ShareLink/);
+    // Tautan pemilik dan admin tidak lewat WhatsApp, supaya tidak tertinggal di riwayat browser.
+    assert.match(component(name), /message=\{\s*(?:givesFullAccess\(row\.role\)|resetLink\.copyOnly)\s*\? null/, name);
+  }
+  assert.match(share, /message != null \? \(\s*<Button asChild/);
   // Membatalkan undangan lewat konfirmasi.
   assert.match(component("InviteDetail.tsx"), /"pengguna\.invite\.cancel_confirm"/);
 });

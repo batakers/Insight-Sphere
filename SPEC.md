@@ -276,7 +276,7 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 - Struk utama berbentuk digital: setelah bayar, layar menampilkan kode QR dan tombol Kirim WA yang membuka WhatsApp dengan teks siap kirim. Tautannya memakai kode acak, berlaku 30 hari, dan tidak memuat nama atau nomor pembeli. Kode yang salah dan yang sudah lewat dijawab sama. Dari Riwayat, struk bisa dikirim lagi selama tautannya berlaku.
 - Tombol cetak struk 58 mm lewat browser tetap ada sebagai pilihan. Cetak langsung ke printer Bluetooth tidak dibuat.
 - Kasir di toko memakai tablet atau HP Android.
-- Undangan pegawai ditampilkan sebagai tautan yang bisa dikirim lewat WhatsApp. Kalau pegawai punya email, undangan juga dikirim lewat Resend. Email baru bisa dikirim setelah domain toko diverifikasi di Resend. Saat ini situs Lisna juga belum punya domain terverifikasi.
+- Undangan pegawai ditampilkan sebagai tautan yang bisa dikirim lewat WhatsApp. Tautan yang membuka akun pemilik atau admin hanya bisa disalin, supaya tidak tertinggal di riwayat browser. Kalau pegawai punya email, undangan juga dikirim lewat Resend. Email baru bisa dikirim setelah domain toko diverifikasi di Resend. Saat ini situs Lisna juga belum punya domain terverifikasi.
 - Kasir harus bisa tetap berjualan saat internet mati sebelum aplikasi dipakai toko. Untuk demo portofolio, fitur ini tidak wajib.
 - Saat offline, kasir hanya bisa menjual (Tunai dan QRIS) di shift yang sudah buka. Masuk, buka shift, tutup shift, diskon, dan refund menunggu internet.
 - Penjualan offline memakai harga saat dijual, dan diberi tanda kalau berbeda dari harga server. Shift baru bisa ditutup setelah semua penjualan di perangkat itu terkirim.
@@ -353,7 +353,7 @@ Pindah ke [`DESIGN.md`](DESIGN.md).
 - Tombol itu dan pengembalian data hanya jalan di lingkungan demo, yang databasenya terpisah dari toko.
 - Akun demo tidak bisa mengubah akun siapa pun: data diri, PIN, email, 2FA, undangan, dan pengguna lain. Yang terlihat olehnya hanya sesama akun demo, tanpa undangan dan tanpa riwayat masuk. Di semua layar, orang di luar data contoh, seperti admin asli, tampil tanpa nama.
 - PIN atasan demo tidak pernah terkunci, karena PIN-nya memang terbuka. Akun demo hanya bisa memakai PIN atasan demo.
-- Pesanan yang dibuat akun demo tidak mengirim WhatsApp otomatis, walau token Fonnte terpasang. Nomor HP yang diketik di akun demo tidak disimpan, jadi tombol Kabari membuka WhatsApp tanpa nomor tujuan. Layar kasir menulis bahwa pengunjung lain bisa melihat nama pelanggannya.
+- Di database demo tidak ada WhatsApp yang dikirim otomatis, siapa pun yang membuat atau menggeser pesanannya, walau token Fonnte terpasang. Token sungguhan diuji di database yang bukan demo. Nomor HP yang diketik di akun demo tidak disimpan, jadi tombol Kabari membuka WhatsApp tanpa nomor tujuan. Layar kasir menulis bahwa pengunjung lain bisa melihat nama pelanggannya.
 - Data demo kembali ke contoh awal setiap malam, dengan tanggal yang mengikuti hari itu. Semua isinya dihapus, kecuali akun admin, daftar sesi yang sudah keluar, dan data latih AI.
 - Database demo ditandai sekali, saat masih kosong. Tanpa tanda itu, tombol masuk dan pengembalian data menolak jalan.
 - Isinya toko fiktif dengan 3 cabang dan riwayat 60 hari, tanpa nomor HP. PIN akun demo ditampilkan, karena dipakai untuk mencoba persetujuan atasan.

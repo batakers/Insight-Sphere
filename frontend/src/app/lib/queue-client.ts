@@ -83,6 +83,8 @@ export function markMessageManual(id: string, kind: QueueMessageKind): Promise<Q
 /** For Pengaturan. The token itself never leaves the server. */
 export interface WhatsappState {
   enabled: boolean;
+  /** The demo never sends by itself, even with a token on the server. */
+  demo: boolean;
   /** Automatic messages of the last 7 days. */
   sent: number;
   failed: number;

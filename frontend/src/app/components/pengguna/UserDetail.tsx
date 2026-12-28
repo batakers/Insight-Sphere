@@ -94,7 +94,8 @@ export function UserDetail({
   const [showErrors, setShowErrors] = useState(false);
   const [busy, setBusy] = useState<Busy>(null);
   const [message, setMessage] = useState<Message>(null);
-  const [resetLink, setResetLink] = useState<PinResetLink | null>(null);
+  /** `copyOnly`: opens an owner or admin account. The row still has the old role right after a promotion. */
+  const [resetLink, setResetLink] = useState<(PinResetLink & { copyOnly: boolean }) | null>(null);
   /** The action that waits for the PIN sheet. */
   const [confirming, setConfirming] = useState<"save" | "reactivate" | "reset" | null>(null);
 
@@ -144,7 +145,7 @@ export function UserDetail({
       t("pengguna.done.saved"),
     );
     if (saved) {
-      if (saved.pin_link) setResetLink(saved.pin_link);
+      if (saved.pin_link) setResetLink({ ...saved.pin_link, copyOnly: true });
       setConfirming(null);
       setEditing(false);
       setShowErrors(false);
@@ -179,7 +180,7 @@ export function UserDetail({
     const result = await server.resetPin(row.id, credentials);
     setBusy(null);
     if (result.ok) {
-      setResetLink(result.data);
+      setResetLink({ ...result.data, copyOnly: powerful });
       setConfirming(null);
     } else setMessage({ kind: "error", code: classifyUserError(result.failure) });
   };
@@ -308,8 +309,15 @@ export function UserDetail({
                 key={resetLink.link}
                 label={t("pengguna.reset.link", { name: firstName })}
                 link={resetLink.link}
-                message={t("pengguna.reset.message", { name: firstName, link: resetLink.link, time: resetExpires })}
-                help={t("pengguna.reset.link_help", { time: resetExpires })}
+                message={
+                  resetLink.copyOnly
+                    ? null
+                    : t("pengguna.reset.message", { name: firstName, link: resetLink.link, time: resetExpires })
+                }
+                help={[
+                  t("pengguna.reset.link_help", { time: resetExpires }),
+                  ...(resetLink.copyOnly ? [t("pengguna.share.copy_only")] : []),
+                ].join(" ")}
                 focusOnMount
               />
             ) : null}

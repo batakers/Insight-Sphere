@@ -33,7 +33,7 @@ export function WhatsappPanel() {
   ];
   return (
     <div className="flex max-w-2xl flex-col gap-5">
-      <p className="m-0 text-body text-text-secondary">{t(data.enabled ? "wa.on_help" : "wa.off_help")}</p>
+      <p className="m-0 text-body text-text-secondary">{t(data.enabled ? "wa.on_help" : data.demo ? "wa.demo_help" : "wa.off_help")}</p>
       <dl className="m-0">
         {facts.map((fact) => (
           <div key={fact.label} className={PENGATURAN.fixedRow}>

@@ -8,7 +8,7 @@ import type { PendingInvite } from "@/app/lib/auth-client";
 import { useTranslation } from "@/app/i18n";
 import { buildNavMenu, NAV_PROFILE } from "@/app/lib/nav-menu";
 import { PENGGUNA } from "@/app/lib/pengguna-ui";
-import { classifyUserError, openablePages, type InviteRow, type PenggunaErrorCode } from "@/app/lib/pengguna-view";
+import { classifyUserError, givesFullAccess, openablePages, type InviteRow, type PenggunaErrorCode } from "@/app/lib/pengguna-view";
 import { formatHistoryTime } from "@/app/lib/profil-view";
 import { routes } from "@/app/routes";
 import { ConfirmDialog } from "../ConfirmDialog";
@@ -105,13 +105,17 @@ export function InviteDetail({
           <ShareLink
             label={justMade ? t("pengguna.invite.link_ready", { name: firstName }) : t("pengguna.invite.link")}
             link={link}
-            message={t("pengguna.invite.message", {
-              name: firstName,
-              role: roleLabel(t, row.role).toLocaleLowerCase(lang === "ID" ? "id" : "en"),
-              link,
-              time: expires,
-            })}
-            help={t("pengguna.invite.link_help")}
+            message={
+              givesFullAccess(row.role)
+                ? null
+                : t("pengguna.invite.message", {
+                    name: firstName,
+                    role: roleLabel(t, row.role).toLocaleLowerCase(lang === "ID" ? "id" : "en"),
+                    link,
+                    time: expires,
+                  })
+            }
+            help={t(givesFullAccess(row.role) ? "pengguna.share.copy_only" : "pengguna.invite.link_help")}
             focusOnMount={justMade != null || shownLink != null}
           />
         ) : (

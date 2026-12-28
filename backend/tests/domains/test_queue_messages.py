@@ -11,6 +11,7 @@ from core.config import settings
 from domains.inventory.models import Product
 from domains.queue import messages
 from domains.queue.models import QueueMessage
+from domains.settings import repository as settings_repo
 from tests.factories import add_branch, add_open_shift, committing_session
 
 NOW = datetime(2026, 12, 23, 14, 30, tzinfo=WIB)
@@ -164,6 +165,26 @@ def test_without_a_token_messages_are_only_noted_and_sent_by_hand(shop, monkeypa
     assert ready["manual_message"]["kind"] == "ready"
 
 
+def test_a_demo_database_never_sends_by_itself(shop):
+    """Pengunjung bisa mengubah nama toko dan menggeser pesanan milik siapa pun, termasuk yang diisi admin asli."""
+    waiting = shop.order()  # masih menunggu saat databasenya ditandai demo
+    assert shop.statuses() == {"created": "pending"}
+    settings_repo.find(shop.db).is_demo = True
+    shop.db.commit()
+
+    assert shop.tick() == 0
+    shop.move(waiting, "waiting", "working", "ready")
+    second = shop.order()
+    shop.move(second, "waiting", "working", "ready")
+    assert shop.tick() == 0
+
+    assert shop.outbox == []
+    noted = {(row.order_id.hex, row.kind): row.status for row in shop.db.query(QueueMessage)}
+    assert noted[second["id"].replace("-", ""), "ready"] == "noted"
+    state = shop.client.get("/queue/whatsapp").json()
+    assert (state["enabled"], state["demo"]) == (False, True)
+
+
 def test_staff_of_another_branch_cannot_mark_it(shop, login_as):
     order = shop.order()
     login_as("cashier", 2)
@@ -176,7 +197,7 @@ def test_the_settings_page_tells_the_state_but_never_the_token(shop, login_as):
     shop.tick()
     response = shop.client.get("/queue/whatsapp")
     assert response.json() == {
-        "enabled": True, "sent": 0, "failed": 1, "last_failure": "target invalid",
+        "enabled": True, "demo": False, "sent": 0, "failed": 1, "last_failure": "target invalid",
         "examples": [
             "Halo Kak Rina, pesanan A-012 di Toko Contoh sudah kami terima. "
             "Perkiraan selesai pukul 15.30. Kami kabari lagi kalau sudah siap.",
