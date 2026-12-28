@@ -37,7 +37,7 @@ from domains.sales.exceptions import (
 from domains.sales.models import REFUND_DAYS, Refund, Transaction, TransactionItem
 from domains.sales.pricing import refund_amount
 from domains.sales.schemas import PAYMENT_CASH, RefundCreate
-from domains.sales.service import CheckoutActor, claim_open_shift
+from domains.sales.service import CheckoutActor, claim_open_shift, require_open_shift
 
 EVENT_CREATED = "REFUND_CREATED"
 EVENT_REJECTED = "REFUND_APPROVAL_REJECTED"
@@ -188,6 +188,9 @@ def create_refund(
     if recorded is not None:
         return recorded
     _plan(sale, request)
+    store_nbr = sale.store_nbr
+    if sale.payment_method == PAYMENT_CASH:
+        require_open_shift(db, store_nbr, actor.user_id)
     approved_by = _approver_id(db, sale, request, actor, ip_address, user_agent)
 
     try:
@@ -199,7 +202,13 @@ def create_refund(
         # Kiriman kembar menunggu kunci tadi; yang pertama mungkin sudah tercatat.
         recorded = _recorded(db, sale, request, actor)
         if recorded is not None:
+            unused = approved_by not in (actor.user_id, recorded.approved_by)
             db.rollback()
+            if unused:
+                discounts.tell_unused_approval(
+                    db, approver_id=approved_by, store_nbr=store_nbr, cashier_id=actor.user_id
+                )
+                db.commit()
             return recorded
 
         lines = _plan(sale, request)
@@ -242,10 +251,14 @@ def create_refund(
                 cashier_id=actor.user_id,
             )
         db.commit()
-    except IntegrityError as error:
+    except Exception as error:
         db.rollback()
-        raise RefundIdReusedError("client_refund_id is already used by a different refund.") from error
-    except Exception:
-        db.rollback()
+        if approved_by != actor.user_id:
+            discounts.tell_unused_approval(
+                db, approver_id=approved_by, store_nbr=store_nbr, cashier_id=actor.user_id
+            )
+            db.commit()
+        if isinstance(error, IntegrityError):
+            raise RefundIdReusedError("client_refund_id is already used by a different refund.") from error
         raise
     return refund

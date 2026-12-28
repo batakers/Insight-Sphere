@@ -99,6 +99,7 @@ def verify_approver(
         if supervisor.can_approve_at(approver, store_nbr):
             return approver
         error = ApproverNotAllowedError("This account cannot approve at this branch.")
+        tell_unused_approval(db, approver_id=approver.id, store_nbr=store_nbr, cashier_id=cashier_id)
     except supervisor.SupervisorPinLocked as locked:
         error = ApproverLockedError("Too many wrong approval PINs from this account. Try again later.", locked.wait)
     except supervisor.SupervisorPinRejected as rejected:
@@ -134,6 +135,25 @@ def tell_approver(
         ),
         action_link="/profil",
         meta_data={"kind": kind, "amount": amount, "store_nbr": store_nbr, "cashier_id": str(cashier_id)},
+    ))
+
+
+def tell_unused_approval(db: Session, *, approver_id: UUID, store_nbr: int, cashier_id: UUID) -> None:
+    """Kabari atasan bahwa PIN persetujuannya diketik dengan benar walau tidak ada yang disetujui: jawaban yang
+    berbeda dari PIN salah sudah cukup untuk memastikan sebuah PIN. Pemanggil commit."""
+    branch = branch_repo.get_branch_by_store_nbr(db, store_nbr)
+    cashier = name_for(db, db.get(User, approver_id), db.get(User, cashier_id))
+    db.add(Notification(
+        recipient_id=approver_id,
+        category=NotificationCategory.SYSTEM,
+        priority=NotificationPriority.HIGH,
+        title="PIN persetujuan kamu diketik",
+        message=(
+            f"PIN-nya benar, tetapi tidak ada yang disetujui. Di {branch.name}, dari akun {cashier or 'lain'}, "
+            f"pukul {clock.now_wib():%H.%M}. Kalau bukan kamu, ganti PIN persetujuanmu di Profil."
+        ),
+        action_link="/profil",
+        meta_data={"kind": "unused", "store_nbr": store_nbr, "cashier_id": str(cashier_id)},
     ))
 
 

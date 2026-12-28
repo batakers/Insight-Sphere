@@ -3,6 +3,7 @@ from datetime import timedelta
 from uuid import uuid4
 
 import pytest
+from fastapi import HTTPException
 
 from core.config import settings
 from core.email import EmailService
@@ -62,7 +63,7 @@ def test_invites_end_with_the_rights_of_their_inviter(client, db_session, change
     inviter = _user(db_session, "pemilik", RoleEnum.OWNER)
     token = _invite(db_session, inviter).token
 
-    service.update_user(db_session, inviter.id, UserUpdate(**change), actor=admin)
+    service.update_user(db_session, inviter.id, UserUpdate(**change), actor=admin, confirmed=True)
 
     assert client.get(f"/auth/invite-preview/{token}").status_code == 404
     accepted = client.post(f"/auth/accept-invite/{token}", json={"username": "akun_baru", "pin": NEW_PIN})
@@ -135,22 +136,22 @@ def test_promoting_to_owner_asks_for_the_pin_again(login_as, db_session):
     assert promoted.status_code == 200, promoted.text
 
 
-def _promote(login_as, target, role="owner"):
+def _promote(login_as, target, role="owner", by="admin"):
     limiter.reset()
-    return login_as("admin").patch(
+    return login_as(by).patch(
         f"/auth/users/{target.id}", json={"role": role, "store_nbr": None, "current_pin": TEST_PIN}
     )
 
 
-@pytest.mark.parametrize("role", ["owner", "admin"])
+@pytest.mark.parametrize("by, role", [("admin", "owner"), ("admin", "admin"), ("owner", "owner")])
 @pytest.mark.parametrize("before", [RoleEnum.CASHIER, RoleEnum.INVENTORY_MANAGER])
-def test_the_old_pin_ends_when_staff_become_owner_or_admin(client, login_as, db_session, before, role):
+def test_the_old_pin_ends_when_staff_become_owner_or_admin(client, login_as, db_session, before, by, role):
     """Orang yang pernah melihat PIN kasir tidak bisa mendahului pemiliknya masuk sebagai pemilik toko."""
     target = _user(db_session, "sari", before)
     target.approval_pin_hash = service.get_pin_hash("739164")
     db_session.commit()
 
-    promoted = _promote(login_as, target, role)
+    promoted = _promote(login_as, target, role, by)
 
     assert promoted.status_code == 200, promoted.text
     link = promoted.json()["pin_link"]
@@ -163,6 +164,25 @@ def test_the_old_pin_ends_when_staff_become_owner_or_admin(client, login_as, db_
     assert client.post("/auth/login", data={"username": "sari", "password": "915273"}).status_code == 200
 
 
+@pytest.mark.parametrize("extra", [{}, {"email": "baru@example.com"}])
+def test_the_email_chosen_by_others_ends_too(client, login_as, db_session, extra):
+    """Alamat yang diisi orang lain bisa dipakai untuk Lupa PIN, jadi tidak ikut naik peran."""
+    target = _user(db_session, "sari")
+    target.email = "bukan-milik-sari@example.com"
+    db_session.commit()
+    limiter.reset()
+
+    promoted = login_as("admin").patch(f"/auth/users/{target.id}", json={
+        "role": "admin", "store_nbr": None, "current_pin": TEST_PIN, **extra,
+    })
+
+    assert (promoted.status_code, promoted.json()["email"]) == (200, None)
+    db_session.refresh(target)
+    assert target.email is None
+    changes = db_session.query(AuditEvent).filter_by(event_type="USER_CHANGED").one().event_data["changes"]
+    assert changes["email"]["new"] is None and changes["email"]["old"]
+
+
 def test_other_changes_keep_the_pin(client, login_as, db_session):
     target = _user(db_session, "sari")
 
@@ -172,9 +192,35 @@ def test_other_changes_keep_the_pin(client, login_as, db_session):
     assert client.post("/auth/login", data={"username": "sari", "password": NEW_PIN}).status_code == 200
 
 
+def test_an_owner_cannot_reset_the_pin_of_an_owner_who_has_one(db_session):
+    """Tautan dari pemilik hanya untuk PIN pertama sesudah naik peran."""
+    boss, other = _user(db_session, "bos", RoleEnum.OWNER), _user(db_session, "sari", RoleEnum.OWNER)
+    token = service.create_password_reset(db_session, other, issued_by=boss).token
+
+    with pytest.raises(HTTPException) as refused:
+        service.consume_password_reset(db_session, token, "915273")
+    assert refused.value.status_code == 400
+
+
+def test_a_small_change_during_a_promotion_gets_no_link(login_as, db_session, monkeypatch):
+    """Tautannya hanya untuk yang menaikkan dan sudah mengetik PIN-nya."""
+    target, boss = _user(db_session, "sari"), _user(db_session, "bos", RoleEnum.ADMIN)
+    update = service.update_user
+
+    def promoted_first(db, **values):
+        update(db, target.id, UserUpdate(role="owner", store_nbr=None), actor=boss, confirmed=True)
+        return update(db, **values)
+
+    monkeypatch.setattr(service, "update_user", promoted_first)
+
+    renamed = login_as("admin").patch(f"/auth/users/{target.id}", json={"full_name": "Sari Dewi"})
+
+    assert (renamed.status_code, renamed.json()["role"], renamed.json()["pin_link"]) == (200, "owner", None)
+
+
 def test_an_expired_first_link_can_be_replaced_by_an_admin(login_as, db_session):
     target, boss = _user(db_session, "sari"), _user(db_session, "bos", RoleEnum.ADMIN)
-    service.update_user(db_session, target.id, UserUpdate(role="owner", store_nbr=None), actor=boss)
+    service.update_user(db_session, target.id, UserUpdate(role="owner", store_nbr=None), actor=boss, confirmed=True)
     path = f"/auth/users/{target.id}/reset-pin-link"
 
     assert login_as("owner").post(path).status_code == 403
@@ -394,7 +440,7 @@ def test_a_reset_link_ends_with_the_rights_of_its_maker(client, db_session, chan
     token = service.create_pin_reset_link(db_session, actor=maker, target=target).token
     own = service.create_password_reset(db_session, _user(db_session, "lain")).token  # lewat Lupa PIN
 
-    service.update_user(db_session, maker.id, UserUpdate(**change), actor=admin)
+    service.update_user(db_session, maker.id, UserUpdate(**change), actor=admin, confirmed=True)
 
     assert client.post(f"/auth/reset-password/{token}", json={"new_pin": "915273"}).status_code == 400
     assert client.post(f"/auth/reset-password/{own}", json={"new_pin": "915273"}).status_code == 200

@@ -46,7 +46,7 @@ jobs:
         working-directory: backend
         run: ruff check . --select E,F
       - name: Run unit pytest (SQLite in-memory)
-        run: pytest backend/tests -q --ignore=backend/tests/integration --ignore=backend/tests/manual
+        run: pytest backend/tests -q --ignore=backend/tests/integration
       - name: Run integration pytest (real Postgres)
         run: pytest backend/tests/integration -q
 

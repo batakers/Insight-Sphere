@@ -5,7 +5,7 @@ import pytest
 from core.rate_limit import limiter
 from domains.identity import service, supervisor
 from domains.identity.demo import DEMO_ACCOUNTS
-from domains.identity.models import User
+from domains.identity.models import LoginActivity, User
 from domains.notification.models import Notification
 from domains.observability.models import AuditEvent
 from domains.settings import repository as settings_repo
@@ -164,3 +164,20 @@ def test_a_refused_approval_tells_nobody(cashier):  # noqa: F811
     sale = cashier.sell({"PEN-1": 1})
     assert cashier.refund(sale, pin="000000").status_code == 403
     assert cashier.db.query(Notification).count() == 0
+
+
+def test_a_demo_account_cannot_lock_a_real_supervisor(shop, monkeypatch):  # noqa: F811
+    """Akun demo tidak pernah terkunci, jadi tebakannya tidak boleh dihitung ke atasan di luar data demo."""
+    shop.login("kasir_a").open_shift()
+    sale = shop.sell()
+    monkeypatch.setattr(supervisor, "is_demo_account", lambda db, username: username in ("kasir_a", "demo_pemilik"))
+    for _ in range(3):
+        limiter.reset()
+        assert shop.refund(sale, pin="000000").json()["detail"]["code"] == "PENYETUJU_DITOLAK"
+
+    limiter.reset()
+    right = shop.refund(sale).json()["detail"]["code"]
+    assert right == "PENYETUJU_DITOLAK", "PIN yang benar pun dijawab sama"
+
+    assert shop.db.query(LoginActivity).filter_by(username_attempted="pemilik").count() == 0
+    assert supervisor.approval_lock_wait(shop.db, "pemilik", "kasir_b") == 0

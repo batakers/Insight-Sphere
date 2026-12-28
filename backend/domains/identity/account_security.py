@@ -46,6 +46,7 @@ from sqlalchemy.orm import Session
 
 from core.config import settings
 from core.email import EmailService
+from domains.identity import repository as identity_repo
 from domains.identity.constants import ROLE_ADMIN
 from domains.identity.models import User
 
@@ -113,9 +114,13 @@ def session_version_matches(payload: dict, user: User) -> bool:
     return raw == token_version(user)
 
 
-def bump_token_version(user: User) -> None:
-    """Keluarkan semua sesi user ini. Pemanggil yang commit."""
-    user.token_version = token_version(user) + 1
+def lock_unchanged(db: Session, user: User) -> None:
+    """Kunci akunnya sampai commit, sebelum mengubahnya dengan PIN yang sudah diperiksa. 401 kalau PIN, peran, atau
+    statusnya berubah sejak `user` dibaca: PIN tadi tidak lagi berlaku untuk akun yang sekarang."""
+    version = token_version(user)
+    identity_repo.lock_user(db, user.id)
+    if token_version(user) != version:
+        raise ReauthFailed()
 
 
 # ============================================================
@@ -155,14 +160,14 @@ def known_device_id(token: Optional[str], user: Optional[User]) -> Optional[str]
     return device["device_id"]
 
 
-def create_device_token(user: User, previous_token: Optional[str]) -> str:
+def create_device_token(user: User, previous_token: Optional[str], version: int) -> str:
     """Token perangkat ini ditambah `user`. Orang lain yang pernah masuk di sini tetap dikenal."""
     device = _read_device_token(previous_token) or {"device_id": str(uuid4()), "users": {}}
     others = [(user_id, version) for user_id, version in device["users"].items() if user_id != str(user.id)]
     payload = {
         "purpose": DEVICE_TOKEN_PURPOSE,
         "device_id": device["device_id"],
-        "users": dict([*others[1 - DEVICE_TOKEN_MAX_USERS:], (str(user.id), token_version(user))]),
+        "users": dict([*others[1 - DEVICE_TOKEN_MAX_USERS:], (str(user.id), version)]),
         "exp": _utcnow() + timedelta(days=DEVICE_TOKEN_DAYS),
     }
     return jwt.encode(payload, SECRET_KEY, algorithm=ALGORITHM)
@@ -270,13 +275,17 @@ def require_reauth(db: Session, user: User, pin: Optional[str], code: Optional[s
     """
     from domains.identity import service  # hindari impor melingkar
 
+    version = token_version(user)
     ok = bool(pin) and service.verify_pin(pin, user.pin_hash)
     if ok and user.two_factor_enabled:
         if verify_totp_once(user, code):
             db.commit()
         else:
             ok = bool(code) and service._verify_and_consume_backup_code(user, code, db)
-    if not ok:
+        # Kodenya langsung disimpan supaya sekali pakai, dan itu melepas antrean akun ini. PIN yang diatur ulang
+        # di antaranya tidak boleh tertimpa.
+        db.refresh(user)
+    if not ok or token_version(user) != version:
         raise ReauthFailed()
 
 

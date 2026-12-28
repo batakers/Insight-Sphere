@@ -6,7 +6,7 @@
 #
 # Regenerasi (di venv bersih, setelah test lulus):
 #   pip install -r requirements.txt -r requirements-dev.txt
-#   python -m pytest tests --ignore=tests/manual -q
+#   python -m pytest tests -q
 #   pip freeze --exclude-editable > constraints.txt   # lalu kembalikan header ini
 alembic==1.20.1
 annotated-doc==0.0.7

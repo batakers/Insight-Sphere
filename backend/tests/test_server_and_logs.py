@@ -260,7 +260,7 @@ def test_mirror_mode_ends_with_the_session(db_session, mirroring, how):
     elif how == "deactivated":
         service.soft_delete_user(db_session, admin.id, other)
     else:
-        service.update_user(db_session, admin.id, UserUpdate(role=RoleEnum.OWNER), actor=other)
+        service.update_user(db_session, admin.id, UserUpdate(role=RoleEnum.OWNER), actor=other, confirmed=True)
 
     ended = db_session.query(MirrorSession).filter_by(actor_user_id=admin.id).one()
     assert ended.ended_at is not None

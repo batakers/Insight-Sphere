@@ -103,19 +103,20 @@ def _confirm_grant(
             user_id=actor.id, ip_address=ip_address, user_agent=user_agent,
             failure_reason=GRANT_REAUTH_FAILED_REASON,
         )
-        raise HTTPException(
-            status.HTTP_403_FORBIDDEN,
-            {"code": "KONFIRMASI_GAGAL", "message": "PIN atau kode salah."},
-        )
+        raise service.grant_refused()
 
 
-def _signed_in(user: User, request: Request) -> dict:
-    """Token sesi, ditambah token perangkat supaya percobaan gagal dari sini dihitung sendiri."""
-    device = account_security.create_device_token(user, request.headers.get(DEVICE_TOKEN_HEADER))
-    return {**_issue_access_token(user), "device_token": device}
+def _signed_in(user: User, request: Request, version: int) -> dict:
+    """Token sesi, ditambah token perangkat supaya percobaan gagal dari sini dihitung sendiri.
+
+    `version`: versi akun saat PIN atau kodenya diperiksa. Yang dibaca sesudah commit bisa sudah milik PIN baru dari
+    Lupa PIN, dan sesi dari PIN lama lalu ikut hidup.
+    """
+    device = account_security.create_device_token(user, request.headers.get(DEVICE_TOKEN_HEADER), version)
+    return {**_issue_access_token(user, version), "device_token": device}
 
 
-def _issue_access_token(user: User) -> dict:
+def _issue_access_token(user: User, version: Optional[int] = None) -> dict:
     access_token_expires = timedelta(minutes=service.ACCESS_TOKEN_EXPIRE_MINUTES)
     token_data = {
         "sub": user.username,
@@ -125,7 +126,7 @@ def _issue_access_token(user: User) -> dict:
         # Bedakan dari challenge 2FA; dicek di core.security.get_current_user_payload.
         "type": ACCESS_TOKEN_TYPE,
         # Versi sesi: naik saat PIN, 2FA, peran, cabang, atau status berubah (account_security).
-        "ver": account_security.token_version(user),
+        "ver": account_security.token_version(user) if version is None else version,
         # Id sesi, supaya Keluar bisa mengakhirinya di server.
         "sid": str(uuid4()),
     }
@@ -233,11 +234,12 @@ def login_for_access_token(
         }
 
     # Kasus 3b: sukses + 2FA disabled → langsung issue access token
+    version = account_security.token_version(user)
     service.record_login_activity(
         db, username_attempted=user.username, status=LoginStatus.SUCCESS,
         user_id=user.id, ip_address=ip_address, user_agent=user_agent,
     )
-    return _signed_in(user, request)
+    return _signed_in(user, request, version)
 
 
 @router.post("/login/verify-2fa", response_model=schemas.Token, max_body_size=PUBLIC_BODY_BYTES)
@@ -257,6 +259,10 @@ def login_verify_2fa(
 
     decoded = service.decode_2fa_challenge_token(payload.challenge_token)
     user = service.get_user_by_username(db, decoded["sub"])
+    if user is not None:
+        service.lock_login_attempts(db, user.username)
+        # Baca ulang setelah kunci: langkah TOTP yang baru dipakai permintaan lain (R9), dan PIN yang baru diganti.
+        db.refresh(user)
     # Akun dinonaktifkan setelah PIN benar: dijawab seperti challenge kedaluwarsa,
     # jadi layar masuk kembali ke langkah PIN (yang lalu menjawab "PIN salah").
     # Begitu juga kalau PIN-nya diganti setelah langkah pertama.
@@ -267,9 +273,7 @@ def login_verify_2fa(
     if not user or not user.two_factor_enabled:
         raise HTTPException(status_code=400, detail="2FA flow invalid")
 
-    service.lock_login_attempts(db, user.username)
-    # Baca ulang setelah kunci: langkah TOTP yang baru dipakai permintaan lain (R9).
-    db.refresh(user)
+    version = account_security.token_version(user)
     device_id = account_security.known_device_id(request.headers.get(DEVICE_TOKEN_HEADER), user)
     wait = service.login_lock_wait(db, user.username, device_id=device_id)
     if wait:
@@ -292,7 +296,7 @@ def login_verify_2fa(
         db, username_attempted=user.username, status=LoginStatus.SUCCESS,
         user_id=user.id, ip_address=ip_address, user_agent=user_agent,
     )
-    return _signed_in(user, request)
+    return _signed_in(user, request, version)
 
 
 @router.post("/demo-login", response_model=schemas.Token, max_body_size=PUBLIC_BODY_BYTES)
@@ -642,9 +646,9 @@ def change_password(
         raise APIException(status.HTTP_401_UNAUTHORIZED, "auth.pin_incorrect", lang=lang)
     if payload.current_pin == payload.new_pin:
         raise APIException(status.HTTP_400_BAD_REQUEST, "auth.pin_must_differ", lang=lang)
-    service.update_user_pin(db, current_user, payload.new_pin)
+    version = service.update_user_pin(db, current_user, payload.new_pin)
     # Sesi lain keluar; sesi yang mengganti PIN mendapat token versi baru.
-    return {"message": "PIN berhasil diubah.", **_signed_in(current_user, request)}
+    return {"message": "PIN berhasil diubah.", **_signed_in(current_user, request, version)}
 
 
 @router.post(
@@ -714,7 +718,7 @@ def two_factor_setup_verify(
     ip_address, user_agent = _extract_client_meta(request)
     _begin_confirmation(db, current_user, ip_address, user_agent, lang)
     try:
-        backup_codes = service.setup_2fa_verify(
+        backup_codes, version = service.setup_2fa_verify(
             db, current_user, setup_token=payload.setup_token, code=payload.code, pin=payload.pin,
         )
     except account_security.SetupPinIncorrect:
@@ -727,7 +731,7 @@ def two_factor_setup_verify(
     return {
         "message": "2FA enabled. Simpan backup codes berikut di tempat aman — tidak ditampilkan ulang.",
         "backup_codes": backup_codes,
-        **_signed_in(current_user, request),
+        **_signed_in(current_user, request, version),
     }
 
 
@@ -748,7 +752,8 @@ def two_factor_disable(
     """PIN atau kode salah dijawab sama dan ikut dihitung di batas per username."""
     ip_address, user_agent = _extract_client_meta(request)
     _begin_confirmation(db, current_user, ip_address, user_agent, lang)
-    if not service.disable_2fa(db, current_user, pin=payload.pin, code=payload.code):
+    version = service.disable_2fa(db, current_user, pin=payload.pin, code=payload.code)
+    if version is None:
         service.record_login_activity(
             db, username_attempted=current_user.username, status=LoginStatus.FAILED,
             user_id=current_user.id, ip_address=ip_address, user_agent=user_agent,
@@ -756,7 +761,7 @@ def two_factor_disable(
         )
         raise APIException(status.HTTP_401_UNAUTHORIZED, "auth.pin_or_2fa_invalid", lang=lang)
     # Sesi lain keluar; sesi yang mematikan 2FA mendapat token versi baru (R9).
-    return {"message": "2FA berhasil dinonaktifkan.", **_signed_in(current_user, request)}
+    return {"message": "2FA berhasil dinonaktifkan.", **_signed_in(current_user, request, version)}
 
 
 # ============================================================
@@ -837,13 +842,14 @@ def update_user_endpoint(
     target = service.get_user_by_id(db, user_id)
     old_email = target.email if target else None
     old_role = target.role if target else None
-    if target and service.needs_confirmation(actor, target, payload):
+    confirmed = target is not None and service.needs_confirmation(actor, target, payload)
+    if confirmed:
         _confirm_grant(db, request, actor, payload.current_pin, payload.code, lang)
-    user = service.update_user(db, user_id=user_id, payload=payload, actor=actor)
+    user = service.update_user(db, user_id=user_id, payload=payload, actor=actor, confirmed=confirmed)
     if old_email and user.email != old_email:
         background_tasks.add_task(account_security.send_email_changed_notice, old_email, user.email)
     answer = schemas.UserUpdated.model_validate(user)
-    if service.gains_full_access(old_role, user.role):
+    if confirmed and service.gains_full_access(old_role, user.role):
         answer.pin_link = service.pin_link(service.create_password_reset(db, user, issued_by=actor))
     return answer
 
@@ -916,11 +922,12 @@ def create_pin_reset_link_endpoint(
     if target is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
     service.require_pin_link_allowed(actor, target)
-    if target.role in ADMIN_OWNER_ROLES:
+    confirmed = target.role in ADMIN_OWNER_ROLES
+    if confirmed:
         payload = payload or schemas.PinConfirmation()
         _confirm_grant(db, request, actor, payload.current_pin, payload.code, lang)
     ip_address, user_agent = _extract_client_meta(request)
     reset = service.create_pin_reset_link(
-        db, actor=actor, target=target, ip_address=ip_address, user_agent=user_agent,
+        db, actor=actor, target=target, confirmed=confirmed, ip_address=ip_address, user_agent=user_agent,
     )
     return service.pin_link(reset)

@@ -8,6 +8,8 @@ Pemakaian, dari folder `backend/`:
 - User yang sudah ada tidak diubah, kecuali `--promote` diberikan: perannya
   menjadi admin, PIN-nya diganti dengan PIN yang baru diketik, dan 2FA-nya
   dipasang ulang saat ia masuk (juga untuk admin yang kehilangan HP-nya).
+  Emailnya diganti dengan `--email`, atau dikosongkan: alamat lama bisa saja
+  diisi orang lain, dan dipakai untuk Lupa PIN.
 - Tidak ada username atau PIN bawaan.
 
 Untuk instalasi baru tanpa akses shell, admin pertama juga bisa dibuat lewat
@@ -27,7 +29,8 @@ BACKEND_ROOT = Path(__file__).resolve().parents[1]
 if str(BACKEND_ROOT) not in sys.path:
     sys.path.insert(0, str(BACKEND_ROOT))
 
-from domains.identity import models, service  # noqa: E402
+from domains.identity import account_security, models, service  # noqa: E402
+from domains.identity import repository as identity_repo  # noqa: E402
 from domains.identity.constants import ROLE_ADMIN  # noqa: E402
 from domains.identity.pin_policy import pin_problem  # noqa: E402
 
@@ -87,11 +90,21 @@ def create_or_promote(
                 f"User '{username}' sudah ada dan tidak diubah. Jalankan ulang dengan --promote "
                 "untuk menjadikannya admin dan mengganti PIN-nya."
             )
+        new_email = service.normalize_email(email)
+        holder = service.get_user_by_email(db, new_email) if new_email else None
+        if holder is not None and holder.id != existing.id:
+            raise AdminScriptError("Email itu sudah dipakai akun lain.")
+        identity_repo.lock_user(db, existing.id)
+        before = {field: getattr(existing, field) for field in service.AUDITED_FIELDS}
         existing.role = ROLE_ADMIN
+        existing.email = new_email
         existing.approval_pin_hash = None  # dibuat lagi di Profil
         service.set_new_pin(db, existing, pin)  # sesi lama tidak ikut menjadi admin
         service.clear_2fa(existing)
+        service.record_user_changes(db, existing, None, before)
         db.commit()
+        if before["email"] and before["email"] != existing.email:
+            account_security.send_email_changed_notice(before["email"], existing.email)
         return "promoted"
 
     if re.search(r"\s", username):
@@ -144,6 +157,7 @@ def main(
         print(f"[OK] Admin '{args.username}' dibuat.")
     else:
         print(f"[OK] User '{args.username}' sekarang admin, dengan PIN baru. 2FA dipasang saat ia masuk.")
+        print(f"     Email untuk Lupa PIN: {args.email or 'kosong, diisi lagi di Profil'}.")
     return 0
 
 

@@ -167,9 +167,10 @@ def revoke_session(db: Session, session_id: str, expires_at: datetime, now: date
     db.merge(RevokedSession(session_id=session_id, expires_at=expires_at))
 
 
-def lock_user(db: Session, user_id: UUID) -> None:
-    """Satu permintaan Lupa PIN untuk satu akun dalam satu waktu."""
-    db.query(User.id).filter(User.id == user_id).with_for_update().first()
+def lock_user(db: Session, user_id: UUID) -> Optional[User]:
+    """Akunnya, dibaca ulang dan dikunci sampai commit. Selalu sebelum mengunci tautan reset miliknya, supaya dua
+    perubahan di akun yang sama berjalan bergantian dan tidak saling menunggu."""
+    return db.query(User).filter(User.id == user_id).populate_existing().with_for_update(key_share=True).first()
 
 
 def reset_link_times(db: Session, user_id: UUID, since: datetime) -> list[datetime]:
