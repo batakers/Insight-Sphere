@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { MOVEMENTS_KEY } from "@/app/hooks/usePergerakanData";
 import { ApiError } from "@/app/lib/api";
+import { OPNAME_STORAGE_KEY } from "@/app/lib/end-session";
 import { recordStockCount, type StockCountRequest, type StockCountResponse } from "@/app/lib/inventory-client";
 import type { CountLine } from "@/app/lib/opname-view";
 import { classifyMovementError, type MovementFailure } from "@/app/lib/pergerakan-view";
@@ -20,11 +21,9 @@ export interface OpnameDraft {
   clientId: string;
 }
 
-const STORAGE_KEY = "ritma.opname";
-
 function readDraft(userId: string | null): OpnameDraft | null {
   try {
-    const stored = JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? "null") as {
+    const stored = JSON.parse(sessionStorage.getItem(OPNAME_STORAGE_KEY) ?? "null") as {
       userId: string;
       draft: OpnameDraft;
     } | null;
@@ -41,9 +40,10 @@ function readDraft(userId: string | null): OpnameDraft | null {
 export function useOpnameDraft(userId: string | null) {
   const [draft, setDraft] = useState<OpnameDraft | null>(() => readDraft(userId));
   useEffect(() => {
+    if (!userId) return; // signed out: `dropAccountData` just removed the sheet
     try {
-      if (draft) sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ userId, draft }));
-      else sessionStorage.removeItem(STORAGE_KEY);
+      if (draft) sessionStorage.setItem(OPNAME_STORAGE_KEY, JSON.stringify({ userId, draft }));
+      else sessionStorage.removeItem(OPNAME_STORAGE_KEY);
     } catch {
       // No storage (private mode): the sheet still works until the page closes.
     }

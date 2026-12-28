@@ -1,12 +1,15 @@
 """Server dan log tidak membocorkan rahasia atau tautan sekali pakai (SPEC 4.12, T12-09)."""
 import logging
 import re
+import smtplib
 import threading
 from pathlib import Path
+from unittest.mock import MagicMock
 
 import pytest
 from pydantic import ValidationError
 
+from core import client_ip
 from core.config import Settings, settings
 from core.database import engine, get_db
 from core.email import EmailService, report_email_status
@@ -45,6 +48,28 @@ def test_a_live_server_never_logs_an_unsent_email(monkeypatch, caplog, app_env):
 def test_development_still_prints_the_email(monkeypatch, caplog):
     assert _send(monkeypatch, "development") is True
     assert LINK in caplog.text
+
+
+@pytest.mark.parametrize("refusal", [
+    None,
+    smtplib.SMTPRecipientsRefused({"dewi@toko.test": (550, b"unknown")}),
+    smtplib.SMTPAuthenticationError(535, b"no"),
+])
+def test_a_sent_or_refused_email_is_logged_without_its_address(monkeypatch, caplog, refusal):
+    for name, value in {"SMTP_HOST": "smtp.toko.test", "SMTP_USER": "toko", "SMTP_PASSWORD": "x"}.items():
+        monkeypatch.setattr(settings, name, value)
+    server = MagicMock()
+    server.__enter__.return_value.send_message.side_effect = refusal
+    monkeypatch.setattr(smtplib, "SMTP", lambda *_, **__: server)
+    monkeypatch.setattr(smtplib, "SMTP_SSL", lambda *_, **__: server)
+
+    with caplog.at_level(logging.INFO):
+        assert EmailService.send("dewi@toko.test", "Reset PIN", LINK) is (refusal is None)
+
+    assert "Reset PIN" in caplog.text
+    assert "dewi@toko.test" not in caplog.text and "tautan-rahasia" not in caplog.text
+    if refusal is not None:
+        assert type(refusal).__name__ in caplog.text
 
 
 @pytest.mark.parametrize("app_env,warned", [("production", True), ("staging", True), ("development", False)])
@@ -114,9 +139,11 @@ def test_database_errors_do_not_carry_the_values():
 
 # ---- Tautan sekali pakai di log ----
 
-@pytest.mark.parametrize("name", ["invite-preview", "accept-invite", "reset-password"])
-def test_tokens_in_an_address_are_hidden(name):
-    assert hide_tokens(f"/auth/{name}/tautan-rahasia-123?x=1") == f"/auth/{name}/***?x=1"
+@pytest.mark.parametrize("path", [
+    "/auth/invite-preview", "/auth/accept-invite", "/auth/reset-password", "/receipts",
+])
+def test_tokens_in_an_address_are_hidden(path):
+    assert hide_tokens(f"{path}/tautan-rahasia-123?x=1") == f"{path}/***?x=1"
     assert hide_tokens("/auth/users/12") == "/auth/users/12"
 
 
@@ -130,6 +157,26 @@ def test_the_access_log_hides_tokens():
     )
     assert logger.filter(record)
     assert record.getMessage() == '127.0.0.1:5 - "GET /auth/invite-preview/*** HTTP/1.1" 200'
+
+
+def test_every_public_address_with_a_secret_is_hidden():
+    """Endpoint baru tanpa login yang membawa kode di alamatnya harus ikut disamarkan."""
+    open_paths = [path for path in app.openapi()["paths"] if re.search(r"\{(token|code)\}", path)]
+
+    assert len(open_paths) == 4, open_paths
+    for path in open_paths:
+        assert hide_tokens(re.sub(r"\{[^}]*\}", "rahasia", path)).endswith("/***"), path
+
+
+@pytest.mark.parametrize("path", ["/auth/invite-preview/tautan-rahasia-123", "/receipts/tautan-rahasia-123"])
+def test_a_wrong_proxy_secret_is_logged_without_the_token(client, monkeypatch, caplog, path):
+    monkeypatch.setattr(client_ip, "_last_mismatch_warning", None)
+
+    client.get(path, headers={client_ip.PROXY_SECRET_HEADER: "rahasia-lama"})
+
+    written = [record.getMessage() for record in caplog.records if record.name != "httpx"]  # httpx: klien test ini
+    assert any("does not match PROXY_SHARED_SECRET" in line for line in written)
+    assert not [line for line in written if "tautan-rahasia" in line]
 
 
 def test_an_unexpected_error_is_logged_without_the_token(client, monkeypatch, caplog):

@@ -29,7 +29,6 @@ import {
 } from "@/app/lib/pos-pending-checkout";
 import { transactionService } from "../services/transactionService";
 import { CartItem, TransactionResponse } from "../types/pos";
-import { inventoryStore } from "../stores/inventoryStore";
 
 /** Pesan gagal bayar untuk ditampilkan sekali, di dekat tombol Bayar. */
 export interface CheckoutFailure {
@@ -204,13 +203,7 @@ export function useCheckout(storeNbr: number | null) {
         });
       }
 
-      // 4. Deduct inventory stock
-      inventoryStore.deductStock(
-        result.id,
-        items.map(i => ({ sku: i.sku, name: i.name, qty: i.quantity, price: i.price }))
-      );
-
-      // 5. Cleanup
+      // 4. Cleanup
       clearCart();
       void refreshPosProducts();
       return { success: true, data: result };

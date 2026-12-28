@@ -1,8 +1,11 @@
+import logging
+
 from fastapi import Depends
 from sqlalchemy import create_engine, event, text
 from sqlalchemy.orm import Session, declarative_base, sessionmaker
 
 from core.config import settings
+from core.log_filter import RecordWithoutRows
 
 SQLALCHEMY_DATABASE_URL = settings.DATABASE_URL
 
@@ -20,6 +23,7 @@ engine = create_engine(
     # Pesan error database tidak membawa nilainya (email, hash PIN) ke log.
     hide_parameters=True,
 )
+logging.setLogRecordFactory(RecordWithoutRows)  # pesan dari PostgreSQL sendiri
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 Base = declarative_base()

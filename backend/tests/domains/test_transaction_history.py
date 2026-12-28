@@ -340,3 +340,13 @@ def test_cashier_opens_their_own_sale(cashier_client, db_session, product):
 
     assert body["items"][0]["product_name"] == "Pensil"
     assert body["change_amount"] == 10_000
+
+
+@pytest.mark.parametrize("role, listed", [("cashier", []), ("inventory_manager", []), ("owner", [1, 2, 3])])
+def test_only_the_owner_reads_the_name_of_any_chosen_branch(login_as, db_session, a_day, role, listed):
+    """Cabang yang dipilih di saringan ikut terdaftar walau belum berjualan, tetapi tidak untuk pegawai toko."""
+    add_branch(db_session, 3)
+
+    body = _history(login_as(role, None if role == "owner" else 1), store_nbr=3)
+
+    assert [branch["store_nbr"] for branch in body["branches"]] == listed

@@ -118,7 +118,7 @@ def list_history(
             "refund": None if hidden else refunds["amount"],
         },
         "cashiers": sorted(cashiers, key=lambda cashier: cashier["name"].casefold()),
-        "branches": sales_repo.history_branches(db, everywhere, store_nbr),
+        "branches": sales_repo.history_branches(db, everywhere, store_nbr if own is None else None),
     }
 
 

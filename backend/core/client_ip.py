@@ -42,6 +42,7 @@ import time
 from starlette.requests import Request
 
 from core.config import PRODUCTION_ENV_VALUES, settings
+from core.log_filter import hide_tokens
 
 logger = logging.getLogger(__name__)
 
@@ -134,7 +135,7 @@ def _warn_mismatch(request: Request) -> None:
         "(backend %s); the forwarded client IP was ignored. Check that the backend and "
         "the Next server use the same value. Further warnings are muted for %ss.",
         _peer_ip(request),
-        request.url.path,
+        hide_tokens(request.url.path),
         PROXY_SECRET_HEADER,
         "has a secret" if proxy_secret_configured() else "has no usable secret",
         MISMATCH_WARNING_INTERVAL_SECONDS,

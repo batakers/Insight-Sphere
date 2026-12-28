@@ -222,7 +222,7 @@ def record_login_activity(
     except Exception as exc:
         # Audit gagal tidak boleh menjatuhkan login flow.
         db.rollback()
-        logger.error("Failed to record login activity for %s: %s", username_attempted, exc)
+        logger.error("Failed to record login activity: %s", exc)
         return activity
     return activity
 
@@ -405,6 +405,15 @@ def get_user_by_email(db: Session, email: str) -> Optional[User]:
     return db.query(User).filter(func.lower(User.email) == email).first()
 
 
+def _save_email(db: Session) -> None:
+    """Commit. Email yang baru saja dipakai akun lain lolos dari pemeriksaan sebelumnya, dan ditolak indeksnya."""
+    try:
+        db.commit()
+    except IntegrityError as error:
+        db.rollback()
+        raise account_security.EmailTaken() from error
+
+
 def end_all_sessions(db: Session, user: User) -> None:
     """Semua sesi masuk user ini berakhir, bersama Mode Cerminnya. Pemanggil yang mengunci akunnya dan commit."""
     user.token_version = account_security.token_version(user) + 1
@@ -483,7 +492,7 @@ def update_self_profile(db: Session, user: User, payload: SelfProfileUpdate) -> 
         setattr(user, field, value)
     record_user_changes(db, user, user, before)
 
-    db.commit()
+    _save_email(db)
     db.refresh(user)
     logger.info("Self profile updated user=%s fields=%s", user.id, list(updates.keys()))
     return user
@@ -693,7 +702,7 @@ def update_user(
         user.email = None
     record_user_changes(db, user, actor, before)
 
-    db.commit()
+    _save_email(db)
     db.refresh(user)
     logger.info("User updated id=%s by=%s fields=%s", user.id, actor.id, list(updates.keys()))
     return user

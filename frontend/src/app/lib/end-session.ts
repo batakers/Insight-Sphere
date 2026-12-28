@@ -7,6 +7,9 @@
  */
 import type { QueryClient } from "@tanstack/react-query";
 
+/** Lembar hitung yang masih terbuka di `useOpname`. */
+export const OPNAME_STORAGE_KEY = "ritma.opname";
+
 export const ME_QUERY_KEY = ["auth", "me"] as const;
 
 /** Buang semua yang dimuat untuk akun ini; siapa yang masuk diurus pemanggil. */
@@ -15,6 +18,11 @@ export function dropAccountData(client: QueryClient): void {
     predicate: ({ queryKey }) => !(queryKey[0] === ME_QUERY_KEY[0] && queryKey[1] === ME_QUERY_KEY[1]),
   });
   client.getMutationCache().clear();
+  try {
+    sessionStorage.removeItem(OPNAME_STORAGE_KEY);
+  } catch {
+    // Browser menolak penyimpanan, jadi lembarnya memang tidak pernah tersimpan.
+  }
 }
 
 /** `false` kalau sesinya memang sudah ditutup, jadi pesannya tidak berulang. */

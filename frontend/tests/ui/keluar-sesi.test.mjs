@@ -8,7 +8,7 @@ import { QueryClient, QueryObserver } from "@tanstack/react-query";
 // layar kembali ke halaman masuk. Dulu pemantau "siapa yang masuk" ikut
 // terhapus lalu mengambil ulang tanpa henti, jadi layar macet.
 
-const { ME_QUERY_KEY, dropAccountData, endSession } = await import("../../src/app/lib/end-session.ts");
+const { ME_QUERY_KEY, OPNAME_STORAGE_KEY, dropAccountData, endSession } = await import("../../src/app/lib/end-session.ts");
 
 const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
 
@@ -39,6 +39,20 @@ test("akun baru tidak pernah menerima data akun sebelumnya, lewat jalan apa pun 
   const store = context.slice(context.indexOf("const storeSignedInUser"), context.indexOf("const login = useCallback"));
   assert.match(store, /dropAccountData\(queryClient\);\s+if \(profileCacheAction/, "dibuang sebelum akun baru dicatat");
   assert.match(context, /err\.status === 401\) \{[^}]*dropAccountData\(queryClient\);\s+return null;/);
+});
+
+test("lembar hitung stok ikut hilang dari tab, juga di browser yang menolak penyimpanan", (context) => {
+  const kept = new Map([[OPNAME_STORAGE_KEY, "stok cabang 2"], ["lain", "tetap"]]);
+  context.after(() => delete globalThis.sessionStorage);
+  globalThis.sessionStorage = { removeItem: (key) => kept.delete(key) };
+  endSession(new QueryClient());
+  assert.deepEqual([...kept.keys()], ["lain"]);
+
+  globalThis.sessionStorage = { removeItem: () => { throw new Error("ditolak"); } };
+  assert.doesNotThrow(() => dropAccountData(new QueryClient()));
+
+  const hook = read("src/app/hooks/useOpname.ts");
+  assert.match(hook, /useEffect\(\(\) => \{\s+if \(!userId\) return;/, "halaman yang masih terpasang tidak menyimpannya lagi");
 });
 
 test("pemantau sesi yang masih terpasang tidak mengambil ulang setelah keluar", async () => {
