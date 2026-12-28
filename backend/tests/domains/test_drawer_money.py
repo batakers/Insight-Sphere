@@ -100,6 +100,9 @@ def test_a_recount_cannot_shrink_a_shortage(shop, last):  # noqa: F811
     ([(80_000, 1), (130_000, 0), (110_000, 0)], 0, [-20_000, 20_000]),
     # Kelebihan yang lebih kecil dari kekurangannya, dan bukan hitungan terakhir.
     ([(50_000, 1), (130_000, 1), (120_000, 0)], 0, [-50_000, 20_000]),
+    # Kurang setelah saldonya terlihat, lalu disamakan.
+    ([(100_000, 0), (50_000, 1), (110_000, 0)], 0, [-50_000]),
+    ([(10_000_000, 0), (80_000, 0), (100_000, 0)], 0, [-20_000, 9_900_000]),
     # Uang lebih yang diambil, lalu laci dibuat kurang satu rupiah.
     ([(150_000, 0), (99_999, 0)], -1, [50_000]),
 ])
@@ -116,6 +119,18 @@ def test_a_shortage_and_an_overage_do_not_hide_each_other(shop, counts, last, ea
     assert _close(shop, shift).status_code == 400
     assert _close(shop, shift, "salah hitung").status_code == 200
     assert _closing_event(shop).event_type == "FRAUD_ALERT_CASH_SHORTAGE"
+
+
+def test_a_shift_that_was_counted_before_the_migration_keeps_its_shortage(shop):  # noqa: F811
+    """Shift itu masih buka saat kolom barunya dipasang, jadi kolomnya kosong."""
+    shift = shop.login("kasir_a").open_shift()
+    _count(shop, shift, 80_000)
+    shop.db.query(CashSession).update({"largest_shortage": None, "largest_overage": None})
+    shop.db.commit()
+    shop.sell({"PEN-1": 1})
+
+    assert _count(shop, shift, 140_000)["earlier_differences"] == [-20_000]
+    assert _count(shop, shift, 110_000)["earlier_differences"] == [-20_000, 30_000]
 
 
 def test_one_rupiah_of_petty_cash_does_not_start_the_shift_over(shop):  # noqa: F811

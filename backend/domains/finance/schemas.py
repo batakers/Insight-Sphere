@@ -67,7 +67,7 @@ class CashSessionResponse(BaseModel):
     )
     earlier_differences: list[float] = Field(
         default_factory=list,
-        description="Kekurangan dan kelebihan terbesar sebelum saldonya terlihat, yang tidak ada di hitungan terakhir.",
+        description="Kekurangan dan kelebihan terbesar yang tidak lagi ada di hitungan terakhir.",
     )
     difference_note: str | None = None
     status: str

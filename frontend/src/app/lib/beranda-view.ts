@@ -216,7 +216,7 @@ export type AttentionRow =
       branch: string;
       /** Of the last count. */
       difference: number;
-      /** The largest shortage and overage from before the balance was shown, which a recount took away. */
+      /** The largest shortage and overage of all counts, which a recount took away. */
       before: number[];
       closedAtMinutes: number;
       action: AttentionAction;

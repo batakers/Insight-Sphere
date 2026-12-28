@@ -130,12 +130,12 @@ def _expected(session: CashSession, money: dict[str, float]) -> float:
 
 def _worst(session: CashSession) -> tuple[float, float]:
     """
-    Kekurangan (≤ 0) dan kelebihan (≥ 0) terbesar, dari hitungan terakhir dan semua hitungan sebelum saldonya
-    terlihat (SPEC 4.3). Hitungan sesudahnya bisa sekadar disamakan, atau dibuat meleset satu rupiah. Keduanya
-    dicari sendiri-sendiri: angka yang sengaja diketik terlalu besar tidak menutupi uang yang kurang.
+    Kekurangan (≤ 0) dan kelebihan (≥ 0) terbesar dari semua hitungan (SPEC 4.3). Hitungan ulang bisa sekadar
+    disamakan, atau dibuat meleset satu rupiah. Keduanya dicari sendiri-sendiri: angka yang sengaja diketik terlalu
+    besar tidak menutupi uang yang kurang. Dua angka terakhir untuk shift dari sebelum `largest_*` ada.
     """
     found = [amount or 0.0 for amount in (
-        session.difference, session.blind_shortage, session.blind_overage,
+        session.difference, session.largest_shortage, session.largest_overage,
         session.last_blind_difference, session.first_difference,
     )]
     return min(0.0, *found), max(0.0, *found)
@@ -422,13 +422,13 @@ def count_shift(
         expected = _expected(session, _money_in_shift(db, [session])[session.id])
         difference = round(data.actual_closing_balance - expected, 2)
 
+        shortage, overage = _worst(session)
+        session.largest_shortage, session.largest_overage = min(shortage, difference), max(overage, difference)
         # Hitungan buta: saldo seharusnya belum pernah ditampilkan sejak uangnya berubah. Yang
         # terakhir dan yang selisihnya paling besar disimpan: hitungan yang cocok tidak menutupi
         # selisih, dan hitungan asal yang besar tidak menutupi kekurangan yang sebenarnya.
         if session.counted_at is None:
             session.last_blind_difference = difference
-            session.blind_shortage = min(session.blind_shortage or 0.0, difference)
-            session.blind_overage = max(session.blind_overage or 0.0, difference)
             if abs(difference) >= abs(session.first_difference or 0):
                 session.first_difference = difference
         if not session.count_attempts:
@@ -482,8 +482,8 @@ def close_shift(
             "difference": session.difference,
             "last_blind_difference": session.last_blind_difference,
             "first_difference": session.first_difference,
-            "blind_shortage": session.blind_shortage,
-            "blind_overage": session.blind_overage,
+            "largest_shortage": session.largest_shortage,
+            "largest_overage": session.largest_overage,
             "first_counted_balance": session.first_counted_balance,
             "first_counted_difference": session.first_counted_difference,
             "note": note,
