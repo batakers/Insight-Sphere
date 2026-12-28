@@ -19,7 +19,11 @@ from domains.branches.schemas import (
 from domains.dataset.models import Store
 from domains.identity.constants import ADMIN_OWNER_ROLES, STORE_SCOPED_ROLES
 from domains.identity.models import User
+from domains.inventory import repository as inv_repo
+from domains.inventory import service as inv_service
+from domains.inventory.exceptions import TooManyProductsError
 from domains.observability.models import AuditEvent
+from domains.settings import repository as settings_repo
 
 
 EVENT_CREATED = "BRANCH_CREATED"
@@ -28,7 +32,7 @@ EVENT_DEACTIVATED = "BRANCH_DEACTIVATED"
 EVENT_REACTIVATED = "BRANCH_REACTIVATED"
 BRANCH_EVENTS = (EVENT_CREATED, EVENT_UPDATED, EVENT_DEACTIVATED, EVENT_REACTIVATED)
 HISTORY_LIMIT = 50
-MAX_BRANCHES = 50  # setiap barang punya baris stok per cabang
+MAX_BRANCHES, MAX_DEMO_BRANCHES = 50, 10  # setiap barang punya baris stok per cabang
 # Sudah terbaca dari jenis kejadiannya, jadi tidak diulang sebagai perubahan.
 STATUS_FIELDS = ("is_active", "deleted_at")
 
@@ -264,10 +268,22 @@ def get_branch(db: Session, *, branch_id: UUID, payload: dict[str, Any]) -> Bran
     return branch
 
 
+def _require_room(db: Session, reopened: Optional[Branch] = None) -> None:
+    """Satu cabang lagi masih muat, juga dengan stok yang dulu dimiliki cabang yang dibuka lagi."""
+    inv_service.lock_room(db)
+    most = MAX_DEMO_BRANCHES if settings_repo.is_demo(db) else MAX_BRANCHES
+    if branch_repo.count_branches(db) >= most:
+        raise BranchConflictError({"code": "TOO_MANY_BRANCHES", "message": f"At most {most} branches."})
+    if reopened is not None:
+        try:
+            inv_service.require_room(db, stock_rows=inv_repo.count_stock_rows(db, reopened.store_nbr))
+        except TooManyProductsError as error:
+            raise BranchConflictError({"code": "TOO_MANY_STOCK_ROWS", "message": str(error)}) from error
+
+
 def create_branch(db: Session, *, payload: BranchCreate, actor: User) -> Branch:
     _require_mutation_role(actor)
-    if branch_repo.count_branches(db) >= MAX_BRANCHES:
-        raise BranchConflictError({"code": "TOO_MANY_BRANCHES", "message": f"At most {MAX_BRANCHES} branches."})
+    _require_room(db)
     _check_unique_store_nbr(db, store_nbr=payload.store_nbr)
     _check_unique_branch_code(db, branch_code=payload.branch_code)
 
@@ -330,6 +346,7 @@ def update_branch(
         return deactivate_branch(db, branch_id=branch.id, actor=actor)
 
     if values.get("is_active") is True and not branch.is_active:
+        _require_room(db, reopened=branch)
         values["deleted_at"] = None
 
     reactivated = values.get("is_active") is True and not branch.is_active

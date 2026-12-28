@@ -3,10 +3,11 @@
 from typing import Optional
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy.orm import Session
 
 from core.database import DB_SESSION
+from core.rate_limit import account_rate_limit_key, limiter
 from core.security import get_current_user, get_current_user_payload
 from domains.branches import service
 from domains.branches.schemas import (
@@ -102,7 +103,9 @@ def get_branch(
 
 
 @router.post("", response_model=BranchResponse, status_code=status.HTTP_201_CREATED)
+@limiter.limit("30/minute", key_func=account_rate_limit_key)
 def create_branch(
+    request: Request,
     payload: BranchCreate,
     actor: User = Depends(get_current_user),
     db: Session = DB_SESSION,
@@ -118,7 +121,9 @@ def create_branch(
 
 
 @router.patch("/{branch_id}", response_model=BranchResponse)
+@limiter.limit("30/minute", key_func=account_rate_limit_key)
 def update_branch(
+    request: Request,
     branch_id: UUID,
     payload: BranchUpdate,
     actor: User = Depends(get_current_user),
@@ -137,7 +142,9 @@ def update_branch(
 
 
 @router.delete("/{branch_id}", response_model=BranchResponse)
+@limiter.limit("30/minute", key_func=account_rate_limit_key)
 def deactivate_branch(
+    request: Request,
     branch_id: UUID,
     actor: User = Depends(get_current_user),
     db: Session = DB_SESSION,

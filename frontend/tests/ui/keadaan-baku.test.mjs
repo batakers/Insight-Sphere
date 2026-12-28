@@ -175,8 +175,8 @@ test("pencarian yang tidak menemukan saran restok punya tombol Hapus filter", ()
 test("kalimat gagal menyimpan menyebut langkah berikutnya, dalam dua bahasa", () => {
   // Langkahnya, atau syarat isian yang harus dipenuhi ("PIN harus 4–6 angka").
   const next = {
-    ID: /Hapus|Hentikan|Pakai|Pilih|Ubah|[Mm]uat ulang|[Mm]inta|[Cc]oba|[Cc]ek|Periksa|[Mm]asuk lagi|Kurangi|Isi |Simpan ulang|Tekan Simpan|Tunggu|Bagi|Buat|Tutup|Hitung lagi|Tulis|Mulai lagi|Kembali|Pindahkan|Aktifkan|[Bb]uka shift|harus|wajib|berisi 8/,
-    EN: /Delete|Stop |Use|Choose|Change |Reload|[Aa]sk|[Tt]ry|Check|[Ss]ign in|smaller|Add items|Save it again|Press Save|Wait|Split|Create|Close|Count|Write|Start again|Switch|Move|Reactivate|[Oo]pen a shift|must|has \d|Enter/,
+    ID: /Hapus|Hentikan|Nonaktifkan|Pakai|Pilih|Ubah|[Mm]uat ulang|[Mm]inta|[Cc]oba|[Cc]ek|Periksa|[Mm]asuk lagi|Kurangi|Isi |Simpan ulang|Tekan Simpan|Tunggu|Bagi|Buat|Tutup|Hitung lagi|Tulis|Mulai lagi|Kembali|Pindahkan|Aktifkan|[Bb]uka shift|harus|wajib|berisi 8/,
+    EN: /Delete|Stop |Deactivate |Use|Choose|Change |Reload|[Aa]sk|[Tt]ry|Check|[Ss]ign in|smaller|Add items|Save it again|Press Save|Wait|Split|Create|Close|Count|Write|Start again|Switch|Move|Reactivate|[Oo]pen a shift|must|has \d|Enter/,
   };
   const saves =
     /"((?:inventaris\.save_error|(?:toko|cabang|gerak|impor|layanan|promo|antrian|pengguna|profil|shift)\.error)\.[a-z_]+|(?:kasir\.discount|refund)\.error\.rejected)":\s*"((?:[^"\\]|\\.)*)"/g;

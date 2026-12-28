@@ -47,7 +47,6 @@ def test_services_stay_out_of_every_list_of_goods(login_as, db_session, branches
 
     assert client.get("/inventory/products").json() == []
     assert client.get("/inventory/stock/matrix").json()["products"] == []
-    assert client.get("/inventory/products/filters").json() == {"families": [], "categories": []}
     # Formulir barang tidak boleh mengubah harga layanan.
     assert client.put(f"/inventory/products/{service['id']}", json={"base_price": 1}).status_code == 404
     assert client.delete(f"/inventory/products/{service['id']}").status_code == 404

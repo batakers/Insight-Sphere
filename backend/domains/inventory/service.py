@@ -9,6 +9,7 @@ from datetime import date, datetime, time, timedelta, timezone
 from uuid import UUID, uuid4, uuid5
 
 from core import clock
+from core.database import advisory_xact_lock
 from domains.finance import repository as finance_repo
 from domains.inventory import repository as inv_repo
 from domains.inventory.exceptions import (
@@ -58,16 +59,30 @@ def calculate_days_remaining(current_stock: int, avg_daily_demand: float) -> flo
 # ========================
 
 FIRST_STOCK_REASON = "Stok awal"
-# Tabel stok, ekspor, dan saran restok memuat semuanya sekaligus.
-MAX_PRODUCTS = 10_000
-MAX_DEMO_PRODUCTS = 2_000
+# Tabel stok, ekspor, dan saran restok memuat semuanya sekaligus; 100.000 baris stok butuh sekitar 200 MB.
+# Demo lebih kecil, karena siapa pun bisa mengisinya.
+MAX_PRODUCTS, MAX_DEMO_PRODUCTS = 10_000, 2_000  # termasuk layanan
+MAX_SERVICES, MAX_DEMO_SERVICES = 1_000, 200
+MAX_STOCK_ROWS, MAX_DEMO_STOCK_ROWS = 100_000, 20_000  # barang dikali cabang
+_ROOM_LOCK_SPACE = 7501  # lihat `advisory_xact_lock`
 
 
-def require_room(db: Session, extra: int = 1) -> None:
-    """`extra` barang baru masih muat. Demo lebih kecil, karena siapa pun bisa mengisinya."""
-    most = MAX_DEMO_PRODUCTS if settings_repo.is_demo(db) else MAX_PRODUCTS
-    if inv_repo.count_products(db) + extra > most:
-        raise TooManyProductsError(f"At most {most} products.", most=most)
+def lock_room(db: Session) -> None:
+    """Yang menambah barang, layanan, baris stok, atau cabang menunggu bergantian, sampai commit."""
+    advisory_xact_lock(db, _ROOM_LOCK_SPACE, "barang dan cabang")
+
+
+def require_room(db: Session, *, products: int = 0, services: int = 0, stock_rows: int = 0) -> None:
+    """Tambahan sebanyak ini masih muat. Terkunci sampai commit, jadi dua kiriman bersamaan tidak sama-sama lolos."""
+    lock_room(db)
+    demo = settings_repo.is_demo(db)
+    for extra, count, most in (
+        (products + services, inv_repo.count_products, MAX_DEMO_PRODUCTS if demo else MAX_PRODUCTS),
+        (services, inv_repo.count_services, MAX_DEMO_SERVICES if demo else MAX_SERVICES),
+        (stock_rows, inv_repo.count_stock_rows, MAX_DEMO_STOCK_ROWS if demo else MAX_STOCK_ROWS),
+    ):
+        if extra and count(db) + extra > most:
+            raise TooManyProductsError(f"At most {most}.", most=most)
 
 
 def _check_first_stock(db: Session, stocks: list[StockStart], product_id: Optional[UUID] = None) -> None:
@@ -156,7 +171,7 @@ def create_product(db: Session, product_data: ProductCreate, performed_by: UUID)
     """Buat barang beserta stok awalnya dalam satu penyimpanan. SKU tidak membedakan huruf besar kecil."""
     if inv_repo.get_product_by_sku(db, product_data.sku):
         raise SkuTakenError(f"SKU '{product_data.sku}' is already used.")
-    require_room(db)
+    require_room(db, products=1, stock_rows=len(product_data.initial_stocks))
     _check_barcode(db, product_data.barcode)
     _check_first_stock(db, product_data.initial_stocks)
 
@@ -191,6 +206,8 @@ def update_product(
     product = get_product_by_id(db, product_id)
     _check_barcode(db, update_data.barcode, product.id)
     _check_first_stock(db, update_data.initial_stocks, product.id)
+    if update_data.initial_stocks:
+        require_room(db, stock_rows=len(update_data.initial_stocks))
     values = {
         key: value
         for key, value in update_data.model_dump(
@@ -250,14 +267,6 @@ def get_product_by_id(db: Session, product_id: str):
     if not product:
         raise ProductNotFoundError("Product not found.")
     return product
-
-
-def get_filter_options(db: Session):
-    """Ambil daftar family & category unik untuk dropdown filter."""
-    return {
-        "families": inv_repo.get_distinct_families(db),
-        "categories": inv_repo.get_distinct_categories(db)
-    }
 
 
 # ========================

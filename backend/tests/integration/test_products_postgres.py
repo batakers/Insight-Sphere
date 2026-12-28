@@ -1,12 +1,14 @@
 """Barang baru dan stok awal di PostgreSQL sungguhan: dua kiriman bersamaan hanya tersimpan sekali."""
 from __future__ import annotations
 
+import time
 import uuid
 
 from sqlalchemy.orm import Session
 
+from domains.inventory import repository as inv_repo
 from domains.inventory import service as inv_service
-from domains.inventory.exceptions import SkuTakenError, StockExistsError
+from domains.inventory.exceptions import SkuTakenError, StockExistsError, TooManyProductsError
 from domains.inventory.models import Inventory, Product, StockMovement
 from domains.inventory.schemas import ProductCreate, ProductUpdate, StockStart
 from tests.integration.test_stock_guard_postgres import _seed_cashier, _seed_inventory
@@ -50,3 +52,25 @@ def test_first_stock_for_a_branch_sent_twice_at_once_counts_once(pg_session: Ses
 
     assert [type(r) for r in results if isinstance(r, Exception)] == [StockExistsError], results
     assert _stock_and_records(pg_session, product_id) == ([30], 1)
+
+
+def test_two_new_products_at_once_do_not_pass_the_limit(pg_session: Session, monkeypatch) -> None:
+    _, store_nbr = _seed_inventory(pg_session, stock=1)
+    user_id = _seed_cashier(pg_session, store_nbr).user_id
+    count = inv_repo.count_products
+    monkeypatch.setattr(inv_service, "MAX_PRODUCTS", count(pg_session) + 1)
+
+    def slow_count(db):
+        found = count(db)
+        time.sleep(0.3)  # tanpa kunci, keduanya sudah menghitung sebelum ada yang menyimpan
+        return found
+
+    monkeypatch.setattr(inv_repo, "count_products", slow_count)
+
+    def job(db):
+        data = ProductCreate(sku=f"PG-MAX-{uuid.uuid4().hex[:8]}", name="Pena", category="Alat tulis", base_price=1_000)
+        return inv_service.create_product(db, data, user_id).id
+
+    results = _run_together(pg_session, [job, job])
+
+    assert [type(result) for result in results if isinstance(result, Exception)] == [TooManyProductsError], results

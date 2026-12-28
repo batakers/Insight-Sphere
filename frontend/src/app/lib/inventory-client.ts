@@ -154,11 +154,6 @@ export interface StockMovementList {
   summary: StockMovementSummary[];
 }
 
-export interface BackendFilterOptions {
-  families: string[];
-  categories: string[];
-}
-
 // ============================================================
 // Request types
 // ============================================================
@@ -331,9 +326,6 @@ export const fetchStockMatrix = (store_nbr?: number) =>
   api<StockMatrixResponse>("/inventory/stock/matrix", {
     query: toQuery({ store_nbr }),
   });
-
-export const fetchFilterOptions = () =>
-  api<BackendFilterOptions>("/inventory/products/filters");
 
 export const createProduct = (data: ProductCreateRequest) =>
   api<BackendProduct>("/inventory/products", {

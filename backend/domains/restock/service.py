@@ -61,10 +61,14 @@ def list_advice(db: Session, store_nbr: Optional[int], *, compare_branches: bool
     found.sort(key=lambda item: (item[2].days_left is None, item[2].days_left or 0, item[0].current_stock > 0))
     sent = found[:MAX_ITEMS]
     product_ids = {level.product_id for level, _, _ in sent}
-    details = {(row.product_id, row.store_nbr): row for row in inv_repo.list_stock_to_restock(db, product_ids)}
+    details = {
+        (row.product_id, row.store_nbr): row
+        for row in inv_repo.list_stock_to_restock(db, [(level.product_id, level.store_nbr) for level, _, _ in sent])
+    }
 
     spare: dict = defaultdict(list)
     if compare_branches:
+        names = {branch.store_nbr: branch.name for branch in inv_repo.list_counted_branches(db)}
         for level in levels:
             if level.product_id not in product_ids:
                 continue
@@ -73,7 +77,7 @@ def list_advice(db: Session, store_nbr: Optional[int], *, compare_branches: bool
             left = level.current_stock - two_week_sales(sold, days) - level.min_stock
             if left > 0:
                 spare[level.product_id].append({
-                    "store_nbr": level.store_nbr, "name": details[level.product_id, level.store_nbr].branch_name,
+                    "store_nbr": level.store_nbr, "name": names[level.store_nbr],
                     "current_stock": level.current_stock, "spare": left,
                 })
 
@@ -104,7 +108,7 @@ def list_advice(db: Session, store_nbr: Optional[int], *, compare_branches: bool
 
 def shopping_list(db: Session, lines: list[ShoppingLine]) -> IO[bytes]:
     """Daftar belanja sebagai Excel, urut supplier. Nama dan harganya dibaca dari database, bukan dari kiriman."""
-    wanted = inv_repo.list_stock_to_restock(db, {line.product_id for line in lines})
+    wanted = inv_repo.list_stock_to_restock(db, {(line.product_id, line.store_nbr) for line in lines})
     known = {(row.product_id, row.store_nbr): row for row in wanted}
     if any((line.product_id, line.store_nbr) not in known for line in lines):
         raise UnknownItemError("An item is no longer sold at that branch.")
