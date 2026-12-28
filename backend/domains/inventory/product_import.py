@@ -41,6 +41,7 @@ logger = logging.getLogger(__name__)
 MAX_BYTES = 4 * 1024 * 1024  # batas isi permintaan di Vercel 4,5 MB
 READ_SECONDS = 60  # berkas penuh butuh 3 detik di laptop; server demo jauh lebih lambat
 MAX_FIRST_STOCKS = 50_000  # stok awal di satu berkas: 5.000 barang di 10 cabang
+MAX_FAILED_BYTES = 8_000_000  # baris gagal beserta judul kolom dan masalahnya: 1.600 per baris di berkas penuh
 PAUSE_SECONDS = 10 * 60  # sesudah berkas yang dihentikan, supaya satu akun tidak memakai semua giliran
 SAVE_BATCH = 500  # barang per pengiriman ke database, supaya memorinya tidak menumpuk sampai baris terakhir
 MAX_MONEY = 1_000_000_000
@@ -96,6 +97,13 @@ class ImportRow:
     @property
     def reason(self) -> str:
         return " ".join(PROBLEM_TEXT[item["code"]].format(**item) for item in self.problems)
+
+    @property
+    def size(self) -> int:
+        """Yang tersimpan kalau baris ini gagal. Judul kolom ikut di setiap baris, dan bisa jauh lebih panjang dari
+        isinya: nama cabang boleh 150 huruf."""
+        texts = (*self.cells, *self.cells.values(), self.reason)
+        return sum(len(text.encode("utf-8", "replace")) for text in texts if text)
 
 
 @dataclass
@@ -279,6 +287,8 @@ def read_products(
         _fill_product(row, values, stock_labels)
         rows.append(row)
     _check_unique(db, rows)
+    if sum(row.size for row in rows if row.status == "error") > MAX_FAILED_BYTES:
+        raise _too_large("Too many failed rows to keep.")
     return ImportSheet(
         unknown_columns=[
             header for header in headers if header and header.casefold() not in {*names, PROBLEM_COLUMN.casefold()}

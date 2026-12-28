@@ -1,7 +1,9 @@
 import logging
 
 from fastapi import Depends
+from psycopg2.errors import LockNotAvailable
 from sqlalchemy import create_engine, event, text
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session, declarative_base, sessionmaker
 
 from core.config import settings
@@ -40,14 +42,25 @@ def _limit_query_time(session, transaction, connection) -> None:
         connection.exec_driver_sql(f"SET LOCAL statement_timeout = '{QUERY_SECONDS}s'")
 
 
-def advisory_xact_lock(db: Session, space: int, key: str) -> None:
+def advisory_xact_lock(db: Session, space: int, key: str, wait_seconds: int = 0) -> bool:
     """Kunci transaksi Postgres untuk `(space, key)`; tanpa efek di database lain.
 
     Dilepas otomatis saat transaksi sesi di-commit atau di-rollback. `space` membedakan
-    pemakainya: 7301 dan 7302 milik identity, 7401 dan 7402 milik antrian.
+    pemakainya: 7301 dan 7302 milik identity, 7401 dan 7402 milik antrian. `wait_seconds`: paling
+    lama menunggu, lalu transaksinya dibatalkan dan jawabannya False. 0 berarti menunggu terus.
     """
-    if db.get_bind().dialect.name == "postgresql":
+    if db.get_bind().dialect.name != "postgresql":
+        return True
+    try:
+        db.execute(text(f"SET LOCAL lock_timeout = '{int(wait_seconds)}s'"))
         db.execute(text("SELECT pg_advisory_xact_lock(:space, hashtext(:key))"), {"space": space, "key": key})
+        db.execute(text("SET LOCAL lock_timeout = 0"))
+    except OperationalError as error:
+        if not isinstance(error.orig, LockNotAvailable):
+            raise
+        db.rollback()
+        return False
+    return True
 
 
 def get_db():

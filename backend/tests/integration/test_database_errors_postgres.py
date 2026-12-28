@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import re
 import uuid
 
 import psycopg2
@@ -64,7 +65,8 @@ def test_a_taken_email_is_named_by_its_rule(pg_session, caplog):
     logging.getLogger("akun").error("Gagal: %s", error.value)
 
     assert email not in caplog.text
-    assert "IntegrityError (UniqueViolation, 23505, ux_users_email_lower)" in caplog.text
+    # Email punya dua indeks unik, dan PostgreSQL menyebut salah satunya.
+    assert re.search(r"IntegrityError \(UniqueViolation, 23505, \w+_users_email\w*\)", caplog.text)
 
 
 def test_a_failed_connection_keeps_its_reason(caplog):

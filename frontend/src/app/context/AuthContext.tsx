@@ -29,7 +29,7 @@ import * as authClient from "@/app/lib/auth-client";
 import type { BackendUser, BackendRole, SecureStep } from "@/app/lib/auth-client";
 import { ApiError, API_EVENTS } from "@/app/lib/api";
 import { useTranslation } from "@/app/i18n";
-import { ME_QUERY_KEY, dropAccountData, endSession } from "@/app/lib/end-session";
+import { ME_QUERY_KEY, dropAccountData, dropCountSheet, endSession } from "@/app/lib/end-session";
 import { announceSession, listenToSession, sessionNewsAction } from "@/app/lib/session-channel";
 import { LOGIN_PATH, shouldHandleUnauthorizedRedirect, shouldHydrateAuth } from "@/app/lib/route-policy";
 import { profileCacheAction } from "@/app/lib/sign-in";
@@ -138,7 +138,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     queryKey: ME_QUERY_KEY,
     queryFn: async () => {
       try {
-        return await authClient.fetchMe();
+        const me = await authClient.fetchMe();
+        dropCountSheet(me.id); // orang lain bisa masuk lewat tab lain setelah sesi di tab ini habis
+        return me;
       } catch (err) {
         if (err instanceof ApiError && err.status === 401) {
           // Not authenticated — itu state normal, bukan error. Sesi yang diakhiri server
@@ -207,6 +209,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const action = sessionNewsAction(queryClient.getQueryData<BackendUser | null>(ME_QUERY_KEY), news);
         if (action === "ignore") return;
         endSession(queryClient);
+        dropCountSheet();
         if (action === "reload") window.location.reload();
         else if (shouldHandleUnauthorizedRedirect(window.location.pathname)) router.push(LOGIN_PATH);
       }),
@@ -222,6 +225,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // berikutnya, bukan dianggap belum masuk.
   const storeSignedInUser = useCallback(
     (signedInUser: BackendUser | null) => {
+      if (signedInUser) dropCountSheet(signedInUser.id);
       dropAccountData(queryClient);
       if (profileCacheAction(signedInUser) === "set") {
         queryClient.setQueryData(ME_QUERY_KEY, signedInUser);
@@ -298,6 +302,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
     endSession(queryClient);
+    dropCountSheet();
     announceSession({ kind: "out" });
     router.push(LOGIN_PATH);
   }, [queryClient, router, t]);
