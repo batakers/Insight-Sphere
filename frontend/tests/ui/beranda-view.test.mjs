@@ -447,6 +447,8 @@ test("a shortage that went away after a recount still asks for attention", () =>
   const built = build({ cashSessions: [recounted] });
   const [row] = built.attention.rows.filter((entry) => entry.kind === "cash");
   assert.deepEqual([row.difference, row.recounted], [-20_000, true]);
+  const nearly = build({ cashSessions: [{ ...recounted, difference: -1 }] });
+  assert.equal(nearly.attention.rows.find((entry) => entry.kind === "cash").recounted, true, "meleset satu rupiah sama saja");
   assert.equal(built.kpis.cash.total, 0, "the card adds up what the drawers hold");
 });
 

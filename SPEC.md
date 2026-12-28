@@ -145,9 +145,10 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 - Setiap penjualan terhubung ke shift kasirnya (`transactions.cash_session_id`).
 - Saldo seharusnya = saldo awal + penjualan tunai + pemasukan kas kecil − pengeluaran kas kecil − refund tunai.
 - Tutup shift memakai hitung buta: kasir mengisi jumlah uang fisik tanpa melihat saldo seharusnya. Selisih baru ditampilkan setelah disimpan.
-- Selisih = uang fisik − saldo seharusnya. Selisih selalu dicatat di log audit, dan catatan wajib diisi kalau selisihnya tidak nol atau baru hilang setelah hitung ulang.
+- Selisih = uang fisik − saldo seharusnya. Selisih selalu dicatat di log audit, dan catatan wajib diisi kalau ada yang harus dijelaskan.
 - Tutup shift dua langkah: simpan hitungan, lalu tutup. Hitungan batal kalau setelahnya ada penjualan atau kas kecil, dan laci dihitung lagi.
-- Laci boleh dihitung ulang. Setiap hitungan tercatat di log audit. Selisih terakhir dan terbesar dari hitungan sebelum saldonya terlihat disimpan di shift, jadi hitungan lain tidak menutupinya. Shift yang baru cocok setelah hitung ulang tetap masuk "Ada selisih" dan Beranda, dengan angka awalnya.
+- Laci boleh dihitung ulang, dan setiap hitungan tercatat di log audit. Yang harus dijelaskan adalah selisih terbesar dari hitungan terakhir dan semua hitungan sebelum saldonya terlihat, jadi hitungan yang disamakan atau meleset satu rupiah tidak menutupinya. Angka itu yang tampil di "Ada selisih" dan Beranda.
+- Kalau laci dihitung lebih dari sekali, rincian shift menampilkan jumlah uang dan selisih di hitungan pertama dan terakhir, supaya salah hitung bisa dibedakan dari uang kurang.
 - Uang shift yang masih buka (penjualan tunai dan saldo seharusnya) hanya dikirim ke admin dan pemilik. Yang lain melihatnya setelah laci dihitung.
 - Sampai laci itu dihitung, Riwayat Transaksi tidak menulis jumlah uangnya, dan Laporan serta unduhan manajer stok tidak menulis metode bayarnya. Unduhan dan Pergerakan Stok manajer stok juga tidak menulis nomor transaksinya, termasuk penjualan yang di-refund sejak laci itu dibuka. Rincian satu penjualan tetap bisa dibuka dengan nomor struknya, untuk cetak ulang dan refund.
 - Kasir melihat angka penjualan cabang di Beranda setelah lacinya sendiri dihitung.
@@ -209,7 +210,7 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 - Nilai stok = Σ stok × harga modal. Barang yang harga modalnya belum diisi (0) tidak dihitung, dan halaman menulis berapa barang yang dihitung.
 - Tabel stok semua cabang membawa harga modal dan supplier, jadi hanya untuk admin, pemilik, dan manajer stok (cabangnya sendiri). Daftar barang dan ringkasan stok yang dibaca kasir tidak membawa harga modal, supplier, atau nilai stok.
 - Admin, pemilik, dan manajer stok boleh menambah dan mengubah barang. Manajer stok hanya mengisi stok awal, minimum, dan batas pesan cabangnya sendiri. Menonaktifkan barang hanya untuk admin dan pemilik.
-- Mengubah harga jual, harga modal, tingkat harga layanan, atau status barang tercatat di audit (`PRODUCT_CHANGED`), dengan nilai lama, nilai baru, dan orangnya.
+- Mengubah nama, kategori, barcode, harga jual, harga modal, tingkat harga layanan, atau status barang tercatat di audit (`PRODUCT_CHANGED`), dengan nilai lama, nilai baru, dan orangnya. Harga jual yang dicatat adalah harga yang dipakai kasir.
 - Stok awal diisi per cabang dan tersimpan bersama barangnya sebagai catatan `IN` "Stok awal". Cabang yang dikosongkan tidak menjual barang itu. Setelah ada, jumlahnya hanya berubah lewat pergerakan stok.
 - Paling banyak 10.000 barang dan layanan yang belum dihapus (demo 2.000), 1.000 di antaranya layanan (demo 200), dan 100.000 baris stok, yaitu barang dikali cabang yang menjualnya (demo 20.000). Tabel stok dan Saran Restok memuat semuanya sekaligus, jadi dihitung satu per satu untuk seluruh server.
 - SKU tidak membedakan huruf besar dan kecil, tidak boleh kembar (termasuk dengan barang yang sudah dihapus), dan tidak bisa diubah.

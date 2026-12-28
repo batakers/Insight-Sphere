@@ -205,7 +205,7 @@ function ResultStep({ shift, note, noteMissing, onNote, busy, alert, onCountAgai
     <>
       <TaskBody>
         {shift.difference != null && <DifferenceBox difference={difference} />}
-        {toExplain != null && wantsNote && difference === 0 && (
+        {toExplain != null && wantsNote && Math.round(toExplain) !== difference && (
           <Note tone="warning">
             {t("shift.close.recounted", { amount: formatRupiah(Math.round(toExplain), { signed: true }) })}
           </Note>

@@ -152,7 +152,11 @@ def _created(client, **values):
 def test_new_selling_price_is_the_price_at_the_till(login_as, db_session, branches):
     """`default_price` lama tidak boleh menahan harga lama di kasir."""
     client = login_as("owner")
-    product_id = _created(client, default_price=48_000)
+    product_id = _created(client, default_price=1)
+    product = db_session.get(Product, uuid.UUID(product_id))
+    assert product.default_price is None, "tidak lagi diterima dari luar"
+    product.default_price = 48_000
+    db_session.commit()
 
     assert client.put(f"{URL}/{product_id}", json={"base_price": 50_000}).status_code == 200
 

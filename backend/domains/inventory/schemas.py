@@ -66,9 +66,6 @@ class ProductCreate(BaseModel):
     category: Annotated[str, _text(100)] = Field(description="Label UI. Contoh: Sembako, Minuman")
     unit: Annotated[str, _text(20)] = "pcs"
     base_price: float = Field(..., gt=0, le=MAX_MONEY, allow_inf_nan=False)
-    default_price: Optional[float] = Field(
-        default=None, gt=0, le=MAX_MONEY, allow_inf_nan=False, description="Harga default untuk POS"
-    )
     cost_price: float = Field(
         default=0.0, ge=0, le=MAX_MONEY, allow_inf_nan=False, description="Harga modal; 0 berarti belum diisi"
     )

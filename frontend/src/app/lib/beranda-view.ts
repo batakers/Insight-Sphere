@@ -216,7 +216,7 @@ export type AttentionRow =
       branch: string;
       /** What the owner has to look at (`difference_to_explain`). */
       difference: number;
-      /** The drawer only matched after the balance was shown. */
+      /** The amount is from before the balance was shown; a recount took it away. */
       recounted: boolean;
       closedAtMinutes: number;
       action: AttentionAction;
@@ -704,7 +704,7 @@ function buildAttention(
         storeNbr: session.store_nbr,
         branch: names.get(session.store_nbr) ?? String(session.store_nbr),
         difference: toExplain(session),
-        recounted: Math.round(session.difference ?? 0) === 0,
+        recounted: Math.round(session.difference ?? 0) !== toExplain(session),
         closedAtMinutes: wibMinutes(session.end_time ?? beranda.as_of),
         action: { kind: "link", href: "/manajemen-kas" },
       });

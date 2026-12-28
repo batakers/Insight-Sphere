@@ -130,12 +130,13 @@ def _expected(session: CashSession, money: dict[str, float]) -> float:
 
 def _to_explain(session: CashSession) -> Optional[float]:
     """
-    Selisih yang harus dijelaskan. Kalau hitungan terakhir cocok, yang dipakai hitungan sebelum
-    saldonya terlihat, karena hitungan sesudahnya bisa sekadar disamakan (SPEC 4.3).
+    Selisih yang harus dijelaskan: yang terbesar dari hitungan terakhir dan semua hitungan sebelum
+    saldonya terlihat. Hitungan sesudahnya bisa sekadar disamakan, atau dibuat meleset satu rupiah (SPEC 4.3).
     """
     if session.difference is None:
         return None
-    return session.difference or session.last_blind_difference or session.first_difference or 0.0
+    found = (session.difference, session.last_blind_difference, session.first_difference)
+    return max(found, key=lambda amount: abs(amount or 0)) or 0.0
 
 
 def describe_sessions(db: Session, sessions: list[CashSession], payload: dict) -> list[CashSessionResponse]:
@@ -170,6 +171,8 @@ def describe_sessions(db: Session, sessions: list[CashSession], payload: dict) -
                 # Selisih lama juga membocorkan saldo, jadi ikut aturan hitung buta.
                 first_difference=session.first_difference if parts is not None else None,
                 last_blind_difference=session.last_blind_difference if parts is not None else None,
+                first_counted_balance=session.first_counted_balance if parts is not None else None,
+                first_counted_difference=session.first_counted_difference if parts is not None else None,
                 difference_to_explain=_to_explain(session),
                 difference_note=session.difference_note,
                 status=session.status,
@@ -408,6 +411,9 @@ def count_shift(
             session.last_blind_difference = difference
             if abs(difference) >= abs(session.first_difference or 0):
                 session.first_difference = difference
+        if not session.count_attempts:
+            session.first_counted_balance = data.actual_closing_balance
+            session.first_counted_difference = difference
 
         session.expected_closing_balance = expected
         session.actual_closing_balance = data.actual_closing_balance
@@ -456,6 +462,8 @@ def close_shift(
             "difference": session.difference,
             "last_blind_difference": session.last_blind_difference,
             "first_difference": session.first_difference,
+            "first_counted_balance": session.first_counted_balance,
+            "first_counted_difference": session.first_counted_difference,
             "note": note,
             "closed_by": str(user.id),
         })

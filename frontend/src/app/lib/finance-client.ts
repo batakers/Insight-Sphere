@@ -46,6 +46,9 @@ export interface CashSessionResponse {
   /** Largest and last difference counted before the balance was shown; a recount never changes them. */
   first_difference: number | null;
   last_blind_difference: number | null;
+  /** The very first count of the shift: the money and its difference. Null for shifts before December 28, 2026. */
+  first_counted_balance: number | null;
+  first_counted_difference: number | null;
   /** What needs a note: `difference`, or the one a recount took away (SPEC 4.3). */
   difference_to_explain: number | null;
   difference_note: string | null;

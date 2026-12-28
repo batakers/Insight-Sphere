@@ -12,6 +12,7 @@ const {
   buildShiftRows,
   filterShifts,
   isFiltered,
+  openDifference,
   parseDay,
   shiftEmptyKind,
   shiftScreen,
@@ -178,12 +179,27 @@ test("shift yang dihitung tapi belum ditutup: selisih sementara tidak dianggap s
   assert.equal(tabCounts([row]).difference, 0);
 });
 
-test("hitung ulang: jumlah hitungan dan selisih sebelum saldonya terlihat tetap ada", () => {
-  const recounted = { ...sessions[1], count_attempts: 3, first_difference: -145_000, last_blind_difference: -20_000 };
-  assert.deepEqual(build(TODAY, [recounted])[0].recount, { attempts: 3, last: -20_000, largest: -145_000 });
-  assert.equal(build(TODAY, [sessions[1]])[0].recount, null);
-  const old = { ...recounted, last_blind_difference: null };
-  assert.equal(build(TODAY, [old])[0].recount.last, -145_000, "shift lama hanya punya yang terbesar");
+test("hitung ulang: hitungan pertama dan terakhir berdampingan, supaya salah ketik beda dari uang kurang", () => {
+  const recounted = { ...sessions[2], count_attempts: 3, first_counted_balance: 0, first_counted_difference: -145_000 };
+  const [row] = build(TODAY, [recounted]);
+  assert.deepEqual(row.recount, {
+    attempts: 3,
+    first: { counted: 0, difference: -145_000 },
+    last: { counted: row.counted, difference: row.difference },
+  });
+  assert.equal(build(TODAY, [sessions[2]])[0].recount, null, "sekali hitung tidak perlu penjelasan");
+  const old = { ...recounted, first_counted_balance: null, first_counted_difference: null };
+  assert.equal(build(TODAY, [old])[0].recount.first, null, "shift lama tidak menyimpan hitungan pertamanya");
+  const open = { ...recounted, status: "open", end_time: null };
+  assert.equal(build(TODAY, [open])[0].recount, null, "shift buka masih bisa dihitung lagi");
+});
+
+test("hitungan yang meleset satu rupiah tetap menampilkan selisih yang lebih besar dari hitungan pertama", () => {
+  const nearly = { ...sessions[2], difference: -1, count_attempts: 2, difference_to_explain: -50_000 };
+  const [row] = build(TODAY, [nearly]);
+  assert.deepEqual([row.difference, row.before, openDifference(row)], [-1, -50_000, -50_000]);
+  const [same] = build(TODAY, [{ ...nearly, difference: -50_000 }]);
+  assert.equal(same.before, null, "yang terakhir memang yang terbesar");
 });
 
 test("hitungan yang baru cocok setelah saldonya terlihat masuk Ada selisih, dengan angka awalnya", () => {

@@ -16,7 +16,8 @@ from domains.inventory.models import Product, Inventory, StockMovement
 from domains.observability.models import AuditEvent, DeadLetterQueue, ETLJobLog
 
 
-AUDITED_FIELDS = ("base_price", "cost_price", "is_active")
+# Kategori menentukan promo, dan barcode menentukan barang yang masuk keranjang.
+AUDITED_FIELDS = ("name", "category", "barcode", "base_price", "cost_price", "is_active")
 MAX_CATEGORIES = 5_000  # barang yang dihapus ikut dibaca, dan jumlahnya tidak dibatasi
 
 
@@ -192,13 +193,14 @@ def update_product(
     db: Session, product: Product, update_data: dict, *, actor_id: UUID, also_changed: Optional[dict] = None
 ) -> Product:
     """
-    Isi kolomnya, dan catat harga atau status yang berubah di audit: `{kolom: [lama, baru]}`.
+    Isi kolomnya, dan catat yang memengaruhi harga di kasir di audit: `{kolom: [lama, baru]}`.
     `also_changed`: perubahan di tabel lain yang ikut dicatat, misalnya tingkat harga layanan.
     """
+    old = {key: getattr(product, key) for key in AUDITED_FIELDS} | {"base_price": product.pos_price}
     changed = {
-        key: [getattr(product, key), update_data[key]]
+        key: [old[key], update_data[key]]
         for key in AUDITED_FIELDS
-        if key in update_data and update_data[key] != getattr(product, key)
+        if key in update_data and update_data[key] != old[key]
     } | (also_changed or {})
     for key, value in update_data.items():
         setattr(product, key, value)
