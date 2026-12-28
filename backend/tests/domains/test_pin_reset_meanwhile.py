@@ -124,6 +124,43 @@ def test_changing_the_pin_while_it_is_reset(client, db_session, person, reset_no
     assert not _still_works(client, answer)
 
 
+@pytest.mark.parametrize("method, path, body", [
+    ("POST", "/auth/change-password", {"new_pin": OWN_PIN}),
+    ("POST", "/auth/approval-pin", {"new_pin": OWN_PIN}),
+    ("PATCH", "/auth/me", {"email": "pencuri@example.com"}),
+])
+def test_a_reset_right_after_the_code_was_accepted(  # noqa: PLR0913
+    client, db_session, person, reset_now, monkeypatch, method, path, body
+):
+    """Kode 2FA langsung disimpan supaya sekali pakai, dan di saat itu antreannya sempat lepas."""
+    codes, challenge = _with_2fa(db_session, person), _challenge(client)
+    code = codes.now()
+    session = client.post("/auth/login/verify-2fa", json={"challenge_token": challenge, "code": code}).json()
+    person.last_totp_step = None
+    db_session.commit()
+    commit, waiting = db_session.commit, [True]
+
+    def commit_then_reset():
+        commit()
+        if waiting and person.last_totp_step is not None:
+            waiting.clear()
+            reset_now()
+
+    monkeypatch.setattr(db_session, "commit", commit_then_reset)
+    limiter.reset()
+
+    answer = client.request(
+        method, path, headers={"Authorization": f"Bearer {session['access_token']}"},
+        json={"current_pin": TEST_PIN, "code": code, **body},
+    )
+
+    assert not waiting
+    assert answer.status_code == 401, answer.text
+    db_session.refresh(person)
+    assert service.verify_pin(NEW_PIN, person.pin_hash), "PIN dari pemilik akun tidak tertimpa"
+    assert (person.email, person.approval_pin_hash) == ("sari@example.com", None)
+
+
 def test_switching_2fa_off_and_on_gives_a_session_for_that_change(client, db_session, person):
     """Versi yang dikembalikan adalah versi perubahan itu sendiri."""
     codes = _with_2fa(db_session, person)

@@ -62,7 +62,7 @@ def test_invites_end_with_the_rights_of_their_inviter(client, db_session, change
     inviter = _user(db_session, "pemilik", RoleEnum.OWNER)
     token = _invite(db_session, inviter).token
 
-    service.update_user(db_session, inviter.id, UserUpdate(**change), actor=admin)
+    service.update_user(db_session, inviter.id, UserUpdate(**change), actor=admin, confirmed=True)
 
     assert client.get(f"/auth/invite-preview/{token}").status_code == 404
     accepted = client.post(f"/auth/accept-invite/{token}", json={"username": "akun_baru", "pin": NEW_PIN})
@@ -193,7 +193,7 @@ def test_other_changes_keep_the_pin(client, login_as, db_session):
 
 def test_an_expired_first_link_can_be_replaced_by_an_admin(login_as, db_session):
     target, boss = _user(db_session, "sari"), _user(db_session, "bos", RoleEnum.ADMIN)
-    service.update_user(db_session, target.id, UserUpdate(role="owner", store_nbr=None), actor=boss)
+    service.update_user(db_session, target.id, UserUpdate(role="owner", store_nbr=None), actor=boss, confirmed=True)
     path = f"/auth/users/{target.id}/reset-pin-link"
 
     assert login_as("owner").post(path).status_code == 403
@@ -413,7 +413,7 @@ def test_a_reset_link_ends_with_the_rights_of_its_maker(client, db_session, chan
     token = service.create_pin_reset_link(db_session, actor=maker, target=target).token
     own = service.create_password_reset(db_session, _user(db_session, "lain")).token  # lewat Lupa PIN
 
-    service.update_user(db_session, maker.id, UserUpdate(**change), actor=admin)
+    service.update_user(db_session, maker.id, UserUpdate(**change), actor=admin, confirmed=True)
 
     assert client.post(f"/auth/reset-password/{token}", json={"new_pin": "915273"}).status_code == 400
     assert client.post(f"/auth/reset-password/{own}", json={"new_pin": "915273"}).status_code == 200

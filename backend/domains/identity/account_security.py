@@ -46,6 +46,7 @@ from sqlalchemy.orm import Session
 
 from core.config import settings
 from core.email import EmailService
+from domains.identity import repository as identity_repo
 from domains.identity.constants import ROLE_ADMIN
 from domains.identity.models import User
 
@@ -113,14 +114,13 @@ def session_version_matches(payload: dict, user: User) -> bool:
     return raw == token_version(user)
 
 
-def bump_token_version(db: Session, user: User) -> None:
-    """Keluarkan semua sesi user ini. Pemanggil yang commit.
-
-    Barisnya dikunci sampai commit, jadi dua perubahan bersamaan tidak mendapat nomor yang sama: kalau sama, sesi
-    dari perubahan yang satu tetap hidup setelah yang lain.
-    """
-    current = db.query(User.token_version).filter(User.id == user.id).with_for_update(key_share=True).scalar()
-    user.token_version = int(current or 0) + 1
+def lock_unchanged(db: Session, user: User) -> None:
+    """Kunci akunnya sampai commit, sebelum mengubahnya dengan PIN yang sudah diperiksa. 401 kalau PIN, peran, atau
+    statusnya berubah sejak `user` dibaca: PIN tadi tidak lagi berlaku untuk akun yang sekarang."""
+    version = token_version(user)
+    identity_repo.lock_user(db, user.id)
+    if token_version(user) != version:
+        raise ReauthFailed()
 
 
 # ============================================================
@@ -275,13 +275,17 @@ def require_reauth(db: Session, user: User, pin: Optional[str], code: Optional[s
     """
     from domains.identity import service  # hindari impor melingkar
 
+    version = token_version(user)
     ok = bool(pin) and service.verify_pin(pin, user.pin_hash)
     if ok and user.two_factor_enabled:
         if verify_totp_once(user, code):
             db.commit()
         else:
             ok = bool(code) and service._verify_and_consume_backup_code(user, code, db)
-    if not ok:
+        # Kodenya langsung disimpan supaya sekali pakai, dan itu melepas antrean akun ini. PIN yang diatur ulang
+        # di antaranya tidak boleh tertimpa.
+        db.refresh(user)
+    if not ok or token_version(user) != version:
         raise ReauthFailed()
 
 

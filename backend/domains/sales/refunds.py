@@ -202,7 +202,13 @@ def create_refund(
         # Kiriman kembar menunggu kunci tadi; yang pertama mungkin sudah tercatat.
         recorded = _recorded(db, sale, request, actor)
         if recorded is not None:
+            unused = approved_by not in (actor.user_id, recorded.approved_by)
             db.rollback()
+            if unused:
+                discounts.tell_unused_approval(
+                    db, approver_id=approved_by, store_nbr=store_nbr, cashier_id=actor.user_id
+                )
+                db.commit()
             return recorded
 
         lines = _plan(sale, request)

@@ -44,7 +44,7 @@ def test_a_changed_account_loses_its_session(client, db_session, admin, change):
     old = _session(client, "pemilik")
     assert client.get("/auth/invitations", headers=old).status_code == 200
 
-    service.update_user(db_session, owner.id, UserUpdate(**change), actor=admin)
+    service.update_user(db_session, owner.id, UserUpdate(**change), actor=admin, confirmed=True)
 
     assert client.get("/auth/invitations", headers=old).status_code == 401
     invite = client.post("/auth/invite-user", headers=old, json={"role": "owner", "full_name": "X"})

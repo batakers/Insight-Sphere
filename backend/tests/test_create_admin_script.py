@@ -108,7 +108,9 @@ def test_existing_user_is_promoted_with_the_flag(db_session):
 
 
 @pytest.mark.parametrize("typed, stored", [(None, None), ("Baru@Example.com ", "baru@example.com")])
-def test_promoting_replaces_the_old_email_and_is_recorded(db_session, typed, stored):
+def test_promoting_replaces_the_old_email_and_is_recorded(db_session, monkeypatch, typed, stored):
+    told = []
+    monkeypatch.setattr(create_admin.account_security, "send_email_changed_notice", lambda *args: told.append(args))
     db_session.add(User(
         username="kasir_lama", pin_hash=service.get_pin_hash("1111"), role="cashier", full_name="x",
         email="diisi-orang-lain@example.com",
@@ -122,6 +124,7 @@ def test_promoting_replaces_the_old_email_and_is_recorded(db_session, typed, sto
     assert (event["actor_user_id"], event["actor_username"]) == (None, "scripts/create_admin.py")
     assert event["changes"]["role"] == {"old": "cashier", "new": "admin"}
     assert "email" in event["changes"]
+    assert told == [("diisi-orang-lain@example.com", stored)]
 
 
 def test_promoting_refuses_an_email_of_another_account(db_session):

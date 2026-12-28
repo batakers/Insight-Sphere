@@ -103,10 +103,7 @@ def _confirm_grant(
             user_id=actor.id, ip_address=ip_address, user_agent=user_agent,
             failure_reason=GRANT_REAUTH_FAILED_REASON,
         )
-        raise HTTPException(
-            status.HTTP_403_FORBIDDEN,
-            {"code": "KONFIRMASI_GAGAL", "message": "PIN atau kode salah."},
-        )
+        raise service.grant_refused()
 
 
 def _signed_in(user: User, request: Request, version: int) -> dict:
@@ -845,9 +842,10 @@ def update_user_endpoint(
     target = service.get_user_by_id(db, user_id)
     old_email = target.email if target else None
     old_role = target.role if target else None
-    if target and service.needs_confirmation(actor, target, payload):
+    confirmed = target is not None and service.needs_confirmation(actor, target, payload)
+    if confirmed:
         _confirm_grant(db, request, actor, payload.current_pin, payload.code, lang)
-    user = service.update_user(db, user_id=user_id, payload=payload, actor=actor)
+    user = service.update_user(db, user_id=user_id, payload=payload, actor=actor, confirmed=confirmed)
     if old_email and user.email != old_email:
         background_tasks.add_task(account_security.send_email_changed_notice, old_email, user.email)
     answer = schemas.UserUpdated.model_validate(user)

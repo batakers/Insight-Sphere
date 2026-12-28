@@ -406,13 +406,14 @@ def get_user_by_email(db: Session, email: str) -> Optional[User]:
 
 
 def end_all_sessions(db: Session, user: User) -> None:
-    """Semua sesi masuk user ini berakhir, bersama Mode Cerminnya. Pemanggil yang commit."""
-    account_security.bump_token_version(db, user)
+    """Semua sesi masuk user ini berakhir, bersama Mode Cerminnya. Pemanggil yang mengunci akunnya dan commit."""
+    user.token_version = account_security.token_version(user) + 1
     mirror_service.end_with_sign_in(db, user)
 
 
 def set_new_pin(db: Session, user: User, new_pin: str) -> None:
-    """PIN baru: semua sesi dan tautan reset lama berakhir, dan kuncinya terbuka. Pemanggil yang commit."""
+    """PIN baru: semua sesi dan tautan reset lama berakhir, dan kuncinya terbuka. Pemanggil yang mengunci akunnya
+    dan commit."""
     require_good_pin(user.role, new_pin)
     if user.approval_pin_hash and verify_pin(new_pin, user.approval_pin_hash):
         raise pin_error(PIN_REUSED)
@@ -428,6 +429,7 @@ def set_approval_pin(db: Session, user: User, new_pin: str) -> None:
     require_good_pin(ROLE_OWNER, new_pin)  # yang disetujui uang, jadi aturannya seperti PIN pemilik
     if verify_pin(new_pin, user.pin_hash):
         raise pin_error(PIN_REUSED)
+    account_security.lock_unchanged(db, user)
     user.approval_pin_hash = get_pin_hash(new_pin)
     _clear_login_failures(db, user, PIN_CHANGED_REASON)
     db.add(
@@ -442,6 +444,7 @@ def set_approval_pin(db: Session, user: User, new_pin: str) -> None:
 
 def update_user_pin(db: Session, user: User, new_pin: str) -> int:
     """Ganti PIN, dan kembalikan versi sesi yang lahir dari perubahan ini (bukan dari yang datang sesudahnya)."""
+    account_security.lock_unchanged(db, user)
     set_new_pin(db, user, new_pin)
     version = account_security.token_version(user)
     db.commit()
@@ -462,6 +465,7 @@ def update_self_profile(db: Session, user: User, payload: SelfProfileUpdate) -> 
             # pencuri sesi tidak bisa mengganti email lalu memakai Lupa PIN,
             # dan tidak bisa menebak email mana yang sudah terdaftar.
             account_security.require_reauth(db, user, payload.current_pin, payload.code)
+            account_security.lock_unchanged(db, user)
             updates["email"] = new_email
             existing = get_user_by_email(db, new_email) if new_email else None
             if existing and existing.id != user.id:
@@ -571,6 +575,12 @@ def with_login_state(db: Session, users: List[User]) -> List[dict]:
     ]
 
 
+def grant_refused() -> HTTPException:
+    return HTTPException(
+        status.HTTP_403_FORBIDDEN, {"code": "KONFIRMASI_GAGAL", "message": "PIN atau kode salah."}
+    )
+
+
 def gains_full_access(before: Optional[str], after: str) -> bool:
     """Kasir atau manajer stok yang menjadi pemilik atau admin."""
     return before in STORE_SCOPED_ROLES and after in ADMIN_OWNER_ROLES
@@ -600,9 +610,10 @@ def update_user(
     user_id: UUIDType,
     payload: UserUpdate,
     actor: User,
+    confirmed: bool = False,
 ) -> User:
     """
-    Update field user (admin/owner only). PIN tidak bisa diubah di sini.
+    Update field user (admin/owner only). PIN tidak bisa diubah di sini. `confirmed`: PIN `actor` sudah diperiksa.
 
     Guardrails:
     - User tidak boleh demote dirinya sendiri (mencegah lock-out).
@@ -610,7 +621,7 @@ def update_user(
     - Role cashier/inventory_manager wajib punya store_nbr (jika role diubah ke itu).
     - Pemilik tidak bisa memberi peran admin atau mengubah akun admin.
     """
-    user = get_user_by_id(db, user_id)
+    user = identity_repo.lock_user(db, user_id)
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
 
@@ -635,7 +646,8 @@ def update_user(
     # role dari payload bisa enum, dari user adalah string
     if hasattr(effective_role, "value"):
         effective_role = effective_role.value
-    needs_confirmation(actor, user, payload)
+    if needs_confirmation(actor, user, payload) and not confirmed:
+        raise grant_refused()  # akunnya naik peran setelah pemanggil memeriksanya
     effective_store_nbr = updates.get("store_nbr", user.store_nbr)
     if "store_nbr" in updates and updates["store_nbr"] != user.store_nbr:
         require_assignable_branch(db, updates["store_nbr"])
@@ -738,7 +750,7 @@ def soft_delete_user(
     - Soft delete idempotent: sudah inactive → no-op, return user apa adanya.
     - Pemilik tidak bisa menonaktifkan akun admin.
     """
-    user = get_user_by_id(db, user_id)
+    user = identity_repo.lock_user(db, user_id)
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
 
@@ -1022,9 +1034,12 @@ def request_pin_reset(db: Session, email: str) -> None:
     tautan sebelumnya tidak dimatikan sampai salah satunya dipakai.
     """
     user = get_user_by_email(db, email)
-    if user is None or not is_user_active(user):
+    if user is None:
         return
-    identity_repo.lock_user(db, user.id)
+    user = identity_repo.lock_user(db, user.id)
+    if not is_user_active(user) or normalize_email(user.email) != normalize_email(email):
+        db.commit()  # emailnya baru saja diganti atau dihapus, mis. karena naik peran
+        return
     now = _utcnow()
     earlier = identity_repo.reset_link_times(db, user.id, now - timedelta(days=1))
     interval = PIN_RESET_INTERVAL if len(earlier) < PIN_RESETS_PER_DAY else PIN_RESET_SLOW_INTERVAL
@@ -1121,22 +1136,19 @@ def _maker_may_reset(db: Session, pr: PasswordReset, user: User) -> bool:
 
 def consume_password_reset(db: Session, token: str, new_pin: str) -> User:
     """Validate token, set new PIN, mark used. Antre dengan masuk dan ganti PIN di akun yang sama."""
-    owner = db.query(User.username).join(PasswordReset, PasswordReset.user_id == User.id).filter(
+    owner = db.query(User).join(PasswordReset, PasswordReset.user_id == User.id).filter(
         PasswordReset.token == token
-    ).scalar()
-    if owner:
-        lock_login_attempts(db, owner)  # sebelum mengunci tautannya, seperti ganti PIN, supaya tidak saling menunggu
-    pr = db.query(PasswordReset).filter(PasswordReset.token == token).populate_existing().with_for_update().first()
-    if not pr:
+    ).first()
+    if not owner:
         raise HTTPException(status_code=404, detail="Invalid reset token")
+    lock_login_attempts(db, owner.username)
+    user = identity_repo.lock_user(db, owner.id)
+    pr = db.query(PasswordReset).filter(PasswordReset.token == token).populate_existing().with_for_update().first()
     if pr.used:
         raise HTTPException(status_code=400, detail="Reset token already used")
     if _as_utc(pr.expires_at) < _utcnow():
         raise HTTPException(status_code=400, detail="Reset token has expired")
 
-    user = db.query(User).filter(User.id == pr.user_id).first()
-    if not user:
-        raise HTTPException(status_code=404, detail="User no longer exists")
     if not _maker_may_reset(db, pr, user):
         raise HTTPException(status_code=400, detail="Reset token has expired")
 
@@ -1276,6 +1288,7 @@ def setup_2fa_verify(db: Session, user: User, setup_token: str, code: str, pin: 
     if not verify_pin(pin, user.pin_hash):
         # Router mencatatnya sebagai `2fa_setup_failed` di batas percobaan gagal.
         raise account_security.SetupPinIncorrect()
+    account_security.lock_unchanged(db, user)
 
     # Kunci baru: langkah TOTP lama tidak berlaku untuknya.
     user.last_totp_step = None
@@ -1335,6 +1348,7 @@ def disable_2fa(db: Session, user: User, pin: str, code: str) -> Optional[int]:
     if not (pin_ok and code_ok):
         return None
 
+    account_security.lock_unchanged(db, user)
     clear_2fa(user)
     end_all_sessions(db, user)
     version = account_security.token_version(user)
