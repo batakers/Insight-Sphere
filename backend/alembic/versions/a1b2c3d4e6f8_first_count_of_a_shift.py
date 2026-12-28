@@ -21,7 +21,7 @@ down_revision: Union[str, Sequence[str], None] = "f0a1b2c3d4e6"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
-COLUMNS = ("first_counted_balance", "first_counted_difference", "blind_shortage", "blind_overage")
+COLUMNS = ("first_counted_balance", "first_counted_difference", "largest_shortage", "largest_overage")
 
 
 def upgrade() -> None:

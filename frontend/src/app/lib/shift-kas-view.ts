@@ -82,7 +82,7 @@ export interface ShiftRow {
   difference: number | null;
   /** The drawer was counted, but the shift was not closed yet. */
   countPending: boolean;
-  /** The largest shortage and overage from before the balance was shown, which the last count no longer has. */
+  /** The largest shortage and overage of all counts, which the last count no longer has. */
   before: number[];
   /** Set when somebody counted more than once: the first and the last count, to tell a typing slip from missing money. */
   recount: { attempts: number; first: DrawerCount | null; last: DrawerCount } | null;
