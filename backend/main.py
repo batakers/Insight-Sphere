@@ -105,6 +105,16 @@ async def lifespan(app: FastAPI):
         misfire_grace_time=3600,
         id='identity_forget_failed_logins',
     )
+    # Baris impor yang gagal dihapus setelah 30 hari (SPEC 4.6), dengan jadwal yang sama.
+    from domains.inventory.tasks import forget_old_failed_rows_tick
+    scheduler.add_job(
+        forget_old_failed_rows_tick,
+        'interval',
+        hours=6,
+        next_run_time=datetime.now(timezone.utc),
+        misfire_grace_time=3600,
+        id='inventory_forget_failed_rows',
+    )
     if fonnte.is_enabled():
         scheduler.add_job(send_messages_tick, 'interval', seconds=10, misfire_grace_time=30, id='queue_whatsapp')
         logger.info("[Job Scheduler] WhatsApp antrian lewat Fonnte aktif.")

@@ -159,6 +159,7 @@ def download_failed_import_rows(
     "/products/import",
     response_model=ProductImportResponse,
     max_body_size=product_import.MAX_BYTES + 100_000,  # berkasnya ditambah bungkus formulirnya
+    dependencies=[HEAVY_WORK],
 )
 @limiter.limit("10/minute", key_func=account_rate_limit_key)
 def import_products(
@@ -171,11 +172,11 @@ def import_products(
 ):
     """Tambah barang baru dari Excel. Manajer stok hanya mengisi stok cabangnya."""
     try:
-        with product_import.one_at_a_time():
-            sheet = product_import.read_products(
-                db, file.file.read(product_import.MAX_BYTES + 1), resolve_store_scope(None, payload)
-            )
-            job_id = product_import.save_products(db, sheet, performed_by=user.id) if save else None
+        product_import.check_pause(user.id)
+        sheet = product_import.read_products(
+            db, file.file.read(product_import.MAX_BYTES + 1), resolve_store_scope(None, payload), user.id
+        )
+        job_id = product_import.save_products(db, sheet, performed_by=user.id) if save else None
     except InventoryError as e:
         raise HTTPException(status_code=e.status_code, detail=e.to_detail())
     return product_import.report(sheet, job_id)

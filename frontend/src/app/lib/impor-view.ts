@@ -37,6 +37,7 @@ export type ImportFailureCode =
   | "changed"
   | "too_many"
   | "busy"
+  | "paused"
   | "session"
   | "forbidden"
   | "network"
@@ -60,7 +61,8 @@ const CODES: Record<string, ImportFailureCode> = {
   KOLOM_TIDAK_ADA: "missing_columns",
   BARANG_BERUBAH: "changed",
   BARANG_TERLALU_BANYAK: "too_many",
-  IMPOR_SEDANG_BERJALAN: "busy",
+  SERVER_PENUH: "busy",
+  IMPOR_DIJEDA: "paused",
 };
 
 /** `status` 0 means no answer. Sending again is safe: saved items come back as "exists". */

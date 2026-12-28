@@ -28,7 +28,7 @@ MAX_COLUMNS = 200
 MAX_ROW_CELLS = 2_000  # sel di satu baris, termasuk kolom yang tidak dibaca
 MAX_CELL = 32_767  # batas Excel sendiri
 MAX_KEPT_TEXT = 300  # lebih panjang dari kolom barang mana pun, jadi tetap ditolak sebagai isian
-MAX_TEXT = 10_000_000  # huruf yang dikirim kembali; satu teks bisa dipakai ratusan ribu sel
+MAX_TEXT = 3_000_000  # huruf dan angka yang dikirim kembali; 600 per baris di berkas penuh
 
 
 class Refused(Exception):
@@ -124,7 +124,7 @@ def _read(content: bytes, wanted: list[str]) -> tuple[list[str], list[tuple[int,
         if len(rows) == MAX_ROWS:
             raise _too_large(f"At most {MAX_ROWS} rows per file.", max_rows=MAX_ROWS)
         row = {name: cells[index] if index < len(cells) else None for name, index in columns.items()}
-        letters += sum(len(value) for value in row.values() if isinstance(value, str))
+        letters += sum(len(str(value)) for value in row.values() if value is not None)
         if letters > MAX_TEXT:
             raise _too_large()
         rows.append((number, row))
@@ -163,7 +163,8 @@ def main() -> None:
         answer = {"headers": headers, "rows": rows}
     except Refused as error:
         answer = {"code": error.code, "message": error.message, "extra": error.extra}
-    sys.stdout.write(json.dumps(answer))
+    # Huruf di luar ASCII ditulis apa adanya; bentuk \uXXXX membuat jawabannya enam kali lebih besar.
+    sys.stdout.buffer.write(json.dumps(answer, ensure_ascii=False).encode("utf-8", "replace"))
 
 
 if __name__ == "__main__":
