@@ -66,7 +66,8 @@ class ManualMessage(BaseModel):
 
 
 class WhatsappState(BaseModel):
-    enabled: bool = Field(description="Token Fonnte sudah diisi di server. Tokennya sendiri tidak pernah dikirim.")
+    enabled: bool = Field(description="Pesan dikirim otomatis. Token Fonnte-nya sendiri tidak pernah dikirim.")
+    demo: bool = Field(description="Database demo: pesan tidak pernah dikirim otomatis, walau tokennya sudah diisi.")
     sent: int = Field(description="Pesan otomatis yang terkirim dalam 7 hari terakhir.")
     failed: int
     last_failure: Optional[str]

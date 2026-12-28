@@ -11,25 +11,28 @@ import { InfoBox } from "./InfoBox";
 interface ShareLinkProps {
   label: string;
   link: string;
-  /** Message prepared in WhatsApp; the admin picks the contact and sends it. */
-  message: string;
+  /**
+   * Message prepared in WhatsApp; the admin picks the contact and sends it. null for a link that opens an owner or
+   * admin account: opening WhatsApp would leave it in the browser history.
+   */
+  message: string | null;
   help?: string;
   /** The link was just made: move the focus to it, so it is read out and one tap away. */
   focusOnMount?: boolean;
 }
 
 /**
- * One link to hand over: the address itself, "Kirim lewat WhatsApp" (opens
- * WhatsApp with the message filled in; nothing is sent by us), and "Salin
- * tautan". "Tersalin" appears only when the browser really copied it.
+ * One link to hand over: the address itself, "Kirim lewat WhatsApp" for store
+ * staff (opens WhatsApp with the message filled in; nothing is sent by us), and
+ * "Salin tautan". "Tersalin" appears only when the browser really copied it.
  */
 export function ShareLink({ label, link, message, help, focusOnMount = false }: ShareLinkProps) {
   const { t } = useTranslation();
   const [copied, setCopied] = useState<"done" | "failed" | null>(null);
-  const sendRef = useRef<HTMLAnchorElement>(null);
+  const actionsRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (focusOnMount) sendRef.current?.focus();
+    if (focusOnMount) actionsRef.current?.querySelector<HTMLElement>("a, button")?.focus();
   }, [focusOnMount]);
 
   const copy = async () => {
@@ -44,14 +47,16 @@ export function ShareLink({ label, link, message, help, focusOnMount = false }: 
   return (
     <InfoBox label={label} help={help}>
       <p className={PENGGUNA.shareLink}>{link}</p>
-      <div className={PENGGUNA.shareActions}>
-        <Button asChild size="lg">
-          <a href={buildShareUrl("whatsapp", { text: message })} target="_blank" rel="noopener noreferrer" ref={sendRef}>
-            <MessageCircle aria-hidden="true" />
-            {t("pengguna.share.whatsapp")}
-          </a>
-        </Button>
-        <Button variant="outline" size="lg" onClick={() => void copy()}>
+      <div className={PENGGUNA.shareActions} ref={actionsRef}>
+        {message != null ? (
+          <Button asChild size="lg">
+            <a href={buildShareUrl("whatsapp", { text: message })} target="_blank" rel="noopener noreferrer">
+              <MessageCircle aria-hidden="true" />
+              {t("pengguna.share.whatsapp")}
+            </a>
+          </Button>
+        ) : null}
+        <Button variant={message != null ? "outline" : "default"} size="lg" onClick={() => void copy()}>
           {copied === "done" ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
           {copied === "done" ? t("pengguna.share.copied") : t("pengguna.share.copy")}
         </Button>
