@@ -34,6 +34,10 @@ class CashSession(AbstractBase):
     count_attempts = Column(Integer, default=0, server_default="0", nullable=False)
     first_difference = Column(Float, nullable=True)  # yang terbesar dari semua hitungan buta
     last_blind_difference = Column(Float, nullable=True)
+    # Kekurangan (≤ 0) dan kelebihan (≥ 0) terbesar dari semua hitungan buta. Terpisah, supaya yang satu tidak
+    # bisa dipakai menutupi yang lain.
+    blind_shortage = Column(Float, nullable=True)
+    blind_overage = Column(Float, nullable=True)
     # Hitungan paling pertama di shift ini, supaya salah ketik bisa dibedakan dari uang kurang.
     first_counted_balance = Column(Float, nullable=True)
     first_counted_difference = Column(Float, nullable=True)

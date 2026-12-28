@@ -128,15 +128,32 @@ def _expected(session: CashSession, money: dict[str, float]) -> float:
     )
 
 
+def _worst(session: CashSession) -> tuple[float, float]:
+    """
+    Kekurangan (≤ 0) dan kelebihan (≥ 0) terbesar, dari hitungan terakhir dan semua hitungan sebelum saldonya
+    terlihat (SPEC 4.3). Hitungan sesudahnya bisa sekadar disamakan, atau dibuat meleset satu rupiah. Keduanya
+    dicari sendiri-sendiri: angka yang sengaja diketik terlalu besar tidak menutupi uang yang kurang.
+    """
+    found = [amount or 0.0 for amount in (
+        session.difference, session.blind_shortage, session.blind_overage,
+        session.last_blind_difference, session.first_difference,
+    )]
+    return min(0.0, *found), max(0.0, *found)
+
+
 def _to_explain(session: CashSession) -> Optional[float]:
-    """
-    Selisih yang harus dijelaskan: yang terbesar dari hitungan terakhir dan semua hitungan sebelum
-    saldonya terlihat. Hitungan sesudahnya bisa sekadar disamakan, atau dibuat meleset satu rupiah (SPEC 4.3).
-    """
+    """Selisih yang harus dijelaskan: kekurangan lebih dulu, lalu kelebihan."""
     if session.difference is None:
         return None
-    found = (session.difference, session.last_blind_difference, session.first_difference)
-    return max(found, key=lambda amount: abs(amount or 0)) or 0.0
+    shortage, overage = _worst(session)
+    return shortage or overage
+
+
+def _earlier_differences(session: CashSession) -> list[float]:
+    """Yang harus dijelaskan juga, tetapi tidak lagi terlihat di hitungan terakhir."""
+    if session.difference is None:
+        return []
+    return [amount for amount in _worst(session) if amount and amount != session.difference]
 
 
 def describe_sessions(db: Session, sessions: list[CashSession], payload: dict) -> list[CashSessionResponse]:
@@ -174,6 +191,7 @@ def describe_sessions(db: Session, sessions: list[CashSession], payload: dict) -
                 first_counted_balance=session.first_counted_balance if parts is not None else None,
                 first_counted_difference=session.first_counted_difference if parts is not None else None,
                 difference_to_explain=_to_explain(session),
+                earlier_differences=_earlier_differences(session),
                 difference_note=session.difference_note,
                 status=session.status,
                 checked_by_name=shown_name(session.checker),
@@ -409,6 +427,8 @@ def count_shift(
         # selisih, dan hitungan asal yang besar tidak menutupi kekurangan yang sebenarnya.
         if session.counted_at is None:
             session.last_blind_difference = difference
+            session.blind_shortage = min(session.blind_shortage or 0.0, difference)
+            session.blind_overage = max(session.blind_overage or 0.0, difference)
             if abs(difference) >= abs(session.first_difference or 0):
                 session.first_difference = difference
         if not session.count_attempts:
@@ -462,6 +482,8 @@ def close_shift(
             "difference": session.difference,
             "last_blind_difference": session.last_blind_difference,
             "first_difference": session.first_difference,
+            "blind_shortage": session.blind_shortage,
+            "blind_overage": session.blind_overage,
             "first_counted_balance": session.first_counted_balance,
             "first_counted_difference": session.first_counted_difference,
             "note": note,

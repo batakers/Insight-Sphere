@@ -6,7 +6,7 @@ import { Badge } from "@/app/components/ui/badge";
 import { Button } from "@/app/components/ui/button";
 import { useTranslation } from "@/app/i18n";
 import { formatClock } from "@/app/lib/beranda-view";
-import { formatNumber, formatRupiah } from "@/app/lib/format";
+import { formatNumber, formatRupiah, signedList } from "@/app/lib/format";
 import { moneyLines, type ShiftFailure } from "@/app/lib/shift-cash";
 import { SHIFT_KAS } from "@/app/lib/shift-kas-ui";
 import type { PettyRow, ShiftRow } from "@/app/lib/shift-kas-view";
@@ -74,12 +74,12 @@ export function ShiftDetail({
         {difference != null && difference !== 0 ? (
           <Badge variant="danger">{difference < 0 ? t("shiftkas.panel.short") : t("shiftkas.panel.over")}</Badge>
         ) : null}
-        {row.before != null ? (
+        {row.before.length > 0 ? (
           <Badge variant="danger">
             {t(difference === 0 ? "shiftkas.panel.match_recounted" : "shiftkas.panel.changed_recounted")}
           </Badge>
         ) : null}
-        {difference === 0 && row.before == null ? <Badge variant="lime">{t("shiftkas.panel.match")}</Badge> : null}
+        {difference === 0 && row.before.length === 0 ? <Badge variant="lime">{t("shiftkas.panel.match")}</Badge> : null}
       </div>
 
       <Timeline aria-label={t("shiftkas.panel.steps")}>
@@ -198,7 +198,9 @@ export function ShiftDetail({
           </dl>
           <p className={SHIFT_KAS.boxHelp}>
             {t("shiftkas.panel.recounted", { count: formatNumber(row.recount.attempts) })}
-            {row.before != null ? ` ${t("shiftkas.panel.recounted_largest", { largest: signed(row.before) })}` : null}
+            {row.before.length > 0
+              ? ` ${t("shiftkas.panel.recounted_before", { amount: signedList(row.before) })}`
+              : null}
           </p>
         </div>
       ) : null}
