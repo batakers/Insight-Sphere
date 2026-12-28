@@ -11,6 +11,8 @@ import asyncio
 from asyncio import Semaphore
 from contextlib import ExitStack
 from dataclasses import dataclass, field
+from time import monotonic
+from typing import Iterator
 
 from starlette.exceptions import HTTPException
 from starlette.requests import Request
@@ -26,8 +28,9 @@ MAX_OPEN_PER_ACCOUNT = 24
 MAX_OPEN_REQUESTS = 200
 MAX_OPEN_WITHOUT_SESSION = 100  # siapa pun bisa membukanya; sisanya selalu ada untuk yang sudah masuk
 BODY_SECONDS = 10
-MIN_BODY_BYTES_PER_SECOND = 20_000  # berkas impor 4 MB lewat jaringan HP yang lambat tetap sampai
-SEND_SECONDS = 60  # untuk satu bagian jawaban, paling besar 64 KB
+SEND_SECONDS = 60
+MIN_BYTES_PER_SECOND = 10_000  # menambah waktu untuk yang tetap berjalan: jaringan HP yang lambat tidak terputus
+PART_BYTES = 64 * 1024  # uvicorn menyimpan satu bagian jawaban utuh di memori sampai dibaca
 
 
 @dataclass
@@ -60,27 +63,55 @@ def _body_in_time(receive: Receive) -> Receive:
                 {"Connection": "close"},
             ) from None
         complete = not message.get("more_body", False)
-        deadline += len(message.get("body", b"")) / MIN_BODY_BYTES_PER_SECOND
+        deadline += len(message.get("body", b"")) / MIN_BYTES_PER_SECOND
         return message
 
     return receive_in_time
 
 
+class BodyInTimeMiddleware:
+    """Dipasang paling dalam: di luar `BaseHTTPMiddleware`, penolakannya terbungkus dan menjadi galat 400."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        await self.app(scope, _body_in_time(receive) if scope["type"] == "http" else receive, send)
+
+
+def _parts(message: Message) -> Iterator[Message]:
+    body = message.get("body", b"")
+    if message["type"] != "http.response.body" or len(body) <= PART_BYTES:
+        yield message
+        return
+    for start in range(0, len(body), PART_BYTES):
+        last = start + PART_BYTES >= len(body)
+        more = not last or message.get("more_body", False)
+        yield {**message, "body": body[start : start + PART_BYTES], "more_body": more}
+
+
 def _answer_in_time(send: Send, place: ExitStack) -> Send:
     """`place` ditutup begitu jawabannya selesai dikirim atau tidak dibaca. Pekerjaan sesudahnya tidak dihitung."""
+    left = float(SEND_SECONDS)  # waktu menunggu pembaca, bertambah setiap ada bagian yang dibaca
+    unread = False
+
     async def send_in_time(message: Message) -> None:
-        nonlocal unread
+        nonlocal left, unread
         if unread:
             return
-        try:
-            async with asyncio.timeout(SEND_SECONDS):
-                await send(message)
-        except TimeoutError:
-            unread = True  # sisanya tidak dikirim, dan uvicorn menutup sambungannya
-        if unread or (message["type"] == "http.response.body" and not message.get("more_body", False)):
+        for part in _parts(message):
+            started = monotonic()
+            try:
+                async with asyncio.timeout(left):
+                    await send(part)
+            except TimeoutError:
+                unread = True  # sisanya tidak dikirim, dan uvicorn menutup sambungannya
+                return place.close()
+            read = len(part.get("body", b"")) / MIN_BYTES_PER_SECOND
+            left = min(SEND_SECONDS, left - (monotonic() - started) + read)
+        if message["type"] == "http.response.body" and not message.get("more_body", False):
             place.close()
 
-    unread = False
     return send_in_time
 
 
@@ -111,7 +142,7 @@ class OpenRequestLimitMiddleware:
             place.callback(self._leave, key, account, stranger)
             await account.turns.acquire()
             place.callback(account.turns.release)
-            await self.app(scope, _body_in_time(receive), _answer_in_time(send, place))
+            await self.app(scope, receive, _answer_in_time(send, place))
 
     def _leave(self, key: str, account: _Account, stranger: bool) -> None:
         self.open -= 1

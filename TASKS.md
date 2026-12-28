@@ -259,7 +259,7 @@ Rinciannya ada di PR masing-masing.
 
 Dari pemindaian ketiga, 28 Desember 2026. Pemilik menyetujui rencananya beserta sembilan keputusannya di hari yang sama. Ini tahap keamanan terakhir sebelum staging. Rincian tiap celah tidak ditulis di sini, karena repo ini publik.
 
-- [ ] **T14-01** Giliran, batas waktu, dan pemeriksaan server.
+- [x] **T14-01** Giliran, batas waktu, dan pemeriksaan server. ([PR 120](https://github.com/batakers/Insight-Sphere/pull/120))
 - [ ] **T14-02** **(izin)** Impor barang, dan baris gagal yang terhapus otomatis setelah 30 hari.
 - [ ] **T14-03** **(izin)** Batas barang, cabang, dan layanan.
 - [ ] **T14-04** **(izin)** Batas riwayat refund, promo, opname, dan papan antrian.

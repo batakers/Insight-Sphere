@@ -31,7 +31,8 @@ def _ask_database() -> str:
 class DatabaseState:
     """
     Hasil pemeriksaan terakhir. `/health` terbuka untuk umum dan tidak ikut batas permintaan, jadi paling banyak
-    satu pemeriksaan berjalan; yang datang selama itu mendapat hasil sebelumnya.
+    satu pemeriksaan berjalan; yang datang selama itu mendapat hasil sebelumnya, kecuali kalau pemeriksaannya
+    sendiri menggantung.
     """
 
     def __init__(self) -> None:
@@ -40,8 +41,11 @@ class DatabaseState:
         self.checking = False
 
     async def read(self) -> str:
-        if not self.checking and monotonic() - self.checked_at >= CHECK_SECONDS:
-            self.checking = True
+        due = monotonic() - self.checked_at >= CHECK_SECONDS
+        if self.checking:
+            return "disconnected" if due else self.last
+        if due:
+            self.checking, self.checked_at = True, monotonic()
             try:
                 self.last = await run_in_threadpool(_ask_database)
             finally:

@@ -14,8 +14,8 @@ from core.config import settings
 from core.database import DB_SESSION, MAX_REQUEST_SESSIONS, get_db
 from core.heavy_work import HEAVY_WORK
 from core.open_requests import (
-    MAX_OPEN_PER_ACCOUNT, MAX_OPEN_REQUESTS, MAX_OPEN_WITHOUT_SESSION, MAX_RUNNING_PER_ACCOUNT,
-    OpenRequestLimitMiddleware,
+    MAX_OPEN_PER_ACCOUNT, MAX_OPEN_REQUESTS, MAX_OPEN_WITHOUT_SESSION, MAX_RUNNING_PER_ACCOUNT, PART_BYTES,
+    BodyInTimeMiddleware, OpenRequestLimitMiddleware,
 )
 from core.runtime_constants import PUBLIC_BODY_BYTES
 from main import app
@@ -225,11 +225,11 @@ def _echo():
     def read(isi: dict = Body()):
         return isi
 
-    small.add_middleware(OpenRequestLimitMiddleware)
+    small.add_middleware(BodyInTimeMiddleware)
     return small
 
 
-def _send_slowly(parts, pause):
+def _send_slowly(parts, pause, target=None, path="/"):
     """Kirim isinya bagian demi bagian, lalu diam kalau tidak lengkap. Mengembalikan status dan header."""
     async def run():
         left, answer = list(parts), []
@@ -244,9 +244,9 @@ def _send_slowly(parts, pause):
         async def send(message):
             answer.append(message)
 
-        scope = _asgi("/", "POST", [(b"content-type", b"application/json")])
+        scope = _asgi(path, "POST", [(b"content-type", b"application/json")])
         async with asyncio.timeout(5):
-            await _echo()(scope, receive, send)
+            await (target or _echo())(scope, receive, send)
         return answer[0]["status"], dict(answer[0]["headers"])
 
     return asyncio.run(run())
@@ -255,14 +255,16 @@ def _send_slowly(parts, pause):
 def test_a_body_that_never_ends_gives_its_place_back(monkeypatch):
     monkeypatch.setattr("core.open_requests.BODY_SECONDS", 0.1)
 
-    status, headers = _send_slowly([b'{"a"'], 0)
-
-    assert (status, headers[b"connection"]) == (408, b"close")
+    for status, headers in (
+        _send_slowly([b'{"a"'], 0),
+        _send_slowly([b'{"email"'], 0, target=app, path="/auth/forgot-password"),  # lewat semua lapisan aplikasi
+    ):
+        assert (status, headers[b"connection"]) == (408, b"close")
 
 
 def test_a_big_body_on_a_slow_connection_gets_more_time(monkeypatch):
     monkeypatch.setattr("core.open_requests.BODY_SECONDS", 0.2)
-    monkeypatch.setattr("core.open_requests.MIN_BODY_BYTES_PER_SECOND", 100)
+    monkeypatch.setattr("core.open_requests.MIN_BYTES_PER_SECOND", 100)
     big = [b'{"a": "', *[b"x" * 50] * 4, b'"}']
 
     assert _send_slowly(big, 0.08)[0] == 200, "0,48 detik, tetapi terus berjalan"
@@ -288,6 +290,54 @@ def test_an_answer_nobody_reads_gives_its_place_back(monkeypatch):
         return limited.open
 
     assert (asyncio.run(run()), finished) == (0, [True])
+
+
+def _answers(body, reads):
+    """Kirim `body` sebagai satu jawaban; `reads(jumlah bagian)` menunggu di setiap bagian. Mengembalikan bagiannya."""
+    parts = []
+
+    async def inner(scope, receive, send):
+        await send({"type": "http.response.start", "status": 200, "headers": []})
+        await send({"type": "http.response.body", "body": body})
+
+    async def send(message):
+        if message["type"] == "http.response.body":
+            await reads(len(parts))
+            parts.append(message)
+
+    async def run():
+        limited = OpenRequestLimitMiddleware(inner)
+        async with asyncio.timeout(3):
+            await limited(_asgi(), _no_body, send)
+        return limited.open
+
+    assert asyncio.run(run()) == 0
+    return parts
+
+
+def test_a_big_answer_leaves_in_small_parts():
+    """Uvicorn menyimpan satu bagian utuh di memori sampai dibaca, walau permintaannya sudah selesai dihitung."""
+    async def at_once(number):
+        return None
+
+    body = bytes(range(256)) * 1_000
+    parts = _answers(body, at_once)
+
+    assert b"".join(part["body"] for part in parts) == body
+    assert max(len(part["body"]) for part in parts) <= PART_BYTES < len(body)
+    assert [part["more_body"] for part in parts] == [True] * (len(parts) - 1) + [False]
+    assert [part["body"] for part in _answers(b"", at_once)] == [b""]
+
+
+def test_an_answer_read_one_drop_at_a_time_is_stopped(monkeypatch):
+    """Tiap bagian masih dalam batas waktunya, tetapi semuanya bersama-sama menahan giliran terlalu lama."""
+    monkeypatch.setattr("core.open_requests.SEND_SECONDS", 0.2)
+    monkeypatch.setattr("core.open_requests.MIN_BYTES_PER_SECOND", PART_BYTES * 100)
+
+    async def drop(number):
+        await asyncio.sleep(0.09)
+
+    assert len(_answers(b"x" * PART_BYTES * 20, drop)) < 5
 
 
 def test_work_after_the_answer_does_not_hold_the_turn():
@@ -338,14 +388,14 @@ def _turns(dependant):
 
 def test_heavy_work_waits_before_it_holds_a_database_connection():
     """Kalau terbalik, yang menunggu giliran berat memegang semua koneksi, dan seluruh server macet."""
-    turns = {route.path: list(_turns(route.dependant)) for route in _routes(app.routes)}
-    heavy = {path for path, taken in turns.items() if HEAVY_WORK.dependency in taken}
+    turns = [(route.path, list(_turns(route.dependant))) for route in _routes(app.routes)]
+    heavy = [(path, taken[0]) for path, taken in turns if HEAVY_WORK.dependency in taken]
 
-    assert {"/reporting/export", "/restock", "/inventory/stock/matrix"} <= heavy
-    assert [path for path in heavy if turns[path][0] is not HEAVY_WORK.dependency] == []
+    assert {"/reporting/export", "/restock", "/inventory/stock/matrix"} <= {path for path, _ in heavy}
+    assert [path for path, first in heavy if first is not HEAVY_WORK.dependency] == []
 
 
-def _shop_with_a_wrong_order():
+def _shop_with_a_wrong_order(everyone_waits):
     """`/laporan` mengambil koneksi database sebelum giliran berat, `/restok` sebaliknya."""
     small = FastAPI()
     allowed = APIRouter(dependencies=[Depends(lambda db=DB_SESSION: None)])
@@ -356,7 +406,7 @@ def _shop_with_a_wrong_order():
 
     @small.get("/restok", dependencies=[HEAVY_WORK])
     async def restock(db=DB_SESSION):
-        await asyncio.sleep(0.1)
+        await everyone_waits.wait()
 
     @small.get("/kasir")
     async def till(db=DB_SESSION):
@@ -371,21 +421,23 @@ def _shop_with_a_wrong_order():
 
 
 def test_a_wrong_order_ends_in_a_refusal_and_not_in_a_stop(monkeypatch):
-    monkeypatch.setattr("core.heavy_work.WAIT_SECONDS", 0.5)
+    monkeypatch.setattr("core.heavy_work.WAIT_SECONDS", 1)
 
     async def run():
-        transport = httpx.ASGITransport(app=_shop_with_a_wrong_order())
+        everyone_waits = asyncio.Event()
+        transport = httpx.ASGITransport(app=_shop_with_a_wrong_order(everyone_waits))
         async with httpx.AsyncClient(transport=transport, base_url="http://test") as http:
             def ask(path, name):
                 headers = {key.decode(): value.decode() for key, value in _signed_in(name)}
                 return asyncio.create_task(http.get(path, headers=headers))
 
             others = [ask("/restok", "a")]
-            await asyncio.sleep(0.02)
+            await asyncio.sleep(0.1)
             others.append(ask("/restok", "b"))
-            await asyncio.sleep(0.02)
+            await asyncio.sleep(0.1)
             others += [ask("/laporan", f"c{number}") for number in range(MAX_REQUEST_SESSIONS)]
-            await asyncio.sleep(0.02)
+            await asyncio.sleep(0.1)
+            everyone_waits.set()
             async with asyncio.timeout(5):
                 till = await ask("/kasir", "kasir")
                 return till.status_code, {answer.status_code for answer in await asyncio.gather(*others)}
@@ -482,6 +534,16 @@ def test_many_health_checks_ask_the_database_once(client, health_database):
     assert fake.asked == 1
     assert client.get("/health").json() == {"api": "healthy", "database": "connected"}
     assert fake.asked == 1, "hasil terakhir masih berlaku"
+
+
+def test_a_health_check_that_hangs_is_not_reported_as_connected(client, health_database, monkeypatch):
+    health_database()
+    assert client.get("/health").json()["database"] == "connected"
+
+    state = health_monitor.database_state
+    state.checking, state.checked_at = True, health_monitor.monotonic() - health_monitor.CHECK_SECONDS
+
+    assert client.get("/health").json()["database"] == "disconnected"
 
 
 def test_the_health_check_looks_again_after_a_while(client, health_database, monkeypatch):

@@ -116,7 +116,7 @@ async def lifespan(app: FastAPI):
 
 # 3. Inisialisasi Aplikasi Utama
 from core.mirror_middleware import MirrorReadOnlyMiddleware
-from core.open_requests import OpenRequestLimitMiddleware
+from core.open_requests import BodyInTimeMiddleware, OpenRequestLimitMiddleware
 from core.rate_limit import limiter
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
@@ -180,8 +180,9 @@ def rate_limit_exceeded_handler(request: Request, exc: Exception) -> Response:
 
 
 app.add_exception_handler(RateLimitExceeded, rate_limit_exceeded_handler)
+app.add_middleware(BodyInTimeMiddleware)  # paling dalam
 # Jawaban JSON besar (matriks Inventaris ~2,7 MB untuk 3.000 barang × 10 cabang) dikompres;
-# jawaban di bawah ~1 KB tidak. Dipasang paling dalam: middleware berbasis BaseHTTPMiddleware
+# jawaban di bawah ~1 KB tidak. Dipasang di dalam: middleware berbasis BaseHTTPMiddleware
 # di luarnya mengubah jawaban jadi aliran, dan GZip lalu tidak bisa melihat ukurannya.
 # Proxy Next membuka kompresnya sendiri (undici) dan tidak meneruskan Content-Encoding,
 # jadi unduhan laporan tetap utuh di browser.

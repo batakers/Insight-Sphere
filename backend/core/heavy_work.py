@@ -17,7 +17,7 @@ _turns: WeakValueDictionary[str, Semaphore] = WeakValueDictionary()  # hilang se
 
 
 async def _one_at_a_time(request: Request):
-    """Giliran akunnya sendiri dulu, baru giliran server, jadi satu akun hanya punya satu tempat di antrean server."""
+    """Giliran akunnya sendiri dulu, baru giliran server: satu akun di satu alamat hanya punya satu tempat."""
     async with AsyncExitStack() as held:
         try:
             async with timeout(WAIT_SECONDS):
