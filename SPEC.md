@@ -109,7 +109,7 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 - Kalau yang melayani adalah kasir, atasan memasukkan username dan PIN persetujuannya di layar kasir untuk menyetujui diskon. Penjualan tetap masuk shift kasir. Kalau yang login di kasir adalah admin atau pemilik, PIN tidak diminta.
 - Yang boleh menyetujui hanya pengguna aktif dengan peran admin, pemilik, atau manajer stok. Manajer stok hanya untuk cabangnya sendiri.
 - **PIN persetujuan** terpisah dari PIN masuk, karena diketik di perangkat kasir. PIN masuk tidak berlaku di layar kasir, dan PIN persetujuan tidak bisa dipakai masuk. Atasan membuatnya di Profil dengan mengonfirmasi PIN masuk: 6 angka, tidak mudah ditebak, dan beda dari PIN masuk.
-- Setiap kali PIN persetujuan dipakai, atasannya mendapat notifikasi berisi jumlah, cabang, kasir, dan jamnya.
+- Setiap kali PIN persetujuan dipakai, atasannya mendapat notifikasi berisi jumlah, cabang, kasir, dan jamnya. PIN yang benar tetapi tidak menghasilkan persetujuan, misalnya di cabang lain atau karena refundnya gagal, juga dikabarkan.
 - PIN dicek satu kali saat atasan menyetujui. Server lalu memberi kode persetujuan yang berlaku 5 menit, sekali pakai, dan hanya untuk kasir, cabang, dan isi keranjang itu. PIN tidak disimpan di browser.
 - Percobaan dibatasi 5 kali per menit per akun kasir, dan akun yang berkali-kali salah dikunci dari persetujuan (4.12). Setiap percobaan, berhasil atau gagal, tercatat.
 - Diskon butuh koneksi ke server. Saat offline, tombol diskon dinonaktifkan.
@@ -311,7 +311,7 @@ Pindah ke [`DESIGN.md`](DESIGN.md).
 - Undangan berlaku 7 hari dan sekali pakai. Emailnya boleh kosong, dan nama wajib diisi kalau email kosong. Undangan batal saat peran pengundangnya berubah atau akunnya dinonaktifkan.
 - Mengundang admin atau pemilik, menjadikan seseorang admin atau pemilik, serta mengubah peran atau email dan mengaktifkan kembali akun mereka meminta PIN sendiri (dan kode kalau 2FA aktif). Tautan undangan mereka hanya tampil saat dibuat; menampilkannya lagi juga meminta PIN.
 - Nama kasir dan manajer stok hanya diubah admin atau pemilik, karena tampil di struk, riwayat, dan pemberitahuan ke atasan.
-- Kasir atau manajer stok yang menjadi pemilik atau admin kehilangan PIN masuk dan PIN persetujuannya. Yang menaikkannya mendapat tautan sekali pakai (1 jam) untuk membuat PIN baru, dan admin bisa membuatnya lagi selama PIN itu belum dibuat.
+- Kasir atau manajer stok yang menjadi pemilik atau admin kehilangan PIN masuk, PIN persetujuan, dan emailnya. Emailnya ia isi lagi di Profil, karena alamat lama diisi orang lain dan bisa dipakai untuk Lupa PIN. Yang menaikkannya mendapat tautan sekali pakai (1 jam) untuk membuat PIN baru, dan admin bisa membuatnya lagi selama PIN itu belum dibuat.
 - Email dan peran pemilik hanya bisa diubah admin, dan kunci akun admin serta pemilik hanya bisa dibuka admin. Email sendiri hanya diganti di Profil.
 - Mengubah nama, peran, cabang, status, atau email akun tercatat di audit (`USER_CHANGED`, dengan email disamarkan). Email yang diganti dikabarkan ke alamat lama.
 - Admin dan pemilik bisa membuat tautan atur ulang PIN untuk kasir dan manajer stok aktif yang tidak punya email. Tautan berlaku 1 jam, sekali pakai, menggantikan tautan sebelumnya, dan tercatat di audit (`PIN_RESET_LINK`) tanpa isi tautannya. Akun admin dan pemilik, serta pegawai yang punya email, tetap lewat Lupa PIN. Semua tautan atur ulang PIN mati saat PIN, email, peran, cabang, atau status akunnya berubah, dan tautan dari admin atau pemilik juga mati saat pembuatnya dinonaktifkan atau turun peran.
@@ -320,10 +320,10 @@ Pindah ke [`DESIGN.md`](DESIGN.md).
 - Struk digital, struk kertas, dan struk refund menampilkan nama lengkap petugas, tidak pernah username-nya. Pilihan toko untuk menyembunyikan nama kasir berlaku untuk ketiganya.
 - Username tidak membedakan huruf besar dan kecil di mana pun diketik, termasuk di batas percobaan, dan disimpan huruf kecil. Username baru tidak boleh berisi spasi.
 - Akun yang dinonaktifkan atau dihapus langsung ditolak di semua endpoint, termasuk sesi yang sedang berjalan.
-- Peran dan cabang selalu dibaca dari data akun sekarang. Mengubah peran, cabang, atau status akun mengakhiri semua sesinya, juga lewat `scripts/create_admin.py --promote`, yang sekaligus meminta 2FA dipasang ulang.
+- Peran dan cabang selalu dibaca dari data akun sekarang. Mengubah peran, cabang, atau status akun mengakhiri semua sesinya, juga lewat `scripts/create_admin.py --promote`, yang sekaligus meminta 2FA dipasang ulang dan mengosongkan email kalau `--email` tidak diisi.
 - Sesi berlaku 7 hari dan tidak bisa diperpanjang. Sesi terikat ke akunnya, bukan ke username, jadi username yang dipakai lagi tidak mewarisi sesi lama. Keluar mengakhiri sesi itu di server dan di semua tab browsernya. Kalau server tidak mengakhirinya, layar mengatakan akunnya masih terbuka dan orangnya bisa mencoba lagi. Data akun sebelumnya selalu dihapus dari tab sebelum akun baru masuk.
 - Riwayat masuk di Profil memisahkan yang masuk dari yang gagal, masing-masing 5 terakhir. PIN benar yang tidak diikuti kode 2FA tampil di antara yang masuk, dengan saran mengganti PIN.
-- Ganti PIN, atur ulang PIN, serta menyalakan dan mematikan 2FA mengeluarkan semua perangkat lain. Mengganti PIN atau email meminta PIN sekarang (dan kode kalau 2FA aktif), dan alamat email lama mendapat pemberitahuan.
+- Ganti PIN, atur ulang PIN, serta menyalakan dan mematikan 2FA mengeluarkan semua perangkat lain. Sesi baru hanya berlaku untuk PIN yang diperiksa saat ia dibuat, juga kalau PIN-nya diganti di saat yang sama. Mengganti PIN atau email meminta PIN sekarang (dan kode kalau 2FA aktif), dan alamat email lama mendapat pemberitahuan.
 - Kunci 2FA, kode cadangan, dan PIN tidak pernah ditulis ke log atau disimpan di browser. Kode TOTP hanya bisa dipakai sekali.
 - Log server staging dan produksi tidak memuat tautan undangan dan atur ulang PIN, isi email yang gagal terkirim, nilai dari database, atau isi pengaturan rahasia. Jawaban ke luar tidak menjelaskan kenapa server gagal.
 - `register-admin` hanya ada saat pengembangan dan selama tabel pengguna kosong. Di server, admin dibuat lewat `scripts/create_admin.py`. Batch ML hanya bisa dipicu admin.
@@ -352,7 +352,7 @@ Pindah ke [`DESIGN.md`](DESIGN.md).
 - Demo di internet punya tombol masuk sebagai pemilik, kasir, dan manajer stok tanpa mengetik PIN. Peran admin tidak dibuka.
 - Tombol itu dan pengembalian data hanya jalan di lingkungan demo, yang databasenya terpisah dari toko.
 - Akun demo tidak bisa mengubah akun siapa pun: data diri, PIN, email, 2FA, undangan, dan pengguna lain. Yang terlihat olehnya hanya sesama akun demo, tanpa undangan dan tanpa riwayat masuk. Di semua layar, orang di luar data contoh, seperti admin asli, tampil tanpa nama.
-- PIN atasan demo tidak pernah terkunci, karena PIN-nya memang terbuka.
+- PIN atasan demo tidak pernah terkunci, karena PIN-nya memang terbuka. Akun demo hanya bisa memakai PIN atasan demo.
 - Pesanan yang dibuat akun demo tidak mengirim WhatsApp otomatis, walau token Fonnte terpasang. Nomor HP yang diketik di akun demo tidak disimpan, jadi tombol Kabari membuka WhatsApp tanpa nomor tujuan. Layar kasir menulis bahwa pengunjung lain bisa melihat nama pelanggannya.
 - Data demo kembali ke contoh awal setiap malam, dengan tanggal yang mengikuti hari itu. Semua isinya dihapus, kecuali akun admin, daftar sesi yang sudah keluar, dan data latih AI.
 - Database demo ditandai sekali, saat masih kosong. Tanpa tanda itu, tombol masuk dan pengembalian data menolak jalan.

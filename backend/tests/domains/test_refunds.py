@@ -15,6 +15,7 @@ from domains.finance.models import CashSession
 from domains.identity import service as identity_service
 from domains.identity.models import User
 from domains.inventory.models import Inventory, Product, StockMovement
+from domains.notification.models import Notification
 from domains.observability.models import AuditEvent
 from domains.reporting import service as reporting_service
 from domains.reporting.models import ExportFormat
@@ -463,6 +464,44 @@ def test_wrong_supervisor_is_refused_and_logged(cashier, username, pin, code):
 
 def test_stock_manager_of_the_branch_may_approve(cashier):
     assert cashier.refund(cashier.sell(), username="manajer_1").status_code == 201
+
+
+@pytest.mark.parametrize("pin", [PIN, "000000"])
+def test_without_a_shift_the_answer_says_nothing_about_the_pin(shop, pin):
+    """Kalau PIN diperiksa dulu, jawaban yang berbeda memastikan sebuah PIN tanpa kabar ke atasannya."""
+    shop.login("kasir_a").open_shift()
+    sale = shop.sell()
+
+    refused = shop.login("kasir_b").refund(sale, pin=pin)
+
+    assert (refused.status_code, _code(refused)) == (409, "SHIFT_BELUM_DIBUKA")
+    assert shop.db.query(AuditEvent).filter_by(event_type="REFUND_APPROVAL_REJECTED").count() == 0
+
+
+def test_the_supervisor_hears_about_a_right_pin_when_the_refund_fails(cashier, monkeypatch):
+    sale = cashier.sell()
+
+    def fail(*args, **kwargs):
+        raise RuntimeError("database")
+
+    monkeypatch.setattr(refunds.sales_repo, "add_refund", fail)
+    with pytest.raises(RuntimeError):
+        cashier.refund(sale)
+
+    (told,) = cashier.db.query(Notification).all()
+    assert told.recipient_id == cashier.db.query(User).filter_by(username="pemilik").one().id
+    assert told.meta_data["kind"] == "unused"
+    assert "tidak ada yang disetujui" in told.message
+    assert cashier.refunds() == []
+
+
+def test_the_supervisor_hears_about_a_right_pin_at_another_branch(cashier):
+    refused = cashier.refund(cashier.sell(), username="manajer_2")
+
+    assert _code(refused) == "PENYETUJU_TIDAK_BERHAK"
+    (told,) = cashier.db.query(Notification).all()
+    assert told.recipient_id == cashier.db.query(User).filter_by(username="manajer_2").one().id
+    assert told.meta_data["kind"] == "unused"
 
 
 def test_a_refund_that_cannot_happen_does_not_use_up_pin_attempts(cashier):

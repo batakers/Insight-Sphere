@@ -163,6 +163,25 @@ def test_the_old_pin_ends_when_staff_become_owner_or_admin(client, login_as, db_
     assert client.post("/auth/login", data={"username": "sari", "password": "915273"}).status_code == 200
 
 
+@pytest.mark.parametrize("extra", [{}, {"email": "baru@example.com"}])
+def test_the_email_chosen_by_others_ends_too(client, login_as, db_session, extra):
+    """Alamat yang diisi orang lain bisa dipakai untuk Lupa PIN, jadi tidak ikut naik peran."""
+    target = _user(db_session, "sari")
+    target.email = "bukan-milik-sari@example.com"
+    db_session.commit()
+    limiter.reset()
+
+    promoted = login_as("admin").patch(f"/auth/users/{target.id}", json={
+        "role": "admin", "store_nbr": None, "current_pin": TEST_PIN, **extra,
+    })
+
+    assert (promoted.status_code, promoted.json()["email"]) == (200, None)
+    db_session.refresh(target)
+    assert target.email is None
+    changes = db_session.query(AuditEvent).filter_by(event_type="USER_CHANGED").one().event_data["changes"]
+    assert changes["email"]["new"] is None and changes["email"]["old"]
+
+
 def test_other_changes_keep_the_pin(client, login_as, db_session):
     target = _user(db_session, "sari")
 

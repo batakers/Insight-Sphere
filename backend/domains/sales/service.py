@@ -264,7 +264,15 @@ def claim_open_shift(db: Session, store_nbr: int, cashier_id: UUID):
     Shift terbuka milik yang login di cabang ini (SPEC 4.3), dikunci sampai penjualannya
     tersimpan supaya shift tidak bisa ditutup di tengah penjualan.
     """
-    shift = finance_repo.lock_open_session_by_cashier(db, cashier_id)
+    return _checked_shift(finance_repo.lock_open_session_by_cashier(db, cashier_id), store_nbr)
+
+
+def require_open_shift(db: Session, store_nbr: int, cashier_id: UUID) -> None:
+    """Seperti `claim_open_shift`, tanpa mengunci: untuk memeriksa lebih awal, sebelum PIN atasan."""
+    _checked_shift(finance_repo.get_open_session_by_cashier(db, cashier_id), store_nbr)
+
+
+def _checked_shift(shift, store_nbr: int):
     if shift is None:
         raise ShiftRequiredError("Open a shift before selling.")
     if shift.store_nbr != store_nbr:

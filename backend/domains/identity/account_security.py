@@ -113,9 +113,14 @@ def session_version_matches(payload: dict, user: User) -> bool:
     return raw == token_version(user)
 
 
-def bump_token_version(user: User) -> None:
-    """Keluarkan semua sesi user ini. Pemanggil yang commit."""
-    user.token_version = token_version(user) + 1
+def bump_token_version(db: Session, user: User) -> None:
+    """Keluarkan semua sesi user ini. Pemanggil yang commit.
+
+    Barisnya dikunci sampai commit, jadi dua perubahan bersamaan tidak mendapat nomor yang sama: kalau sama, sesi
+    dari perubahan yang satu tetap hidup setelah yang lain.
+    """
+    current = db.query(User.token_version).filter(User.id == user.id).with_for_update(key_share=True).scalar()
+    user.token_version = int(current or 0) + 1
 
 
 # ============================================================
@@ -155,14 +160,14 @@ def known_device_id(token: Optional[str], user: Optional[User]) -> Optional[str]
     return device["device_id"]
 
 
-def create_device_token(user: User, previous_token: Optional[str]) -> str:
+def create_device_token(user: User, previous_token: Optional[str], version: int) -> str:
     """Token perangkat ini ditambah `user`. Orang lain yang pernah masuk di sini tetap dikenal."""
     device = _read_device_token(previous_token) or {"device_id": str(uuid4()), "users": {}}
     others = [(user_id, version) for user_id, version in device["users"].items() if user_id != str(user.id)]
     payload = {
         "purpose": DEVICE_TOKEN_PURPOSE,
         "device_id": device["device_id"],
-        "users": dict([*others[1 - DEVICE_TOKEN_MAX_USERS:], (str(user.id), token_version(user))]),
+        "users": dict([*others[1 - DEVICE_TOKEN_MAX_USERS:], (str(user.id), version)]),
         "exp": _utcnow() + timedelta(days=DEVICE_TOKEN_DAYS),
     }
     return jwt.encode(payload, SECRET_KEY, algorithm=ALGORITHM)

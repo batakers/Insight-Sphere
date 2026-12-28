@@ -407,7 +407,7 @@ def get_user_by_email(db: Session, email: str) -> Optional[User]:
 
 def end_all_sessions(db: Session, user: User) -> None:
     """Semua sesi masuk user ini berakhir, bersama Mode Cerminnya. Pemanggil yang commit."""
-    account_security.bump_token_version(user)
+    account_security.bump_token_version(db, user)
     mirror_service.end_with_sign_in(db, user)
 
 
@@ -440,11 +440,13 @@ def set_approval_pin(db: Session, user: User, new_pin: str) -> None:
     db.commit()
 
 
-def update_user_pin(db: Session, user: User, new_pin: str) -> User:
+def update_user_pin(db: Session, user: User, new_pin: str) -> int:
+    """Ganti PIN, dan kembalikan versi sesi yang lahir dari perubahan ini (bukan dari yang datang sesudahnya)."""
     set_new_pin(db, user, new_pin)
+    version = account_security.token_version(user)
     db.commit()
     db.refresh(user)
-    return user
+    return version
 
 def update_self_profile(db: Session, user: User, payload: SelfProfileUpdate) -> User:
     # current_pin dan code hanya untuk konfirmasi ulang, tidak disimpan.
@@ -475,7 +477,7 @@ def update_self_profile(db: Session, user: User, payload: SelfProfileUpdate) -> 
     before = {"full_name": user.full_name}
     for field, value in updates.items():
         setattr(user, field, value)
-    _record_user_changes(db, user, user, before)
+    record_user_changes(db, user, user, before)
 
     db.commit()
     db.refresh(user)
@@ -675,7 +677,9 @@ def update_user(
         user.pin_hash = get_pin_hash(secrets.token_hex(16))
         user.approval_pin_hash = None
         user.must_change_pin = True
-    _record_user_changes(db, user, actor, before)
+        # Alamatnya diisi orang lain, tanpa bukti bahwa itu miliknya, dan bisa dipakai untuk Lupa PIN.
+        user.email = None
+    record_user_changes(db, user, actor, before)
 
     db.commit()
     db.refresh(user)
@@ -686,8 +690,11 @@ def update_user(
 AUDITED_FIELDS = ("role", "store_nbr", "is_active", "email", "full_name")
 
 
-def _record_user_changes(db: Session, user: User, actor: User, before: dict) -> None:
-    """Audit perubahan akun, dan akhiri undangan serta tautan reset yang bergantung padanya. Pemanggil yang commit."""
+def record_user_changes(db: Session, user: User, actor: Optional[User], before: dict) -> None:
+    """Audit perubahan akun, dan akhiri undangan serta tautan reset yang bergantung padanya. Pemanggil yang commit.
+
+    `actor` None berarti lewat `scripts/create_admin.py`.
+    """
     changes = {
         field: {"old": old, "new": getattr(user, field)} for field, old in before.items() if getattr(user, field) != old
     }
@@ -706,9 +713,9 @@ def _record_user_changes(db: Session, user: User, actor: User, before: dict) -> 
             store_nbr=user.store_nbr,
             event_type=EVENT_USER_CHANGED,
             event_data={
-                "actor_user_id": str(actor.id),
-                "actor_username": actor.username,
-                "actor_role": actor.role,
+                "actor_user_id": str(actor.id) if actor else None,
+                "actor_username": actor.username if actor else "scripts/create_admin.py",
+                "actor_role": actor.role if actor else None,
                 "target_user_id": str(user.id),
                 "target_username": user.username,
                 "changes": changes,
@@ -748,7 +755,7 @@ def soft_delete_user(
 
     before = {field: getattr(user, field) for field in AUDITED_FIELDS}
     user.is_active = False
-    _record_user_changes(db, user, actor, before)
+    record_user_changes(db, user, actor, before)
     end_all_sessions(db, user)  # sesi lama tidak hidup lagi kalau akunnya diaktifkan
     db.commit()
     db.refresh(user)
@@ -1113,8 +1120,13 @@ def _maker_may_reset(db: Session, pr: PasswordReset, user: User) -> bool:
 
 
 def consume_password_reset(db: Session, token: str, new_pin: str) -> User:
-    """Validate token, set new PIN, mark used."""
-    pr = db.query(PasswordReset).filter(PasswordReset.token == token).with_for_update().first()
+    """Validate token, set new PIN, mark used. Antre dengan masuk dan ganti PIN di akun yang sama."""
+    owner = db.query(User.username).join(PasswordReset, PasswordReset.user_id == User.id).filter(
+        PasswordReset.token == token
+    ).scalar()
+    if owner:
+        lock_login_attempts(db, owner)  # sebelum mengunci tautannya, seperti ganti PIN, supaya tidak saling menunggu
+    pr = db.query(PasswordReset).filter(PasswordReset.token == token).populate_existing().with_for_update().first()
     if not pr:
         raise HTTPException(status_code=404, detail="Invalid reset token")
     if pr.used:
@@ -1275,10 +1287,11 @@ def setup_2fa_verify(db: Session, user: User, setup_token: str, code: str, pin: 
     user.two_factor_enabled = True
     user.backup_codes = _hash_backup_codes(backup_codes)
     end_all_sessions(db, user)
+    version = account_security.token_version(user)
     db.commit()
     db.refresh(user)
     logger.info("2FA enabled for user=%s", user.id)
-    return backup_codes
+    return backup_codes, version
 
 
 def _backup_code_matches(user: User, code: str) -> bool:
@@ -1305,10 +1318,10 @@ def clear_2fa(user: User) -> None:
     user.last_totp_step = None
 
 
-def disable_2fa(db: Session, user: User, pin: str, code: str) -> bool:
-    """Disable 2FA — wajib PIN benar + kode 2FA/backup yang sah.
+def disable_2fa(db: Session, user: User, pin: str, code: str) -> Optional[int]:
+    """Disable 2FA — wajib PIN benar + kode 2FA/backup yang sah. Mengembalikan versi sesi yang baru.
 
-    Return False kalau salah satu salah, tanpa menyebut yang mana; kedua faktor
+    Return None kalau salah satu salah, tanpa menyebut yang mana; kedua faktor
     selalu diperiksa supaya waktu jawab tidak membocorkan PIN yang benar.
     Backup code tidak perlu dikonsumsi: semua backup code dihapus bersama 2FA.
     """
@@ -1320,14 +1333,15 @@ def disable_2fa(db: Session, user: User, pin: str, code: str) -> bool:
     if not code_ok:
         code_ok = _backup_code_matches(user, code)
     if not (pin_ok and code_ok):
-        return False
+        return None
 
     clear_2fa(user)
     end_all_sessions(db, user)
+    version = account_security.token_version(user)
     db.commit()
     db.refresh(user)
     logger.info("2FA disabled for user=%s", user.id)
-    return True
+    return version
 
 
 def verify_2fa_for_login(db: Session, user: User, code: str) -> bool:

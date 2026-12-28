@@ -94,6 +94,10 @@ def verify_supervisor_pin(
     Percobaan untuk username yang sama antre lewat kunci advisory Postgres sampai
     pemanggil commit atau rollback, sama seperti /auth/login.
     """
+    if is_demo_account(db, requested_by) and not is_demo_account(db, service.normalize_username(username)):
+        # Akun demo tidak pernah terkunci, jadi tebakannya bisa mengunci PIN atasan asli di database yang sama.
+        service.check_pin_against_dummy(pin)
+        raise SupervisorPinRejected()
     # Urutannya tetap, supaya dua orang yang saling meminta persetujuan tidak saling menunggu.
     for name in sorted({service.normalize_username(username), service.normalize_username(requested_by)}):
         service.lock_login_attempts(db, name)

@@ -9,6 +9,7 @@ import pytest
 from domains.identity import service
 from domains.identity.constants import ROLE_ADMIN
 from domains.identity.models import User
+from domains.observability.models import AuditEvent
 from scripts import create_admin
 
 PIN = "482615"
@@ -104,6 +105,39 @@ def test_existing_user_is_promoted_with_the_flag(db_session):
     assert outcome == "promoted"
     assert user.role == ROLE_ADMIN
     assert service.verify_pin(PIN, user.pin_hash)
+
+
+@pytest.mark.parametrize("typed, stored", [(None, None), ("Baru@Example.com ", "baru@example.com")])
+def test_promoting_replaces_the_old_email_and_is_recorded(db_session, typed, stored):
+    db_session.add(User(
+        username="kasir_lama", pin_hash=service.get_pin_hash("1111"), role="cashier", full_name="x",
+        email="diisi-orang-lain@example.com",
+    ))
+    db_session.commit()
+
+    create_admin.create_or_promote(db_session, username="kasir_lama", pin=PIN, promote=True, email=typed)
+
+    assert db_session.query(User).filter_by(username="kasir_lama").one().email == stored
+    event = db_session.query(AuditEvent).filter_by(event_type="USER_CHANGED").one().event_data
+    assert (event["actor_user_id"], event["actor_username"]) == (None, "scripts/create_admin.py")
+    assert event["changes"]["role"] == {"old": "cashier", "new": "admin"}
+    assert "email" in event["changes"]
+
+
+def test_promoting_refuses_an_email_of_another_account(db_session):
+    for name in ("kasir_lama", "lain"):
+        db_session.add(User(
+            username=name, pin_hash=service.get_pin_hash("1111"), role="cashier", full_name="x",
+            email=f"{name}@example.com",
+        ))
+    db_session.commit()
+
+    with pytest.raises(create_admin.AdminScriptError):
+        create_admin.create_or_promote(
+            db_session, username="kasir_lama", pin=PIN, promote=True, email="LAIN@example.com"
+        )
+
+    assert db_session.query(User).filter_by(username="kasir_lama").one().role == "cashier"
 
 
 class _Borrowed:

@@ -104,7 +104,7 @@ cd backend && alembic upgrade head
 Perintah verifikasi yang dipakai sebelum klaim selesai (juga dijalankan CI):
 
 ```bash
-cd backend && python3 -m pytest tests --ignore=tests/manual -q && ruff check . --select E,F
+cd backend && python3 -m pytest tests -q && ruff check . --select E,F
 ```
 
 ```bash
