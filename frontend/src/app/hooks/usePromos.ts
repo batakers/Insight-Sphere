@@ -7,6 +7,7 @@ import { classifyPromoError, type PromoFailure } from "@/app/lib/promo-view";
 import {
   createPromo,
   fetchActivePromos,
+  fetchPromo,
   fetchPromos,
   stopPromo,
   updatePromo,
@@ -45,6 +46,17 @@ export function usePromoList(enabled: boolean) {
     void refetch().finally(() => setIsRetrying(false));
   }, [refetch]);
   return { list: query.data ?? null, isError: enabled && query.isError, isRetrying, retry };
+}
+
+/** Everything the chosen promo is for; the list only has the first item. */
+export function usePromo(id: string | null) {
+  const query = useQuery({
+    queryKey: [...PROMOS_KEY, "detail", id],
+    queryFn: () => fetchPromo(id as string),
+    enabled: id !== null,
+    staleTime: 30_000,
+  });
+  return { whole: query.data ?? null, isError: query.isError, isRetrying: query.isRefetching, retry: query.refetch };
 }
 
 export type PromoResult<Value> = { ok: true; value: Value } | { ok: false; failure: PromoFailure };

@@ -173,6 +173,13 @@ class RefundQuantityError(CheckoutError):
     code = "REFUND_MELEBIHI_PEMBELIAN"
 
 
+class RefundLimitError(CheckoutError):
+    """Satu penjualan sudah di-refund terlalu banyak kali."""
+
+    status_code = 409
+    code = "REFUND_TERLALU_BANYAK"
+
+
 class RefundTotalMismatchError(CheckoutError):
     """Totalnya berbeda dari yang dilihat atasan, misalnya karena sebagian baru saja di-refund."""
 

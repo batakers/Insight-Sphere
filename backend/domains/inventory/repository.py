@@ -520,6 +520,19 @@ def list_stock_to_restock(db: Session, wanted: Iterable[tuple[UUID, int]]):
 # STOCK MOVEMENT QUERIES
 # ========================
 
+def count_adjustments_since(db: Session, performed_by: UUID, start: datetime) -> int:
+    """Barang yang dihitung akun ini sejak `start` (UTC)."""
+    return (
+        db.query(func.count(StockMovement.id))
+        .filter(
+            StockMovement.performed_by == performed_by,
+            StockMovement.movement_type == "ADJUSTMENT",
+            StockMovement.created_at >= start,
+        )
+        .scalar()
+    )
+
+
 def create_movement(db: Session, **values) -> StockMovement:
     """Tambah satu catatan stok di sesi ini. Pemanggil yang commit."""
     movement = StockMovement(**values)

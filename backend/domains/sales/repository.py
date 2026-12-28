@@ -219,7 +219,18 @@ def find_transaction_by_number(db: Session, number: str) -> Optional[Transaction
 
 
 def find_transaction_by_receipt_code(db: Session, code: str) -> Optional[Transaction]:
-    return _details(db).filter(Transaction.receipt_code == code).first()
+    """Hanya yang tampil di struk digital: tanpa refund dan riwayat antrian, karena halamannya terbuka untuk umum."""
+    return (
+        db.query(Transaction)
+        .options(
+            selectinload(Transaction.items).joinedload(TransactionItem.product),
+            joinedload(Transaction.cashier),
+            joinedload(Transaction.branch),
+            joinedload(Transaction.queue),
+        )
+        .filter(Transaction.receipt_code == code)
+        .first()
+    )
 
 
 # --- Refund ---

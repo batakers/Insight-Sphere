@@ -37,6 +37,13 @@ class TooManyProductsError(ProductError):
     code = "BARANG_TERLALU_BANYAK"
 
 
+class CountLimitError(InventoryError):
+    """Hasil hitung akun ini hari ini sudah mencapai batasnya. Catatannya tidak pernah dihapus."""
+
+    status_code = 409
+    code = "OPNAME_HARI_INI_PENUH"
+
+
 class SkuTakenError(ProductError):
     """SKU dipakai barang lain, termasuk barang yang sudah dihapus."""
 

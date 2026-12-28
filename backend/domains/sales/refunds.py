@@ -29,6 +29,7 @@ from domains.sales.exceptions import (
     RefundExpiredError,
     RefundIdReusedError,
     RefundItemUnknownError,
+    RefundLimitError,
     RefundQuantityError,
     RefundTotalMismatchError,
     TransactionNotFoundError,
@@ -40,6 +41,7 @@ from domains.sales.service import CheckoutActor, claim_open_shift
 
 EVENT_CREATED = "REFUND_CREATED"
 EVENT_REJECTED = "REFUND_APPROVAL_REJECTED"
+MAX_REFUNDS, MAX_REFUND_LINES = 50, 2_000  # per penjualan; semuanya dimuat setiap penjualannya dibuka
 
 
 @dataclass(frozen=True)
@@ -72,6 +74,9 @@ def _plan(sale: Transaction, request: RefundCreate) -> list[RefundLine]:
     """Baris yang akan dicatat, setelah batas waktu, sisa jumlah, dan totalnya diperiksa."""
     if clock.today_wib() > sale.date + timedelta(days=REFUND_DAYS):
         raise RefundExpiredError(f"Refunds are possible up to {REFUND_DAYS} days after the sale.")
+    refunded_lines = sum(len(refund.items) for refund in sale.refunds)
+    if len(sale.refunds) >= MAX_REFUNDS or refunded_lines + len(request.items) > MAX_REFUND_LINES:
+        raise RefundLimitError("This sale was refunded too many times.")
     items = {item.id: item for item in sale.items}
     lines = []
     for wanted in request.items:

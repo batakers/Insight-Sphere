@@ -189,6 +189,8 @@ export type PromoFailure =
   | "not_found"
   | "finished"
   | "too_many"
+  | "too_many_today"
+  | "past"
   | "target_missing"
   | "forbidden"
   | "session"
@@ -200,6 +202,8 @@ const FAILURE_BY_CODE: Readonly<Record<string, PromoFailure>> = {
   PROMO_TIDAK_ADA: "not_found",
   PROMO_SUDAH_SELESAI: "finished",
   PROMO_TERLALU_BANYAK: "too_many",
+  PROMO_HARI_INI_PENUH: "too_many_today",
+  PROMO_SUDAH_LEWAT: "past",
   PROMO_BARANG_TIDAK_ADA: "target_missing",
   CABANG_TIDAK_ADA: "target_missing",
 };

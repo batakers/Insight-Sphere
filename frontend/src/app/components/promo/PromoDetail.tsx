@@ -12,10 +12,14 @@ import type { PromoItem } from "@/app/lib/promos-client";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { ErrorNote, SavedNote } from "../Notes";
 import { PanelHead, type PanelFrame } from "../PanelHead";
-import { PromoStatus, useCutText } from "./PromoStatus";
+import { PromoStatus, targetNames, useCutText, useTargetSummary } from "./PromoStatus";
 
 export interface PromoDetailProps extends PanelFrame {
   promo: PromoItem;
+  /** The same promo with everything it is for, once it is loaded. */
+  whole: PromoItem | null;
+  /** Set when that could not be loaded. */
+  loadError: { retry: () => void; retrying: boolean } | null;
   /** Just saved with the form that was here. */
   justSaved: boolean;
   branchText: (storeNbrs: readonly number[]) => string;
@@ -25,11 +29,22 @@ export interface PromoDetailProps extends PanelFrame {
 }
 
 /** Everything about one promo. A finished promo can only be read. */
-export function PromoDetail({ promo, justSaved, branchText, stop, onEdit, onClose, inDialog, titleId }: PromoDetailProps) {
+export function PromoDetail({
+  promo,
+  whole,
+  loadError,
+  justSaved,
+  branchText,
+  stop,
+  onEdit,
+  onClose,
+  inDialog,
+  titleId,
+}: PromoDetailProps) {
   const { t, lang } = useTranslation();
   const cutText = useCutText();
+  const summary = useTargetSummary();
   const [failure, setFailure] = useState<PromoFailure | null>(null);
-  const names = promo.target === "category" ? promo.categories : promo.products.map((product) => product.name);
   const running = promo.status === "running";
 
   const handleStop = async () => {
@@ -44,7 +59,7 @@ export function PromoDetail({ promo, justSaved, branchText, stop, onEdit, onClos
       label: t("promo.form.value"),
       value: promo.kind === "amount" ? t("promo.per_unit", { amount: cutText(promo) }) : cutText(promo),
     },
-    { label: t(`promo.target.${promo.target}`), value: names.join(", ") },
+    { label: t(`promo.target.${promo.target}`), value: whole ? targetNames(whole).join(", ") : summary(promo) },
     { label: t("promo.form.branches"), value: branchText(promo.store_nbrs) },
     { label: t("promo.form.starts"), value: t("promo.wib", { time: formatWib(promo.starts_at, lang) }) },
     { label: t("promo.form.ends"), value: t("promo.wib", { time: formatWib(promo.ends_at, lang) }) },
@@ -67,6 +82,11 @@ export function PromoDetail({ promo, justSaved, branchText, stop, onEdit, onClos
           </div>
         ))}
       </dl>
+      {loadError ? (
+        <ErrorNote onRetry={loadError.retry} retrying={loadError.retrying}>
+          {t("promo.detail.load_error")}
+        </ErrorNote>
+      ) : null}
       {failure ? (
         <ErrorNote>{t(`promo.error.${failure}`)}</ErrorNote>
       ) : null}
@@ -85,7 +105,7 @@ export function PromoDetail({ promo, justSaved, branchText, stop, onEdit, onClos
               {t(running ? "promo.stop" : "promo.cancel")}
             </Button>
           </ConfirmDialog>
-          <Button variant="outline" size="lg" onClick={onEdit}>
+          <Button variant="outline" size="lg" onClick={onEdit} disabled={!whole}>
             <Pencil aria-hidden="true" />
             {t("promo.edit")}
           </Button>

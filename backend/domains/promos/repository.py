@@ -2,7 +2,7 @@ from datetime import date, datetime
 from typing import Iterable, NamedTuple, Optional
 from uuid import UUID
 
-from sqlalchemy import func, or_
+from sqlalchemy import Row, func, or_
 from sqlalchemy.orm import Session
 
 from domains.branches.models import Branch
@@ -19,6 +19,15 @@ class Usage(NamedTuple):
 
 def _promos(db: Session):
     return db.query(Promo).filter(Promo.deleted_at.is_(None))
+
+
+def find_promo(db: Session, promo_id: UUID) -> Optional[Promo]:
+    return _promos(db).filter(Promo.id == promo_id).first()
+
+
+def count_created_since(db: Session, start: datetime) -> int:
+    """Promo yang dibuat sejak `start` (UTC), termasuk yang sudah dibatalkan."""
+    return db.query(Promo.id).filter(Promo.created_at >= start).count()
 
 
 def list_promos(db: Session, limit: int) -> list[Promo]:
@@ -69,9 +78,25 @@ def list_targets(
     return found
 
 
+def list_first_targets(db: Session, promo_ids: Iterable[UUID]) -> dict[UUID, Row]:
+    """Barang atau kategori pertama tiap promo, dan `total` semuanya. Satu daftar bisa punya 100.000 pilihan."""
+    ranked = (
+        db.query(
+            PromoTarget.promo_id, PromoTarget.product_id, PromoTarget.category,
+            func.row_number().over(
+                partition_by=PromoTarget.promo_id, order_by=(PromoTarget.created_at, PromoTarget.id)
+            ).label("place"),
+            func.count().over(partition_by=PromoTarget.promo_id).label("total"),
+        )
+        .filter(PromoTarget.promo_id.in_(list(promo_ids)))
+        .subquery()
+    )
+    return {row.promo_id: row for row in db.query(ranked).filter(ranked.c.place == 1)}
+
+
 def list_branches(db: Session, promo_ids: Iterable[UUID]) -> dict[UUID, list[int]]:
     found: dict[UUID, list[int]] = {}
-    rows = db.query(PromoBranch).filter(PromoBranch.promo_id.in_(list(promo_ids)))
+    rows = db.query(PromoBranch.promo_id, PromoBranch.store_nbr).filter(PromoBranch.promo_id.in_(list(promo_ids)))
     for row in rows.order_by(PromoBranch.store_nbr):
         found.setdefault(row.promo_id, []).append(row.store_nbr)
     return found

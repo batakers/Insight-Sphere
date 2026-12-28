@@ -314,7 +314,9 @@ class ReportingService:
         if store_nbr is not None:
             sold = sold.filter(Transaction.store_nbr == store_nbr)
             returned = returned.filter(Refund.store_nbr == store_nbr)
-        return pd.DataFrame([*sold.limit(most + 1).all(), *returned.limit(most + 1).all()], columns=[
+        rows = sold.limit(most + 1).all()
+        rows += returned.limit(most + 1 - len(rows)).all()  # satu batas untuk penjualan dan refund bersama
+        return pd.DataFrame(rows, columns=[
             "type", "transaction_id", "date", "time", "store_nbr", "payment_method",
             "product_sku", "product_name", "quantity", "unit_price", "promo", "discount", "subtotal",
         ])

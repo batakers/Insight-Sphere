@@ -1,5 +1,5 @@
 """Daftar yang besar punya batas, jadi isian sebanyak apa pun tidak menghabiskan memori server (SPEC 4.12, T13-05)."""
-from datetime import timedelta
+from datetime import timedelta, timezone
 from uuid import uuid4
 
 import pytest
@@ -13,7 +13,7 @@ from domains.branches.models import Branch
 from domains.identity.models import User
 from domains.inventory import repository as inv_repo
 from domains.inventory import service as inv_service
-from domains.inventory.models import Inventory, Product
+from domains.inventory.models import Inventory, Product, StockMovement
 from domains.inventory.router import router as inventory_router
 from domains.promos import service as promos_service
 from domains.promos.models import Promo
@@ -44,6 +44,20 @@ def test_the_board_shows_the_nearest_promises_and_counts_the_rest(shop, monkeypa
 
     assert [order["status"] for order in board["items"]].count("waiting") == 2
     assert [order["status"] for order in board["items"]].count("working") == 1
+    assert board["hidden_count"] == 1
+
+
+def test_the_board_has_a_limit_for_all_jobs_together(shop, monkeypatch):  # noqa: F811
+    """200 pesanan per status, masing-masing 200 pekerjaan, adalah 160.000 baris."""
+    orders = [shop.order() for _ in range(3)]
+    jobs = len(shop.client.get("/queue").json()["items"][0]["jobs"])
+    for step in ("waiting", "working"), ("working", "ready"), ("ready", "taken"):
+        assert shop.move(orders[0]["id"], *step).status_code == 200
+    monkeypatch.setattr(queue_repo, "MAX_BOARD_JOBS", 2 * jobs)
+
+    board = shop.client.get("/queue").json()
+
+    assert {order["id"] for order in board["items"]} == {orders[1]["id"], orders[2]["id"]}, "yang diambil paling akhir"
     assert board["hidden_count"] == 1
 
 
@@ -110,6 +124,67 @@ def test_open_promos_are_limited_but_can_still_be_changed(login_as, db_session, 
     second = owner.post("/promos", json=_promo_body())
 
     assert (second.status_code, second.json()["detail"]["code"]) == (409, "PROMO_TERLALU_BANYAK")
+
+
+def test_new_promos_are_limited_per_day_also_when_they_are_stopped(login_as, db_session, monkeypatch):
+    """Promo yang selesai tetap tersimpan, jadi batas yang berjalan saja tidak membatasi jumlahnya."""
+    monkeypatch.setattr(promos_service, "MAX_NEW_PROMOS_PER_DAY", 2)
+    db_session.add(_product("A-1"))
+    db_session.commit()
+    owner = login_as("owner")
+    later = clock.now_wib() + timedelta(hours=1)
+
+    def create_and_stop(**values):
+        created = owner.post("/promos", json=_promo_body(**values))
+        assert created.status_code == 201, created.text
+        assert owner.post(f"/promos/{created.json()['id']}/stop").status_code == 204
+
+    create_and_stop()
+    yesterday = clock.now_wib().astimezone(timezone.utc) - timedelta(days=1)
+    db_session.query(Promo).update({"created_at": yesterday})
+    db_session.commit()
+    create_and_stop()
+    create_and_stop(starts_at=later.isoformat())  # dibatalkan sebelum mulai
+
+    assert _refusal(owner.post("/promos", json=_promo_body())) == (409, "PROMO_HARI_INI_PENUH")
+
+
+@pytest.mark.parametrize("method", ["POST", "PUT"])
+def test_a_promo_that_already_ended_is_refused(login_as, db_session, method):
+    db_session.add(_product("A-1"))
+    db_session.commit()
+    owner = login_as("owner")
+    now = clock.now_wib()
+    past = {"starts_at": (now - timedelta(days=2)).isoformat(), "ends_at": (now - timedelta(days=1)).isoformat()}
+
+    running = owner.post("/promos", json=_promo_body()).json()["id"]
+    path = f"/promos/{running}" if method == "PUT" else "/promos"
+
+    assert _refusal(owner.request(method, path, json=_promo_body(**past))) == (400, "PROMO_SUDAH_LEWAT")
+
+
+def test_the_promo_list_only_carries_the_first_target(login_as, db_session):
+    goods = [_product(f"A-{number}") for number in range(3)]
+    for number, product in enumerate(goods):
+        product.category = f"Kategori {number}"
+    db_session.add_all(goods)
+    db_session.commit()
+    owner = login_as("owner")
+    ids, names = [str(product.id) for product in goods], [f"Kategori {number}" for number in range(3)]
+    by_product = owner.post("/promos", json=_promo_body(target="product", categories=[], product_ids=ids)).json()
+    by_category = owner.post("/promos", json=_promo_body(categories=names)).json()
+
+    rows = {row["id"]: row for row in owner.get("/promos").json()["items"]}
+
+    assert [(len(row["products"]), len(row["categories"]), row["target_count"]) for row in (
+        rows[by_product["id"]], rows[by_category["id"]],
+    )] == [(1, 0, 3), (0, 1, 3)]
+    for created in (by_product, by_category):
+        whole = owner.get(f"/promos/{created['id']}").json()
+        assert whole == created
+        assert len(whole["products"]) + len(whole["categories"]) == whole["target_count"] == 3
+    assert owner.get(f"/promos/{uuid4()}").status_code == 404
+    assert login_as("cashier").get(f"/promos/{by_product['id']}").status_code == 403
 
 
 def test_pricing_only_reads_the_promos_of_the_cart(login_as, db_session):
@@ -307,3 +382,49 @@ def test_big_lists_have_a_limit_per_account(login_as, db_session, path):
 
     assert statuses == {200}
     assert owner.get(path).status_code == 429
+
+
+# ---- Hasil hitung ----
+
+@pytest.mark.parametrize(("is_demo", "limit"), [(False, "MAX_COUNTED_PER_DAY"), (True, "MAX_DEMO_COUNTED_PER_DAY")])
+def test_counted_items_are_limited_per_account_and_day(login_as, db_session, monkeypatch, is_demo, limit):
+    """Hasil hitung tidak pernah dihapus, dan yang cocok pun dicatat."""
+    monkeypatch.setattr(inv_service, limit, 3)
+    _set_demo(db_session, is_demo)
+    add_branch(db_session, 1)
+    products = [_product("A-1"), _product("A-2")]
+    db_session.add_all(products)
+    db_session.flush()
+    db_session.add_all(Inventory(product_id=product.id, store_nbr=1, current_stock=5) for product in products)
+    db_session.commit()
+
+    def count(client):
+        return client.post("/inventory/stock/count", json={"store_nbr": 1, "client_id": str(uuid4()), "items": [
+            {"product_id": str(product.id), "quantity": 5, "version": 1} for product in products
+        ]})
+
+    owner = login_as("owner")
+    assert count(owner).status_code == 201
+    assert _refusal(count(owner)) == (409, "OPNAME_HARI_INI_PENUH")
+
+    yesterday = clock.now_wib().astimezone(timezone.utc) - timedelta(days=1)
+    db_session.query(StockMovement).update({"created_at": yesterday})
+    db_session.commit()
+    assert count(owner).status_code == 201
+    assert count(login_as("admin")).status_code == 201, "batasnya per akun"
+
+
+@pytest.mark.parametrize(("path", "limit"), [
+    ("/inventory/stock/count", 10), ("/inventory/stock/movement", 60), ("/inventory/stock/transfer", 60),
+])
+def test_stock_records_have_a_limit_per_minute(login_as, path, limit):
+    owner = login_as("owner")
+
+    statuses = [owner.post(path, json={
+        "store_nbr": 1, "from_store": 1, "to_store": 2, "product_id": str(uuid4()), "client_id": str(uuid4()),
+        "movement_type": "IN", "quantity": 1, "reason": "uji",
+        "items": [{"product_id": str(uuid4()), "quantity": 1, "version": 1}],
+    }).status_code for _ in range(limit + 1)]
+
+    assert 429 not in statuses[:-1]
+    assert statuses[-1] == 429

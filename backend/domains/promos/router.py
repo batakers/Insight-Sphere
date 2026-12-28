@@ -45,6 +45,16 @@ def list_promos(request: Request, db: Session = DB_SESSION):
     return service.list_promos(db)
 
 
+@router.get("/{promo_id}", response_model=PromoResponse, dependencies=[Depends(require_owner_or_admin)])
+@limiter.limit("60/minute", key_func=account_rate_limit_key)
+def get_promo(request: Request, promo_id: UUID, db: Session = DB_SESSION):
+    """Satu promo dengan semua barang atau kategorinya."""
+    try:
+        return service.get_promo(db, promo_id)
+    except InventoryError as error:
+        raise _fail(error)
+
+
 @router.post("", response_model=PromoResponse, status_code=201, dependencies=[Depends(require_owner_or_admin)])
 @limiter.limit("30/minute", key_func=account_rate_limit_key)
 def create_promo(
@@ -74,7 +84,8 @@ def update_promo(
 
 
 @router.post("/{promo_id}/stop", status_code=204, dependencies=[Depends(require_owner_or_admin)])
-def stop_promo(promo_id: UUID, db: Session = DB_SESSION, user: User = Depends(get_current_user)):
+@limiter.limit("30/minute", key_func=account_rate_limit_key)
+def stop_promo(request: Request, promo_id: UUID, db: Session = DB_SESSION, user: User = Depends(get_current_user)):
     """Akhiri sekarang, atau batalkan promo yang belum mulai."""
     try:
         service.stop_promo(db, promo_id, user.id)

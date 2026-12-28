@@ -21,12 +21,21 @@ export function useCutText() {
       : formatRupiah(-promo.value);
 }
 
+export function targetNames(promo: PromoItem): string[] {
+  return promo.target === "category" ? promo.categories : promo.products.map((product) => product.name);
+}
+
 /** What the promo is for: one name, or the first name and how many more. */
-export function useTargetText() {
+export function useTargetSummary() {
   const { t } = useTranslation();
   return (promo: PromoItem) => {
-    const names = promo.target === "category" ? promo.categories : promo.products.map((product) => product.name);
-    const list = names.length > 1 ? t("promo.more", { name: names[0], count: names.length - 1 }) : names[0];
-    return `${t(`promo.target.${promo.target}`)} · ${list}`;
+    const [name] = targetNames(promo);
+    return promo.target_count > 1 ? t("promo.more", { name, count: promo.target_count - 1 }) : name;
   };
+}
+
+export function useTargetText() {
+  const { t } = useTranslation();
+  const summary = useTargetSummary();
+  return (promo: PromoItem) => `${t(`promo.target.${promo.target}`)} · ${summary(promo)}`;
 }

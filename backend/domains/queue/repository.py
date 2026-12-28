@@ -2,7 +2,7 @@ from datetime import date, datetime
 from typing import Optional
 from uuid import UUID
 
-from sqlalchemy import and_, func, or_
+from sqlalchemy import and_, case, func, or_, select
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from core.database import advisory_xact_lock
@@ -14,6 +14,7 @@ from domains.sales.models import Transaction, TransactionItem
 
 
 MAX_PER_STATUS = 200  # pesanan per kolom di papan antrian
+MAX_BOARD_JOBS = 2_000  # pekerjaan di seluruh papan; satu pesanan bisa berisi 200
 _PHONE_LOCK_SPACE, _CASHIER_LOCK_SPACE = 7401, 7402  # lihat `advisory_xact_lock`
 
 def next_number(db: Session, store_nbr: int, day: date) -> int:
@@ -57,21 +58,33 @@ def _with_details(query):
 def list_board(db: Session, store_nbr: Optional[int], start_of_day: datetime) -> tuple[list[QueueOrder], int]:
     """Yang masih terbuka dari hari apa pun, ditambah yang diambil sejak `start_of_day`; urut janji selesai.
 
-    Tiap status paling banyak `MAX_PER_STATUS`, dengan janji terdekat; angka kedua berapa yang tidak ikut.
+    Tiap status paling banyak `MAX_PER_STATUS`, dan semuanya bersama-sama `MAX_BOARD_JOBS` pekerjaan, dengan
+    janji terdekat dan yang belum diambil lebih dulu; angka kedua berapa yang tidak ikut.
     """
     taken_today = db.query(QueueEvent.order_id).filter(QueueEvent.status == TAKEN, QueueEvent.at >= start_of_day)
     by_promise = (QueueOrder.due_at, QueueOrder.number, QueueOrder.id)
     place = func.row_number().over(partition_by=QueueOrder.status, order_by=by_promise).label("place")
-    query = db.query(QueueOrder.id, place).filter(or_(
+    jobs = select(func.count(QueueJob.id)).where(QueueJob.order_id == QueueOrder.id).scalar_subquery()
+    taken = case((QueueOrder.status == TAKEN, 1), else_=0)
+    query = db.query(
+        QueueOrder.id, place, jobs.label("jobs"), taken.label("taken"), QueueOrder.due_at, QueueOrder.number
+    ).filter(or_(
         QueueOrder.status.in_(OPEN), and_(QueueOrder.status == TAKEN, QueueOrder.id.in_(taken_today))
     ))
     if store_nbr is not None:
         query = query.filter(QueueOrder.store_nbr == store_nbr)
     places = query.subquery()
-    shown = places.c.place <= MAX_PER_STATUS
-    orders = _with_details(db.query(QueueOrder).join(places, places.c.id == QueueOrder.id).filter(shown))
-    hidden = db.query(func.count()).select_from(places).filter(~shown).scalar()
-    return orders.order_by(*by_promise).all(), hidden
+    jobs_so_far = func.sum(places.c.jobs).over(
+        order_by=(places.c.taken, places.c.due_at, places.c.number, places.c.id)
+    ).label("jobs_so_far")
+    near = db.query(places.c.id, jobs_so_far).filter(places.c.place <= MAX_PER_STATUS).subquery()
+    orders = (
+        _with_details(db.query(QueueOrder).join(near, near.c.id == QueueOrder.id))
+        .filter(near.c.jobs_so_far <= MAX_BOARD_JOBS)
+        .order_by(*by_promise)
+        .all()
+    )
+    return orders, db.query(func.count()).select_from(places).scalar() - len(orders)
 
 
 def count_events(db: Session, order_id: UUID) -> int:
