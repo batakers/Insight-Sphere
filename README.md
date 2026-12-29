@@ -142,15 +142,17 @@ git config --unset core.hooksPath
 
 ## Deploy staging
 
-Backend di Render, frontend di Vercel, dan PostgreSQL di Neon, semuanya di Singapura. Nilai rahasia
-hanya diisi di dashboard masing-masing layanan, jangan di-commit. Kerjakan urut, karena selama tabel
-pengguna kosong siapa pun bisa mendaftar sebagai admin pertama.
+Backend di Railway, frontend di Vercel, dan PostgreSQL di Neon, semuanya paket gratis tanpa kartu.
+Paket gratis Railway memilih sendiri lokasi servernya (sekarang California), jadi database diletakkan di wilayah Neon
+terdekat (sekarang Oregon). Nilai rahasia hanya diisi di dashboard masing-masing layanan, jangan di-commit.
+Kerjakan urut, karena selama tabel pengguna kosong siapa pun bisa mendaftar sebagai admin pertama.
 
-**1. Database (Neon).** Buat project di wilayah Singapura, lalu salin connection string-nya. Dari
-folder `backend/`, dengan virtual env aktif (PowerShell):
+**1. Database (Neon).** Buat project di wilayah yang dekat dengan server, tekan Connect, matikan **Connection pooling**,
+lalu salin connection string-nya. Alamat dengan `-pooler` bisa menggagalkan migrasi. Dari folder `backend/`,
+dengan virtual env aktif (PowerShell):
 
 ```powershell
-$env:DATABASE_URL = Read-Host "Connection string Neon"
+$env:DATABASE_URL = "$(Get-Clipboard -Raw)".Trim()
 ```
 
 ```powershell
@@ -165,35 +167,49 @@ python -m scripts.create_admin <username>
 python -m scripts.demo_data --mark-demo
 ```
 
-Perintah kedua membuat tabel. Yang ketiga membuat admin pertama; PIN 6 angkanya ditanya dua kali dan
-tidak ditampilkan, lalu verifikasi 2 langkah dipasang saat ia pertama masuk. `--promote` hanya untuk
+Perintah pertama mengambil connection string yang baru disalin tanpa menampilkannya. Yang kedua membuat
+tabel. Yang ketiga membuat admin pertama; PIN 6 angkanya ditanya dua kali dan tidak ditampilkan, lalu verifikasi 2 langkah dipasang saat ia pertama masuk. `--promote` hanya untuk
 menjadikan user yang sudah ada admin, atau untuk admin yang kehilangan HP dan semua kode cadangannya:
 PIN-nya diganti dan verifikasi 2 langkahnya dipasang ulang. Yang keempat menandai
 database yang masih kosong ini sebagai demo dan mengisinya dengan data contoh. Tutup terminalnya
 setelah selesai, supaya perintah lain tidak memakai database staging.
 
-**2. Backend (Render).** Buat Blueprint dari repo ini; pengaturannya ada di `render.yaml`. Render hanya
-menanyakan dua nilai:
+**2. Backend (Railway).** Buat layanan dari repo ini, cabang `main`, lalu isi di Settings:
+
+| Pengaturan | Nilai |
+| --- | --- |
+| Root Directory | `/backend` (Dockerfile di dalamnya terpakai sendiri) |
+| Custom Start Command | `sh scripts/start_server.sh` |
+| Healthcheck Path | `/health` |
+| Wait for CI | Nyala |
+| Public Networking | Generate Domain |
+
+Variabelnya diisi di tab Variables:
 
 | Variabel | Nilai |
 | --- | --- |
-| `DATABASE_URL` | Connection string Neon |
+| `APP_ENV` | `staging` |
+| `FRONTEND_URL` | Alamat tampilan di Vercel, tanpa garis miring di akhir |
+| `DATABASE_URL` | Connection string Neon, tanpa `-pooler` |
+| `SECRET_KEY` | Acak, minimal 32 karakter |
+| `PROXY_SHARED_SECRET` | Acak, minimal 32 karakter, berbeda dari `SECRET_KEY` |
 | `FONNTE_TOKEN` | Token perangkat Fonnte untuk WhatsApp antrian. Boleh kosong: pesan hanya dicatat dan dikirim pegawai lewat tombol Kabari |
 
-`SECRET_KEY` dan `PROXY_SHARED_SECRET` dibuat Render. Migrasi berikutnya jalan sendiri setiap server
-dinyalakan (`scripts/start_server.sh`), dan versi baru di-deploy setelah CI di `main` lulus.
+Migrasi berikutnya jalan sendiri setiap server dinyalakan (`scripts/start_server.sh`), dan versi baru
+di-deploy setelah CI di `main` lulus. Server tidur setelah 5–10 menit tidak dipakai, dan permintaan pertama
+sesudahnya menunggu sekitar 20 detik. Kalau jatah $5 per bulan habis, server berhenti sampai bulan berikutnya.
 
 Email (undangan dan Lupa PIN) baru terkirim kalau `SMTP_HOST`, `SMTP_USER`, dan `SMTP_PASSWORD` ditambahkan di
-Render. Tanpa itu backend mencatat peringatan saat menyala, dan tautannya disalin dari halaman Pengguna.
+Railway. Tanpa itu backend mencatat peringatan saat menyala, dan tautannya disalin dari halaman Pengguna.
 
 **3. Frontend (Vercel).** Root directory `frontend`, install `npm ci`, build `npm run build`. Isi
 variabel ini, lalu deploy ulang:
 
 | Variabel | Nilai |
 | --- | --- |
-| `BACKEND_INTERNAL_URL` | Alamat service di Render |
-| `PROXY_SHARED_SECRET` | Disalin dari Render, tanpa awalan `NEXT_PUBLIC_`. Kalau kosong atau beda, batas 5 login per menit dibagi semua pengguna, dan log mencatatnya |
-| `IMAGE_HOSTS` | Boleh kosong. Host foto barang dan foto profil, dipisah koma, misalnya `gambar.toko.id`. Isi nilai yang sama di Render |
+| `BACKEND_INTERNAL_URL` | Alamat service di Railway, dengan `https://` |
+| `PROXY_SHARED_SECRET` | Sama dengan di Railway, tanpa awalan `NEXT_PUBLIC_`. Kalau kosong atau beda, batas 5 login per menit dibagi semua pengguna, dan log mencatatnya |
+| `IMAGE_HOSTS` | Boleh kosong. Host foto barang dan foto profil, dipisah koma, misalnya `gambar.toko.id`. Isi nilai yang sama di Railway |
 
 **4. Data demo tiap malam (GitHub).** Isi secret `DEMO_DATABASE_URL` (Settings, Secrets and variables,
 Actions) dengan connection string yang sama. Workflow "Data demo" mengembalikan data ke awal setiap
@@ -218,11 +234,11 @@ Setelah dilatih ulang, ganti angka acuan `GOLDEN` di `tests/domains/test_ai_batc
 
 **5. Cek setelah deploy:**
 
-- `/health` di Render menjawab 200 dengan `"database":"connected"`.
+- `/health` di Railway menjawab 200 dengan `"database":"connected"`.
 - Halaman login di Vercel menampilkan tombol demo, dan login admin berhasil.
 - Login dengan PIN salah tidak menampilkan detail error internal.
 - Skenario di [`SPEC.md`](SPEC.md) bagian 1 berjalan.
 
-**6. Kalau harus mundur.** Pakai rollback deployment di Vercel dan Render. Untuk database, buat
+**6. Kalau harus mundur.** Pakai rollback deployment di Vercel dan Railway. Untuk database, buat
 restore point di Neon sebelum migrasi dan kembali ke sana. Pakai `alembic downgrade` hanya kalau
 migrasinya aman untuk data.
