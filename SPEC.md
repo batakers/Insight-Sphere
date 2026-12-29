@@ -327,7 +327,7 @@ Pindah ke [`DESIGN.md`](DESIGN.md).
 - Kunci 2FA, kode cadangan, dan PIN tidak pernah ditulis ke log atau disimpan di browser. Kode TOTP hanya bisa dipakai sekali.
 - Log server staging dan produksi tidak memuat tautan undangan dan atur ulang PIN, kode struk digital, alamat dan isi email, nilai dari database (juga di pesan galatnya), atau isi pengaturan rahasia. Jawaban ke luar tidak menjelaskan kenapa server gagal.
 - `register-admin` hanya ada saat pengembangan dan selama tabel pengguna kosong. Di server, admin dibuat lewat `scripts/create_admin.py`. Batch ML hanya bisa dipicu admin.
-- **IP browser:** backend hanya memercayai IP yang dikirim server Next bersama `PROXY_SHARED_SECRET` (minimal 32 karakter, sama di Render dan Vercel). Tanpa itu backend tetap menyala, tetapi batas per IP dibagi semua pengguna dan log mencatat CRITICAL. `X-Forwarded-For` dari pihak lain diabaikan.
+- **IP browser:** backend hanya memercayai IP yang dikirim server Next bersama `PROXY_SHARED_SECRET` (minimal 32 karakter, sama di Railway dan Vercel). Tanpa itu backend tetap menyala, tetapi batas per IP dibagi semua pengguna dan log mencatat CRITICAL. `X-Forwarded-For` dari pihak lain diabaikan.
 - **Risiko yang diterima:**
   - Orang yang tahu sebuah username bisa menguncinya sampai 24 jam di perangkat yang belum pernah dipakai masuk. Perangkat yang dikenal, sesi yang terbuka, dan persetujuan di kasir tetap jalan.
   - PIN 4 angka kasir dan manajer stok masih bisa ditebak pelan-pelan, paling banyak 30 tebakan per hari dari luar.
@@ -405,7 +405,7 @@ Daftar endpoint tidak ditulis di sini supaya tidak usang. Lihat `http://localhos
 | `store_nbr` jadi kunci cabang, `branches` jadi master (17 Des 2026) | Sudah dipakai di token login, stok, dan hampir semua halaman. Memakai `branches.id` berarti mengubah sekitar 70 file dan memaksa semua pengguna login ulang |
 | Sesi login berlaku 7 hari | Kasir tidak otomatis keluar saat bekerja offline |
 | Notifikasi dicek berkala tiap 30 detik | WebSocket ditunda karena belum dibutuhkan |
-| Staging di Render, Vercel, dan Neon, semuanya di Singapura, tanpa Upstash (23 Des 2026) | Render memakai paket gratis. Redis hanya untuk batch AI, yang pindah ke GitHub Actions |
+| Staging di Railway, Vercel, dan Neon, tanpa Upstash (23 Des 2026, Railway menggantikan Render 29 Des 2026) | Render meminta kartu juga untuk paket gratisnya. Paket gratis Railway memilih lokasi server sendiri, jadi database diletakkan di dekatnya, bukan di Singapura. Redis hanya untuk batch AI, yang pindah ke GitHub Actions |
 | Kasir tidak boleh memberi diskon; admin, pemilik, dan manajer stok boleh (18 Des 2026) | Keputusan pemilik project |
 | Diskon untuk pelanggan yang dilayani kasir disetujui atasan dengan PIN di layar kasir (18 Des 2026) | Penjualan tetap masuk shift kasir, jadi hitungan kas tetap benar, dan nama atasan tercatat |
 | Portofolio dulu, lalu dipakai toko sungguhan (18 Des 2026) | Toko acuannya adalah Lisna Fotocopy Digital, usaha keluarga pemilik project |
@@ -485,7 +485,7 @@ Test yang hanya memeriksa isi dokumen atau teks kode tidak cukup sebagai bukti.
 
 | Pertanyaan | Dibutuhkan sebelum | Usulan |
 |---|---|---|
-| Hosting apa yang dipakai saat toko memakai aplikasi? Paket gratis Render tertidur kalau tidak dipakai. | Tahap 7 | Layanan yang sama dengan paket berbayar, terpisah dari demo, dan dicadangkan setiap hari |
+| Hosting apa yang dipakai saat toko memakai aplikasi? Paket gratis Railway tertidur kalau tidak dipakai, dan berhenti kalau jatah bulanannya habis. | Tahap 7 | Layanan yang sama dengan paket berbayar, terpisah dari demo, dan dicadangkan setiap hari |
 | Domain apa yang dipakai untuk email toko? | Tahap 7 | Sama dengan domain situs Lisna kalau nanti sudah ada |
 
 ## Lampiran — Cek data sebelum migrasi cabang
