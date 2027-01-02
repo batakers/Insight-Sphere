@@ -197,7 +197,7 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 - Ekspor berisi semua barang aktif dan stoknya sekarang, dengan kolom yang sama seperti template impor.
 - Harga paling besar Rp 1.000.000.000. Foto barang dan foto profil hanya boleh dari host yang terdaftar di `IMAGE_HOSTS`, dan browser menolak memuat gambar dari host lain.
 - Barang boleh punya satu barcode kemasan. Barcode tidak boleh kembar, dan scan mencocokkan barcode lebih dulu, lalu SKU. Barang yang dihapus melepas barcode-nya.
-- Di HP dan tablet, Kasir bisa scan lewat kamera. Hasilnya harus sama persis dengan barcode atau SKU, dan barang yang masih di depan kamera dihitung sekali. Kamera hanya jalan lewat https.
+- Di HP dan tablet, Kasir bisa scan lewat kamera. Hasilnya harus sama persis dengan barcode atau SKU, dan barang yang masih di depan kamera dihitung sekali. Kamera hanya jalan lewat https. Setiap hasil scan dijawab di atas gambar kamera dengan nama barang dan jumlahnya di pesanan, ditambah bunyi yang berbeda kalau barangnya tidak masuk.
 - Kasir memuat semua barang aktif di cabangnya, berapa pun jumlahnya. Barang yang dihapus tidak pernah tampil di daftar stok.
 - Status stok satu barang di satu cabang (R8) memakai satu aturan di semua layar dan di backend (`determine_stock_status`, ringkasan stok):
   - habis (`OUT_OF_STOCK`): stok ≤ 0;

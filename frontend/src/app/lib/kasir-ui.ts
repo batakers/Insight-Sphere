@@ -264,11 +264,14 @@ const camera = {
     "relative flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-3xl bg-on-lime " +
     "md:aspect-[4/3] md:flex-none",
   video: "absolute inset-0 size-full object-cover",
-  frame: "relative aspect-[5/3] w-4/5 rounded-2xl border-2 border-brand-lime",
+  frame: "relative aspect-[5/3] w-4/5 md:w-3/5 overflow-hidden rounded-2xl border-4 border-brand-lime",
+  /** Kilat di bingkai setiap kali ada yang terbaca, juga kalau barangnya sama dengan yang tadi. */
+  flash: "absolute inset-0 animate-out fade-out duration-500 fill-mode-forwards",
   message: "relative m-0 max-w-72 px-4 text-center text-body text-white",
-  result: "flex min-h-18 shrink-0 flex-col justify-center py-2",
-  answer: "m-0 rounded-2xl px-4 py-3 text-small",
-  hint: "m-0 text-center text-small text-text-secondary",
+  result: "absolute inset-x-3 bottom-3",
+  answer: "flex items-center gap-3 rounded-2xl px-4 py-3 animate-in zoom-in-95 duration-200",
+  answerTitle: "m-0 line-clamp-2 text-body-lg font-semibold",
+  hint: "m-0 rounded-2xl bg-bg-panel px-4 py-3 text-center text-small",
 } as const;
 
 export const KASIR = {
