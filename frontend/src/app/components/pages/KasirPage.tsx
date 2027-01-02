@@ -442,7 +442,8 @@ export function KasirPage() {
     if (!match) return { kind: "unknown", code };
     if (!productCardState(match, quantityById.get(match.id) ?? 0).canIncrement) return { kind: "full", name: match.name };
     cart.addItem(match);
-    return { kind: "added", name: match.name };
+    const before = quantityById.get(match.id);
+    return { kind: "added", name: match.name, quantity: before ? before + 1 : (match.min_qty ?? 1) };
   };
 
   const clearFilters = () => {
@@ -696,7 +697,14 @@ export function KasirPage() {
         </SheetContent>
       </Sheet>
 
-      {cameraOpen && <CameraScanDialog onCode={addScanned} onClose={() => setCameraOpen(false)} />}
+      {cameraOpen && (
+        <CameraScanDialog
+          itemCount={mobileCartState.itemCount}
+          total={mobileCartState.total}
+          onCode={addScanned}
+          onClose={() => setCameraOpen(false)}
+        />
+      )}
       {discountOpen && (
         <DiscountDialog
           items={items}
