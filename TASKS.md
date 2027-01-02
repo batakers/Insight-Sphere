@@ -11,7 +11,7 @@ Apa yang sedang dan akan dikerjakan. Aturan bisnis ada di [`SPEC.md`](SPEC.md), 
 
 ## Sekarang
 
-Tahap 4 selesai pada 23 Desember 2026, dan langkah 9 sudah dicoba di laptop dengan selisih kas Rp 0. Kode Tahap 5 selesai, dan staging online sejak 29 Desember 2026; langkah 1–9 belum dicoba semuanya di sana. Kode Tahap 6 selesai kecuali T6-02. Tahap 8 dan 9 selesai pada 24 Desember 2026, dan Tahap 10 pada 25 Desember 2026. Tahap 11 selesai pada 25 Desember 2026 kecuali T11-07, yang ditunda pemilik. Tahap 12, 13, dan 14 (keamanan) selesai pada 29 Desember 2026. Tahap 7 menunggu persetujuan rencananya.
+Tahap 4 selesai pada 23 Desember 2026, dan langkah 9 sudah dicoba di laptop dengan selisih kas Rp 0. Tahap 5 selesai kecuali T5-12: staging online sejak 29 Desember 2026, dan langkah 1–9 dicoba di sana pada 2 Januari 2027 dengan selisih kas Rp 0. WhatsApp otomatis di langkah 9 belum terbukti, karena database demo tidak mengirim pesan (SPEC 4.14). Kode Tahap 6 selesai kecuali T6-02. Tahap 8 dan 9 selesai pada 24 Desember 2026, dan Tahap 10 pada 25 Desember 2026. Tahap 11 selesai pada 25 Desember 2026 kecuali T11-07, yang ditunda pemilik. Tahap 12, 13, dan 14 (keamanan) selesai pada 29 Desember 2026. Tahap 7 menunggu persetujuan rencananya.
 
 ## Tahap 2 — Halaman operasional tersambung
 
@@ -105,10 +105,10 @@ Sisa Tahap 1 (shift) ikut di bagian C, karena halaman Shift & kas baru benar set
 - [x] **T5-06** Hapus komponen yang tidak dipakai: `PageHeader`, `KPICards`, `FilterBar`, `Breadcrumbs`, `LowStockAlert`, `UserProfilePage`, `ExportShareModal`, `ServicePanel`, `JobQueuePanel`, dan modal lama yang sudah diganti.
 - [x] **T5-07** Data contoh dan akun demo dibuat dengan satu perintah, dan kembali ke awal setiap malam lewat GitHub Actions.
 - [x] **T5-09** Staging online, mengikuti "Deploy staging" di README.
-- [ ] **T5-10** Pemilik memeriksa daftar admin di database staging. Celah pembuatan admin sudah ditutup 21 Des, tetapi akun lama tidak terhapus otomatis.
+- [x] **T5-10** Pemilik memeriksa daftar admin di database staging. Celah pembuatan admin sudah ditutup 21 Des, tetapi akun lama tidak terhapus otomatis.
 - [x] **T5-11** Tombol masuk demo per peran dan pesan saat server sedang bangun (SPEC 4.14).
 - [ ] **T5-12** Scan barcode lewat kamera HP di Kasir. Kodenya selesai; tinggal dicoba dengan HP di staging karena butuh https.
-- [ ] **T5-13** Hapus variabel backend dari Vercel (`DATABASE_URL`, `SECRET_KEY`, `SMTP_*`, dan lainnya); tampilan tidak memakainya.
+- [x] **T5-13** Hapus variabel backend dari Vercel (`DATABASE_URL`, `SECRET_KEY`, `SMTP_*`, dan lainnya); tampilan tidak memakainya.
 
 **Selesai kalau:** langkah 1–9 berjalan di staging.
 

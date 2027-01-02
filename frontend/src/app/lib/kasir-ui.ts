@@ -128,9 +128,9 @@ const order = {
   heldRow: "flex items-center gap-1 pl-2 text-small",
   heldText: "min-w-0 flex-1 truncate tabular-nums",
   heldHint: "px-2 pb-1 text-caption text-text-secondary",
-  list: "-mx-1 flex flex-col px-1",
+  list: "flex flex-col",
   /** Di kolom kanan daftarnya mengisi sisa tinggi dan menggulir, tapi tidak lebih pendek dari dua barang. */
-  listAside: "min-h-48 flex-1 overflow-y-auto",
+  listAside: "-mx-1 min-h-48 flex-1 overflow-y-auto px-1",
   /** Satu atau dua barang selalu tampil utuh. */
   listShort: "shrink-0 grow",
   line:

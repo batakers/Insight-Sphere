@@ -213,7 +213,8 @@ variabel ini, lalu deploy ulang:
 
 **4. Data demo tiap malam (GitHub).** Isi secret `DEMO_DATABASE_URL` (Settings, Secrets and variables,
 Actions) dengan connection string yang sama. Workflow "Data demo" mengembalikan data ke awal setiap
-pukul 03.00 WIB, dan bisa dijalankan manual dari tab Actions. Tanpa secret itu, tidak ada yang berubah.
+malam, dan bisa dijalankan manual dari tab Actions. Jadwalnya pukul 00.17 WIB, tetapi GitHub sering
+terlambat 3–7 jam. Tanpa secret itu, tidak ada yang berubah.
 
 Workflow yang sama lalu menghitung perkiraan AI (`python -m scripts.ai_batch`). Datanya dimuat sekali dari
 laptop: unduh "Store Sales - Time Series Forecasting" dari Kaggle, ekstrak ke

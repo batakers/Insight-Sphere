@@ -499,3 +499,14 @@ test("search and category chips keep their height above a long product list", ()
   assert.match(row, /\bshrink-0\b/);
   assert.match(chips, /\bshrink-0\b/);
 });
+
+test("the order sheet on phones and tablets never scrolls sideways", () => {
+  const order = read("src/app/lib/kasir-ui.ts").match(/const order = \{([\s\S]*?\n)\} as const;/)?.[1] ?? "";
+  const token = (name) => order.match(new RegExp(` {2}${name}:\\s*(.*?),\\n`))?.[1] ?? "";
+
+  // Lembar pesanan menggulir tanpa jarak sisi, jadi margin negatif di dalamnya membuatnya bergeser ke samping.
+  assert.match(token("list"), /\bflex-col\b/);
+  for (const name of ["panel", "panelSheet", "list"]) assert.doesNotMatch(token(name), /-m[xr]-/, name);
+  // Di kolom kanan, daftar yang menggulir sendiri tetap punya ruang untuk garis fokus tombolnya.
+  assert.match(token("listAside"), /-mx-1\b.*\boverflow-y-auto\b.*\bpx-1\b/);
+});
