@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 
 import pytest
@@ -185,3 +186,12 @@ def test_the_image_never_contains_secrets_and_workflows_only_read() -> None:
     assert {".env", ".env.*"} <= set(ignored)
     for workflow in (BACKEND_ROOT.parent / ".github" / "workflows").glob("*.yml"):
         assert "\npermissions:\n  contents: read\n" in workflow.read_text(encoding="utf-8"), workflow.name
+
+
+def test_the_demo_reset_starts_just_after_midnight_wib() -> None:
+    workflow = (BACKEND_ROOT.parent / ".github" / "workflows" / "demo-data.yml").read_text(encoding="utf-8")
+    minute, hour = re.search(r'cron: "(\d+) (\d+) \* \* \*"', workflow).groups()
+    # 17.00 UTC = 00.00 WIB: lebih awal berarti data contohnya memakai tanggal kemarin. GitHub terlambat
+    # sampai 7 jam, dan paling sering tepat di awal jam.
+    assert int(hour) == 17
+    assert int(minute) > 0
