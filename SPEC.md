@@ -94,8 +94,8 @@ Langkah 1–9 wajib ada di rilis staging pertama (Tahap 5). Langkah 10 menyusul 
 | Promo | Jalan | |
 | Antrian | Jalan | WhatsApp otomatis menunggu token Fonnte dari pemilik |
 | Saran restok | Jalan | |
-| Penjelasan AI | Jalan | Data Favorita di staging (T6-02) |
-| MLOps | Jalan | Batch di GitHub Actions belum pernah jalan (T6-02) |
+| Penjelasan AI | Jalan | |
+| MLOps | Jalan | |
 | Penjualan saat offline | Belum ada | API sinkronisasi ada, kasir belum memakainya (T7-01) |
 
 **Aturan status:** status hanya boleh berubah jadi "Jalan" di PR yang sama dengan kodenya, setelah fiturnya dicoba di aplikasi dan barisnya dicek di database.
@@ -467,7 +467,7 @@ Daftar tugas ada di [`TASKS.md`](TASKS.md). Satu tahap dikerjakan setelah tahap 
 | 3 | Refund dan stok lanjutan | Langkah 5 dan 7, selisih kas tetap Rp 0 | Selesai |
 | 4 | Layanan, antrian, dan promo | Langkah 9 | Selesai |
 | 5 | Rapikan repo dan staging | Langkah 1–9 di staging | Berjalan |
-| 6 | Saran restok dan AI | Langkah 10 | Berjalan |
+| 6 | Saran restok dan AI | Langkah 10 | Selesai |
 | 7 | Siap dipakai toko | Diputuskan saat persiapan toko | |
 | 8 | Komponen shadcn/ui dan gerak | Semua layar memakai komponen baru dan sudah dilihat pemilik | Selesai |
 | 9 | Sisa komponen buatan sendiri ke shadcn/ui | Tidak ada lagi kotak pesan, isian, baris daftar, atau jendela "Yakin?" yang ditulis sendiri di halaman | Selesai |

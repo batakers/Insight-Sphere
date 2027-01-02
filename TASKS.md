@@ -11,7 +11,7 @@ Apa yang sedang dan akan dikerjakan. Aturan bisnis ada di [`SPEC.md`](SPEC.md), 
 
 ## Sekarang
 
-Tahap 4 selesai pada 23 Desember 2026, dan langkah 9 sudah dicoba di laptop dengan selisih kas Rp 0. Tahap 5 selesai kecuali T5-12: staging online sejak 29 Desember 2026, dan langkah 1–9 dicoba di sana pada 2 Januari 2027 dengan selisih kas Rp 0. WhatsApp otomatis di langkah 9 belum terbukti, karena database demo tidak mengirim pesan (SPEC 4.14). Kode Tahap 6 selesai kecuali T6-02. Tahap 8 dan 9 selesai pada 24 Desember 2026, dan Tahap 10 pada 25 Desember 2026. Tahap 11 selesai pada 25 Desember 2026 kecuali T11-07, yang ditunda pemilik. Tahap 12, 13, dan 14 (keamanan) selesai pada 29 Desember 2026. Tahap 7 menunggu persetujuan rencananya.
+Tahap 4 selesai pada 23 Desember 2026, dan langkah 9 sudah dicoba di laptop dengan selisih kas Rp 0. Tahap 5 selesai kecuali T5-12: staging online sejak 29 Desember 2026, dan langkah 1–9 dicoba di sana pada 2 Januari 2027 dengan selisih kas Rp 0. WhatsApp otomatis di langkah 9 belum terbukti, karena database demo tidak mengirim pesan (SPEC 4.14). Tahap 6 selesai pada 2 Januari 2027. Tahap 8 dan 9 selesai pada 24 Desember 2026, dan Tahap 10 pada 25 Desember 2026. Tahap 11 selesai pada 25 Desember 2026 kecuali T11-07, yang ditunda pemilik. Tahap 12, 13, dan 14 (keamanan) selesai pada 29 Desember 2026. Tahap 7 menunggu persetujuan rencananya.
 
 ## Tahap 2 — Halaman operasional tersambung
 
@@ -115,7 +115,7 @@ Sisa Tahap 1 (shift) ikut di bagian C, karena halaman Shift & kas baru benar set
 ## Tahap 6 — Saran restok dan AI
 
 - [x] **T6-01** Saran restok sederhana dari penjualan toko sendiri (rumus di SPEC 4.7, dengan isian "isi per dus"), menggantikan halaman Prediksi Stok. Kartunya tampil di Beranda dan Inventaris.
-- [ ] **T6-02** Batch AI demo berjalan tiap malam di GitHub Actions, dan prediksi di staging terisi.
+- [x] **T6-02** Batch AI demo berjalan tiap malam di GitHub Actions, dan prediksi di staging terisi.
 - [x] **T6-03** Tampilan prediksi menyebutkan bahwa model demo memakai data supermarket publik.
 - [x] **T6-04** Penjelasan AI memakai data asli, dan nama faktor model ditulis sebagai kalimat biasa.
 - [x] **T6-05** MLOps menampilkan status pelatihan yang sebenarnya. Backend menyimpan nama metrik huruf besar, halaman mencari huruf kecil.
